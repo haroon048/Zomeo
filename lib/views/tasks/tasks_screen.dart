@@ -1,0 +1,142 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../providers/app_state.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/gold_button.dart';
+
+class TasksScreen extends StatelessWidget {
+  const TasksScreen({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    final days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    return Scaffold(
+      appBar: AppBar(leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => Navigator.of(context).pop()), title: const Text('Tasks and check-in')),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: AppTheme.card, border: Border.all(color: AppTheme.line), borderRadius: BorderRadius.circular(16), boxShadow: AppTheme.cardShadow),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: Text('Daily check-in', style: AppTheme.body(14, weight: FontWeight.w700))),
+                      Text('${state.checkInDays}/7 days', style: AppTheme.body(12, color: AppTheme.muted)),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: days.asMap().entries.map((e) {
+                      final done = e.key < state.checkInDays;
+                      return Expanded(
+                        child: Container(
+                          margin: const EdgeInsets.symmetric(horizontal: 3),
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          decoration: BoxDecoration(color: done ? AppTheme.gold.withOpacity(0.12) : AppTheme.card2, border: Border.all(color: done ? AppTheme.gold : AppTheme.line), borderRadius: BorderRadius.circular(10)),
+                          child: Column(
+                            children: [
+                              Text(e.value, style: AppTheme.body(11, color: done ? AppTheme.darkGold : AppTheme.muted)),
+                              done ? const Icon(Icons.check, size: 14, color: AppTheme.gold) : Text('+${10 + e.key * 5}', style: AppTheme.body(11, color: AppTheme.muted)),
+                            ],
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: GoldButton(
+                      label: state.checkedInToday ? 'Checked in today' : 'Check in now',
+                      onPressed: () {
+                        state.checkIn();
+                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Checked in')));
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+            Text('Missions', style: AppTheme.display(16)),
+            const SizedBox(height: 6),
+            ...state.missions.asMap().entries.map((e) {
+              final m = e.value;
+              final ready = m.progress >= m.target;
+              return Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(color: AppTheme.card, border: Border.all(color: AppTheme.line), borderRadius: BorderRadius.circular(16), boxShadow: AppTheme.cardShadow),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(m.title, style: AppTheme.body(14, weight: FontWeight.w700)),
+                              Text('Reward: ${m.reward} coins', style: AppTheme.body(12, color: AppTheme.muted)),
+                            ],
+                          ),
+                        ),
+                        m.claimed
+                            ? const Chip(label: Text('Claimed'))
+                            : ready
+                                ? GoldButton(
+                                    label: 'Claim',
+                                    small: true,
+                                    onPressed: () {
+                                      state.claimMission(e.key);
+                                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('+${m.reward} coins')));
+                                    },
+                                  )
+                                : GoldButton(label: 'Go', small: true, ghost: true, onPressed: () => Navigator.of(context).pop()),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: m.progress / m.target, backgroundColor: AppTheme.line, color: AppTheme.gold, minHeight: 8)),
+                    const SizedBox(height: 4),
+                    Align(alignment: Alignment.centerLeft, child: Text('${m.progress > m.target ? m.target : m.progress} of ${m.target}', style: AppTheme.body(12, color: AppTheme.muted))),
+                  ],
+                ),
+              );
+            }),
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: AppTheme.card, border: Border.all(color: AppTheme.line), borderRadius: BorderRadius.circular(16), boxShadow: AppTheme.cardShadow),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Invite friends', style: AppTheme.body(14, weight: FontWeight.w700)),
+                  Text('Earn 200 coins for every friend who joins with your code.', style: AppTheme.body(12, color: AppTheme.muted)),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Container(
+                          height: 46,
+                          alignment: Alignment.centerLeft,
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          decoration: BoxDecoration(color: AppTheme.card2, border: Border.all(color: AppTheme.line), borderRadius: BorderRadius.circular(12)),
+                          child: const Text('ZOMEO-80412', style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 2)),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      GoldButton(label: 'Copy', small: true, onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Code copied')))),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -1,0 +1,1299 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../data/mock_data.dart';
+import '../../models/chat_message.dart';
+import '../../providers/app_state.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/avatar_widget.dart';
+import '../host/host_center_screen.dart';
+import '../profile/upload_room_theme_screen.dart';
+import '../profile/user_profile_screen.dart';
+import 'gift_sheet.dart';
+
+class RoomScreen extends StatefulWidget {
+  const RoomScreen({super.key});
+  @override
+  State<RoomScreen> createState() => _RoomScreenState();
+}
+
+class _RoomScreenState extends State<RoomScreen> {
+  final _chatCtrl = TextEditingController();
+  final _scrollCtrl = ScrollController();
+  final _inputFocus = FocusNode();
+  bool _showInput = false;
+  String _chatTab = 'All';
+  String? _entranceName;
+  int _winIndex = 0;
+  bool _roomMuted = false;
+  Timer? _winTimer;
+  Timer? _entranceTimer;
+
+  static const List<List<Color>> _bgGradients = [
+    [Color(0xFF1B0B3B), Color(0xFF3D1E6B), Color(0xFF12082A)],
+    [Color(0xFF0F1B3D), Color(0xFF1E3A7A), Color(0xFF0A1230)],
+    [Color(0xFF3D0F24), Color(0xFF7A1E46), Color(0xFF240A18)],
+    [Color(0xFF0A2E22), Color(0xFF1F6B4A), Color(0xFF06231A)],
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _showEntrance('Haroon');
+    _winTimer = Timer.periodic(const Duration(seconds: 7), (_) {
+      if (mounted) setState(() => _winIndex = (_winIndex + 1) % MockData.winBanners.length);
+    });
+  }
+
+  void _showEntrance(String name) {
+    _entranceTimer?.cancel();
+    setState(() => _entranceName = name);
+    _entranceTimer = Timer(const Duration(seconds: 4), () {
+      if (mounted) setState(() => _entranceName = null);
+    });
+  }
+
+  @override
+  void dispose() {
+    _chatCtrl.dispose();
+    _scrollCtrl.dispose();
+    _inputFocus.dispose();
+    _winTimer?.cancel();
+    _entranceTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    final room = state.currentRoom;
+    if (room == null) {
+      return Scaffold(
+        backgroundColor: AppTheme.bg,
+        body: Center(child: Text('No room open', style: AppTheme.display(16))),
+      );
+    }
+    final host = state.userById(room.hostId);
+    final bg = _bgGradients[state.roomBg % _bgGradients.length];
+    final isHost = room.hostId == 0;
+    final occupied = state.seats.where((s) => s != null).length;
+    final isEmptyRoom = room.hostId == 0 && occupied == 0 && state.micIndex < 0;
+    final win = MockData.winBanners[_winIndex];
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollCtrl.hasClients) _scrollCtrl.jumpTo(_scrollCtrl.position.maxScrollExtent);
+    });
+    final chat = _chatTab == 'Chat'
+        ? state.roomChat.where((m) => !m.isSystem).toList()
+        : state.roomChat;
+    return Scaffold(
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: bg),
+        ),
+        child: SafeArea(
+          child: Stack(
+            children: [
+              Positioned(
+                top: 120,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: Container(
+                    width: 260,
+                    height: 160,
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(colors: [const Color(0xFF7B5CFF).withOpacity(0.35), Colors.transparent]),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                top: -40,
+                left: 24,
+                child: Transform.rotate(
+                  angle: 0.35,
+                  child: Container(
+                    width: 70,
+                    height: 300,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Colors.white.withOpacity(0.16), Colors.transparent],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                top: -40,
+                right: 24,
+                child: Transform.rotate(
+                  angle: -0.35,
+                  child: Container(
+                    width: 70,
+                    height: 300,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Colors.white.withOpacity(0.16), Colors.transparent],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+                    child: Row(
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.keyboard_arrow_down, color: Colors.white),
+                          onPressed: () {
+                            state.minimiseRoom();
+                            Navigator.of(context).pop();
+                          },
+                        ),
+                        Container(
+                          width: 44,
+                          height: 44,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: AppTheme.roomGradients[host.id % AppTheme.roomGradients.length],
+                            ),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(host.initials, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 17)),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(room.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTheme.display(15).copyWith(color: Colors.white)),
+                              Row(
+                                children: [
+                                  Text('Room:${room.id}', style: AppTheme.body(11, weight: FontWeight.w600, color: AppTheme.gold2)),
+                                  const SizedBox(width: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                    decoration: BoxDecoration(color: Colors.white.withOpacity(0.2), borderRadius: BorderRadius.circular(6)),
+                                    child: Text('Lv ${host.level}', style: AppTheme.body(10, weight: FontWeight.w700, color: Colors.white)),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  const Icon(Icons.monetization_on, size: 12, color: AppTheme.gold2),
+                                  const SizedBox(width: 2),
+                                  Text(state.formatCompact(room.coins), style: AppTheme.body(11, weight: FontWeight.w700, color: Colors.white)),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(color: Colors.white.withOpacity(0.15), borderRadius: BorderRadius.circular(999)),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.person, size: 13, color: Colors.white),
+                              const SizedBox(width: 2),
+                              Text('${room.online + state.extraOnline}', style: AppTheme.body(11, weight: FontWeight.w700, color: Colors.white)),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.share, color: Colors.white),
+                          onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('zomeo.app/r/${room.id}')),
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.upload, color: Colors.white),
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute(builder: (_) => const UploadRoomThemeScreen()),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                    child: Row(
+                      children: [
+                        Container(
+                          height: 30,
+                          child: ElevatedButton(
+                            onPressed: () => _pkSheet(context, state),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppTheme.pink,
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(horizontal: 12),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                            ),
+                            child: Text('PK', style: AppTheme.body(13, weight: FontWeight.w800, color: Colors.white)),
+                          ),
+                        ),
+                        const Spacer(),
+                        IconButton(
+                          icon: const Icon(Icons.more_vert, color: Colors.white),
+                          onPressed: () => _roomMenu(context, state, isHost),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (!isEmptyRoom) ...[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(colors: [Color(0xFF8A5A00), Color(0xFFD9A514), Color(0xFF8A5A00)]),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: AppTheme.gold2),
+                          boxShadow: AppTheme.cardShadow,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.emoji_events, size: 16, color: Colors.white),
+                            const SizedBox(width: 6),
+                            Text('WIN  ${win['name']}  Got ', style: AppTheme.body(12, weight: FontWeight.w800, color: Colors.white)),
+                            const Icon(Icons.monetization_on, size: 14, color: Colors.white),
+                            Text(' ${win['amount']}', style: AppTheme.body(12, weight: FontWeight.w800, color: Colors.white)),
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (_entranceName != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                          decoration: BoxDecoration(
+                            gradient: AppTheme.goldGradient,
+                            borderRadius: BorderRadius.circular(999),
+                            boxShadow: AppTheme.cardShadow,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.star, size: 15, color: AppTheme.darkText),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  '☆$_entranceName💕 is coming',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTheme.body(13, weight: FontWeight.w800, color: AppTheme.darkText),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(10, 12, 10, 4),
+                      child: GridView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 4,
+                          mainAxisSpacing: 12,
+                          crossAxisSpacing: 4,
+                          childAspectRatio: 0.92,
+                        ),
+                        itemCount: 12,
+                        itemBuilder: (_, i) => _seat(context, state, i),
+                      ),
+                    ),
+                  ] else
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 120,
+                            height: 120,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white.withOpacity(0.25), width: 2),
+                              gradient: RadialGradient(colors: [const Color(0xFF7B5CFF).withOpacity(0.4), Colors.transparent]),
+                            ),
+                            child: const Icon(Icons.mic, size: 48, color: Colors.white),
+                          ),
+                          const SizedBox(height: 16),
+                          Text('Room ID:${room.id}', style: AppTheme.display(16).copyWith(color: Colors.white)),
+                          const SizedBox(height: 4),
+                          Text('0 coins  •  Take a seat to start the show', style: AppTheme.body(13, color: Colors.white.withOpacity(0.7))),
+                          const SizedBox(height: 16),
+                          ElevatedButton(
+                            onPressed: () {
+                              state.takeSeat(0);
+                              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('You are on the mic')));
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppTheme.gold,
+                              foregroundColor: AppTheme.darkText,
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                            ),
+                            child: Text('Take the mic', style: AppTheme.body(14, weight: FontWeight.w800, color: AppTheme.darkText)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (!isEmptyRoom) ...[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                      child: Row(
+                        children: [
+                          _chatTabBtn('All'),
+                          const SizedBox(width: 16),
+                          _chatTabBtn('Chat'),
+                          const Spacer(),
+                          InkWell(
+                            onTap: () {
+                              state.sendRoomChat('Welcome everyone!');
+                              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Welcome message sent')));
+                            },
+                            borderRadius: BorderRadius.circular(999),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(colors: [Color(0xFF4A90E2), Color(0xFF2E5AAC)]),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.celebration, size: 14, color: Colors.white),
+                                  const SizedBox(width: 4),
+                                  Text('Welcome everyone!', style: AppTheme.body(12, weight: FontWeight.w800, color: Colors.white)),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: ListView.builder(
+                        controller: _scrollCtrl,
+                        padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+                        itemCount: chat.length + 1,
+                        itemBuilder: (_, i) {
+                          if (i == 0) {
+                            return Container(
+                              margin: const EdgeInsets.only(bottom: 8),
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withOpacity(0.12),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Container(
+                                    width: 28,
+                                    height: 28,
+                                    alignment: Alignment.center,
+                                    decoration: const BoxDecoration(gradient: AppTheme.goldGradient, shape: BoxShape.circle),
+                                    child: Text('Z', style: AppTheme.display(14).copyWith(color: AppTheme.darkText)),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      MockData.broadcastMessage,
+                                      style: AppTheme.body(12, color: Colors.white.withOpacity(0.9)),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }
+                          final m = chat[i - 1];
+                          if (m.isSystem) {
+                            return Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 3),
+                              child: Center(
+                                child: Text(m.text, style: AppTheme.body(12, color: Colors.white.withOpacity(0.6))),
+                              ),
+                            );
+                          }
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 3),
+                            child: RichText(
+                              text: TextSpan(
+                                style: AppTheme.body(13, color: Colors.white),
+                                children: [
+                                  TextSpan(
+                                    text: '${m.sender} ',
+                                    style: AppTheme.body(13, weight: FontWeight.w800, color: m.isGift ? AppTheme.gold2 : AppTheme.gold2),
+                                  ),
+                                  TextSpan(text: m.text),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                  if (_showInput)
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.1),
+                        border: Border(top: BorderSide(color: Colors.white.withOpacity(0.15))),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Container(
+                              height: 42,
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: TextField(
+                                controller: _chatCtrl,
+                                focusNode: _inputFocus,
+                                decoration: InputDecoration(
+                                  hintText: 'Say hi~',
+                                  hintStyle: AppTheme.body(14, color: AppTheme.muted),
+                                  border: InputBorder.none,
+                                  enabledBorder: InputBorder.none,
+                                  focusedBorder: InputBorder.none,
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                                ),
+                                onSubmitted: (_) => _send(state),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              gradient: AppTheme.goldGradient,
+                              shape: BoxShape.circle,
+                            ),
+                            child: IconButton(
+                              icon: const Icon(Icons.send, size: 18, color: AppTheme.darkText),
+                              onPressed: () => _send(state),
+                            ),
+                          ),
+                          IconButton(
+                            icon: Icon(
+                              state.micIndex >= 0 && !state.muted ? Icons.mic : Icons.mic_off,
+                              size: 20,
+                              color: state.micIndex >= 0 && !state.muted ? AppTheme.gold2 : Colors.white.withOpacity(0.7),
+                            ),
+                            onPressed: () {
+                              state.toggleMic();
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text(state.muted ? 'Muted' : 'Mic on')),
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withOpacity(0.25),
+                      border: Border(top: BorderSide(color: Colors.white.withOpacity(0.12))),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: [
+                        _bottomAction(
+                          Icons.chat_bubble_outline,
+                          'Chat',
+                          0,
+                          () {
+                            setState(() => _showInput = !_showInput);
+                            if (_showInput) _inputFocus.requestFocus();
+                          },
+                        ),
+                        _bottomAction(
+                          Icons.mail_outline,
+                          'Inbox',
+                          9,
+                          () => _inboxSheet(context, state),
+                        ),
+                        InkWell(
+                          onTap: () => _toolsSheet(context, state),
+                          borderRadius: BorderRadius.circular(28),
+                          child: Container(
+                            width: 52,
+                            height: 52,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              gradient: AppTheme.goldGradient,
+                              shape: BoxShape.circle,
+                              boxShadow: AppTheme.cardShadow,
+                            ),
+                            child: const Icon(Icons.add, size: 28, color: AppTheme.darkText),
+                          ),
+                        ),
+                        _bottomAction(
+                          Icons.sports_esports,
+                          'Games',
+                          0,
+                          () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Games coming soon'))),
+                        ),
+                        _bottomAction(
+                          Icons.card_giftcard,
+                          'Gift',
+                          0,
+                          () => showModalBottomSheet(
+                            context: context,
+                            isScrollControlled: true,
+                            backgroundColor: Colors.transparent,
+                            builder: (_) => GiftSheet(targetId: room.hostId),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              if (state.giftFlyText != null)
+                Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      border: Border.all(color: AppTheme.gold),
+                      borderRadius: BorderRadius.circular(18),
+                      boxShadow: AppTheme.cardShadow,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.card_giftcard, size: 48, color: AppTheme.gold),
+                        const SizedBox(height: 6),
+                        Text(state.giftFlyText!, style: AppTheme.display(16).copyWith(color: AppTheme.darkGold)),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _chatTabBtn(String label) {
+    final selected = _chatTab == label;
+    return InkWell(
+      onTap: () => setState(() => _chatTab = label),
+      child: Column(
+        children: [
+          Text(
+            label,
+            style: AppTheme.body(14, weight: selected ? FontWeight.w800 : FontWeight.w600, color: selected ? Colors.white : Colors.white.withOpacity(0.6)),
+          ),
+          const SizedBox(height: 3),
+          Container(
+            width: 24,
+            height: 3,
+            decoration: BoxDecoration(
+              color: selected ? AppTheme.gold2 : Colors.transparent,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _bottomAction(IconData icon, String label, int badge, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Icon(icon, size: 24, color: Colors.white),
+              if (badge > 0)
+                Positioned(
+                  right: -8,
+                  top: -6,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    decoration: BoxDecoration(color: AppTheme.err, borderRadius: BorderRadius.circular(999)),
+                    child: Text('$badge', style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: Colors.white)),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 3),
+          Text(label, style: AppTheme.body(10, color: Colors.white.withOpacity(0.8))),
+        ],
+      ),
+    );
+  }
+
+  Widget _seat(BuildContext context, AppState state, int i) {
+    final user = state.seats[i];
+    final locked = state.seatLocked[i];
+    final topSeat = i < 3;
+    return GestureDetector(
+      onTap: () {
+        if (user != null) _showEntrance(user.name);
+        _seatSheet(context, state, i);
+      },
+      child: Column(
+        children: [
+          Stack(
+            children: [
+              Container(
+                width: 54,
+                height: 54,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withOpacity(0.12),
+                  border: Border.all(
+                    color: locked
+                        ? Colors.white.withOpacity(0.2)
+                        : user != null
+                            ? (topSeat ? AppTheme.gold2 : Colors.white.withOpacity(0.5))
+                            : Colors.white.withOpacity(0.35),
+                    width: topSeat && user != null ? 2.5 : 1.5,
+                  ),
+                  boxShadow: topSeat && user != null ? [BoxShadow(color: AppTheme.gold2.withOpacity(0.5), blurRadius: 10)] : null,
+                ),
+                child: locked
+                    ? const Icon(Icons.lock, size: 18, color: Colors.white70)
+                    : user == null
+                        ? const Icon(Icons.mic, size: 22, color: Colors.white70)
+                        : AvatarWidget(user: user, size: 50),
+              ),
+              if (user != null && user.muted)
+                Positioned(
+                  right: 0,
+                  bottom: 0,
+                  child: Container(
+                    width: 18,
+                    height: 18,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: AppTheme.line),
+                    ),
+                    child: const Icon(Icons.mic_off, size: 11, color: AppTheme.err),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 3),
+          Text(
+            locked ? 'Locked' : user == null ? 'NO.${i + 1}' : user.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTheme.body(11, color: Colors.white.withOpacity(0.75)),
+          ),
+          if (user != null)
+            Text('Lv ${user.level}', style: AppTheme.body(10, color: AppTheme.gold2)),
+        ],
+      ),
+    );
+  }
+
+  void _send(AppState state) {
+    state.sendRoomChat(_chatCtrl.text);
+    _chatCtrl.clear();
+  }
+
+  void _inboxSheet(BuildContext context, AppState state) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (_) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Message', style: AppTheme.display(20)),
+            const SizedBox(height: 12),
+            ...MockData.roomInbox.map((m) {
+              final unread = m['unread'] as int;
+              final official = m['official'] == true;
+              return ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Container(
+                  width: 48,
+                  height: 48,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    gradient: official
+                        ? AppTheme.goldGradient
+                        : LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: AppTheme.roomGradients[(m['name'] as String).length % AppTheme.roomGradients.length],
+                          ),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Text(
+                    (m['name'] as String).substring(0, 1),
+                    style: AppTheme.display(20).copyWith(color: official ? AppTheme.darkText : Colors.white),
+                  ),
+                ),
+                title: Row(
+                  children: [
+                    Flexible(child: Text(m['name'] as String, style: AppTheme.body(15, weight: FontWeight.w700))),
+                    if (official) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                        decoration: BoxDecoration(gradient: AppTheme.goldGradient, borderRadius: BorderRadius.circular(6)),
+                        child: const Text('Official', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppTheme.darkText)),
+                      ),
+                    ],
+                  ],
+                ),
+                subtitle: Text(m['preview'] as String, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTheme.body(12, color: AppTheme.muted)),
+                trailing: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(m['date'] as String, style: AppTheme.body(11, color: AppTheme.muted)),
+                    if (unread > 0) ...[
+                      const SizedBox(height: 4),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                        decoration: BoxDecoration(color: AppTheme.err, borderRadius: BorderRadius.circular(999)),
+                        child: Text('$unread', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Colors.white)),
+                      ),
+                    ],
+                  ],
+                ),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Opening chat with ${m['name']}')));
+                },
+              );
+            }),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _toolsSheet(BuildContext context, AppState state) {
+    final tools = [
+      {'icon': Icons.card_giftcard, 'label': 'Lucky bag'},
+      {'icon': Icons.casino, 'label': '777'},
+      {'icon': Icons.grid_4x4, 'label': 'Dice'},
+      {'icon': Icons.front_hand, 'label': 'Mora'},
+      {'icon': Icons.receipt_long, 'label': 'Gift record'},
+      {'icon': Icons.bar_chart, 'label': 'Host data'},
+      {'icon': Icons.video_call, 'label': 'Share Video'},
+      {'icon': Icons.cleaning_services, 'label': 'Clear Chat'},
+      {'icon': Icons.volume_off, 'label': 'Mute'},
+      {'icon': Icons.auto_awesome, 'label': 'Gift effect'},
+      {'icon': Icons.login, 'label': 'Entry effect'},
+    ];
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (_) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.build, size: 18, color: AppTheme.gold),
+                const SizedBox(width: 8),
+                Text('Tools', style: AppTheme.display(18)),
+              ],
+            ),
+            const SizedBox(height: 14),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 4,
+                mainAxisSpacing: 16,
+                crossAxisSpacing: 8,
+                childAspectRatio: 0.95,
+              ),
+              itemCount: tools.length,
+              itemBuilder: (_, i) {
+                final t = tools[i];
+                return InkWell(
+                  onTap: () => _toolAction(context, state, t['label'] as String),
+                  borderRadius: BorderRadius.circular(12),
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 52,
+                        height: 52,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(color: AppTheme.card2, borderRadius: BorderRadius.circular(14)),
+                        child: Icon(t['icon'] as IconData, size: 26, color: AppTheme.gold),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(t['label'] as String, style: AppTheme.body(11, weight: FontWeight.w600), textAlign: TextAlign.center),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _toolAction(BuildContext context, AppState state, String label) {
+    Navigator.of(context).pop();
+    switch (label) {
+      case 'Lucky bag':
+        state.coins += 20;
+        state.addTransaction('Lucky Bag', 20);
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Lucky Bag opened: +20 coins')));
+      case 'Host data':
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HostCenterScreen()));
+      case 'Share Video':
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('zomeo.app/r/${state.currentRoom?.id}')));
+      case 'Clear Chat':
+        state.roomChat.clear();
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Chat cleared')));
+      case 'Mute':
+        setState(() => _roomMuted = !_roomMuted);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_roomMuted ? 'Room muted' : 'Room unmuted')));
+      case 'Gift record':
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No gifts sent in this room yet')));
+      case '777':
+      case 'Dice':
+      case 'Mora':
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$label opens in the room (demo)')));
+      case 'Gift effect':
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Gift effects on')));
+      case 'Entry effect':
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Entry effects on')));
+    }
+  }
+
+  void _pkSheet(BuildContext context, AppState state) {
+    final room = state.currentRoom;
+    if (room == null) return;
+    final rival = state.users.firstWhere((u) => u.id != room.hostId, orElse: () => state.users.first);
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (_) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('PK Battle', style: AppTheme.display(18)),
+            const SizedBox(height: 6),
+            Text(
+              'Challenge another room to a gift battle.',
+              style: AppTheme.body(13, color: AppTheme.muted),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                Column(
+                  children: [
+                    AvatarWidget(user: state.userById(room.hostId), size: 56, ring: true),
+                    const SizedBox(height: 6),
+                    Text(state.userById(room.hostId).name, style: AppTheme.body(13, weight: FontWeight.w700)),
+                  ],
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(gradient: AppTheme.goldGradient, borderRadius: BorderRadius.circular(999)),
+                  child: Text('VS', style: AppTheme.display(14).copyWith(color: AppTheme.darkText)),
+                ),
+                Column(
+                  children: [
+                    AvatarWidget(user: rival, size: 56),
+                    const SizedBox(height: 6),
+                    Text(rival.name, style: AppTheme.body(13, weight: FontWeight.w700)),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('PK challenge sent to ${rival.name}')),
+                  );
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.pink,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(vertical: 13),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                child: Text('Start PK', style: AppTheme.body(14, weight: FontWeight.w800, color: Colors.white)),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _seatSheet(BuildContext context, AppState state, int i) {
+    final user = state.seats[i];
+    final locked = state.seatLocked[i];
+    final isHost = state.currentRoom?.hostId == 0;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (_) => Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              locked ? 'Seat ${i + 1}' : user == null ? 'Seat ${i + 1}' : user.name,
+              style: AppTheme.display(16),
+            ),
+            const SizedBox(height: 12),
+            if (locked)
+              ListTile(
+                leading: const Icon(Icons.lock, color: AppTheme.gold),
+                title: Text('Unlock seat', style: AppTheme.body(14)),
+                onTap: () {
+                  state.toggleSeatLock(i);
+                  Navigator.of(context).pop();
+                },
+              ),
+            if (!locked && user == null) ...[
+              ListTile(
+                leading: const Icon(Icons.mic, color: AppTheme.gold),
+                title: Text(state.micIndex >= 0 ? 'Move here' : 'Take the mic', style: AppTheme.body(14)),
+                onTap: () {
+                  state.takeSeat(i);
+                  Navigator.of(context).pop();
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('You are on the mic')));
+                },
+              ),
+              if (isHost)
+                ListTile(
+                  leading: const Icon(Icons.lock, color: AppTheme.gold),
+                  title: Text('Lock seat', style: AppTheme.body(14)),
+                  onTap: () {
+                    state.toggleSeatLock(i);
+                    Navigator.of(context).pop();
+                  },
+                ),
+              ListTile(
+                leading: const Icon(Icons.people, color: AppTheme.gold),
+                title: Text('Invite a friend', style: AppTheme.body(14)),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Invite sent')));
+                },
+              ),
+            ],
+            if (user != null && user.id == 0) ...[
+              ListTile(
+                leading: const Icon(Icons.mic_off, color: AppTheme.gold),
+                title: Text('Mute or unmute', style: AppTheme.body(14)),
+                onTap: () {
+                  state.toggleMic();
+                  Navigator.of(context).pop();
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.close, color: AppTheme.gold),
+                title: Text('Leave the mic', style: AppTheme.body(14)),
+                onTap: () {
+                  state.leaveMic();
+                  Navigator.of(context).pop();
+                },
+              ),
+            ],
+            if (user != null && user.id != 0) ...[
+              ListTile(
+                leading: const Icon(Icons.person, color: AppTheme.gold),
+                title: Text('View profile', style: AppTheme.body(14)),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => UserProfileScreen(userId: user.id)),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.card_giftcard, color: AppTheme.gold),
+                title: Text('Send a gift', style: AppTheme.body(14)),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  showModalBottomSheet(
+                    context: context,
+                    isScrollControlled: true,
+                    backgroundColor: Colors.transparent,
+                    builder: (_) => GiftSheet(targetId: user.id),
+                  );
+                },
+              ),
+              if (isHost)
+                ListTile(
+                  leading: const Icon(Icons.mic_off, color: AppTheme.gold),
+                  title: Text(user.muted ? 'Unmute speaker' : 'Mute speaker', style: AppTheme.body(14)),
+                  onTap: () {
+                    state.toggleMuteUser(i);
+                    Navigator.of(context).pop();
+                  },
+                ),
+              if (isHost)
+                ListTile(
+                  leading: const Icon(Icons.close, color: AppTheme.err),
+                  title: Text('Remove from mic', style: AppTheme.body(14, color: AppTheme.err)),
+                  onTap: () {
+                    state.kickFromSeat(i);
+                    Navigator.of(context).pop();
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Removed from mic')));
+                  },
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _roomMenu(BuildContext context, AppState state, bool isHost) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (_) => Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.people, color: AppTheme.gold),
+              title: Text('Members', style: AppTheme.body(14)),
+              onTap: () {
+                Navigator.of(context).pop();
+                _members(context, state);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.notifications, color: AppTheme.gold),
+              title: Text('Announcement', style: AppTheme.body(14)),
+              onTap: () {
+                Navigator.of(context).pop();
+                _announcement(context, state, isHost);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.star, color: AppTheme.gold),
+              title: Text('Room background', style: AppTheme.body(14)),
+              onTap: () {
+                Navigator.of(context).pop();
+                _background(context, state);
+              },
+            ),
+            if (isHost)
+              ListTile(
+                leading: const Icon(Icons.lock, color: AppTheme.gold),
+                title: Text(state.roomLocked ? 'Unlock room' : 'Lock room', style: AppTheme.body(14)),
+                onTap: () {
+                  state.roomLocked = !state.roomLocked;
+                  Navigator.of(context).pop();
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(state.roomLocked ? 'Room locked' : 'Room unlocked')),
+                  );
+                },
+              ),
+            ListTile(
+              leading: const Icon(Icons.share, color: AppTheme.gold),
+              title: Text('Share room', style: AppTheme.body(14)),
+              onTap: () {
+                Navigator.of(context).pop();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('zomeo.app/r/${state.currentRoom!.id}')),
+                );
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.flag, color: AppTheme.err),
+              title: Text('Report room', style: AppTheme.body(14, color: AppTheme.err)),
+              onTap: () {
+                Navigator.of(context).pop();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Report sent. Thanks for keeping Zomeo safe.')),
+                );
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.close, color: AppTheme.err),
+              title: Text('Leave room', style: AppTheme.body(14, color: AppTheme.err)),
+              onTap: () {
+                Navigator.of(context).pop();
+                state.leaveRoom();
+                Navigator.of(context).pop();
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('You left the room')));
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _members(BuildContext context, AppState state) {
+    final ids = <int>{state.currentRoom!.hostId, ...state.seats.whereType().map((u) => u.id)};
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (_) => Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Members (${12 + state.extraOnline})', style: AppTheme.display(16)),
+            const SizedBox(height: 8),
+            ...ids.map(
+              (id) => ListTile(
+                leading: AvatarWidget(user: state.userById(id), size: 36),
+                title: Text(state.userById(id).name, style: AppTheme.body(14)),
+                trailing: id == state.currentRoom!.hostId
+                    ? Text('Host', style: AppTheme.body(12, weight: FontWeight.w700, color: AppTheme.darkGold))
+                    : Text('On mic', style: AppTheme.body(12, color: AppTheme.muted)),
+              ),
+            ),
+            ...state.users.skip(12).map(
+              (u) => ListTile(
+                leading: AvatarWidget(user: u, size: 36),
+                title: Text(u.name, style: AppTheme.body(14)),
+                trailing: Text('Listening', style: AppTheme.body(12, color: AppTheme.muted)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _announcement(BuildContext context, AppState state, bool isHost) {
+    final ctrl = TextEditingController(text: state.announcement);
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (_) => Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('Announcement', style: AppTheme.display(16)),
+            const SizedBox(height: 12),
+            TextField(
+              controller: ctrl,
+              maxLength: 120,
+              maxLines: 3,
+              decoration: const InputDecoration(hintText: 'Announcement'),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () {
+                  if (isHost && ctrl.text.trim().isNotEmpty) {
+                    state.announcement = ctrl.text.trim();
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Announcement updated')),
+                    );
+                  }
+                  Navigator.of(context).pop();
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.gold,
+                  foregroundColor: AppTheme.darkText,
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(vertical: 13),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                child: Text(isHost ? 'Save' : 'Close', style: AppTheme.body(14, weight: FontWeight.w800, color: AppTheme.darkText)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _background(BuildContext context, AppState state) {
+    const names = ['Purple Stage', 'Midnight Blue', 'Rose Night', 'Emerald Night'];
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (_) => Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Room background', style: AppTheme.display(16)),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              children: names.asMap().entries.map((e) {
+                final selected = state.roomBg == e.key;
+                return ChoiceChip(
+                  label: Text(e.value, style: AppTheme.body(13, color: selected ? AppTheme.darkText : AppTheme.muted)),
+                  selected: selected,
+                  selectedColor: AppTheme.gold2,
+                  backgroundColor: AppTheme.card2,
+                  side: BorderSide(color: selected ? AppTheme.gold : AppTheme.line),
+                  onSelected: (_) {
+                    state.roomBg = e.key;
+                    Navigator.of(context).pop();
+                  },
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+}

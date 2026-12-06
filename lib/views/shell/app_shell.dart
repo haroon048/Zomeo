@@ -1,0 +1,82 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../providers/app_state.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/bottom_nav.dart';
+import '../games/game_center_screen.dart';
+import '../home/home_screen.dart';
+import '../messages/messages_screen.dart';
+import '../profile/me_screen.dart';
+import '../room/create_room_screen.dart';
+import '../room/room_screen.dart';
+
+class AppShell extends StatefulWidget {
+  const AppShell({super.key});
+  @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> {
+  int _index = 0;
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    final pages = [const HomeScreen(), const GameCenterScreen(), const MessagesScreen(), const MeScreen()];
+    return Scaffold(
+      backgroundColor: AppTheme.bg,
+      body: Stack(
+        children: [
+          pages[_index],
+          if (state.roomMinimised && state.currentRoom != null)
+            Positioned(
+              left: 12,
+              right: 12,
+              bottom: 92,
+              child: InkWell(
+                onTap: () {
+                  state.resumeRoom();
+                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RoomScreen()));
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: AppTheme.card,
+                    border: Border.all(color: AppTheme.gold, width: 1.2),
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: AppTheme.cardShadow,
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(gradient: AppTheme.goldGradient, borderRadius: BorderRadius.circular(10)),
+                        child: const Icon(Icons.mic, color: AppTheme.darkText, size: 20),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(state.currentRoom!.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTheme.body(14, weight: FontWeight.w700)),
+                            Text('Tap to return to the room', style: AppTheme.body(12, color: AppTheme.muted)),
+                          ],
+                        ),
+                      ),
+                      const Icon(Icons.keyboard_arrow_up, color: AppTheme.gold),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+      bottomNavigationBar: BottomNav(
+        index: _index,
+        unread: state.requests.length,
+        onTap: (i) => setState(() => _index = i),
+        onCreate: () => showModalBottomSheet(context: context, isScrollControlled: true, backgroundColor: Colors.transparent, builder: (_) => const CreateRoomSheet()),
+      ),
+    );
+  }
+}
