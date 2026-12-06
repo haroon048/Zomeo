@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
@@ -164,7 +165,7 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
                         ),
                         Switch(
                           value: _autoMsg,
-                          activeColor: AppTheme.ok,
+                          activeThumbColor: AppTheme.ok,
                           onChanged: (v) {
                             setState(() => _autoMsg = v);
                             ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(v ? 'Auto message enabled' : 'Auto message disabled')));
@@ -190,7 +191,11 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
                     ),
                     Row(
                       children: [
-                        TextButton(
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: TextButton(
                           onPressed: () {
                             showDialog(
                               context: context,
@@ -204,6 +209,8 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
                             );
                           },
                           child: Text('Preview Message', style: AppTheme.body(13, weight: FontWeight.w700, color: AppTheme.purple)),
+                            ),
+                          ),
                         ),
                         const Spacer(),
                         TextButton(
@@ -304,6 +311,7 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
                   state.setHostStatus('pending');
                   Timer(const Duration(milliseconds: 2500), () {
                     state.setHostStatus('active');
+                    if (!mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Host application approved')));
                   });
                 },
@@ -328,7 +336,13 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
             if (copy) ...[
               const SizedBox(width: 4),
               GestureDetector(
-                onTap: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Agent ID copied'))),
+                onTap: () async {
+                  await Clipboard.setData(ClipboardData(text: value));
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Agent ID copied')),
+                  );
+                },
                 child: const Icon(Icons.copy, size: 16, color: AppTheme.linkBlue),
               ),
             ],

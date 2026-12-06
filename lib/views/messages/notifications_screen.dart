@@ -17,10 +17,10 @@ class NotificationsScreen extends StatelessWidget {
           return Container(
             margin: const EdgeInsets.only(bottom: 8),
             decoration: BoxDecoration(color: AppTheme.card, borderRadius: BorderRadius.circular(14), boxShadow: AppTheme.cardShadow),
-            child: ListTile(
-              leading: Container(width: 36, height: 36, decoration: BoxDecoration(color: AppTheme.gold.withOpacity(0.12), borderRadius: BorderRadius.circular(10)), child: const Icon(Icons.notifications, color: AppTheme.gold)),
+            child: Material(color: Colors.transparent, child: ListTile(
+              leading: Container(width: 36, height: 36, decoration: BoxDecoration(color: AppTheme.gold.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)), child: const Icon(Icons.notifications, color: AppTheme.gold)),
               title: Text(t, style: AppTheme.body(14)),
-            ),
+            )),
           );
         }).toList(),
       ),

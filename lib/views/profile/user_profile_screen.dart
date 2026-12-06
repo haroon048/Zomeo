@@ -25,7 +25,7 @@ class UserProfileScreen extends StatelessWidget {
               decoration: const BoxDecoration(gradient: AppTheme.headerGradient, borderRadius: BorderRadius.only(bottomLeft: Radius.circular(24), bottomRight: Radius.circular(24))),
               child: Stack(
                 children: [
-                  Positioned(top: -20, right: 20, child: Container(width: 100, height: 100, decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withOpacity(0.12)))),
+                  Positioned(top: -20, right: 20, child: Container(width: 100, height: 100, decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.12)))),
                   Column(
                     children: [
                       Row(
@@ -50,9 +50,9 @@ class UserProfileScreen extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 4),
-                      Text('ID ${70000 + user.id * 137} - ${user.country}', style: AppTheme.body(12, color: Colors.white.withOpacity(0.85))),
+                      Text('ID ${70000 + user.id * 137} - ${user.country}', style: AppTheme.body(12, color: Colors.white.withValues(alpha: 0.85))),
                       const SizedBox(height: 8),
-                      Text(user.bio, style: AppTheme.body(13, color: Colors.white.withOpacity(0.9)), textAlign: TextAlign.center),
+                      Text(user.bio, style: AppTheme.body(13, color: Colors.white.withValues(alpha: 0.9)), textAlign: TextAlign.center),
                     ],
                   ),
                 ],

@@ -165,9 +165,13 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
                   Icon(icon, size: 22, color: AppTheme.darkText),
                   const SizedBox(width: 6),
                 ],
-                Text(
-                  label,
-                  style: AppTheme.display(16).copyWith(color: selected ? AppTheme.darkText : AppTheme.muted),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.display(16).copyWith(color: selected ? AppTheme.darkText : AppTheme.muted),
+                  ),
                 ),
               ],
             ),
@@ -200,7 +204,10 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
             children: [
               const Icon(Icons.casino, size: 34, color: Color(0xFF7B1FA2)),
               const SizedBox(width: 8),
-              RichText(
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: RichText(
                 text: TextSpan(
                   style: AppTheme.display(34),
                   children: const [
@@ -210,9 +217,14 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
                     TextSpan(text: 'O', style: TextStyle(color: Color(0xFFFF8A3D))),
                   ],
                 ),
+                  ),
+                ),
               ),
-              const Spacer(),
-              ElevatedButton(
+              const SizedBox(width: 8),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: ElevatedButton(
                 onPressed: () => state.setGameTab('Game room'),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFFFFD54F),
@@ -228,6 +240,8 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
                     const SizedBox(width: 4),
                     const Icon(Icons.arrow_circle_right, size: 18),
                   ],
+                ),
+                  ),
                 ),
               ),
             ],

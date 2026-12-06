@@ -46,11 +46,11 @@ class AgencyScreen extends StatelessWidget {
               return Container(
                 margin: const EdgeInsets.only(bottom: 6),
                 decoration: BoxDecoration(color: AppTheme.card, borderRadius: BorderRadius.circular(14), boxShadow: AppTheme.cardShadow),
-                child: ListTile(
+                child: Material(color: Colors.transparent, child: ListTile(
                   leading: AvatarWidget(user: user, size: 40),
                   title: Text(user.name, style: AppTheme.body(14, weight: FontWeight.w600)),
                   trailing: Text(state.formatNumber(h[1]), style: AppTheme.body(14, weight: FontWeight.w700, color: AppTheme.darkGold)),
-                ),
+                )),
               );
             }),
             const SizedBox(height: 14),
@@ -83,12 +83,12 @@ class AgencyScreen extends StatelessWidget {
             const SizedBox(height: 6),
             Container(
               decoration: BoxDecoration(color: AppTheme.card, borderRadius: BorderRadius.circular(14), boxShadow: AppTheme.cardShadow),
-              child: const ListTile(title: Text('01 Nov'), trailing: Row(mainAxisSize: MainAxisSize.min, children: [Text('12,400 beans', style: TextStyle(fontWeight: FontWeight.w700)), SizedBox(width: 8), Chip(label: Text('Paid'))])),
+              child: Material(color: Colors.transparent, child: const ListTile(title: Text('01 Nov'), trailing: Row(mainAxisSize: MainAxisSize.min, children: [Text('12,400 beans', style: TextStyle(fontWeight: FontWeight.w700)), SizedBox(width: 8), Chip(label: Text('Paid'))]))),
             ),
             const SizedBox(height: 6),
             Container(
               decoration: BoxDecoration(color: AppTheme.card, borderRadius: BorderRadius.circular(14), boxShadow: AppTheme.cardShadow),
-              child: const ListTile(title: Text('01 Oct'), trailing: Row(mainAxisSize: MainAxisSize.min, children: [Text('9,850 beans', style: TextStyle(fontWeight: FontWeight.w700)), SizedBox(width: 8), Chip(label: Text('Paid'))])),
+              child: Material(color: Colors.transparent, child: const ListTile(title: Text('01 Oct'), trailing: Row(mainAxisSize: MainAxisSize.min, children: [Text('9,850 beans', style: TextStyle(fontWeight: FontWeight.w700)), SizedBox(width: 8), Chip(label: Text('Paid'))]))),
             ),
           ],
         ),

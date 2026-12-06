@@ -150,7 +150,9 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Row(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
                       children: ['My', 'Popular', 'New', 'Video'].map((t) {
                         final selected = state.homeTab == t;
                         return Padding(
@@ -166,6 +168,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         );
                       }).toList(),
+                      ),
                     ),
                   ),
                   IconButton(
@@ -213,7 +216,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     height: 120,
                                     decoration: BoxDecoration(
                                       shape: BoxShape.circle,
-                                      color: Colors.white.withOpacity(0.12),
+                                      color: Colors.white.withValues(alpha: 0.12),
                                     ),
                                   ),
                                 ),
@@ -225,7 +228,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     height: 90,
                                     decoration: BoxDecoration(
                                       shape: BoxShape.circle,
-                                      color: Colors.white.withOpacity(0.10),
+                                      color: Colors.white.withValues(alpha: 0.10),
                                     ),
                                   ),
                                 ),
@@ -282,7 +285,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                         decoration: BoxDecoration(
                                           color: i == state.bannerIndex
                                               ? Colors.white
-                                              : Colors.white.withOpacity(0.45),
+                                              : Colors.white.withValues(alpha: 0.45),
                                           borderRadius: BorderRadius.circular(4),
                                         ),
                                       ),
@@ -321,15 +324,19 @@ class _HomeScreenState extends State<HomeScreen> {
                                         children: [
                                           const Icon(Icons.emoji_events, size: 18, color: AppTheme.gold2),
                                           const Spacer(),
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                            decoration: BoxDecoration(
-                                              color: AppTheme.gold2,
-                                              borderRadius: BorderRadius.circular(999),
-                                            ),
-                                            child: Text(
-                                              c['badge'] ?? '',
-                                              style: AppTheme.body(9, weight: FontWeight.w800, color: AppTheme.darkText),
+                                          Flexible(
+                                            child: Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                              decoration: BoxDecoration(
+                                                color: AppTheme.gold2,
+                                                borderRadius: BorderRadius.circular(999),
+                                              ),
+                                              child: Text(
+                                                c['badge'] ?? '',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: AppTheme.body(9, weight: FontWeight.w800, color: AppTheme.darkText),
+                                              ),
                                             ),
                                           ),
                                         ],

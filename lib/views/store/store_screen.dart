@@ -15,19 +15,32 @@ class StoreScreen extends StatefulWidget {
 class _StoreScreenState extends State<StoreScreen> {
   String _tab = 'Car';
   String _subTab = 'Sell';
-  static const _tabs = ['Car', 'Frame', 'Seat Frame', 'Mic Wave', 'Special', 'Unique ID'];
+  static const _tabs = [
+    'Car',
+    'Frame',
+    'Seat Frame',
+    'Mic Wave',
+    'Special',
+    'Unique ID',
+  ];
   static const _subTabs = ['Sell', 'Exhibits', 'Custom'];
+  final List<String> _customRequests = [];
 
   @override
   Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
     final items = MockData.storeItems(_tab);
+    final ownedItems = _tabs
+        .expand(MockData.storeItems)
+        .where((item) => state.ownedStoreItems.contains(item.name))
+        .toList();
     return Scaffold(
       appBar: AppBar(
         title: const Text('Store'),
         actions: [
           IconButton(
             icon: const Icon(Icons.shopping_bag_outlined),
-            onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Your exhibits are empty'))),
+            onPressed: () => setState(() => _subTab = 'Exhibits'),
           ),
         ],
       ),
@@ -45,17 +58,26 @@ class _StoreScreenState extends State<StoreScreen> {
                     onTap: () => setState(() => _tab = t),
                     borderRadius: BorderRadius.circular(999),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 9,
+                      ),
                       decoration: BoxDecoration(
                         gradient: selected ? AppTheme.goldGradient : null,
                         color: selected ? null : AppTheme.card,
-                        border: Border.all(color: selected ? Colors.transparent : AppTheme.line),
+                        border: Border.all(
+                          color: selected ? Colors.transparent : AppTheme.line,
+                        ),
                         borderRadius: BorderRadius.circular(999),
                         boxShadow: selected ? AppTheme.cardShadow : null,
                       ),
                       child: Text(
                         t,
-                        style: AppTheme.body(13, weight: selected ? FontWeight.w800 : FontWeight.w600, color: selected ? AppTheme.darkText : AppTheme.muted),
+                        style: AppTheme.body(
+                          13,
+                          weight: selected ? FontWeight.w800 : FontWeight.w600,
+                          color: selected ? AppTheme.darkText : AppTheme.muted,
+                        ),
                       ),
                     ),
                   ),
@@ -63,7 +85,8 @@ class _StoreScreenState extends State<StoreScreen> {
               }).toList(),
             ),
           ),
-          Padding(
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
             child: Row(
               children: _subTabs.map((t) {
@@ -74,15 +97,24 @@ class _StoreScreenState extends State<StoreScreen> {
                     onTap: () => setState(() => _subTab = t),
                     borderRadius: BorderRadius.circular(999),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 7,
+                      ),
                       decoration: BoxDecoration(
                         color: selected ? AppTheme.champagne : AppTheme.card,
-                        border: Border.all(color: selected ? AppTheme.gold : AppTheme.line),
+                        border: Border.all(
+                          color: selected ? AppTheme.gold : AppTheme.line,
+                        ),
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
                         t,
-                        style: AppTheme.body(13, weight: selected ? FontWeight.w800 : FontWeight.w600, color: selected ? AppTheme.darkGold : AppTheme.muted),
+                        style: AppTheme.body(
+                          13,
+                          weight: selected ? FontWeight.w800 : FontWeight.w600,
+                          color: selected ? AppTheme.darkGold : AppTheme.muted,
+                        ),
                       ),
                     ),
                   ),
@@ -94,28 +126,68 @@ class _StoreScreenState extends State<StoreScreen> {
             child: _subTab == 'Sell'
                 ? GridView.builder(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 3,
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 14,
-                      childAspectRatio: 0.78,
-                    ),
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 3,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 14,
+                          childAspectRatio: 0.78,
+                        ),
                     itemCount: items.length,
                     itemBuilder: (_, i) => _itemTile(context, items[i]),
                   )
-                : Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(_subTab == 'Exhibits' ? Icons.store : Icons.tune, size: 48, color: AppTheme.gold),
-                        const SizedBox(height: 10),
-                        Text(_subTab == 'Exhibits' ? 'Nothing on display yet' : 'No custom items yet', style: AppTheme.display(16)),
-                        const SizedBox(height: 4),
-                        Text(
-                          _subTab == 'Exhibits' ? 'Items you buy appear here.' : 'Custom items you design appear here.',
-                          style: AppTheme.body(13, color: AppTheme.muted),
+                : _subTab == 'Exhibits' && ownedItems.isNotEmpty
+                ? GridView.builder(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 3,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 14,
+                          childAspectRatio: 0.78,
                         ),
-                      ],
+                    itemCount: ownedItems.length,
+                    itemBuilder: (_, i) => _itemTile(context, ownedItems[i]),
+                  )
+                : Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            _subTab == 'Exhibits' ? Icons.store : Icons.tune,
+                            size: 48,
+                            color: AppTheme.gold,
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            _subTab == 'Exhibits'
+                                ? 'Nothing on display yet'
+                                : _customRequests.isEmpty
+                                ? 'No custom items yet'
+                                : 'Custom requests',
+                            style: AppTheme.display(16),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            _subTab == 'Exhibits'
+                                ? 'Items you buy or rent appear here.'
+                                : _customRequests.isEmpty
+                                ? 'Request a custom item for your profile or room.'
+                                : _customRequests.join('\n'),
+                            textAlign: TextAlign.center,
+                            style: AppTheme.body(13, color: AppTheme.muted),
+                          ),
+                          if (_subTab == 'Custom') ...[
+                            const SizedBox(height: 16),
+                            GoldButton(
+                              label: 'Request custom item',
+                              onPressed: () => _customSheet(context),
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
                   ),
           ),
@@ -133,7 +205,14 @@ class _StoreScreenState extends State<StoreScreen> {
           Expanded(
             child: Container(
               decoration: BoxDecoration(
-                gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [item.colors[0].withOpacity(0.55), item.colors[1].withOpacity(0.75)]),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    item.colors[0].withValues(alpha: 0.55),
+                    item.colors[1].withValues(alpha: 0.75),
+                  ],
+                ),
                 borderRadius: BorderRadius.circular(16),
                 boxShadow: AppTheme.cardShadow,
               ),
@@ -145,27 +224,75 @@ class _StoreScreenState extends State<StoreScreen> {
                     right: 8,
                     child: Container(
                       padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(color: Colors.white.withOpacity(0.85), borderRadius: BorderRadius.circular(6)),
-                      child: const Icon(Icons.open_in_full, size: 12, color: AppTheme.muted),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.85),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: const Icon(
+                        Icons.open_in_full,
+                        size: 12,
+                        color: AppTheme.muted,
+                      ),
                     ),
                   ),
+                  if (context.watch<AppState>().ownedStoreItems.contains(
+                    item.name,
+                  ))
+                    Positioned(
+                      left: 8,
+                      top: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppTheme.ok,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: const Text(
+                          'Owned',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 9,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
           ),
           const SizedBox(height: 6),
-          Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTheme.body(12, weight: FontWeight.w600)),
+          Text(
+            item.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTheme.body(12, weight: FontWeight.w600),
+          ),
           const SizedBox(height: 2),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.monetization_on, size: 14, color: AppTheme.gold),
-              const SizedBox(width: 3),
-              Text(
-                '${context.read<AppState>().formatNumber(item.price)}${item.perDay ? '/day' : ''}',
-                style: AppTheme.body(12, weight: FontWeight.w800, color: AppTheme.darkGold),
-              ),
-            ],
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.monetization_on,
+                  size: 14,
+                  color: AppTheme.gold,
+                ),
+                const SizedBox(width: 3),
+                Text(
+                  '${context.read<AppState>().formatNumber(item.price)}${item.perDay ? '/day' : ''}',
+                  style: AppTheme.body(
+                    12,
+                    weight: FontWeight.w800,
+                    color: AppTheme.darkGold,
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -177,7 +304,9 @@ class _StoreScreenState extends State<StoreScreen> {
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (_) => Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -186,10 +315,16 @@ class _StoreScreenState extends State<StoreScreen> {
             Container(
               height: 110,
               decoration: BoxDecoration(
-                gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: item.colors),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: item.colors,
+                ),
                 borderRadius: BorderRadius.circular(16),
               ),
-              child: Center(child: Icon(item.icon, size: 56, color: Colors.white)),
+              child: Center(
+                child: Icon(item.icon, size: 56, color: Colors.white),
+              ),
             ),
             const SizedBox(height: 14),
             Text(item.name, style: AppTheme.display(20)),
@@ -197,36 +332,150 @@ class _StoreScreenState extends State<StoreScreen> {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.monetization_on, size: 16, color: AppTheme.gold),
+                const Icon(
+                  Icons.monetization_on,
+                  size: 16,
+                  color: AppTheme.gold,
+                ),
                 const SizedBox(width: 4),
                 Text(
                   '${state.formatNumber(item.price)} coins${item.perDay ? ' / day' : ''}',
-                  style: AppTheme.body(14, weight: FontWeight.w800, color: AppTheme.darkGold),
+                  style: AppTheme.body(
+                    14,
+                    weight: FontWeight.w800,
+                    color: AppTheme.darkGold,
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 6),
-            Text('Your balance: ${state.formatNumber(state.coins)} coins', style: AppTheme.body(12, color: AppTheme.muted)),
+            Text(
+              'Your balance: ${state.formatNumber(state.coins)} coins',
+              style: AppTheme.body(12, color: AppTheme.muted),
+            ),
             const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
               child: GoldButton(
-                label: item.perDay ? 'Rent for 1 day' : 'Buy now',
+                label: state.ownedStoreItems.contains(item.name)
+                    ? 'Owned'
+                    : item.perDay
+                    ? 'Rent for 1 day'
+                    : 'Buy now',
                 onPressed: () {
-                  if (item.price > state.coins) {
+                  if (state.ownedStoreItems.contains(item.name)) {
                     Navigator.of(context).pop();
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Not enough coins. Recharge first.')));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Already in your exhibits')),
+                    );
                     return;
                   }
-                  state.coins -= item.price;
-                  state.addTransaction('${item.name} rented', -item.price);
+                  if (item.price > state.coins) {
+                    Navigator.of(context).pop();
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Not enough coins. Recharge first.'),
+                      ),
+                    );
+                    return;
+                  }
+                  state.buyStoreItem(item.name, item.price, item.perDay);
                   Navigator.of(context).pop();
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${item.name} ${item.perDay ? 'rented for 1 day' : 'bought'}')));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        '${item.name} ${item.perDay ? 'rented for 1 day' : 'bought'}',
+                      ),
+                    ),
+                  );
                 },
               ),
             ),
             const SizedBox(height: 8),
           ],
+        ),
+      ),
+    );
+  }
+
+  void _customSheet(BuildContext context) {
+    var name = '';
+    var details = '';
+    String? error;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.only(
+            left: 20,
+            right: 20,
+            top: 20,
+            bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 20,
+          ),
+          child: StatefulBuilder(
+            builder: (context, setSheetState) {
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Request custom item', style: AppTheme.display(20)),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Tell the Zomeo team what you want designed.',
+                    style: AppTheme.body(13, color: AppTheme.muted),
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    decoration: InputDecoration(
+                      labelText: 'Item name',
+                      errorText: error,
+                    ),
+                    onChanged: (value) => name = value,
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    minLines: 2,
+                    maxLines: 4,
+                    decoration: const InputDecoration(
+                      labelText: 'Design details',
+                    ),
+                    onChanged: (value) => details = value,
+                  ),
+                  const SizedBox(height: 18),
+                  SizedBox(
+                    width: double.infinity,
+                    child: GoldButton(
+                      label: 'Submit request',
+                      onPressed: () {
+                        if (name.trim().length < 3) {
+                          setSheetState(() => error = 'Enter an item name.');
+                          return;
+                        }
+                        setState(() {
+                          _customRequests.add(
+                            details.trim().isEmpty
+                                ? name.trim()
+                                : '${name.trim()} — ${details.trim()}',
+                          );
+                        });
+                        Navigator.of(sheetContext).pop();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Custom item request submitted'),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );

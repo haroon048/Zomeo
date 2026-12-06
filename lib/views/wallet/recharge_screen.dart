@@ -24,7 +24,7 @@ class _RechargeScreenState extends State<RechargeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Choose a coin pack. Payments are simulated in this prototype.', style: AppTheme.body(12, color: AppTheme.muted)),
+            Text('Choose a coin pack and payment method.', style: AppTheme.body(12, color: AppTheme.muted)),
             const SizedBox(height: 12),
             ...packs.asMap().entries.map((e) {
               final selected = state.selectedPack == e.key;
@@ -37,7 +37,7 @@ class _RechargeScreenState extends State<RechargeScreen> {
                   decoration: BoxDecoration(color: selected ? AppTheme.card2 : AppTheme.card, border: Border.all(color: selected ? AppTheme.gold : AppTheme.line), borderRadius: BorderRadius.circular(14), boxShadow: AppTheme.cardShadow),
                   child: Row(
                     children: [
-                      Container(width: 36, height: 36, decoration: BoxDecoration(color: AppTheme.gold.withOpacity(0.12), borderRadius: BorderRadius.circular(10)), child: const Icon(Icons.monetization_on, size: 22, color: AppTheme.gold)),
+                      Container(width: 36, height: 36, decoration: BoxDecoration(color: AppTheme.gold.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)), child: const Icon(Icons.monetization_on, size: 22, color: AppTheme.gold)),
                       const SizedBox(width: 12),
                       Expanded(child: Text('${state.formatNumber(e.value.coins)} coins', style: AppTheme.body(14, weight: FontWeight.w700))),
                       Text('\$${e.value.price.toStringAsFixed(2)}', style: AppTheme.body(14, weight: FontWeight.w700)),
@@ -107,7 +107,7 @@ class _RechargeScreenState extends State<RechargeScreen> {
               ],
             ),
             const SizedBox(height: 8),
-            Text('Method: ${MockData.paymentMethods[state.selectedPayment]}. This is a simulated payment. No money moves.', style: AppTheme.body(12, color: AppTheme.muted)),
+            Text('Method: ${MockData.paymentMethods[state.selectedPayment]}', style: AppTheme.body(12, color: AppTheme.muted)),
             const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,

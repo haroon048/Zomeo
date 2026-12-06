@@ -182,7 +182,7 @@ class _SearchScreenState extends State<SearchScreen> {
         border: Border.all(color: AppTheme.line),
         borderRadius: BorderRadius.circular(14),
       ),
-      child: ListTile(
+      child: Material(color: Colors.transparent, child: ListTile(
         leading: AvatarWidget(user: u, size: 44),
         title: Text(u.name, style: AppTheme.body(14, weight: FontWeight.w700)),
         subtitle: Text(
@@ -211,7 +211,7 @@ class _SearchScreenState extends State<SearchScreen> {
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => UserProfileScreen(userId: u.id)),
         ),
-      ),
+      )),
     );
   }
 }

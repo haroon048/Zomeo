@@ -58,13 +58,13 @@ class FollowsScreen extends StatelessWidget {
                       return Container(
                         margin: const EdgeInsets.only(bottom: 8),
                         decoration: BoxDecoration(color: AppTheme.card, borderRadius: BorderRadius.circular(14), boxShadow: AppTheme.cardShadow),
-                        child: ListTile(
+                        child: Material(color: Colors.transparent, child: ListTile(
                           leading: AvatarWidget(user: u, size: 44),
                           title: Text(u.name, style: AppTheme.body(14, weight: FontWeight.w700)),
                           subtitle: Text(u.bio, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTheme.body(12, color: AppTheme.muted)),
                           trailing: GoldButton(label: isFollowing ? 'Following' : 'Follow', small: true, ghost: isFollowing, onPressed: () => state.toggleFollow(id)),
                           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => UserProfileScreen(userId: id))),
-                        ),
+                        )),
                       );
                     }).toList(),
                   ),

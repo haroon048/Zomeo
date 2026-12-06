@@ -60,7 +60,10 @@ class RoomCard extends StatelessWidget {
                 children: [
                   Text(room.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTheme.body(15, weight: FontWeight.w700)),
                   const SizedBox(height: 4),
-                  Row(
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Row(
                     children: [
                       Text(flags[host.country] ?? '🌍', style: const TextStyle(fontSize: 13)),
                       const SizedBox(width: 4),
@@ -97,6 +100,7 @@ class RoomCard extends StatelessWidget {
                         ),
                       ],
                     ],
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Text(hostLine, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTheme.body(12, color: AppTheme.muted)),

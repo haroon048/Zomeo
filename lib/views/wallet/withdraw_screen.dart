@@ -54,11 +54,11 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
                       return Container(
                         margin: const EdgeInsets.only(bottom: 8),
                         decoration: BoxDecoration(color: AppTheme.card, borderRadius: BorderRadius.circular(14), boxShadow: AppTheme.cardShadow),
-                        child: ListTile(
+                        child: Material(color: Colors.transparent, child: ListTile(
                           title: Text('${state.formatNumber(w['amount'] as int)} beans', style: AppTheme.body(14, weight: FontWeight.w700)),
                           subtitle: Text('${w['method']} - ${w['date']}', style: AppTheme.body(12, color: AppTheme.muted)),
                           trailing: Chip(label: Text(w['status'] as String)),
-                        ),
+                        )),
                       );
                     }).toList(),
                   )
@@ -76,7 +76,7 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
                             children: [
                               Text('Available beans', style: AppTheme.body(12, color: AppTheme.gold2)),
                               Text(state.formatNumber(state.beans), style: AppTheme.display(30).copyWith(color: Colors.white)),
-                              Text('Minimum withdrawal 1,000 beans. Demo rate: 1,000 beans = \$1.00.', style: AppTheme.body(12, color: Colors.white.withOpacity(0.75))),
+                              Text('Minimum withdrawal 1,000 beans. Demo rate: 1,000 beans = \$1.00.', style: AppTheme.body(12, color: Colors.white.withValues(alpha: 0.75))),
                             ],
                           ),
                         ),

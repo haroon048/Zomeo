@@ -91,7 +91,7 @@ class _MyDressScreenState extends State<MyDressScreen> {
                                 gradient: LinearGradient(
                                   begin: Alignment.topLeft,
                                   end: Alignment.bottomRight,
-                                  colors: [((item['colors'] as List).first as Color).withOpacity(0.55), ((item['colors'] as List).last as Color).withOpacity(0.75)],
+                                  colors: [((item['colors'] as List).first as Color).withValues(alpha: 0.55), ((item['colors'] as List).last as Color).withValues(alpha: 0.75)],
                                 ),
                                 border: Border.all(color: using ? AppTheme.gold : Colors.transparent, width: 2),
                                 borderRadius: BorderRadius.circular(16),

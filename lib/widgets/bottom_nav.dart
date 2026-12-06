@@ -31,7 +31,7 @@ class BottomNav extends StatelessWidget {
               decoration: BoxDecoration(
                 gradient: AppTheme.goldGradient,
                 shape: BoxShape.circle,
-                boxShadow: [BoxShadow(color: AppTheme.gold.withOpacity(0.35), blurRadius: 10, offset: const Offset(0, 4))],
+                boxShadow: [BoxShadow(color: AppTheme.gold.withValues(alpha: 0.35), blurRadius: 10, offset: const Offset(0, 4))],
               ),
               child: const Icon(Icons.monetization_on, color: AppTheme.darkText, size: 28),
             ),

@@ -12,20 +12,23 @@ class SplashScreen extends StatefulWidget {
 
 class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderStateMixin {
   late final AnimationController _c;
+  Timer? _timer;
   @override
   void initState() {
     super.initState();
     _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1200))..repeat();
-    Timer(const Duration(milliseconds: 2200), () {
+    _timer = Timer(const Duration(milliseconds: 2200), () {
       if (mounted) Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const LoginScreen()));
     });
   }
   @override
   void dispose() {
+    _timer?.cancel();
     _c.dispose();
     super.dispose();
   }
   void _goToLogin() {
+    _timer?.cancel();
     Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const LoginScreen()));
   }
   @override
@@ -77,7 +80,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                         children: [0, 1, 2].map((i) {
                           final t = (_c.value + i / 3) % 1.0;
                           final opacity = 0.25 + 0.75 * (t < 0.5 ? t * 2 : (1 - t) * 2);
-                          return Container(width: 7, height: 7, margin: const EdgeInsets.symmetric(horizontal: 4), decoration: BoxDecoration(color: Colors.white.withOpacity(opacity), shape: BoxShape.circle));
+                          return Container(width: 7, height: 7, margin: const EdgeInsets.symmetric(horizontal: 4), decoration: BoxDecoration(color: Colors.white.withValues(alpha: opacity), shape: BoxShape.circle));
                         }).toList(),
                       );
                     },
@@ -97,7 +100,7 @@ class _PatternPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = Colors.white.withOpacity(0.06)
+      ..color = Colors.white.withValues(alpha: 0.06)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.2;
     for (double y = 20; y < size.height * 0.72; y += 54) {
@@ -150,7 +153,7 @@ class _MosquePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
-    final paint = Paint()..color = const Color(0xFF1B2340).withOpacity(0.42);
+    final paint = Paint()..color = const Color(0xFF1B2340).withValues(alpha: 0.42);
     final base = h - 62;
     canvas.drawRect(Rect.fromLTWH(0, base, w, 62), paint);
     void dome(double cx, double radius, double top) {

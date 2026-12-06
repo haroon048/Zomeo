@@ -95,7 +95,7 @@ class _CreateRoomSheetState extends State<CreateRoomSheet> {
                 ),
                 Switch(
                   value: _locked,
-                  activeColor: AppTheme.gold,
+                  activeThumbColor: AppTheme.gold,
                   onChanged: (v) => setState(() => _locked = v),
                 ),
               ],

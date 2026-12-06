@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
@@ -36,7 +37,7 @@ class TasksScreen extends StatelessWidget {
                         child: Container(
                           margin: const EdgeInsets.symmetric(horizontal: 3),
                           padding: const EdgeInsets.symmetric(vertical: 8),
-                          decoration: BoxDecoration(color: done ? AppTheme.gold.withOpacity(0.12) : AppTheme.card2, border: Border.all(color: done ? AppTheme.gold : AppTheme.line), borderRadius: BorderRadius.circular(10)),
+                          decoration: BoxDecoration(color: done ? AppTheme.gold.withValues(alpha: 0.12) : AppTheme.card2, border: Border.all(color: done ? AppTheme.gold : AppTheme.line), borderRadius: BorderRadius.circular(10)),
                           child: Column(
                             children: [
                               Text(e.value, style: AppTheme.body(11, color: done ? AppTheme.darkGold : AppTheme.muted)),
@@ -128,7 +129,17 @@ class TasksScreen extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      GoldButton(label: 'Copy', small: true, onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Code copied')))),
+                      GoldButton(
+                        label: 'Copy',
+                        small: true,
+                        onPressed: () async {
+                          await Clipboard.setData(const ClipboardData(text: 'ZOMEO-80412'));
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Code copied')),
+                          );
+                        },
+                      ),
                     ],
                   ),
                 ],

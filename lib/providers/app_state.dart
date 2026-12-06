@@ -35,6 +35,15 @@ class AppState extends ChangeNotifier {
   bool notificationsOn = true;
   bool soundOn = true;
   bool animationsOn = true;
+  bool showOnline = true;
+  bool allowMessages = true;
+  bool showVisitors = true;
+  bool autoPlayVideo = true;
+  bool giftEffectOn = true;
+  bool entryEffectOn = true;
+  bool luckyBagClaimed = false;
+  final Set<String> ownedStoreItems = {};
+  final List<String> roomAdmins = ['Hira', 'Zayn'];
   String language = 'English';
   String homeTab = 'Popular';
   String homeCategory = 'All';
@@ -98,7 +107,10 @@ class AppState extends ChangeNotifier {
     if (id == 0) return me;
     return users.firstWhere((u) => u.id == id, orElse: () => users.first);
   }
-  List<RoomModel> get allRooms => [...myRooms, ...baseRooms];
+  List<RoomModel> get allRooms {
+    final seen = <String>{};
+    return [...myRooms, ...MockData.homeRooms(), ...baseRooms].where((r) => seen.add(r.id)).toList();
+  }
   RoomModel? roomById(String id) {
     for (final r in allRooms) {
       if (r.id == id) return r;
@@ -154,8 +166,17 @@ class AppState extends ChangeNotifier {
     moments[index] = MomentModel(userId: m.userId, text: m.text, timeAgo: m.timeAgo, likes: m.likes + (m.liked ? 1 : -1), comments: m.comments, hasImage: m.hasImage, imageColors: m.imageColors, liked: m.liked);
     notifyListeners();
   }
+  void addMomentComment(int index) {
+    final m = moments[index];
+    moments[index] = MomentModel(userId: m.userId, text: m.text, timeAgo: m.timeAgo, likes: m.likes, comments: m.comments + 1, hasImage: m.hasImage, imageColors: m.imageColors, liked: m.liked);
+    notifyListeners();
+  }
+  void addMoment(String text) {
+    moments.insert(0, MomentModel(userId: 0, text: text, timeAgo: 'Just now', likes: 0, comments: 0));
+    notifyListeners();
+  }
   List<RoomModel> homeRoomList() {
-    var all = [...MockData.homeRooms(), ...allRooms];
+    var all = allRooms;
     if (homeTab == 'Video') {
       all = all.where((r) => r.isVideo).toList();
     }
@@ -183,8 +204,10 @@ class AppState extends ChangeNotifier {
   void toggleFollow(int id) {
     if (following.contains(id)) {
       following.remove(id);
+      if (followCount > 0) followCount--;
     } else {
       following.add(id);
+      followCount++;
       final i = missions.indexWhere((m) => m.title == 'Follow 2 hosts');
       if (i >= 0 && missions[i].progress < missions[i].target) {
         missions[i] = missions[i].copyWith(progress: missions[i].progress + 1);
@@ -209,6 +232,7 @@ class AppState extends ChangeNotifier {
     roomLocked = false;
     roomBg = 0;
     boxSeconds = 45;
+    luckyBagClaimed = false;
     extraOnline = 0;
     _tick = 0;
     announcement = room.hostId == 0 ? 'Welcome! Tell people what your room is about.' : 'Be kind. No spam. Enjoy the voice.';
@@ -299,7 +323,13 @@ class AppState extends ChangeNotifier {
   }
   void toggleSeatLock(int index) {
     seatLocked[index] = !seatLocked[index];
-    if (seatLocked[index]) seats[index] = null;
+    if (seatLocked[index]) {
+      if (micIndex == index) {
+        micIndex = -1;
+        muted = true;
+      }
+      seats[index] = null;
+    }
     notifyListeners();
   }
   void toggleMuteUser(int index) {
@@ -309,7 +339,10 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
   void kickFromSeat(int index) {
-    if (micIndex == index) micIndex = -1;
+    if (micIndex == index) {
+      micIndex = -1;
+      muted = true;
+    }
     seats[index] = null;
     notifyListeners();
   }
@@ -354,6 +387,10 @@ class AppState extends ChangeNotifier {
     addTransaction('Treasure box', 50);
     giftFlyText = '+50 coins';
     notifyListeners();
+    Future.delayed(const Duration(seconds: 2), () {
+      giftFlyText = null;
+      notifyListeners();
+    });
   }
   void recharge(int packIndex) {
     final pack = MockData.packs()[packIndex];
@@ -379,6 +416,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
   void withdraw(int amount, String method) {
+    if (amount <= 0 || amount > beans) return;
     beans -= amount;
     withdrawals.insert(0, {'amount': amount, 'method': method, 'status': 'Pending', 'date': 'Today'});
     notifyListeners();
@@ -393,7 +431,7 @@ class AppState extends ChangeNotifier {
   }
   void acceptRequest(int id) {
     requests.remove(id);
-    threads[id] = [ChatMessage(sender: userById(id).name, text: 'Hi! Thanks for accepting.')];
+    threads.putIfAbsent(id, () => [ChatMessage(sender: userById(id).name, text: 'Hi! Thanks for accepting.')]);
     lastMessages[id] = 'Hi! Thanks for accepting.';
     notifyListeners();
   }
@@ -436,6 +474,38 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     enterRoom(room.id);
   }
+  void clearRoomChat() {
+    roomChat.clear();
+    notifyListeners();
+  }
+  bool claimLuckyBag() {
+    if (luckyBagClaimed) return false;
+    luckyBagClaimed = true;
+    coins += 20;
+    addTransaction('Lucky Bag', 20);
+    return true;
+  }
+  void setPrivacyToggle(String key, bool v) {
+    if (key == 'online') showOnline = v;
+    if (key == 'messages') allowMessages = v;
+    if (key == 'visitors') showVisitors = v;
+    notifyListeners();
+  }
+  void addRoomAdmin(String name) {
+    if (!roomAdmins.contains(name)) roomAdmins.add(name);
+    notifyListeners();
+  }
+  void removeRoomAdmin(String name) {
+    roomAdmins.remove(name);
+    notifyListeners();
+  }
+  bool buyStoreItem(String name, int price, bool perDay) {
+    if (price > coins) return false;
+    coins -= price;
+    ownedStoreItems.add(name);
+    addTransaction(perDay ? '$name rented' : '$name bought', -price);
+    return true;
+  }
   void setOffline(bool v) {
     offline = v;
     notifyListeners();
@@ -444,6 +514,13 @@ class AppState extends ChangeNotifier {
     if (key == 'notif') notificationsOn = v;
     if (key == 'sfx') soundOn = v;
     if (key == 'anim') animationsOn = v;
+    if (key == 'autoplay') autoPlayVideo = v;
+    if (key == 'giftEffect') giftEffectOn = v;
+    if (key == 'entryEffect') entryEffectOn = v;
+    notifyListeners();
+  }
+  void login(String name) {
+    me = AppUser(id: 62933717, name: name, level: 6, country: 'PK', bio: 'New to Zomeo.');
     notifyListeners();
   }
   void logout() {

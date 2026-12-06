@@ -35,10 +35,10 @@ class _HelpScreenState extends State<HelpScreen> {
               (f) => Container(
                 margin: const EdgeInsets.only(bottom: 8),
                 decoration: BoxDecoration(color: AppTheme.card, borderRadius: BorderRadius.circular(14), boxShadow: AppTheme.cardShadow),
-                child: ExpansionTile(
+                child: Material(color: Colors.transparent, child: ExpansionTile(
                   title: Text(f['q']!, style: AppTheme.body(14, weight: FontWeight.w700)),
                   children: [Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), child: Text(f['a']!, style: AppTheme.body(13, color: AppTheme.muted)))],
-                ),
+                )),
               ),
             ),
             const SizedBox(height: 18),

@@ -43,12 +43,12 @@ class TransactionsScreen extends StatelessWidget {
                       return Container(
                         margin: const EdgeInsets.only(bottom: 8),
                         decoration: BoxDecoration(color: AppTheme.card, borderRadius: BorderRadius.circular(14), boxShadow: AppTheme.cardShadow),
-                        child: ListTile(
-                          leading: giftsOnly ? Container(width: 36, height: 36, decoration: BoxDecoration(color: AppTheme.gold.withOpacity(0.12), borderRadius: BorderRadius.circular(10)), child: const Icon(Icons.card_giftcard, color: AppTheme.gold)) : null,
+                        child: Material(color: Colors.transparent, child: ListTile(
+                          leading: giftsOnly ? Container(width: 36, height: 36, decoration: BoxDecoration(color: AppTheme.gold.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)), child: const Icon(Icons.card_giftcard, color: AppTheme.gold)) : null,
                           title: Text(t.label, style: AppTheme.body(14, weight: FontWeight.w600)),
                           subtitle: Text(t.date, style: AppTheme.body(12, color: AppTheme.muted)),
                           trailing: Text('${t.amount > 0 ? '+' : ''}${state.formatNumber(t.amount)}', style: AppTheme.body(14, weight: FontWeight.w700, color: t.amount > 0 ? AppTheme.ok : AppTheme.text)),
-                        ),
+                        )),
                       );
                     }).toList(),
                   ),

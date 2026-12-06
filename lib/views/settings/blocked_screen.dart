@@ -32,7 +32,7 @@ class BlockedScreen extends StatelessWidget {
                 return Container(
                   margin: const EdgeInsets.only(bottom: 8),
                   decoration: BoxDecoration(color: AppTheme.card, borderRadius: BorderRadius.circular(14), boxShadow: AppTheme.cardShadow),
-                  child: ListTile(
+                  child: Material(color: Colors.transparent, child: ListTile(
                     leading: AvatarWidget(user: u, size: 40),
                     title: Text(u.name, style: AppTheme.body(14, weight: FontWeight.w700)),
                     trailing: GoldButton(
@@ -44,7 +44,7 @@ class BlockedScreen extends StatelessWidget {
                         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Unblocked')));
                       },
                     ),
-                  ),
+                  )),
                 );
               }).toList(),
             ),

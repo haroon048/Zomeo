@@ -20,17 +20,17 @@ class GoldButton extends StatelessWidget {
             side: const BorderSide(color: AppTheme.gold, width: 1.2),
             shape: RoundedRectangleBorder(borderRadius: radius),
           ),
-          child: Text(label, style: AppTheme.body(small ? 12 : 14, weight: FontWeight.w700, color: AppTheme.text)),
+          child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: AppTheme.body(small ? 12 : 14, weight: FontWeight.w700, color: AppTheme.text))),
         ),
       );
     }
     return Container(
       height: small ? 32 : 46,
-      decoration: BoxDecoration(gradient: AppTheme.goldGradient, borderRadius: radius, boxShadow: [BoxShadow(color: AppTheme.gold.withOpacity(0.3), blurRadius: 8, offset: const Offset(0, 3))]),
+      decoration: BoxDecoration(gradient: AppTheme.goldGradient, borderRadius: radius, boxShadow: [BoxShadow(color: AppTheme.gold.withValues(alpha: 0.3), blurRadius: 8, offset: const Offset(0, 3))]),
       child: ElevatedButton(
         onPressed: onPressed,
         style: ElevatedButton.styleFrom(backgroundColor: Colors.transparent, shadowColor: Colors.transparent, shape: RoundedRectangleBorder(borderRadius: radius)),
-        child: Text(label, style: AppTheme.body(small ? 12 : 14, weight: FontWeight.w700, color: AppTheme.darkText)),
+        child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: AppTheme.body(small ? 12 : 14, weight: FontWeight.w700, color: AppTheme.darkText))),
       ),
     );
   }

@@ -57,7 +57,7 @@ class AppTheme {
     [Color(0xFF4A90E2), Color(0xFF50C9C3)],
   ];
   static List<BoxShadow> get cardShadow => [
-    BoxShadow(color: const Color(0xFF6B5B95).withOpacity(0.08), blurRadius: 12, offset: const Offset(0, 4)),
+    BoxShadow(color: const Color(0xFF6B5B95).withValues(alpha: 0.08), blurRadius: 12, offset: const Offset(0, 4)),
   ];
   static ThemeData get theme {
     final base = ThemeData.light();

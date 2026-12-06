@@ -18,6 +18,7 @@ class FamilyRankingScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final families = MockData.familyRanking;
+    final podiumWidth = ((MediaQuery.sizeOf(context).width - 36) / 3).clamp(84.0, 104.0);
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
@@ -48,11 +49,11 @@ class FamilyRankingScreen extends StatelessWidget {
                     ),
                     IconButton(
                       icon: const Icon(Icons.search, color: Colors.white),
-                      onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Search families'))),
+                      onPressed: () => _searchFamilies(context, state),
                     ),
                     IconButton(
                       icon: const Icon(Icons.help_outline, color: Colors.white),
-                      onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Families earn points from gifts and activity.'))),
+                      onPressed: () => _infoDialog(context, 'Family ranking', 'Families earn points from gifts, room activity and member participation. Rankings reset every month.'),
                     ),
                   ],
                 ),
@@ -63,7 +64,7 @@ class FamilyRankingScreen extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     InkWell(
-                      onTap: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Top families win gold frames and coins'))),
+                      onTap: () => _rewardsSheet(context),
                       borderRadius: BorderRadius.circular(999),
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -93,7 +94,7 @@ class FamilyRankingScreen extends StatelessWidget {
                   final isFirst = i == 0;
                   final user = state.users[(i + 2) % state.users.length];
                   return Container(
-                    width: 104,
+                    width: podiumWidth,
                     margin: const EdgeInsets.symmetric(horizontal: 6),
                     padding: EdgeInsets.fromLTRB(8, 14, 8, isFirst ? 26 : 14),
                     decoration: BoxDecoration(
@@ -169,7 +170,7 @@ class FamilyRankingScreen extends StatelessWidget {
                       return Container(
                         margin: const EdgeInsets.only(bottom: 8),
                         decoration: BoxDecoration(color: Colors.white, border: Border.all(color: AppTheme.line), borderRadius: BorderRadius.circular(14)),
-                        child: ListTile(
+                        child: Material(color: Colors.transparent, child: ListTile(
                           leading: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -190,7 +191,7 @@ class FamilyRankingScreen extends StatelessWidget {
                               Text(state.formatNumber(f['score'] as int), style: AppTheme.body(13, weight: FontWeight.w800, color: AppTheme.darkGold)),
                             ],
                           ),
-                        ),
+                        )),
                       );
                     },
                   ),
@@ -202,7 +203,7 @@ class FamilyRankingScreen extends StatelessWidget {
                 child: SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
-                    onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sweet Family: rank 1 this month'))),
+                    onPressed: () => _myFamilySheet(context, state),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppTheme.gold,
                       foregroundColor: AppTheme.darkText,
@@ -217,6 +218,185 @@ class FamilyRankingScreen extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  void _searchFamilies(BuildContext context, AppState state) {
+    var query = '';
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.only(
+            left: 20,
+            right: 20,
+            top: 20,
+            bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 20,
+          ),
+          child: StatefulBuilder(
+            builder: (context, setSheetState) {
+              final results = MockData.familyRanking
+                  .where(
+                    (family) => (family['name'] as String)
+                        .toLowerCase()
+                        .contains(query.trim().toLowerCase()),
+                  )
+                  .toList();
+              return SingleChildScrollView(
+                child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Search families', style: AppTheme.display(20)),
+                  const SizedBox(height: 14),
+                  TextField(
+                    autofocus: true,
+                    decoration: const InputDecoration(
+                      hintText: 'Family name',
+                      prefixIcon: Icon(Icons.search),
+                    ),
+                    onChanged: (value) => setSheetState(() => query = value),
+                  ),
+                  const SizedBox(height: 12),
+                  if (results.isEmpty)
+                    Text(
+                      'No families found.',
+                      style: AppTheme.body(14, color: AppTheme.muted),
+                    )
+                  else
+                    for (final family in results)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const CircleAvatar(
+                          backgroundColor: AppTheme.champagne,
+                          child: Icon(Icons.family_restroom, color: AppTheme.darkGold),
+                        ),
+                        title: Text(
+                          family['name'] as String,
+                          style: AppTheme.body(15, weight: FontWeight.w700),
+                        ),
+                        subtitle: Text(
+                          '${family['members']} members • ${state.formatNumber(family['score'] as int)} points',
+                          style: AppTheme.body(12, color: AppTheme.muted),
+                        ),
+                        onTap: () {
+                          Navigator.of(sheetContext).pop();
+                          _infoDialog(
+                            context,
+                            family['name'] as String,
+                            '${family['members']} members\n${state.formatNumber(family['score'] as int)} points this month',
+                          );
+                        },
+                      ),
+                ],
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _rewardsSheet(BuildContext context) {
+    const rewards = [
+      ['Rank 1', 'Gold family frame + 10,000 coins'],
+      ['Rank 2', 'Silver family frame + 5,000 coins'],
+      ['Rank 3', 'Bronze family frame + 2,500 coins'],
+      ['Top 10', 'Family badge for one month'],
+    ];
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Family rewards', style: AppTheme.display(20)),
+              const SizedBox(height: 12),
+              for (final reward in rewards)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.emoji_events, color: AppTheme.gold),
+                  title: Text(reward[0], style: AppTheme.body(15, weight: FontWeight.w700)),
+                  subtitle: Text(reward[1], style: AppTheme.body(13, color: AppTheme.muted)),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _myFamilySheet(BuildContext context, AppState state) {
+    final family = MockData.familyRanking.first;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('My Family', style: AppTheme.display(20)),
+              const SizedBox(height: 12),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const CircleAvatar(
+                  backgroundColor: AppTheme.champagne,
+                  child: Icon(Icons.family_restroom, color: AppTheme.darkGold),
+                ),
+                title: Text(
+                  family['name'] as String,
+                  style: AppTheme.body(16, weight: FontWeight.w800),
+                ),
+                subtitle: Text(
+                  'Rank 1 • ${family['members']} members • ${state.formatNumber(family['score'] as int)} points',
+                  style: AppTheme.body(13, color: AppTheme.muted),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Keep sending gifts and joining family rooms to protect the top rank.',
+                style: AppTheme.body(14, color: AppTheme.muted),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _infoDialog(BuildContext context, String title, String body) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppTheme.card,
+        title: Text(title, style: AppTheme.display(18)),
+        content: Text(body, style: AppTheme.body(14, color: AppTheme.muted)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Close', style: TextStyle(color: AppTheme.gold)),
+          ),
+        ],
       ),
     );
   }

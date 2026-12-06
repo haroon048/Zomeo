@@ -78,7 +78,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     });
     if (_nickError != null || _genderError != null) return;
     final state = context.read<AppState>();
-    state.me = AppUser(id: 0, name: nick, level: 6, country: 'PK', bio: 'New to Zomeo.');
+    state.login(nick);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Welcome, $nick')));
     Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const AppShell()), (_) => false);
   }

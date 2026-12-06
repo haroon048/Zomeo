@@ -44,7 +44,9 @@ class MedalGalleryScreen extends StatelessWidget {
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: AppTheme.cardShadow,
                     ),
-                    child: Column(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Container(
@@ -67,6 +69,7 @@ class MedalGalleryScreen extends StatelessWidget {
                           style: AppTheme.body(11, weight: FontWeight.w600, color: locked ? AppTheme.muted : AppTheme.ok),
                         ),
                       ],
+                      ),
                     ),
                   ),
                 );

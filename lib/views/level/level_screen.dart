@@ -46,7 +46,7 @@ class LevelScreen extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: (state.xp / need).clamp(0.0, 1.0), backgroundColor: Colors.white.withOpacity(0.4), color: AppTheme.darkGold, minHeight: 8)),
+                  ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: (state.xp / need).clamp(0.0, 1.0), backgroundColor: Colors.white.withValues(alpha: 0.4), color: AppTheme.darkGold, minHeight: 8)),
                   const SizedBox(height: 8),
                   Text('Send gifts and spend time in rooms to earn XP. Each coin spent on gifts gives 1 XP.', style: AppTheme.body(12, color: AppTheme.darkText)),
                 ],
@@ -66,18 +66,21 @@ class LevelScreen extends StatelessWidget {
                 return Container(
                   padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
                   decoration: BoxDecoration(color: AppTheme.card, border: Border.all(color: AppTheme.line), borderRadius: BorderRadius.circular(14), boxShadow: AppTheme.cardShadow),
-                  child: Column(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Container(
                         width: 40,
                         height: 40,
-                        decoration: BoxDecoration(color: earned ? AppTheme.gold.withOpacity(0.15) : AppTheme.card2, shape: BoxShape.circle),
+                        decoration: BoxDecoration(color: earned ? AppTheme.gold.withValues(alpha: 0.15) : AppTheme.card2, shape: BoxShape.circle),
                         child: Icon(b['icon'] as IconData, color: earned ? AppTheme.gold : AppTheme.muted),
                       ),
                       const SizedBox(height: 6),
-                      Text(b['label'] as String, textAlign: TextAlign.center, style: AppTheme.body(11, weight: FontWeight.w600, color: earned ? AppTheme.text : AppTheme.muted)),
+                      Text(b['label'] as String, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: AppTheme.body(11, weight: FontWeight.w600, color: earned ? AppTheme.text : AppTheme.muted)),
                     ],
+                    ),
                   ),
                 );
               },
@@ -89,10 +92,10 @@ class LevelScreen extends StatelessWidget {
               (p) => Container(
                 margin: const EdgeInsets.only(bottom: 6),
                 decoration: BoxDecoration(color: AppTheme.card, borderRadius: BorderRadius.circular(14), boxShadow: AppTheme.cardShadow),
-                child: ListTile(
+                child: Material(color: Colors.transparent, child: ListTile(
                   leading: SizedBox(width: 52, child: Text('Lv ${p[0]}', style: AppTheme.body(13, weight: FontWeight.w700, color: AppTheme.darkGold))),
                   title: Text(p[1], style: AppTheme.body(14)),
-                ),
+                )),
               ),
             ),
           ],

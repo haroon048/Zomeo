@@ -47,10 +47,12 @@ class _LoginScreenState extends State<LoginScreen> {
             Row(
               children: [
                 SizedBox(
-                  width: 92,
+                  width: 104,
                   child: DropdownButtonFormField<String>(
-                    value: _cc,
-                    decoration: const InputDecoration(contentPadding: EdgeInsets.symmetric(horizontal: 8)),
+                    initialValue: _cc,
+                    isExpanded: true,
+                    iconSize: 18,
+                    decoration: const InputDecoration(contentPadding: EdgeInsets.symmetric(horizontal: 6)),
                     items: ['+92', '+91', '+971', '+966', '+1', '+44'].map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
                     onChanged: (v) => setState(() => _cc = v ?? '+92'),
                   ),
@@ -97,7 +99,7 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
   void _social() {
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Signed in with social account (demo)')));
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Signed in')));
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfileSetupScreen()));
   }
 }

@@ -260,7 +260,7 @@ class RankingsScreen extends StatelessWidget {
         border: Border.all(color: AppTheme.line),
         borderRadius: BorderRadius.circular(14),
       ),
-      child: ListTile(
+      child: Material(color: Colors.transparent, child: ListTile(
         leading: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -288,7 +288,7 @@ class RankingsScreen extends StatelessWidget {
           ],
         ),
         onTap: onTap,
-      ),
+      )),
     );
   }
 }

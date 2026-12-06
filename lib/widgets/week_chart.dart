@@ -41,7 +41,7 @@ class WeekChart extends StatelessWidget {
             padding: const EdgeInsets.only(left: 44),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: labels.map((l) => Text(l, style: AppTheme.body(11, color: AppTheme.muted))).toList(),
+              children: labels.map((l) => Expanded(child: Text(l, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: AppTheme.body(11, color: AppTheme.muted)))).toList(),
             ),
           ),
         ],
@@ -122,7 +122,7 @@ class _LineChartPainter extends CustomPainter {
       }
       final peakPoint = point(values, peakIndex);
       canvas.drawCircle(peakPoint, 4, Paint()..color = color);
-      canvas.drawCircle(peakPoint, 7, Paint()..color = color.withOpacity(0.25));
+      canvas.drawCircle(peakPoint, 7, Paint()..color = color.withValues(alpha: 0.25));
       final textPainter = TextPainter(
         text: TextSpan(text: peak, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.text)),
         textDirection: TextDirection.ltr,
