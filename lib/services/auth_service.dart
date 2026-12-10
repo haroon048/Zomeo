@@ -123,6 +123,14 @@ class AuthService {
   Future<void> deleteAccount() async {
     final user = auth.currentUser;
     if (user == null) return;
+    final lastSignIn = user.metadata.lastSignInTime;
+    if (lastSignIn != null &&
+        DateTime.now().difference(lastSignIn) > const Duration(minutes: 5)) {
+      throw FirebaseAuthException(
+        code: 'requires-recent-login',
+        message: 'Please log in again before destroying your account.',
+      );
+    }
     await firestore.collection('users').doc(user.uid).delete();
     await user.delete();
   }

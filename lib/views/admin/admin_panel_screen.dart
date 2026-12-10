@@ -305,7 +305,9 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                       requestId: item.id,
                       adminUid: state.authUid!,
                       status: 'rejected',
-                      note: 'Rejected by admin. Beans were not deducted.',
+                      note: 'Rejected by admin. Held beans returned.',
+                      ownerUid: item.uid,
+                      beansAmount: item.beansAmount,
                     );
                   }),
                 ],

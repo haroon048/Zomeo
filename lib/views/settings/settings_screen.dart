@@ -138,6 +138,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   final messenger = ScaffoldMessenger.of(context);
                   final navigator = Navigator.of(context);
                   try {
+                    await state.leaveRoom();
                     await state.pushService.stop();
                     await AuthService().signOut();
                     state.logout();
@@ -197,12 +198,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onTap: () => _confirm(
               context,
               'Destroy account?',
-              'This removes your profile, coins and messages. It cannot be undone.',
+              'This deletes your login and profile. Some records may remain for safety and accounting. It cannot be undone.',
               'Destroy',
               () async {
                 final messenger = ScaffoldMessenger.of(context);
                 final navigator = Navigator.of(context);
                 try {
+                  await state.leaveRoom();
                   await state.pushService.stop();
                   await AuthService().deleteAccount();
                   state.logout();

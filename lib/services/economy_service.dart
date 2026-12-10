@@ -96,6 +96,7 @@ class EconomyService {
     return firestore
         .collection('walletLedger')
         .where('uid', isEqualTo: uid)
+        .limit(200)
         .snapshots()
         .map((snapshot) {
           final entries = snapshot.docs.map((doc) {

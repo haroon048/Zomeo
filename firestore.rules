@@ -111,11 +111,17 @@ service cloud.firestore {
         );
     }
 
+    function validEquippedOrUnchanged(uid, field, category) {
+      return equippedValue(request.resource.data, field)
+          == equippedValue(resource.data, field)
+        || validEquipped(uid, field, category);
+    }
+
     function validAllEquipped(uid) {
-      return validEquipped(uid, 'equippedFrameId', 'Frame')
-        && validEquipped(uid, 'equippedSeatFrameId', 'Seat Frame')
-        && validEquipped(uid, 'equippedMicWaveId', 'Mic Wave')
-        && validEquipped(uid, 'equippedVehicleId', 'Car');
+      return validEquippedOrUnchanged(uid, 'equippedFrameId', 'Frame')
+        && validEquippedOrUnchanged(uid, 'equippedSeatFrameId', 'Seat Frame')
+        && validEquippedOrUnchanged(uid, 'equippedMicWaveId', 'Mic Wave')
+        && validEquippedOrUnchanged(uid, 'equippedVehicleId', 'Car');
     }
 
     function giftPath(giftId) {
@@ -185,7 +191,8 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['targetUid', 'createdAt'])
           && request.resource.data.targetUid == targetUid;
         allow delete: if isSelf(uid);
-        allow update: if false;
+        allow update: if isSelf(uid)
+          && request.resource.data.targetUid == resource.data.targetUid;
       }
 
       match /followers/{followerUid} {
@@ -195,7 +202,8 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['followerUid', 'createdAt'])
           && request.resource.data.followerUid == followerUid;
         allow delete: if isSelf(followerUid);
-        allow update: if false;
+        allow update: if isSelf(followerUid)
+          && request.resource.data.followerUid == resource.data.followerUid;
       }
 
       match /inventory/{itemId} {
@@ -503,6 +511,28 @@ service cloud.firestore {
         && request.resource.data.actorName is string
         && request.resource.data.actorName.size() >= 1
         && request.resource.data.actorName.size() <= 40
+        && (
+          request.resource.data.actorName
+            == profileData(request.auth.uid).nickname
+          || (
+            request.resource.data.type == 'support_reply'
+            && isAdmin()
+            && request.resource.data.actorName == 'Zomeo Support'
+          )
+        )
+        && (
+          request.resource.data.type != 'support_reply' || isAdmin()
+        )
+        && (
+          request.resource.data.type != 'gift_received'
+          || (
+            existsAfter(giftPath(request.resource.data.relatedId))
+            && getAfter(giftPath(request.resource.data.relatedId)).data.senderUid
+              == request.auth.uid
+            && getAfter(giftPath(request.resource.data.relatedId)).data.recipientUid
+              == recipientUid
+          )
+        )
         && request.resource.data.type in [
           'follow', 'moment_like', 'moment_comment', 'private_message',
           'family_join', 'family_summon', 'gift_received', 'support_reply'
@@ -806,6 +836,7 @@ service cloud.firestore {
           ])
           && request.resource.data.lastCheckInDate is string
           && request.resource.data.lastCheckInDate.size() == 10
+          && request.resource.data.lastCheckInDate == pktDateKey()
           && request.resource.data.lastCheckInDate != resource.data.lastCheckInDate
           && request.resource.data.checkInCount == resource.data.checkInCount + 1;
         allow delete: if isSelf(uid)
@@ -827,7 +858,8 @@ service cloud.firestore {
           && request.resource.data.message is string
           && request.resource.data.message.size() <= 180
           && request.resource.data.dateKey is string
-          && request.resource.data.dateKey.size() == 10;
+          && request.resource.data.dateKey.size() == 10
+          && request.resource.data.dateKey == pktDateKey();
         allow update, delete: if false;
       }
     }
@@ -965,6 +997,7 @@ service cloud.firestore {
         && (
           (
             isSelf(uid)
+            && profileData(uid).isAnonymous != true
             && request.resource.data.beans == 0
             && request.resource.data.totalGiftSent == 0
             && request.resource.data.totalGiftReceived == 0
@@ -988,6 +1021,7 @@ service cloud.firestore {
         && (
           (
             isSelf(uid)
+            && profileData(uid).isAnonymous != true
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
               'coins', 'totalGiftSent', 'lastTransactionId', 'updatedAt'
             ])
@@ -1035,6 +1069,39 @@ service cloud.firestore {
             && request.resource.data.coins == resource.data.coins + 50
             && request.resource.data.lastTransactionId == uid + '_daily_' + pktDateKey()
             && newLedger(request.resource.data.lastTransactionId)
+          )
+          || (
+            isSelf(uid)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'beans', 'lastTransactionId', 'updatedAt'
+            ])
+            && newLedger(request.resource.data.lastTransactionId)
+            && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.uid == uid
+            && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.type == 'withdrawal_hold'
+            && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.amountBeans <= -1000
+            && request.resource.data.beans == resource.data.beans
+              + getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.amountBeans
+            && request.resource.data.beans >= 0
+            && existsAfter(/databases/$(database)/documents/withdrawalRequests/$(request.resource.data.lastTransactionId))
+            && getAfter(/databases/$(database)/documents/withdrawalRequests/$(request.resource.data.lastTransactionId)).data.uid == uid
+            && getAfter(/databases/$(database)/documents/withdrawalRequests/$(request.resource.data.lastTransactionId)).data.beansAmount
+              == -getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.amountBeans
+            && getAfter(/databases/$(database)/documents/withdrawalRequests/$(request.resource.data.lastTransactionId)).data.status == 'pending'
+          )
+          || (
+            isAdmin()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'beans', 'lastTransactionId', 'updatedAt'
+            ])
+            && newLedger(request.resource.data.lastTransactionId)
+            && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.uid == uid
+            && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.type == 'withdrawal_refund'
+            && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.amountBeans >= 1000
+            && request.resource.data.beans == resource.data.beans
+              + getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.amountBeans
+            && existsAfter(/databases/$(database)/documents/withdrawalRequests/$(getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.relatedId))
+            && getAfter(/databases/$(database)/documents/withdrawalRequests/$(getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.relatedId)).data.uid == uid
+            && getAfter(/databases/$(database)/documents/withdrawalRequests/$(getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.relatedId)).data.status == 'rejected'
           )
         );
       allow delete: if false;
@@ -1128,6 +1195,29 @@ service cloud.firestore {
             && request.resource.data.amountCoins == 0
             && request.resource.data.amountBeans == getAfter(giftPath(request.resource.data.relatedId)).data.beansEarned
           )
+          || (
+            request.resource.data.type == 'withdrawal_hold'
+            && isSelf(request.resource.data.uid)
+            && ledgerId == request.resource.data.relatedId
+            && request.resource.data.amountCoins == 0
+            && request.resource.data.amountBeans <= -1000
+            && getAfter(walletPath(request.resource.data.uid)).data.lastTransactionId == ledgerId
+            && existsAfter(/databases/$(database)/documents/withdrawalRequests/$(ledgerId))
+            && getAfter(/databases/$(database)/documents/withdrawalRequests/$(ledgerId)).data.uid == request.resource.data.uid
+            && getAfter(/databases/$(database)/documents/withdrawalRequests/$(ledgerId)).data.beansAmount == -request.resource.data.amountBeans
+          )
+          || (
+            request.resource.data.type == 'withdrawal_refund'
+            && isAdmin()
+            && ledgerId == request.resource.data.relatedId + '_refund'
+            && request.resource.data.amountCoins == 0
+            && request.resource.data.amountBeans >= 1000
+            && getAfter(walletPath(request.resource.data.uid)).data.lastTransactionId == ledgerId
+            && existsAfter(/databases/$(database)/documents/withdrawalRequests/$(request.resource.data.relatedId))
+            && getAfter(/databases/$(database)/documents/withdrawalRequests/$(request.resource.data.relatedId)).data.uid == request.resource.data.uid
+            && getAfter(/databases/$(database)/documents/withdrawalRequests/$(request.resource.data.relatedId)).data.status == 'rejected'
+            && getAfter(/databases/$(database)/documents/withdrawalRequests/$(request.resource.data.relatedId)).data.beansAmount == request.resource.data.amountBeans
+          )
         );
       allow update, delete: if false;
     }
@@ -1161,6 +1251,7 @@ service cloud.firestore {
       allow read: if (signedIn() && resource.data.uid == request.auth.uid)
         || isAdmin();
       allow create: if notSuspended()
+        && profileData(request.auth.uid).isAnonymous != true
         && request.resource.data.keys().hasOnly([
           'uid', 'nickname', 'beansAmount', 'method',
           'accountLastDigits', 'accountTitle', 'status', 'adminNote',
@@ -1180,7 +1271,8 @@ service cloud.firestore {
         && request.resource.data.accountTitle.size() <= 80
         && request.resource.data.status == 'pending'
         && request.resource.data.adminNote == ''
-        && request.resource.data.reviewedBy == '';
+        && request.resource.data.reviewedBy == ''
+        && getAfter(walletPath(request.auth.uid)).data.lastTransactionId == requestId;
       allow update: if isAdmin()
         && resource.data.status == 'pending'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
@@ -1196,7 +1288,7 @@ service cloud.firestore {
     match /applications/{applicationId} {
       allow read: if (signedIn() && resource.data.uid == request.auth.uid)
         || isAdmin();
-      allow create, update: if notSuspended()
+      allow create: if notSuspended()
         && applicationId == request.auth.uid + '_' + request.resource.data.type
         && request.resource.data.keys().hasOnly([
           'uid', 'type', 'name', 'phone', 'agencyName', 'status',
@@ -1210,6 +1302,22 @@ service cloud.firestore {
         && request.resource.data.phone is string
         && request.resource.data.phone.size() <= 24
         && request.resource.data.agencyName is string
+        && request.resource.data.agencyName.size() <= 80
+        && request.resource.data.status == 'pending'
+        && request.resource.data.reviewedBy == '';
+      allow update: if notSuspended()
+        && resource.data.uid == request.auth.uid
+        && resource.data.status in ['pending', 'rejected']
+        && applicationId == request.auth.uid + '_' + request.resource.data.type
+        && request.resource.data.keys().hasOnly([
+          'uid', 'type', 'name', 'phone', 'agencyName', 'status',
+          'reviewedBy', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.type == resource.data.type
+        && request.resource.data.name.size() >= 3
+        && request.resource.data.name.size() <= 80
+        && request.resource.data.phone.size() <= 24
         && request.resource.data.agencyName.size() <= 80
         && request.resource.data.status == 'pending'
         && request.resource.data.reviewedBy == '';

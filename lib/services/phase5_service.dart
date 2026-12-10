@@ -119,7 +119,9 @@ class Phase5Service {
       'repliedBy': admin.uid,
       'repliedAt': FieldValue.serverTimestamp(),
     });
-    if (clean.isNotEmpty && message.senderUid.isNotEmpty) {
+    if (clean.isNotEmpty &&
+        message.senderUid.isNotEmpty &&
+        message.senderUid != admin.uid) {
       final ref = firestore
           .collection('notifications')
           .doc(message.senderUid)
@@ -269,19 +271,46 @@ class Phase5Service {
     required String method,
     required String accountLastDigits,
     required String accountTitle,
-  }) {
-    return firestore.collection('withdrawalRequests').add({
-      'uid': profile.uid,
-      'nickname': profile.nickname,
-      'beansAmount': beansAmount,
-      'method': method,
-      'accountLastDigits': accountLastDigits.trim(),
-      'accountTitle': accountTitle.trim(),
-      'status': 'pending',
-      'adminNote': '',
-      'reviewedBy': '',
-      'createdAt': FieldValue.serverTimestamp(),
-      'updatedAt': FieldValue.serverTimestamp(),
+  }) async {
+    final requestRef = firestore.collection('withdrawalRequests').doc();
+    final walletRef = firestore.collection('wallets').doc(profile.uid);
+    final ledgerRef = firestore.collection('walletLedger').doc(requestRef.id);
+    await firestore.runTransaction((transaction) async {
+      final wallet = await transaction.get(walletRef);
+      if (!wallet.exists) {
+        throw StateError('Wallet not found.');
+      }
+      final beans = (wallet.data()?['beans'] as num?)?.toInt() ?? 0;
+      if (beansAmount > beans) {
+        throw StateError('Not enough beans.');
+      }
+      transaction.update(walletRef, {
+        'beans': beans - beansAmount,
+        'lastTransactionId': requestRef.id,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      transaction.set(ledgerRef, {
+        'uid': profile.uid,
+        'type': 'withdrawal_hold',
+        'label': 'Withdrawal hold',
+        'amountCoins': 0,
+        'amountBeans': -beansAmount,
+        'relatedId': requestRef.id,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      transaction.set(requestRef, {
+        'uid': profile.uid,
+        'nickname': profile.nickname,
+        'beansAmount': beansAmount,
+        'method': method,
+        'accountLastDigits': accountLastDigits.trim(),
+        'accountTitle': accountTitle.trim(),
+        'status': 'pending',
+        'adminNote': '',
+        'reviewedBy': '',
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
     });
   }
 
@@ -290,14 +319,55 @@ class Phase5Service {
     required String adminUid,
     required String status,
     required String note,
-  }) {
+    String ownerUid = '',
+    int beansAmount = 0,
+  }) async {
     final clean = note.trim();
-    return firestore.collection('withdrawalRequests').doc(requestId).update({
-      'status': status,
-      'adminNote': clean.length > 240 ? clean.substring(0, 240) : clean,
-      'reviewedBy': adminUid,
-      'reviewedAt': FieldValue.serverTimestamp(),
-      'updatedAt': FieldValue.serverTimestamp(),
+    final requestRef = firestore
+        .collection('withdrawalRequests')
+        .doc(requestId);
+    if (status != 'rejected' || ownerUid.isEmpty || beansAmount <= 0) {
+      await requestRef.update({
+        'status': status,
+        'adminNote': clean.length > 240 ? clean.substring(0, 240) : clean,
+        'reviewedBy': adminUid,
+        'reviewedAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      return;
+    }
+    final walletRef = firestore.collection('wallets').doc(ownerUid);
+    final ledgerId = '${requestId}_refund';
+    final ledgerRef = firestore.collection('walletLedger').doc(ledgerId);
+    await firestore.runTransaction((transaction) async {
+      final wallet = await transaction.get(walletRef);
+      final request = await transaction.get(requestRef);
+      if (!wallet.exists || !request.exists) {
+        throw StateError('Withdrawal or wallet not found.');
+      }
+      if (request.data()?['status'] != 'pending') return;
+      final beans = (wallet.data()?['beans'] as num?)?.toInt() ?? 0;
+      transaction.update(walletRef, {
+        'beans': beans + beansAmount,
+        'lastTransactionId': ledgerId,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      transaction.set(ledgerRef, {
+        'uid': ownerUid,
+        'type': 'withdrawal_refund',
+        'label': 'Withdrawal rejected, beans returned',
+        'amountCoins': 0,
+        'amountBeans': beansAmount,
+        'relatedId': requestId,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      transaction.update(requestRef, {
+        'status': status,
+        'adminNote': clean.length > 240 ? clean.substring(0, 240) : clean,
+        'reviewedBy': adminUid,
+        'reviewedAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
     });
   }
 

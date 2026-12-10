@@ -611,7 +611,10 @@ class AppState extends ChangeNotifier {
     if (!room.isReal || myProfile == null || Firebase.apps.isEmpty) return;
     try {
       await roomService.joinRoom(room, myProfile!);
-      if (currentRoom?.id != room.id) return;
+      if (currentRoom?.id != room.id) {
+        await roomService.leaveRoom(room.id, authUid!);
+        return;
+      }
       await voiceService.start(room.id, authUid!);
       _membersSub?.cancel();
       _messagesSub?.cancel();
@@ -620,6 +623,13 @@ class AppState extends ChangeNotifier {
           .listen(
             (members) {
               if (currentRoom?.id != room.id) return;
+              if (authUid != null &&
+                  members.isNotEmpty &&
+                  !members.any((member) => member.uid == authUid)) {
+                backendError = 'You were removed from this room.';
+                leaveRoom();
+                return;
+              }
               roomMembers = members;
               final nextSeats = List<AppUser?>.filled(12, null);
               for (final member in members) {
@@ -713,7 +723,7 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  void leaveRoom({bool silent = false}) {
+  Future<void> leaveRoom({bool silent = false}) async {
     final leaving = currentRoom;
     if (leaving != null) lastExitedRoomId = leaving.id;
     _roomTimer?.cancel();
@@ -722,24 +732,28 @@ class AppState extends ChangeNotifier {
     _messagesSub?.cancel();
     _membersSub = null;
     _messagesSub = null;
-    voiceService.stop();
     voiceStatus = VoiceStatus.idle;
     voiceError = null;
     speakingUids = {};
-    currentRoom = null;
-    roomMembers = [];
-    inRoom = false;
-    roomMinimised = false;
-    micIndex = -1;
+    if (currentRoom?.id == leaving?.id) {
+      currentRoom = null;
+      roomMembers = [];
+      inRoom = false;
+      roomMinimised = false;
+      micIndex = -1;
+    }
+    await voiceService.stop();
     if (leaving != null &&
         leaving.isReal &&
         authUid != null &&
         Firebase.apps.isNotEmpty) {
-      roomService.leaveRoom(leaving.id, authUid!).catchError((Object error) {
+      try {
+        await roomService.leaveRoom(leaving.id, authUid!);
+      } catch (_) {
         backendError = 'Leave room update failed.';
-      });
+      }
     }
-    if (!silent) notifyListeners();
+    if (!silent && !_disposed) notifyListeners();
   }
 
   void minimiseRoom() {
