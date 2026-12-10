@@ -45,6 +45,11 @@ class AppState extends ChangeNotifier {
       speakingUids = uids;
       notifyListeners();
     };
+    voiceService.onSpeakingLevels = (levels) {
+      if (_disposed) return;
+      speakingLevels = levels;
+      notifyListeners();
+    };
   }
 
   bool _disposed = false;
@@ -156,14 +161,19 @@ class AppState extends ChangeNotifier {
   VoiceStatus voiceStatus = VoiceStatus.idle;
   String? voiceError;
   Set<String> speakingUids = {};
+  Map<String, double> speakingLevels = {};
   bool voiceSpeakerOn = true;
   Map<String, int> seatRequestByUid = {};
   Map<String, int> seatInviteByUid = {};
   Map<String, String> seatInviteFromByUid = {};
   String? lastEntranceName;
   String lastEntranceVehicleId = '';
+  String lastEntranceMicWaveId = '';
+  String lastEntranceFrameId = '';
+  String lastEntranceAvatarUrl = '';
+  Set<String> _seenEntranceIds = {};
+  bool _entranceBaselineDone = false;
   int entranceCounter = 0;
-  Set<String> _knownMemberUids = {};
   bool _membersBaselineDone = false;
   DateTime? _seatIntentAt;
   int _seatIntentIndex = -1;
@@ -781,8 +791,9 @@ class AppState extends ChangeNotifier {
     seatRequestByUid = {};
     seatInviteByUid = {};
     seatInviteFromByUid = {};
-    _knownMemberUids = {};
     _membersBaselineDone = false;
+    _seenEntranceIds = {};
+    _entranceBaselineDone = false;
     _lastRawMembers = [];
     _memberSeatSince = {};
     pkStatus = 'idle';
@@ -933,20 +944,59 @@ class AppState extends ChangeNotifier {
                   senderUid: data['senderUid'] as String? ?? '',
                   sender: data['senderName'] as String? ?? 'Zomeo user',
                   text: data['text'] as String? ?? '',
-                  isSystem: data['type'] == 'system',
+                  isSystem:
+                      data['type'] == 'system' || data['type'] == 'entrance',
                   isGift: data['type'] == 'gift',
+                  isEntrance: data['type'] == 'entrance',
+                  equippedFrameId: data['equippedFrameId'] as String? ?? '',
+                  equippedMicWaveId: data['equippedMicWaveId'] as String? ?? '',
+                  equippedVehicleId: data['equippedVehicleId'] as String? ?? '',
+                  avatarUrl: data['avatarUrl'] as String? ?? '',
                   isMe: data['senderUid'] == authUid,
                   createdAt: created is Timestamp ? created.toDate() : null,
                 );
               }).toList();
               final ordered = messages.reversed.toList();
+              final entrances = ordered.where((m) => m.isEntrance).toList();
+              if (!_entranceBaselineDone) {
+                _entranceBaselineDone = true;
+                _seenEntranceIds = entrances.map((m) => m.id).toSet();
+                final selfEntrance = entrances
+                    .where((m) => m.senderUid == authUid)
+                    .toList();
+                if (selfEntrance.isNotEmpty) {
+                  final latest = selfEntrance.last;
+                  final age = latest.createdAt == null
+                      ? const Duration(days: 1)
+                      : DateTime.now().difference(latest.createdAt!);
+                  if (age.inSeconds < 30) {
+                    _seenEntranceIds.remove(latest.id);
+                  }
+                }
+              }
+              for (final entrance in entrances) {
+                if (_seenEntranceIds.contains(entrance.id)) continue;
+                _seenEntranceIds.add(entrance.id);
+                lastEntranceName = entrance.sender;
+                lastEntranceVehicleId = entrance.equippedVehicleId;
+                lastEntranceMicWaveId = entrance.equippedMicWaveId;
+                lastEntranceFrameId = entrance.equippedFrameId;
+                lastEntranceAvatarUrl = entrance.avatarUrl;
+                entranceCounter++;
+              }
+              final clearIndex = ordered.lastIndexWhere(
+                (m) => m.isSystem && m.text.endsWith(' cleared the room chat'),
+              );
+              final visible = clearIndex < 0
+                  ? ordered
+                  : ordered.sublist(clearIndex);
               roomChat = [
                 ChatMessage(
                   sender: '',
                   text: 'Welcome to ${room.title}. Be kind and keep it clean.',
                   isSystem: true,
                 ),
-                ...ordered,
+                ...visible,
               ];
               final contributors = <String, int>{};
               for (final message in ordered.where((m) => m.isGift)) {
@@ -1007,17 +1057,9 @@ class AppState extends ChangeNotifier {
     final currentUids = rawMembers.map((member) => member.uid).toSet();
     if (!_membersBaselineDone) {
       _membersBaselineDone = true;
-      _knownMemberUids = currentUids;
-    } else {
-      for (final member in rawMembers) {
-        if (member.uid != authUid && !_knownMemberUids.contains(member.uid)) {
-          lastEntranceName = member.nickname;
-          lastEntranceVehicleId = member.equippedVehicleId;
-          entranceCounter++;
-        }
-      }
-      _knownMemberUids = currentUids;
     }
+    // currentUids kept for future presence diffing.
+    assert(currentUids.isNotEmpty || rawMembers.isEmpty);
     final bySeat = <int, List<RoomMember>>{};
     for (final member in rawMembers) {
       if (member.seatIndex >= 0 && member.seatIndex < 12) {
@@ -1179,6 +1221,7 @@ class AppState extends ChangeNotifier {
     voiceStatus = VoiceStatus.idle;
     voiceError = null;
     speakingUids = {};
+    speakingLevels = {};
     seatRequestByUid = {};
     seatInviteByUid = {};
     seatInviteFromByUid = {};
@@ -1800,11 +1843,23 @@ class AppState extends ChangeNotifier {
   }
 
   void clearRoomChat() {
-    if (currentRoom?.isReal == true) {
+    final room = currentRoom;
+    if (room?.isReal == true && myProfile != null) {
       roomChat = roomChat.where((message) => message.isSystem).toList();
-    } else {
-      roomChat.clear();
+      notifyListeners();
+      roomService
+          .clearChat(
+            roomId: room!.id,
+            sender: myProfile!,
+            hostUid: room.hostUid,
+          )
+          .catchError((Object error) {
+            backendError = friendlyErrorText('Chat could not clear', error);
+            notifyListeners();
+          });
+      return;
     }
+    roomChat.clear();
     notifyListeners();
   }
 

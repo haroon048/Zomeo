@@ -8,6 +8,11 @@ class ChatMessage {
   final bool isMe;
   final DateTime? createdAt;
   final String imageUrl;
+  final bool isEntrance;
+  final String equippedFrameId;
+  final String equippedMicWaveId;
+  final String equippedVehicleId;
+  final String avatarUrl;
 
   ChatMessage({
     this.id = '',
@@ -19,5 +24,10 @@ class ChatMessage {
     this.isMe = false,
     this.createdAt,
     this.imageUrl = '',
+    this.isEntrance = false,
+    this.equippedFrameId = '',
+    this.equippedMicWaveId = '',
+    this.equippedVehicleId = '',
+    this.avatarUrl = '',
   });
 }

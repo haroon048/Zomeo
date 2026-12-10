@@ -487,7 +487,8 @@ service cloud.firestore {
         allow create: if isRoomMember(roomId) && notSuspended()
           && request.resource.data.keys().hasOnly([
             'senderUid', 'senderName', 'senderCountry', 'senderLevel',
-            'text', 'type', 'createdAt'
+            'text', 'type', 'createdAt', 'equippedFrameId',
+            'equippedMicWaveId', 'equippedVehicleId', 'avatarUrl'
           ])
           && request.resource.data.senderUid == request.auth.uid
           && request.resource.data.text is string
@@ -495,6 +496,20 @@ service cloud.firestore {
           && request.resource.data.text.size() <= 500
           && (
             request.resource.data.type == 'text'
+            || (
+              request.resource.data.type == 'system'
+              && request.resource.data.text ==
+                request.resource.data.senderName + ' cleared the room chat'
+            )
+            || (
+              request.resource.data.type == 'entrance'
+              && request.resource.data.text ==
+                request.resource.data.senderName + ' entered the room'
+              && validEquippedId(request.resource.data, 'equippedFrameId')
+              && validEquippedId(request.resource.data, 'equippedMicWaveId')
+              && validEquippedId(request.resource.data, 'equippedVehicleId')
+              && validAvatarField(request.resource.data, 'avatarUrl')
+            )
             || (
               request.resource.data.type == 'gift'
               && newGift(messageId)
@@ -1105,7 +1120,7 @@ service cloud.firestore {
         && request.resource.data.nickname == profileData(uid).nickname
         && request.resource.data.country == profileData(uid).country
         && request.resource.data.level == profileData(uid).level
-        && request.resource.data.coins == 1200
+        && request.resource.data.coins == 100000
         && request.resource.data.lastDailyCheckInDate == ''
         && (
           (
@@ -1171,6 +1186,16 @@ service cloud.firestore {
             && request.resource.data.coins == resource.data.coins
               + getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.amountCoins
             && request.resource.data.coins >= 0
+          )
+          || (
+            isSelf(uid)
+            && profileData(uid).isAnonymous != true
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'coins', 'lastTransactionId', 'updatedAt'
+            ])
+            && request.resource.data.coins == resource.data.coins + 100000
+            && request.resource.data.lastTransactionId == uid + '_test_topup_v1'
+            && newLedger(request.resource.data.lastTransactionId)
           )
           || (
             isSelf(uid)
@@ -1265,11 +1290,21 @@ service cloud.firestore {
             request.resource.data.type == 'welcome'
             && isSelf(request.resource.data.uid)
             && ledgerId == request.resource.data.uid + '_welcome'
-            && request.resource.data.amountCoins == 1200
+            && request.resource.data.amountCoins == 100000
             && request.resource.data.amountBeans == 0
             && request.resource.data.relatedId == 'welcome'
             && getAfter(walletPath(request.resource.data.uid)).data.lastTransactionId == ledgerId
-            && getAfter(walletPath(request.resource.data.uid)).data.coins == 1200
+            && getAfter(walletPath(request.resource.data.uid)).data.coins == 100000
+          )
+          || (
+            request.resource.data.type == 'test_topup'
+            && isSelf(request.resource.data.uid)
+            && profileData(request.resource.data.uid).isAnonymous != true
+            && ledgerId == request.resource.data.uid + '_test_topup_v1'
+            && request.resource.data.amountCoins == 100000
+            && request.resource.data.amountBeans == 0
+            && request.resource.data.relatedId == 'test_topup_v1'
+            && getAfter(walletPath(request.resource.data.uid)).data.lastTransactionId == ledgerId
           )
           || (
             request.resource.data.type == 'daily'

@@ -301,7 +301,8 @@ void main() {
   });
 
   test('phase 4 economy catalog pricing and dates are stable', () {
-    expect(EconomyCatalog.welcomeCoins, 1200);
+    expect(EconomyCatalog.welcomeCoins, 100000);
+    expect(EconomyCatalog.testTopUpCoins, 100000);
     expect(EconomyCatalog.dailyRewardCoins, 50);
     expect(EconomyCatalog.beansForGift(10), 7);
     expect(EconomyCatalog.beansForGift(99), 69);

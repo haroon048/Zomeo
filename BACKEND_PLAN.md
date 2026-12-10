@@ -95,7 +95,8 @@ Haroon has not approved billing/Blaze or paid services, so Phase 4A stays on Spa
 
 Economics:
 
-- One-time welcome grant: 1,200 coins, created idempotently as `wallets/{uid}` with an immutable `walletLedger/{uid}_welcome` entry. Wallet delete/reset is denied.
+- One-time welcome testing grant: 100,000 coins, created idempotently as `wallets/{uid}` with an immutable `walletLedger/{uid}_welcome` entry. Wallet delete/reset is denied.
+- Existing wallets created before the testing grant receive a one-time 100,000-coin test top-up (`walletLedger/{uid}_test_topup_v1`, idempotent, non-anonymous only) on next wallet ensure, so Haroon can buy/equip decorations to test. This is testing money only; remove/reduce before real-money launch.
 - Daily check-in: 50 coins once per Pakistan date (`Asia/Karachi`, UTC+5), enforced by deterministic ledger ID and wallet `lastDailyCheckInDate`.
 - Gifts: existing 12-gift catalog with stable IDs and exact prices in app and rules. Sender pays `unitPrice * quantity`; recipient receives beans equal to `floor(totalCoins * 70 / 100)`. The remaining 30% is a platform sink in Phase 4A; agency commission is not calculated or paid yet.
 - Gift sending is one Firestore transaction: sender wallet debit, recipient wallet credit (or recipient wallet creation with welcome coins plus gift beans), sender/recipient totals, immutable `giftTransactions/{id}`, sender/recipient ledger entries, room `giftCoinsTotal`, room gift message and recipient notification. Self-gift and insufficient balance are rejected. Client-generated idempotency key is the gift document ID; repeating the same key does not double-charge.
@@ -121,12 +122,12 @@ Residual Spark/rules-only risk:
 
 Two-account Phase 4 test after rules publish and `git pull`:
 
-1. Account A and B log in, complete profiles, open Wallet. Each should show 1,200 welcome coins, 0 beans and a Welcome coins history entry. Reopen Wallet/app; balance must not reset or duplicate.
-2. A claims daily check-in in Wallet or Tasks. Coins become 1,250 and history shows Daily check-in reward. Claim again same day; it must say already claimed and balance must not change.
+1. Account A and B log in, complete profiles, open Wallet. Each should show 100,000 welcome testing coins, 0 beans and a Welcome coins history entry. Reopen Wallet/app; balance must not reset or duplicate.
+2. A claims daily check-in in Wallet or Tasks. Coins increase by 50 and history shows Daily check-in reward. Claim again same day; it must say already claimed and balance must not change.
 3. A creates a room, B joins. A sends B a Rose x1. A coins decrease by 10, B beans increase by 7, room chat shows the gift, B gets a gift notification, both Wallet histories show gift entries.
 4. B sends A a Star x1. B coins decrease by 50, A beans increase by 35. Try sending a gift to yourself and a gift costing more than balance; both must fail without balance change.
 5. Open Rankings: Wealth, Charm, Hosts and Rooms should show real all-time gift totals. CP should say not live yet.
-6. A buys/rents Cherry Frame for 750 coins in Store. Coins decrease, item appears Owned/Exhibits and My Dress, equip shows frame on Me profile. Reopen app; ownership/equip persist.
+6. A buys/rents Cherry Frame for 750 coins in Store (testing balance covers frames/seat/mic-wave for equip testing). Coins decrease, item appears Owned/Exhibits and My Dress, equip shows frame on Me profile. Reopen app; ownership/equip persist.
 7. With enough coins, equip a seat frame, mic wave and vehicle in My Dress, then join a room and take a seat. Seat frame should show, mic wave should show while seated/speaking, and entry banner should name the vehicle.
 8. Open Recharge and Withdraw. Both must say not live yet and must not change coins/beans.
 9. Report any exact Firestore permission error with screen name; do not keep retrying gift/store purchases if balances look wrong.

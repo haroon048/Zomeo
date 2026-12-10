@@ -57,27 +57,48 @@ class EconomyService {
     final walletRef = _walletRef(profile.uid);
     final ledgerId = '${profile.uid}_welcome';
     final ledgerRef = firestore.collection('walletLedger').doc(ledgerId);
+    final topUpId = '${profile.uid}_test_topup_v1';
+    final topUpRef = firestore.collection('walletLedger').doc(topUpId);
     await firestore.runTransaction((transaction) async {
       final wallet = await transaction.get(walletRef);
-      if (wallet.exists) return;
-      transaction.set(
-        walletRef,
-        _walletData(
-          profile,
-          coins: EconomyCatalog.welcomeCoins,
-          beans: 0,
-          totalGiftSent: 0,
-          totalGiftReceived: 0,
-          lastTransactionId: ledgerId,
-        ),
-      );
-      transaction.set(ledgerRef, {
+      if (!wallet.exists) {
+        transaction.set(
+          walletRef,
+          _walletData(
+            profile,
+            coins: EconomyCatalog.welcomeCoins,
+            beans: 0,
+            totalGiftSent: 0,
+            totalGiftReceived: 0,
+            lastTransactionId: ledgerId,
+          ),
+        );
+        transaction.set(ledgerRef, {
+          'uid': profile.uid,
+          'type': 'welcome',
+          'label': 'Welcome testing coins',
+          'amountCoins': EconomyCatalog.welcomeCoins,
+          'amountBeans': 0,
+          'relatedId': 'welcome',
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+        return;
+      }
+      final topUp = await transaction.get(topUpRef);
+      if (topUp.exists || profile.isAnonymous) return;
+      final coins = (wallet.data()?['coins'] as num?)?.toInt() ?? 0;
+      transaction.update(walletRef, {
+        'coins': coins + EconomyCatalog.testTopUpCoins,
+        'lastTransactionId': topUpId,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      transaction.set(topUpRef, {
         'uid': profile.uid,
-        'type': 'welcome',
-        'label': 'Welcome coins',
-        'amountCoins': EconomyCatalog.welcomeCoins,
+        'type': 'test_topup',
+        'label': 'One-time testing coins top-up',
+        'amountCoins': EconomyCatalog.testTopUpCoins,
         'amountBeans': 0,
-        'relatedId': 'welcome',
+        'relatedId': 'test_topup_v1',
         'createdAt': FieldValue.serverTimestamp(),
       });
     });

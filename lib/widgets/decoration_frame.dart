@@ -438,7 +438,9 @@ class _FramePainter extends CustomPainter {
         );
       }
     }
-    // Two fluttering butterflies on elliptical flight paths.
+    // Butterfly theme is reserved for the cherry frame so every frame
+    // keeps its own identity: glow, flowers, royal, shine, moon, butterfly.
+    if (style.motif != DecorationMotif.cherry) return;
     for (var b = 0; b < 2; b++) {
       final phase = (t + b * 0.5) % 1;
       final angle = phase * math.pi * 2;
@@ -489,6 +491,12 @@ class _FramePainter extends CustomPainter {
           _petal(canvas, p, angle, size.shortestSide * 0.085, colors);
         }
         if (style.motif == DecorationMotif.cherry) {
+          _heart(
+            canvas,
+            Offset(center.dx, center.dy - radius - 4),
+            size.shortestSide * 0.09,
+            const Color(0xFFFF4D7E),
+          );
           _cherries(
             canvas,
             Offset(center.dx + radius * 0.72, center.dy - radius * 0.78),
@@ -752,7 +760,11 @@ class _SeatPainter extends CustomPainter {
     if (style.motif == DecorationMotif.flower) {
       _fallingPetals(canvas, Offset.zero & size, t, colors);
     }
-    // Butterflies circling the seat.
+    // Butterflies only on the flower seat; other seats keep their theme.
+    if (style.motif != DecorationMotif.flower) {
+      _seatArch(canvas, size, colors);
+      return;
+    }
     for (var b = 0; b < 2; b++) {
       final phase = (t * 0.9 + b * 0.5) % 1;
       final angle = phase * math.pi * 2;
@@ -770,7 +782,10 @@ class _SeatPainter extends CustomPainter {
         angle + math.pi / 2,
       );
     }
-    // Arch flowers / gems along top.
+    _seatArch(canvas, size, colors);
+  }
+
+  void _seatArch(Canvas canvas, Size size, List<Color> colors) {
     for (var i = 0; i < 7; i++) {
       final angle = math.pi * (0.08 + i * 0.14);
       final pos = Offset(
@@ -1075,6 +1090,7 @@ class _RingPainter extends CustomPainter {
           (i.isEven ? Colors.white : style.colors.first).withValues(alpha: 0.9),
         );
       }
+      if (style.motif != DecorationMotif.rainbow) return;
       final bAngle = (t * 1.4) * math.pi * 2;
       _butterfly(
         canvas,
@@ -1270,6 +1286,40 @@ void _musicNote(Canvas canvas, Offset pos, double size, Color color) {
     )
     ..close();
   canvas.drawPath(flag, Paint()..color = color);
+}
+
+void _heart(Canvas canvas, Offset center, double r, Color color) {
+  final path = Path()
+    ..moveTo(center.dx, center.dy + r * 0.95)
+    ..cubicTo(
+      center.dx - r * 1.7,
+      center.dy - r * 0.15,
+      center.dx - r * 0.85,
+      center.dy - r * 1.35,
+      center.dx,
+      center.dy - r * 0.45,
+    )
+    ..cubicTo(
+      center.dx + r * 0.85,
+      center.dy - r * 1.35,
+      center.dx + r * 1.7,
+      center.dy - r * 0.15,
+      center.dx,
+      center.dy + r * 0.95,
+    )
+    ..close();
+  canvas.drawPath(
+    path,
+    Paint()
+      ..color = color.withValues(alpha: 0.45)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+  );
+  canvas.drawPath(path, Paint()..color = color);
+  canvas.drawCircle(
+    center + Offset(-r * 0.42, -r * 0.42),
+    r * 0.2,
+    Paint()..color = Colors.white.withValues(alpha: 0.85),
+  );
 }
 
 void _star(Canvas canvas, Offset center, double radius, Color color) {

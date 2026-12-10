@@ -4,7 +4,8 @@ import '../models/gift_model.dart';
 import '../models/store_item.dart';
 
 class EconomyCatalog {
-  static const welcomeCoins = 1200;
+  static const welcomeCoins = 100000;
+  static const testTopUpCoins = 100000;
   static const dailyRewardCoins = 50;
   static const hostBeansPercent = 70;
   static const rentalDays = 7;

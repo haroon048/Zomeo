@@ -140,6 +140,21 @@ class RoomService {
           'heat': current + 1,
           'updatedAt': FieldValue.serverTimestamp(),
         });
+        final entranceRef = roomRef.collection('messages').doc();
+        transaction.set(entranceRef, {
+          'senderUid': profile.uid,
+          'senderName': Phase2Service.safeName(profile.nickname),
+          'senderCountry': profile.country,
+          'senderLevel': profile.level,
+          'text':
+              '${Phase2Service.safeName(profile.nickname)} entered the room',
+          'type': 'entrance',
+          'equippedFrameId': profile.equippedFrameId,
+          'equippedMicWaveId': profile.equippedMicWaveId,
+          'equippedVehicleId': profile.equippedVehicleId,
+          'avatarUrl': Phase2Service.safeAvatarUrl(profile.avatarUrl),
+          'createdAt': FieldValue.serverTimestamp(),
+        });
       }
     });
   }
@@ -228,7 +243,12 @@ class RoomService {
               senderUid: data['senderUid'] as String? ?? '',
               sender: data['senderName'] as String? ?? 'Zomeo user',
               text: data['text'] as String? ?? '',
-              isSystem: data['type'] == 'system',
+              isSystem: data['type'] == 'system' || data['type'] == 'entrance',
+              isEntrance: data['type'] == 'entrance',
+              equippedFrameId: data['equippedFrameId'] as String? ?? '',
+              equippedMicWaveId: data['equippedMicWaveId'] as String? ?? '',
+              equippedVehicleId: data['equippedVehicleId'] as String? ?? '',
+              avatarUrl: data['avatarUrl'] as String? ?? '',
               isMe: data['senderUid'] == myUid,
               createdAt: created is Timestamp ? created.toDate() : null,
             );
@@ -268,6 +288,39 @@ class RoomService {
       'senderLevel': sender.level,
       'text': clean.length > 500 ? clean.substring(0, 500) : clean,
       'type': 'text',
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Future<void> clearChat({
+    required String roomId,
+    required UserProfile sender,
+    String hostUid = '',
+  }) async {
+    final memberRef = _rooms.doc(roomId).collection('members').doc(sender.uid);
+    final member = await memberRef.get();
+    if (!member.exists || member.data()?['online'] != true) {
+      await joinRoom(
+        RoomModel(
+          id: roomId,
+          title: '',
+          hostId: 0,
+          hostUid: hostUid,
+          category: '',
+          country: sender.country,
+          online: 0,
+        ),
+        sender,
+      );
+    }
+    final name = Phase2Service.safeName(sender.nickname);
+    await _rooms.doc(roomId).collection('messages').add({
+      'senderUid': sender.uid,
+      'senderName': name,
+      'senderCountry': sender.country,
+      'senderLevel': sender.level,
+      'text': '$name cleared the room chat',
+      'type': 'system',
       'createdAt': FieldValue.serverTimestamp(),
     });
   }

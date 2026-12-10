@@ -21,7 +21,6 @@ import '../messages/chat_screen.dart';
 import '../messages/notifications_screen.dart';
 import '../profile/upload_room_theme_screen.dart';
 import '../profile/user_profile_screen.dart';
-import 'exit_room_screen.dart';
 import 'gift_sheet.dart';
 
 class RoomScreen extends StatefulWidget {
@@ -38,6 +37,9 @@ class _RoomScreenState extends State<RoomScreen> {
   String _chatTab = 'All';
   String? _entranceName;
   String? _entranceVehicleId;
+  String? _entranceMicWaveId;
+  String? _entranceFrameId;
+  String? _entranceAvatarUrl;
   int _lastChatLength = -1;
   int _seenEntranceCounter = 0;
   Timer? _entranceTimer;
@@ -56,26 +58,88 @@ class _RoomScreenState extends State<RoomScreen> {
       if (!mounted) return;
       final state = context.read<AppState>();
       _seenEntranceCounter = state.entranceCounter;
-      if (state.entryEffectOn) {
-        _showEntrance(state.me.name, vehicleId: state.me.equippedVehicleId);
-      }
     });
   }
 
-  void _showEntrance(String name, {String vehicleId = ''}) {
+  void _showEntrance(
+    String name, {
+    String vehicleId = '',
+    String micWaveId = '',
+    String frameId = '',
+    String avatarUrl = '',
+  }) {
     _entranceTimer?.cancel();
     setState(() {
       _entranceName = name;
       _entranceVehicleId = vehicleId;
+      _entranceMicWaveId = micWaveId;
+      _entranceFrameId = frameId;
+      _entranceAvatarUrl = avatarUrl;
     });
     _entranceTimer = Timer(const Duration(seconds: 4), () {
       if (mounted) {
         setState(() {
           _entranceName = null;
           _entranceVehicleId = null;
+          _entranceMicWaveId = null;
+          _entranceFrameId = null;
+          _entranceAvatarUrl = null;
         });
       }
     });
+  }
+
+  void _leaveOrMinimiseSheet(BuildContext context, AppState state) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(
+                  Icons.keyboard_arrow_down,
+                  color: AppTheme.gold,
+                ),
+                title: Text('Minimise room', style: AppTheme.body(15)),
+                subtitle: Text(
+                  'Voice keeps playing in the mini room bar',
+                  style: AppTheme.body(12, color: AppTheme.muted),
+                ),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  state.minimiseRoom();
+                  Navigator.of(context).pop();
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.logout, color: AppTheme.err),
+                title: Text(
+                  'Leave room',
+                  style: AppTheme.body(15, color: AppTheme.err),
+                ),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  state.leaveRoom();
+                  Navigator.of(context).pop();
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.close, color: AppTheme.muted),
+                title: Text('Cancel', style: AppTheme.body(15)),
+                onTap: () => Navigator.of(sheetContext).pop(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -118,11 +182,20 @@ class _RoomScreenState extends State<RoomScreen> {
     if (state.entranceCounter != _seenEntranceCounter) {
       _seenEntranceCounter = state.entranceCounter;
       final entranceName = state.lastEntranceName;
-      final entranceVehicle = state.lastEntranceVehicleId;
       if (entranceName != null && state.entryEffectOn) {
+        final vehicle = state.lastEntranceVehicleId;
+        final micWave = state.lastEntranceMicWaveId;
+        final frame = state.lastEntranceFrameId;
+        final avatar = state.lastEntranceAvatarUrl;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) {
-            _showEntrance(entranceName, vehicleId: entranceVehicle);
+            _showEntrance(
+              entranceName,
+              vehicleId: vehicle,
+              micWaveId: micWave,
+              frameId: frame,
+              avatarUrl: avatar,
+            );
           }
         });
       }
@@ -241,10 +314,19 @@ class _RoomScreenState extends State<RoomScreen> {
                     padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
                     child: Row(
                       children: [
-                        const SizedBox(width: 8),
+                        IconButton(
+                          tooltip: 'Back',
+                          visualDensity: VisualDensity.compact,
+                          icon: const Icon(
+                            Icons.arrow_back,
+                            color: Colors.white,
+                          ),
+                          onPressed: () =>
+                              _leaveOrMinimiseSheet(context, state),
+                        ),
                         Container(
-                          width: 44,
-                          height: 44,
+                          width: 40,
+                          height: 40,
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
@@ -384,14 +466,8 @@ class _RoomScreenState extends State<RoomScreen> {
                             Icons.power_settings_new,
                             color: Colors.white,
                           ),
-                          onPressed: () {
-                            state.leaveRoom();
-                            Navigator.of(context).pushReplacement(
-                              MaterialPageRoute(
-                                builder: (_) => const ExitRoomScreen(),
-                              ),
-                            );
-                          },
+                          onPressed: () =>
+                              _leaveOrMinimiseSheet(context, state),
                         ),
                       ],
                     ),
@@ -613,13 +689,46 @@ class _RoomScreenState extends State<RoomScreen> {
                                 color: AppTheme.darkText,
                               ),
                               const SizedBox(width: 6),
+                              if ((_entranceFrameId ?? '').isNotEmpty)
+                                AnimatedDecorationFrame(
+                                  frameId: _entranceFrameId!,
+                                  size: 26,
+                                  child: CircleAvatar(
+                                    radius: 13,
+                                    backgroundColor: Colors.white,
+                                    backgroundImage:
+                                        (_entranceAvatarUrl ?? '').isEmpty
+                                        ? null
+                                        : NetworkImage(_entranceAvatarUrl!),
+                                    child: (_entranceAvatarUrl ?? '').isEmpty
+                                        ? Text(
+                                            _entranceName!.characters.first
+                                                .toUpperCase(),
+                                            style: AppTheme.body(
+                                              11,
+                                              weight: FontWeight.w800,
+                                            ),
+                                          )
+                                        : null,
+                                  ),
+                                ),
+                              if ((_entranceMicWaveId ?? '').isNotEmpty) ...[
+                                const SizedBox(width: 4),
+                                MicWaveDecoration(
+                                  micWaveId: _entranceMicWaveId!,
+                                  speaking: true,
+                                  width: 42,
+                                  height: 16,
+                                ),
+                              ],
+                              const SizedBox(width: 6),
                               Flexible(
                                 child: Text(
                                   EconomyCatalog.storeItemById(
                                             _entranceVehicleId ?? '',
                                           ) ==
                                           null
-                                      ? '☆$_entranceName💕 is coming'
+                                      ? '$_entranceName entered the room'
                                       : '$_entranceName arrived in ${EconomyCatalog.storeItemById(_entranceVehicleId ?? '')!.name}',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -646,7 +755,7 @@ class _RoomScreenState extends State<RoomScreen> {
                                   crossAxisCount: 5,
                                   mainAxisSpacing: 10,
                                   crossAxisSpacing: 2,
-                                  childAspectRatio: 0.72,
+                                  childAspectRatio: 0.58,
                                 ),
                             itemCount: 12,
                             itemBuilder: (_, i) => _seat(context, state, i),
@@ -969,7 +1078,7 @@ class _RoomScreenState extends State<RoomScreen> {
                     ),
                   if (!keyboardOpen)
                     Container(
-                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+                      padding: const EdgeInsets.fromLTRB(8, 10, 8, 14),
                       decoration: const BoxDecoration(
                         color: Colors.transparent,
                       ),
@@ -984,6 +1093,33 @@ class _RoomScreenState extends State<RoomScreen> {
                               setState(() => _showInput = !_showInput);
                               if (_showInput) _inputFocus.requestFocus();
                             },
+                          ),
+                          _bottomAction(
+                            state.micIndex >= 0 && !state.muted
+                                ? Icons.mic
+                                : Icons.mic_off,
+                            state.micIndex < 0
+                                ? 'Mute'
+                                : state.muted
+                                ? 'Unmute'
+                                : 'Mute',
+                            0,
+                            () {
+                              if (state.micIndex < 0) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Take a mic seat first to mute or unmute',
+                                    ),
+                                  ),
+                                );
+                                return;
+                              }
+                              state.toggleMic();
+                            },
+                            enabled: state.micIndex >= 0,
+                            showLabel: true,
+                            active: state.micIndex >= 0 && !state.muted,
                           ),
                           _bottomAction(
                             Icons.mail_outline,
@@ -1398,8 +1534,11 @@ class _RoomScreenState extends State<RoomScreen> {
     IconData icon,
     String label,
     int badge,
-    VoidCallback onTap,
-  ) {
+    VoidCallback onTap, {
+    bool enabled = true,
+    bool showLabel = false,
+    bool active = false,
+  }) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
@@ -1414,17 +1553,25 @@ class _RoomScreenState extends State<RoomScreen> {
                 height: 46,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  gradient: label == 'Gift'
+                  gradient: active
+                      ? const LinearGradient(
+                          colors: [Color(0xFF22C55E), Color(0xFF15803D)],
+                        )
+                      : label == 'Gift'
                       ? const LinearGradient(
                           colors: [Color(0xFFB388FF), Color(0xFF7B5CFF)],
                         )
                       : null,
-                  color: label == 'Gift'
+                  color: active || label == 'Gift'
                       ? null
-                      : Colors.black.withValues(alpha: 0.35),
+                      : Colors.black.withValues(alpha: enabled ? 0.35 : 0.18),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(icon, size: 24, color: Colors.white),
+                child: Icon(
+                  icon,
+                  size: 24,
+                  color: Colors.white.withValues(alpha: enabled ? 1 : 0.45),
+                ),
               ),
               if (badge > 0)
                 Positioned(
@@ -1451,14 +1598,17 @@ class _RoomScreenState extends State<RoomScreen> {
                 ),
             ],
           ),
-          if (label == 'Games') ...[
+          if (label == 'Games' || showLabel) ...[
             const SizedBox(height: 2),
             Text(
               label,
+              maxLines: 1,
               style: AppTheme.body(
                 10,
                 weight: FontWeight.w800,
-                color: const Color(0xFFFFD54F),
+                color: label == 'Games'
+                    ? const Color(0xFFFFD54F)
+                    : Colors.white.withValues(alpha: enabled ? 0.95 : 0.5),
               ),
             ),
           ],
@@ -1559,25 +1709,6 @@ class _RoomScreenState extends State<RoomScreen> {
                   ),
                 ),
               decorated,
-              if (user != null && user.muted)
-                Positioned(
-                  right: 2,
-                  bottom: 2,
-                  child: Container(
-                    width: 17,
-                    height: 17,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: AppTheme.line),
-                    ),
-                    child: const Icon(
-                      Icons.mic_off,
-                      size: 10,
-                      color: AppTheme.err,
-                    ),
-                  ),
-                ),
               if (showWave)
                 Positioned(
                   bottom: -1,
@@ -1590,7 +1721,14 @@ class _RoomScreenState extends State<RoomScreen> {
                 ),
             ],
           ),
-          const SizedBox(height: 1),
+          if (user != null)
+            _SeatMicBadge(
+              muted: user.muted,
+              speaking: speaking && !user.muted,
+              level: state.speakingLevels[user.uid] ?? 0,
+            )
+          else
+            const SizedBox(height: 18),
           Text(
             locked
                 ? 'Locked'
@@ -2795,9 +2933,7 @@ class _RoomScreenState extends State<RoomScreen> {
                 onTap: () {
                   Navigator.of(context).pop();
                   state.leaveRoom();
-                  Navigator.of(context).pushReplacement(
-                    MaterialPageRoute(builder: (_) => const ExitRoomScreen()),
-                  );
+                  Navigator.of(context).pop();
                 },
               ),
             ],
@@ -3008,6 +3144,122 @@ class _RoomScreenState extends State<RoomScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _SeatMicBadge extends StatefulWidget {
+  final bool muted;
+  final bool speaking;
+  final double level;
+  const _SeatMicBadge({
+    required this.muted,
+    required this.speaking,
+    required this.level,
+  });
+
+  @override
+  State<_SeatMicBadge> createState() => _SeatMicBadgeState();
+}
+
+class _SeatMicBadgeState extends State<_SeatMicBadge>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 700),
+    );
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(_SeatMicBadge oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _sync();
+  }
+
+  void _sync() {
+    if (widget.speaking && !widget.muted) {
+      if (!_controller.isAnimating) _controller.repeat();
+    } else {
+      _controller.stop();
+      _controller.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final speaking = widget.speaking && !widget.muted;
+    return Container(
+      height: 18,
+      margin: const EdgeInsets.only(top: 1, bottom: 1),
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      decoration: BoxDecoration(
+        color: widget.muted
+            ? const Color(0xFFDC2626)
+            : speaking
+            ? const Color(0xFF16A34A)
+            : Colors.black.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.85)),
+        boxShadow: speaking
+            ? [
+                BoxShadow(
+                  color: const Color(0xFF22C55E).withValues(alpha: 0.75),
+                  blurRadius: 8,
+                ),
+              ]
+            : null,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            widget.muted ? Icons.mic_off : Icons.mic,
+            size: 11,
+            color: Colors.white,
+          ),
+          if (speaking) ...[
+            const SizedBox(width: 3),
+            AnimatedBuilder(
+              animation: _controller,
+              builder: (context, _) {
+                final level = widget.level <= 0
+                    ? 0.55
+                    : widget.level.clamp(0.15, 1.0);
+                return Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: List.generate(4, (i) {
+                    final phase = (_controller.value + i * 0.18) % 1;
+                    final wave = phase < 0.5 ? phase * 2 : (1 - phase) * 2;
+                    final height = 3 + (wave * 8 * level) + i;
+                    return Container(
+                      width: 2.4,
+                      height: height.clamp(3, 13),
+                      margin: const EdgeInsets.only(right: 1.6),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                    );
+                  }),
+                );
+              },
+            ),
+          ],
+        ],
       ),
     );
   }

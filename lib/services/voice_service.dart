@@ -28,6 +28,7 @@ class VoiceService {
 
   void Function(VoiceStatus status, String? error)? onStatus;
   void Function(Set<String> speakingUids)? onSpeaking;
+  void Function(Map<String, double> speakingLevels)? onSpeakingLevels;
 
   String? _roomId;
   String? _myUid;
@@ -678,9 +679,11 @@ class VoiceService {
   Future<void> _pollSpeaking() async {
     if (_peers.isEmpty) {
       onSpeaking?.call({});
+      onSpeakingLevels?.call({});
       return;
     }
     final speaking = <String>{};
+    final levels = <String, double>{};
     for (final entry in _peers.entries) {
       try {
         final reports = await entry.value.getStats();
@@ -694,17 +697,20 @@ class VoiceService {
           if (kind != null && kind != 'audio') continue;
           if (report.type == 'inbound-rtp') {
             speaking.add(entry.key);
+            levels[entry.key] = numeric.clamp(0.0, 1.0);
           } else if ((report.type == 'outbound-rtp' ||
                   report.type == 'media-source') &&
               _myUid != null &&
               _localSeated &&
               !_localMuted) {
             speaking.add(_myUid!);
+            levels[_myUid!] = numeric.clamp(0.0, 1.0);
           }
         }
       } catch (_) {}
     }
     onSpeaking?.call(speaking);
+    onSpeakingLevels?.call(levels);
   }
 
   Future<void> _closePeer(String otherUid, {required bool deleteSignal}) async {
