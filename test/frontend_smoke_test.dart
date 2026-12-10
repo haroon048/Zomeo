@@ -1091,9 +1091,12 @@ void main() {
     expect(summary.weekDiamonds, 112);
     expect(summary.weekSpenders, 2);
     final days = [
-      const HostDayStats(dateKey: '2026-12-10', liveSeconds: 3600),
-      const HostDayStats(dateKey: '2026-12-09', liveSeconds: 1800),
+      const HostDayStats(dateKey: '2026-12-10', liveSeconds: 7200),
+      const HostDayStats(dateKey: '2026-12-09', liveSeconds: 7199),
+      const HostDayStats(dateKey: '2026-12-08', liveSeconds: 3600),
+      const HostDayStats(dateKey: '2026-12-08', liveSeconds: 3600),
     ];
+    expect(HostStatsCalc.validDaySeconds, 7200);
     expect(HostStatsCalc.validDaysInWeek(days, now), 2);
   });
 

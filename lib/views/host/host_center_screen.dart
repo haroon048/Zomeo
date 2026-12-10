@@ -355,6 +355,10 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
                   HostStatsCalc.formatValidHours(state.todayLiveSeconds),
                 ],
                 ['Live time', HostStatsCalc.formatHms(state.todayLiveSeconds)],
+                [
+                  'Valid day progress',
+                  '${HostStatsCalc.formatHms(state.todayLiveSeconds)} / 02:00:00${state.todayIsValidDay ? ' ✓' : ''}',
+                ],
                 ['Spenders', '${state.hostGiftSummary.todaySpenders}'],
                 [
                   'Diamond wallet consumption',
@@ -375,7 +379,7 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
                     'Receive diamond',
                     state.formatNumber(state.hostGiftSummary.weekDiamonds),
                   ],
-                  ['Valid day', '${state.validDaysThisWeek}'],
+                  ['Valid day (2h/day)', '${state.validDaysThisWeek}'],
                   [
                     'Valid hours',
                     HostStatsCalc.formatValidHours(state.weekLiveSeconds),

@@ -135,17 +135,31 @@ class AppState extends ChangeNotifier {
     return stored + pending;
   }
 
-  int get validDaysThisWeek =>
-      HostStatsCalc.validDaysInWeek(hostDays, DateTime.now().toUtc()) +
-      (isLiveSeated &&
-              !hostDays.any(
-                (d) =>
-                    d.dateKey ==
-                        HostStatsCalc.pktDateKey(DateTime.now().toUtc()) &&
-                    d.liveSeconds > 0,
-              )
-          ? 1
-          : 0);
+  int get validDaysThisWeek {
+    final effective = <String, int>{};
+    for (final day in hostDays) {
+      effective[day.dateKey] = (effective[day.dateKey] ?? 0) + day.liveSeconds;
+    }
+    if (_liveCheckpoint != null) {
+      for (final entry in HostStatsCalc.splitByPktDay(
+        _liveCheckpoint!.toUtc(),
+        DateTime.now().toUtc(),
+      )) {
+        effective[entry.key] = (effective[entry.key] ?? 0) + entry.value;
+      }
+    }
+    return HostStatsCalc.validDaysInWeek(
+      effective.entries
+          .map((e) => HostDayStats(dateKey: e.key, liveSeconds: e.value))
+          .toList(),
+      DateTime.now().toUtc(),
+    );
+  }
+
+  bool get todayIsValidDay => todayLiveSeconds >= HostStatsCalc.validDaySeconds;
+
+  double get todayValidDayProgress =>
+      (todayLiveSeconds / HostStatsCalc.validDaySeconds).clamp(0.0, 1.0);
   HostGiftSummary get hostGiftSummary =>
       HostStatsCalc.summarizeGifts(receivedGifts, DateTime.now().toUtc());
   bool avatarUploading = false;

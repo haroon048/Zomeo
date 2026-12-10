@@ -68,6 +68,7 @@ class HostGiftSummary {
 
 class HostStatsCalc {
   static const int pktOffsetHours = 5;
+  static const int validDaySeconds = 7200;
 
   static DateTime pktNow(DateTime nowUtc) =>
       nowUtc.toUtc().add(const Duration(hours: pktOffsetHours));
@@ -153,15 +154,14 @@ class HostStatsCalc {
   static int validDaysInWeek(List<HostDayStats> days, DateTime nowUtc) {
     final start = weekStartPkt(nowUtc);
     final end = start.add(const Duration(days: 7));
-    final keys = <String>{};
+    final totals = <String, int>{};
     for (final day in days) {
-      if (day.liveSeconds > 0 &&
-          day.dateKey.compareTo(dateKeyOfPkt(start)) >= 0 &&
+      if (day.dateKey.compareTo(dateKeyOfPkt(start)) >= 0 &&
           day.dateKey.compareTo(dateKeyOfPkt(end)) < 0) {
-        keys.add(day.dateKey);
+        totals[day.dateKey] = (totals[day.dateKey] ?? 0) + day.liveSeconds;
       }
     }
-    return keys.length;
+    return totals.values.where((seconds) => seconds >= validDaySeconds).length;
   }
 
   static HostGiftSummary summarizeGifts(
