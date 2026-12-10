@@ -818,7 +818,22 @@ service cloud.firestore {
     }
 
     match /chats/{chatId} {
-      allow read: if signedIn() && request.auth.uid in resource.data.participants;
+      allow get: if signedIn()
+        && (
+          (
+            resource == null
+            && (
+              chatId.split('_')[0] == request.auth.uid
+              || chatId.split('_')[1] == request.auth.uid
+            )
+          )
+          || (
+            resource != null
+            && request.auth.uid in resource.data.participants
+          )
+        );
+      allow list: if signedIn()
+        && request.auth.uid in resource.data.participants;
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly([
           'participants', 'participantA', 'participantB', 'nameA', 'nameB',

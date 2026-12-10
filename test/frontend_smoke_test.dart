@@ -310,6 +310,8 @@ void main() {
       rules,
       contains('resource == null || resource.data.uid == request.auth.uid'),
     );
+    expect(rules, contains('match /chats/{chatId}'));
+    expect(rules, contains("chatId.split('_')[0] == request.auth.uid"));
     expect(EconomyCatalog.dailyRewardCoins, 50);
     expect(EconomyCatalog.beansForGift(10), 7);
     expect(EconomyCatalog.beansForGift(99), 69);
