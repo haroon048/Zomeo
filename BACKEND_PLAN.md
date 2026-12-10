@@ -103,6 +103,18 @@ Needed:
 - Storage for avatars, room themes, clan backgrounds and moment media.
 - Privacy policy, terms, account deletion and data export flows for Play Store.
 
+### Phase 6: Playable games
+
+Games stay as frontend shells until the main platform is complete. Haroon will send screen recordings game by game, and each game will be built from its recording.
+
+Order:
+
+1. Simple single-player / chance games first: 777, Dice, Mora, fruit wheel, slot-style games with server-side result and coin ledger.
+2. Ludo next: board logic, dice, turns, room matching, reconnect, win rewards.
+3. Fishing and heavier animated games last: original artwork, animation, sound, performance testing.
+4. Every coin win/loss must be calculated or verified on trusted server code. The app must never decide its own coin reward.
+5. Check Play Store gambling/real-money policy and Pakistan legal risk before launching coin games that can convert to earnings.
+
 ## Immediate next step
 
 Phase 1 app code is implemented. Before moving to Phase 2:
