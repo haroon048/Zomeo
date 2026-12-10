@@ -15,9 +15,26 @@ import '../models/blocked_user.dart';
 import '../services/room_service.dart';
 import '../services/social_service.dart';
 import '../services/phase2_service.dart';
+import '../services/voice_service.dart';
 import 'package:firebase_core/firebase_core.dart';
 
 class AppState extends ChangeNotifier {
+  AppState() {
+    voiceService.onStatus = (status, error) {
+      if (_disposed) return;
+      voiceStatus = status;
+      voiceError = error;
+      notifyListeners();
+    };
+    voiceService.onSpeaking = (uids) {
+      if (_disposed) return;
+      speakingUids = uids;
+      notifyListeners();
+    };
+  }
+
+  bool _disposed = false;
+
   AppUser me = AppUser(
     id: 62933717,
     name: 'Haroon',
@@ -44,6 +61,10 @@ class AppState extends ChangeNotifier {
   final RoomService roomService = RoomService();
   final SocialService socialService = SocialService();
   final Phase2Service phase2Service = Phase2Service();
+  final VoiceService voiceService = VoiceService();
+  VoiceStatus voiceStatus = VoiceStatus.idle;
+  String? voiceError;
+  Set<String> speakingUids = {};
   StreamSubscription<List<RoomModel>>? _roomsSub;
   StreamSubscription<Set<String>>? _followingSub;
   StreamSubscription<Set<String>>? _followersSub;
@@ -462,6 +483,7 @@ class AppState extends ChangeNotifier {
     try {
       await roomService.joinRoom(room, myProfile!);
       if (currentRoom?.id != room.id) return;
+      await voiceService.start(room.id, authUid!);
       _membersSub?.cancel();
       _messagesSub?.cancel();
       _membersSub = roomService
@@ -490,6 +512,11 @@ class AppState extends ChangeNotifier {
                 }
               }
               seats = nextSeats;
+              voiceService.updateMembers(
+                members,
+                localSeated: micIndex >= 0,
+                localMuted: muted,
+              );
               final latest = roomById(room.id);
               if (latest != null) {
                 seatLocked = List<bool>.generate(
@@ -560,6 +587,10 @@ class AppState extends ChangeNotifier {
     _messagesSub?.cancel();
     _membersSub = null;
     _messagesSub = null;
+    voiceService.stop();
+    voiceStatus = VoiceStatus.idle;
+    voiceError = null;
+    speakingUids = {};
     currentRoom = null;
     roomMembers = [];
     inRoom = false;
@@ -608,6 +639,51 @@ class AppState extends ChangeNotifier {
         });
   }
 
+  Future<bool> _updateVoice({
+    required bool localSeated,
+    required bool localMuted,
+  }) {
+    final uid = authUid;
+    if (uid == null || currentRoom == null || !currentRoom!.isReal) {
+      return Future.value(true);
+    }
+    final members = roomMembers
+        .map(
+          (member) => member.uid == uid
+              ? RoomMember(
+                  uid: member.uid,
+                  nickname: member.nickname,
+                  country: member.country,
+                  level: member.level,
+                  role: member.role,
+                  seatIndex: localSeated ? micIndex : -1,
+                  muted: localMuted,
+                  online: true,
+                )
+              : member,
+        )
+        .toList();
+    if (!members.any((member) => member.uid == uid)) {
+      members.add(
+        RoomMember(
+          uid: uid,
+          nickname: me.name,
+          country: me.country,
+          level: me.level,
+          role: currentRoom!.hostUid == uid ? 'host' : 'member',
+          seatIndex: localSeated ? micIndex : -1,
+          muted: localMuted,
+          online: true,
+        ),
+      );
+    }
+    return voiceService.updateMembers(
+      members,
+      localSeated: localSeated,
+      localMuted: localMuted,
+    );
+  }
+
   void takeSeat(int index) {
     if (currentRoom == null || seats[index] != null || seatLocked[index])
       return;
@@ -617,6 +693,16 @@ class AppState extends ChangeNotifier {
     muted = false;
     me.muted = false;
     _syncSeat(index, false);
+    _updateVoice(localSeated: true, localMuted: false).then((ok) {
+      if (!ok && micIndex == index) {
+        seats[index] = null;
+        micIndex = -1;
+        muted = true;
+        me.muted = true;
+        _syncSeat(-1, true);
+        notifyListeners();
+      }
+    });
     notifyListeners();
   }
 
@@ -625,7 +711,9 @@ class AppState extends ChangeNotifier {
     seats[micIndex] = null;
     micIndex = -1;
     muted = true;
+    me.muted = true;
     _syncSeat(-1, true);
+    _updateVoice(localSeated: false, localMuted: true);
     notifyListeners();
   }
 
@@ -644,6 +732,10 @@ class AppState extends ChangeNotifier {
     muted = !muted;
     me.muted = muted;
     _syncSeat(micIndex, muted);
+    voiceService.setMuted(muted);
+    if (!muted) {
+      _updateVoice(localSeated: true, localMuted: false);
+    }
     notifyListeners();
   }
 
@@ -1028,7 +1120,11 @@ class AppState extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _roomTimer?.cancel();
+    voiceService.onStatus = null;
+    voiceService.onSpeaking = null;
+    voiceService.dispose();
     stopBackendSync();
     super.dispose();
   }

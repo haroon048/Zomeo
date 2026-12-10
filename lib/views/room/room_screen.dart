@@ -8,6 +8,7 @@ import '../../models/app_user.dart';
 import '../../models/private_chat.dart';
 import '../../models/user_profile.dart';
 import '../../providers/app_state.dart';
+import '../../services/voice_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../widgets/gold_button.dart';
@@ -341,6 +342,58 @@ class _RoomScreenState extends State<RoomScreen> {
                           },
                         ),
                       ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.35),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: state.voiceStatus == VoiceStatus.connected
+                                ? AppTheme.ok
+                                : state.voiceStatus ==
+                                          VoiceStatus.permissionDenied ||
+                                      state.voiceStatus == VoiceStatus.error ||
+                                      state.voiceStatus == VoiceStatus.limit
+                                ? AppTheme.err
+                                : AppTheme.gold2,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              state.voiceStatus == VoiceStatus.muted
+                                  ? Icons.mic_off
+                                  : Icons.graphic_eq,
+                              size: 14,
+                              color: Colors.white,
+                            ),
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: Text(
+                                state.voiceError ??
+                                    VoiceService.statusLabel(state.voiceStatus),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTheme.body(
+                                  11,
+                                  weight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                   if (!isEmptyRoom) ...[
@@ -973,6 +1026,7 @@ class _RoomScreenState extends State<RoomScreen> {
     final user = state.seats[i];
     final locked = state.seatLocked[i];
     final topSeat = i < 5;
+    final speaking = user != null && state.speakingUids.contains(user.uid);
     return GestureDetector(
       onTap: () {
         if (user != null) _showEntrance(user.name);
@@ -990,20 +1044,23 @@ class _RoomScreenState extends State<RoomScreen> {
                   shape: BoxShape.circle,
                   color: Colors.white.withValues(alpha: 0.12),
                   border: Border.all(
-                    color: locked
+                    color: speaking
+                        ? AppTheme.ok
+                        : locked
                         ? Colors.white.withValues(alpha: 0.2)
                         : user != null
                         ? (topSeat
                               ? AppTheme.gold2
                               : Colors.white.withValues(alpha: 0.5))
                         : Colors.white.withValues(alpha: 0.35),
-                    width: topSeat && user != null ? 2.5 : 1.5,
+                    width: speaking || (topSeat && user != null) ? 3 : 1.5,
                   ),
-                  boxShadow: topSeat && user != null
+                  boxShadow: speaking || (topSeat && user != null)
                       ? [
                           BoxShadow(
-                            color: AppTheme.gold2.withValues(alpha: 0.5),
-                            blurRadius: 10,
+                            color: (speaking ? AppTheme.ok : AppTheme.gold2)
+                                .withValues(alpha: 0.65),
+                            blurRadius: speaking ? 14 : 10,
                           ),
                         ]
                       : null,

@@ -63,20 +63,31 @@ App work:
 - Five catalog communities are created idempotently on first join with exact catalog validation in rules; membership/counts and event reminders are real.
 - Block/unblock, user/room reports and team support messages write real Firestore records. Reports/support are not readable by normal users except a sender can read own support messages.
 
-### Phase 3: Real voice rooms
+### Phase 3: Real voice rooms — WebRTC mesh MVP implemented in app, phone test pending
 
-Firebase does not provide live voice. Add an RTC provider such as Agora, LiveKit or ZEGOCLOUD after comparing free quota, Pakistan availability, Flutter SDK quality and price.
+Firebase does not provide live voice. To stay on Spark $0 with no paid RTC account and no secret keys in the app, Phase 3 MVP uses real WebRTC mesh audio with Firestore signaling:
 
-Needed:
+- Package: `flutter_webrtc` with `permission_handler` for Android microphone permission.
+- Signaling: `rooms/{roomId}/signals/{sortedUidA_sortedUidB}` for offer/answer and `candidates/{candidateId}` for ICE candidates. Lower UID is deterministic offerer to avoid glare.
+- Only seated users capture/publish microphone audio. Listeners connect receive-only to seated publishers. Mute disables the real local audio track. Leaving seat/room/logout/dispose closes peer connections, stops local tracks, cancels signaling listeners and deletes pair signaling where feasible.
+- Host mute/kick/seat-lock changes arrive through the existing room members stream and update local voice state.
+- Room UI shows voice connecting/connected/muted/permission-denied/limit/error status and speaking ring from WebRTC audio-level stats where available.
+- Mesh cap: maximum 8 seated publishers. A 9th seated publisher sees an honest voice-limit message instead of crashing.
+- ICE uses public STUN only. There is no TURN server in the $0 MVP, so some NAT/mobile-network combinations may fail to connect even when signaling works.
+- Mesh is for small rooms/testing. Professional scale still needs an SFU such as Agora, LiveKit or ZEGOCLOUD with Haroon-approved account/pricing and a token server. Do not put RTC secret keys inside the Flutter app.
+- Updated `firestore.rules` must be published before phone testing. Parent agent publishes rules; Phase 3 code push does not publish them automatically.
 
-- RTC account/project.
-- Token server or Firebase Cloud Function to generate room tokens.
-- Android microphone permission.
-- Seat/mic state synced through Firestore or RTC data channel.
-- Host controls: mute, remove from seat, lock seat, room admins.
-- Background/foreground and reconnect handling.
+Two-phone Phase 3 test after rules publish and `git pull`:
 
-Do not put RTC secret keys inside the Flutter app.
+1. Phone A and Phone B log in with different accounts. A creates a room, B joins the same room.
+2. A takes a seat and allows microphone permission. B stays listener. A speaks; B should hear A and room status should show Voice connected.
+3. B takes a seat and allows microphone permission. Both speak one by one; both should hear each other and speaking ring should move.
+4. A taps mute; B should stop hearing A and A status should show muted. A unmutes; B hears A again.
+5. B leaves seat; A should still be heard by B as listener, B mic should stop publishing.
+6. Host mutes or kicks B from seat; B voice should stop. B rejoins seat and voice should reconnect.
+7. One phone denies microphone permission after clearing app permission; taking seat should show permission-denied error and return user off seat.
+8. Leave room on one phone; other phone should no longer hear them. Rejoin and take seat again to check reconnect.
+9. Test once on same Wi-Fi and once on mobile data. If mobile data fails while Wi-Fi works, record it as likely TURN/NAT limitation, not signaling success.
 
 ### Phase 4: Coins, gifts and earnings
 
@@ -118,7 +129,7 @@ Order:
 
 ## Immediate next step
 
-Phase 1 and Phase 2 app code are implemented. Haroon is testing Phase 1 on phone; then test Phase 2 with two accounts after pulling latest code:
+Phase 1, Phase 2 and Phase 3 WebRTC mesh app code are implemented. Haroon will test everything together after pulling latest code and after updated Firestore rules are published:
 
 1. Account A creates a moment. Account B likes and comments. Account A checks the like/comment counts and notifications.
 2. Account B follows Account A. Account A checks the follow notification.

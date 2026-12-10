@@ -8,6 +8,7 @@ import 'package:zomeo/models/group_member.dart';
 import 'package:zomeo/models/moment_model.dart';
 import 'package:zomeo/models/room_member.dart';
 import 'package:zomeo/services/phase2_service.dart';
+import 'package:zomeo/services/voice_service.dart';
 import 'package:zomeo/models/room_model.dart';
 import 'package:zomeo/models/user_profile.dart';
 import 'package:zomeo/providers/app_state.dart';
@@ -154,6 +155,34 @@ void main() {
     expect(Phase2Service.chatIdFor('a', 'b'), 'a_b');
     expect(Phase2Service.dateKey(DateTime(2026, 1, 2)), '2026-01-02');
     expect(Phase2Service.communityCatalog.length, 5);
+  });
+
+  test('phase 3 voice signaling ids offerer and publisher cap are stable', () {
+    expect(VoiceService.pairIdFor('b-user', 'a-user'), 'a-user_b-user');
+    expect(VoiceService.pairIdFor('a-user', 'b-user'), 'a-user_b-user');
+    expect(VoiceService.isOfferer('a-user', 'b-user'), isTrue);
+    expect(VoiceService.isOfferer('b-user', 'a-user'), isFalse);
+    final members = List.generate(
+      10,
+      (index) => RoomMember(
+        uid: 'user${index.toString().padLeft(2, '0')}',
+        nickname: 'User $index',
+        country: 'PK',
+        level: 1,
+        role: 'member',
+        seatIndex: index,
+        muted: false,
+        online: true,
+      ),
+    );
+    final allowed = VoiceService.allowedPublishers(members);
+    expect(allowed.length, VoiceService.maxPublishers);
+    expect(allowed.contains('user07'), isTrue);
+    expect(allowed.contains('user08'), isFalse);
+    expect(
+      VoiceService.statusLabel(VoiceStatus.permissionDenied),
+      'Microphone permission denied',
+    );
   });
 
   test('home rooms can be entered and core state guards work', () {
