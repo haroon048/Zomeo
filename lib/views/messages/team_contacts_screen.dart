@@ -185,6 +185,16 @@ class _TeamContactsScreenState extends State<TeamContactsScreen> {
                                 message.message,
                                 style: AppTheme.body(13, color: AppTheme.muted),
                               ),
+                              if (message.reply.isNotEmpty) ...[
+                                const SizedBox(height: 6),
+                                Text(
+                                  'Zomeo reply: ${message.reply}',
+                                  style: AppTheme.body(
+                                    13,
+                                    weight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ),

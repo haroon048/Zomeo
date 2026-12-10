@@ -7,6 +7,8 @@ import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../widgets/gold_button.dart';
 import '../agency/agency_screen.dart';
+import '../admin/admin_panel_screen.dart';
+import '../../data/avatar_presets.dart';
 import '../community/community_screen.dart';
 import '../moments/moments_screen.dart';
 import '../tasks/tasks_screen.dart';
@@ -474,11 +476,105 @@ class MeScreen extends StatelessWidget {
                       MaterialPageRoute(builder: (_) => const AgencyScreen()),
                     ),
                   ),
+                  _menuRow(
+                    context,
+                    Icons.face,
+                    AppTheme.pink,
+                    'Avatar preset',
+                    () => _avatarPresetSheet(context, state),
+                  ),
+                  if (state.isAdmin)
+                    _menuRow(
+                      context,
+                      Icons.admin_panel_settings,
+                      AppTheme.err,
+                      'Admin panel',
+                      () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const AdminPanelScreen(),
+                        ),
+                      ),
+                    ),
+                  if (state.isSuspended)
+                    Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Text(
+                        state.suspensionMessage,
+                        style: AppTheme.body(13, color: AppTheme.err),
+                      ),
+                    ),
                   const SizedBox(height: 16),
                 ],
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  void _avatarPresetSheet(BuildContext context, AppState state) {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Choose avatar preset', style: AppTheme.display(17)),
+              const SizedBox(height: 6),
+              Text(
+                'Photo upload needs storage setup later. Presets are saved to your profile.',
+                style: AppTheme.body(13, color: AppTheme.muted),
+              ),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  for (var i = 0; i < AvatarPresets.ids.length; i++)
+                    InkWell(
+                      onTap: () async {
+                        Navigator.of(sheetContext).pop();
+                        try {
+                          await state.saveAvatarPreset(AvatarPresets.ids[i]);
+                        } catch (_) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Avatar preset could not save.'),
+                              ),
+                            );
+                          }
+                        }
+                      },
+                      child: Container(
+                        width: 56,
+                        height: 56,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: LinearGradient(
+                            colors: AvatarPresets.gradients[i],
+                          ),
+                          border: Border.all(
+                            color: state.me.avatarPreset == AvatarPresets.ids[i]
+                                ? AppTheme.gold
+                                : Colors.transparent,
+                            width: 3,
+                          ),
+                        ),
+                        child: Icon(
+                          AvatarPresets.icons[i],
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

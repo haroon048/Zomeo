@@ -131,17 +131,48 @@ Two-account Phase 4 test after rules publish and `git pull`:
 8. Open Recharge and Withdraw. Both must say not live yet and must not change coins/beans.
 9. Report any exact Firestore permission error with screen name; do not keep retrying gift/store purchases if balances look wrong.
 
-### Phase 5: Payments, withdrawals, admin and moderation
+### Phase 5: Payments, withdrawals, admin and moderation — Phase 5A implemented, phone test pending
 
-Needed:
+Haroon has not approved billing/Blaze or paid services, so Phase 5A stays on Spark $0: no Cloud Functions, no Firebase Storage bucket, no payment gateway, no real payout and no server push sending. Nothing in Phase 5A fakes a payment, a paid withdrawal, push delivery or admin access.
 
-- Payment gateway decision: Google Play Billing for in-app coins, plus local methods only if legally and technically supported.
-- Withdrawal requests, approval flow and payout records.
-- Admin panel with server-side admin role checks.
-- Moderation: reports queue, ban/mute users, close rooms, review agency/host applications.
-- Push notifications with Firebase Cloud Messaging.
-- Storage for avatars, room themes, clan backgrounds and moment media.
-- Privacy policy, terms, account deletion and data export flows for Play Store.
+Admin and moderation:
+
+- Admin access is granted only by an `adminUsers/{uid}` document created in the Firebase Console or by a future trusted server. Firestore rules let a signed-in user read only their own admin document and deny all client create/update/delete, so nobody can make themselves admin from the app.
+- First-admin step (do this once, manually): Firebase Console > project `zomeo-523c2` > Firestore Database > Data > Start collection `adminUsers` > Document ID = the admin account's Firebase Auth UID (Authentication > Users) > add field `role` (string) = `admin` (or `moderator`) > Save. Then that account reopens the app and Me shows Admin panel. To remove access, delete that document in the Console.
+- In-app Admin panel (visible only when own admin document has role admin/moderator): Reports queue with open count, mark reviewed/dismissed/actioned, delete reported moment, close reported room; Support queue with open count, reply to user (support reply record plus in-app notification) and close; Users search with suspend (reason plus 1/7/30 days or until review) and unsuspend; Rooms list with close room; Withdrawals queue with approve-record/reject.
+- Suspension is stored in `moderation/{uid}` (admin write, owner/admin read, so the reason is not public). Rules block a suspended user from creating rooms, joining rooms, room chat, moments/likes/comments, private chat messages, gifts and withdrawal requests. The app shows the suspension message with reason/until, leaves the current room, and still allows Team Contacts appeal and leaving a room.
+- Normal users still cannot read other people's reports or support messages; only admins can read those queues.
+
+Withdrawals and payments:
+
+- Hosts can submit a withdrawal request from Wallet > Withdraw: minimum 1,000 beans, amount checked against wallet beans in app and rules, method Easypaisa/JazzCash/Bank, account title and only the last 4 account digits stored (never the full account number). Status starts `pending`; user sees own request history.
+- Beans are deliberately not deducted and no payout is sent in Phase 5A. Admin approve only marks the record `approved` for payout when payout goes live; reject marks `rejected`. There is no fake `paid` status. Deducting/reserving beans safely needs the trusted payout server so approval, deduction and actual money movement stay atomic and auditable.
+- Recharge stays disabled: `paymentOrders` rules deny all client read/write and the Recharge screen takes no payment and adds no coins.
+- Gateway decision still needed before real money: Google Play Billing is normally required for in-app coin purchases on Android; Easypaisa/JazzCash/bank payout needs a licensed payment/payout partner, business registration, KYC/AML checks, tax handling and Play Store policy review for earning/gift apps in Pakistan. Do not collect full bank/mobile account numbers in the app until that partner and its secure flow exist.
+
+Push notifications:
+
+- `firebase_messaging` is integrated: notification permission is requested after sign-in, the FCM registration ID is saved owner-only at `users/{uid}/devices/{tokenHash}`, refresh updates it, logout deletes the device record, and foreground pushes show as an in-app banner.
+- Actual push sending still requires a trusted server/Cloud Functions with FCM credentials, which needs Blaze/billing approval. Until then in-app notifications remain the source of truth and no push delivery is claimed.
+
+Profile/media and safety:
+
+- Built-in avatar presets (8 gradient/icon presets) can be chosen from Me > Avatar preset and persist as `users/{uid}.avatarPreset`. No photos are uploaded to Firestore as base64. Real avatar/room-theme/moment uploads need a Firebase Storage decision (bucket, rules, image moderation, cost) with Haroon approval.
+- Settings now opens Community guidelines, Privacy policy and Terms of use covering voice rooms, gifts, reporting/blocking, suspension appeals, withdrawal-request data and account deletion. Block/report flows remain.
+- Phase 5 rules also fix a Phase 4 rules nesting bug: `inventory` is now correctly nested under `users/{uid}` (it was outside the users match with an undefined `uid`), so publish the Phase 5 rules file as a whole rather than the Phase 4 file.
+
+Two-account Phase 5 test after rules publish, first-admin step and `git pull`:
+
+1. Before granting admin, open Me on both accounts: no Admin panel row. Grant admin to Account A in Firebase Console as above, reopen app: Me shows Admin panel. Account B still has no Admin panel.
+2. B reports A or a room/moment and sends a Team Contacts support message. A opens Admin panel: Reports and Support show open counts and the items. B cannot see the queues.
+3. A replies to B's support message and closes it. B sees the reply under Your support messages and gets an in-app notification.
+4. A searches B in Admin > Users and suspends B for 1 day with a reason. B sees the suspension message, cannot join a room, send room/private chat, post a moment or send a gift, but can still open Team Contacts. A unsuspends B and B can join again.
+5. B creates a room; A closes it from Admin > Rooms. B posts a moment, reports flow aside, A deletes a reported moment from Reports.
+6. Give B at least 1,000 beans through gifts, then B submits a withdrawal request with only last 4 digits. B sees it as pending, beans do not change. A approves the record; status becomes approved and still no money/beans move. Submit below-minimum and over-balance requests; both must fail.
+7. Open Recharge: it must say payment orders are disabled and coins must not change.
+8. Allow notifications on login; check `users/{uid}/devices` has one device document, log out and confirm it is deleted. No push should be expected until server sending exists.
+9. Me > Avatar preset: choose a preset, reopen app, preset persists on Me.
+10. Settings: Community guidelines, Privacy policy and Terms of use open with the new text.
 
 ### Phase 6: Playable games
 
@@ -157,7 +188,7 @@ Order:
 
 ## Immediate next step
 
-Phase 1, Phase 2, Phase 3 WebRTC mesh and Phase 4A rules-secured economy app code are implemented. Haroon will test everything together after pulling latest code and after updated Firestore rules are published:
+Phase 1, Phase 2, Phase 3 WebRTC mesh, Phase 4A rules-secured economy and Phase 5A admin/moderation/withdrawal-request/push-foundation app code are implemented. Haroon will test everything together after pulling latest code and after updated Firestore rules are published:
 
 1. Account A creates a moment. Account B likes and comments. Account A checks the like/comment counts and notifications.
 2. Account B follows Account A. Account A checks the follow notification.
@@ -176,11 +207,11 @@ Phase 1 limitations:
 Phase 2 limitations:
 
 - Moments are text-only; photo/video upload needs Storage in a later phase.
-- Notifications are in-app only; push/FCM is Phase 5.
+- Notifications are in-app; Phase 5A adds FCM token registration and foreground display, but server push sending still needs trusted server/Blaze approval.
 - Sweet Family is the only family for now; creating multiple families, ownership transfer, clan roles/permissions beyond owner/member, and family rooms are later work.
 - Communities are a fixed five-community catalog; user-created communities and community posts/moderation are later work. Events are catalog events with real reminder records.
-- Support messages are saved as open records; there is no support-agent reply inbox yet.
-- Blocking prevents private messages and hides blocked users in Phase 2 lists, but full room/search/ranking exclusion and moderation enforcement need the admin/moderation phase.
+- Support messages are saved as records; Phase 5A adds the admin support queue and replies.
+- Blocking prevents private messages and hides blocked users in Phase 2 lists; Phase 5A adds admin suspension enforcement in rules, while full search/ranking exclusion is still later work.
 - Phase 4A gifts, coins, beans, rankings and store are Firestore-backed for testing; recharge, withdrawals, agency commission, CP/daily/weekly/monthly rankings and games remain not live.
 
 ## Cost guardrails

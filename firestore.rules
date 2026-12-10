@@ -25,6 +25,25 @@ service cloud.firestore {
     }
 
 
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/adminUsers/$(request.auth.uid))
+        && get(/databases/$(database)/documents/adminUsers/$(request.auth.uid)).data.role in ['admin', 'moderator'];
+    }
+
+    function isSuspendedUid(uid) {
+      return exists(/databases/$(database)/documents/moderation/$(uid))
+        && get(/databases/$(database)/documents/moderation/$(uid)).data.status == 'suspended'
+        && (
+          get(/databases/$(database)/documents/moderation/$(uid)).data.suspendedUntil == null
+          || get(/databases/$(database)/documents/moderation/$(uid)).data.suspendedUntil > request.time
+        );
+    }
+
+    function notSuspended() {
+      return signedIn() && !isSuspendedUid(request.auth.uid);
+    }
+
     function giftPrices() {
       return {'rose': 10, 'star': 50, 'spark': 100, 'mic-drop': 200, 'crown': 999, 'diamond': 1999, 'trophy': 4999, 'gold-box': 9999, 'lucky-coin': 20, 'lucky-star': 88, 'lucky-bolt': 188, 'lucky-box': 288};
     }
@@ -112,7 +131,7 @@ service cloud.firestore {
           'nickname', 'nicknameLower', 'gender', 'country', 'level', 'bio',
           'isAnonymous', 'avatarUrl', 'familyId', 'equippedFrameId',
           'equippedSeatFrameId', 'equippedMicWaveId', 'equippedVehicleId',
-          'createdAt', 'updatedAt'
+          'avatarPreset', 'createdAt', 'updatedAt'
         ])
         && request.resource.data.nickname is string
         && request.resource.data.nickname.size() <= 40
@@ -121,19 +140,23 @@ service cloud.firestore {
         && equippedValue(request.resource.data, 'equippedFrameId') == ''
         && equippedValue(request.resource.data, 'equippedSeatFrameId') == ''
         && equippedValue(request.resource.data, 'equippedMicWaveId') == ''
-        && equippedValue(request.resource.data, 'equippedVehicleId') == '';
+        && equippedValue(request.resource.data, 'equippedVehicleId') == ''
+        && (!('avatarPreset' in request.resource.data)
+          || request.resource.data.avatarPreset in ['', 'preset-1', 'preset-2', 'preset-3', 'preset-4', 'preset-5', 'preset-6', 'preset-7', 'preset-8']);
 
       allow update: if isSelf(uid)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'email', 'nickname', 'nicknameLower', 'gender', 'country', 'bio',
           'isAnonymous', 'avatarUrl', 'familyId', 'equippedFrameId',
           'equippedSeatFrameId', 'equippedMicWaveId', 'equippedVehicleId',
-          'updatedAt'
+          'avatarPreset', 'updatedAt'
         ])
         && !('email' in request.resource.data)
         && request.resource.data.nickname is string
         && request.resource.data.nickname.size() <= 40
         && request.resource.data.nicknameLower == request.resource.data.nickname.lower()
+        && (!('avatarPreset' in request.resource.data)
+          || request.resource.data.avatarPreset in ['', 'preset-1', 'preset-2', 'preset-3', 'preset-4', 'preset-5', 'preset-6', 'preset-7', 'preset-8'])
         && validAllEquipped(uid);
 
       allow delete: if isSelf(uid);
@@ -157,7 +180,6 @@ service cloud.firestore {
         allow delete: if isSelf(followerUid);
         allow update: if false;
       }
-    }
 
       match /inventory/{itemId} {
         allow read: if isSelf(uid);
@@ -210,10 +232,24 @@ service cloud.firestore {
         allow delete: if false;
       }
 
+      match /devices/{deviceId} {
+        allow read, delete: if isSelf(uid);
+        allow create, update: if isSelf(uid)
+          && request.resource.data.keys().hasOnly([
+            'token', 'platform', 'updatedAt'
+          ])
+          && request.resource.data.token is string
+          && request.resource.data.token.size() >= 10
+          && request.resource.data.token.size() <= 500
+          && request.resource.data.platform is string
+          && request.resource.data.platform.size() <= 30;
+      }
+    }
+
     match /rooms/{roomId} {
       allow read: if signedIn();
 
-      allow create: if signedIn()
+      allow create: if notSuspended()
         && request.resource.data.keys().hasOnly([
           'title', 'titleLower', 'hostUid', 'hostName', 'hostCountry',
           'hostLevel', 'hostLine', 'category', 'country', 'themeIndex',
@@ -268,12 +304,12 @@ service cloud.firestore {
         )
       );
 
-      allow delete: if signedIn() && resource.data.hostUid == request.auth.uid;
+      allow delete: if (signedIn() && resource.data.hostUid == request.auth.uid) || isAdmin();
 
       match /members/{uid} {
         allow read: if signedIn();
 
-        allow create: if isSelf(uid)
+        allow create: if isSelf(uid) && notSuspended()
           && request.resource.data.keys().hasOnly([
             'nickname', 'country', 'level', 'role', 'seatIndex', 'muted',
             'online', 'joinedAt', 'lastSeenAt', 'equippedFrameId',
@@ -292,6 +328,7 @@ service cloud.firestore {
 
         allow update: if (
             isSelf(uid)
+            && (notSuspended() || request.resource.data.online == false)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
               'nickname', 'country', 'level', 'seatIndex', 'muted', 'online',
               'joinedAt', 'lastSeenAt', 'equippedFrameId',
@@ -315,7 +352,7 @@ service cloud.firestore {
 
       match /messages/{messageId} {
         allow read: if isRoomMember(roomId);
-        allow create: if isRoomMember(roomId)
+        allow create: if isRoomMember(roomId) && notSuspended()
           && request.resource.data.keys().hasOnly([
             'senderUid', 'senderName', 'senderCountry', 'senderLevel',
             'text', 'type', 'createdAt'
@@ -334,7 +371,7 @@ service cloud.firestore {
             )
           );
         allow update: if false;
-        allow delete: if isRoomHost(roomId);
+        allow delete: if isRoomHost(roomId) || isAdmin();
       }
 
       match /signals/{pairId} {
@@ -443,7 +480,7 @@ service cloud.firestore {
         && request.resource.data.actorName.size() <= 40
         && request.resource.data.type in [
           'follow', 'moment_like', 'moment_comment', 'private_message',
-          'family_join', 'family_summon', 'gift_received'
+          'family_join', 'family_summon', 'gift_received', 'support_reply'
         ]
         && request.resource.data.title is string
         && request.resource.data.title.size() >= 1
@@ -522,7 +559,7 @@ service cloud.firestore {
 
     match /moments/{momentId} {
       allow read: if signedIn();
-      allow create: if signedIn()
+      allow create: if notSuspended()
         && request.resource.data.keys().hasOnly([
           'authorUid', 'authorName', 'authorCountry', 'authorLevel', 'text',
           'createdAt', 'updatedAt'
@@ -547,11 +584,11 @@ service cloud.firestore {
         && request.resource.data.text is string
         && request.resource.data.text.size() >= 1
         && request.resource.data.text.size() <= 280;
-      allow delete: if signedIn() && resource.data.authorUid == request.auth.uid;
+      allow delete: if (signedIn() && resource.data.authorUid == request.auth.uid) || isAdmin();
 
       match /likes/{uid} {
         allow read: if signedIn();
-        allow create: if isSelf(uid)
+        allow create: if isSelf(uid) && notSuspended()
           && exists(/databases/$(database)/documents/moments/$(momentId))
           && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
           && request.resource.data.uid == uid;
@@ -561,7 +598,7 @@ service cloud.firestore {
 
       match /comments/{commentId} {
         allow read: if signedIn();
-        allow create: if signedIn()
+        allow create: if notSuspended()
           && exists(/databases/$(database)/documents/moments/$(momentId))
           && request.resource.data.keys().hasOnly([
             'authorUid', 'authorName', 'authorCountry', 'authorLevel',
@@ -580,8 +617,7 @@ service cloud.firestore {
           && request.resource.data.text.size() >= 1
           && request.resource.data.text.size() <= 300;
         allow update: if false;
-        allow delete: if signedIn()
-          && resource.data.authorUid == request.auth.uid;
+        allow delete: if (signedIn() && resource.data.authorUid == request.auth.uid) || isAdmin();
       }
     }
 
@@ -651,7 +687,7 @@ service cloud.firestore {
             chatId.split('_')[0] == request.auth.uid
             || chatId.split('_')[1] == request.auth.uid
           );
-        allow create: if isChatParticipantAfter(chatId)
+        allow create: if isChatParticipantAfter(chatId) && notSuspended()
           && request.resource.data.keys().hasOnly([
             'senderUid', 'senderName', 'text', 'createdAt'
           ])
@@ -829,11 +865,18 @@ service cloud.firestore {
         && request.resource.data.details is string
         && request.resource.data.details.size() <= 500
         && request.resource.data.status == 'open';
-      allow read, update, delete: if false;
+      allow read: if isAdmin();
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'reviewedBy', 'reviewedAt'
+        ])
+        && request.resource.data.status in ['reviewed', 'dismissed', 'actioned']
+        && request.resource.data.reviewedBy == request.auth.uid;
+      allow delete: if false;
     }
 
     match /supportMessages/{messageId} {
-      allow read: if signedIn() && resource.data.senderUid == request.auth.uid;
+      allow read: if (signedIn() && resource.data.senderUid == request.auth.uid) || isAdmin();
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly([
           'senderUid', 'senderName', 'team', 'category', 'message',
@@ -852,7 +895,15 @@ service cloud.firestore {
         && request.resource.data.message.size() >= 1
         && request.resource.data.message.size() <= 500
         && request.resource.data.status == 'open';
-      allow update, delete: if false;
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'reply', 'repliedBy', 'repliedAt'
+        ])
+        && request.resource.data.status in ['replied', 'closed']
+        && request.resource.data.reply is string
+        && request.resource.data.reply.size() <= 500
+        && request.resource.data.repliedBy == request.auth.uid;
+      allow delete: if false;
     }
 
 
@@ -953,7 +1004,7 @@ service cloud.firestore {
       allow read: if signedIn()
         && (resource.data.senderUid == request.auth.uid
           || resource.data.recipientUid == request.auth.uid);
-      allow create: if signedIn()
+      allow create: if notSuspended()
         && request.resource.data.keys().hasOnly([
           'senderUid', 'senderName', 'recipientUid', 'recipientName',
           'roomId', 'giftId', 'giftName', 'unitPrice', 'quantity',
@@ -1039,6 +1090,71 @@ service cloud.firestore {
           )
         );
       allow update, delete: if false;
+    }
+
+
+    match /adminUsers/{uid} {
+      allow read: if isSelf(uid);
+      allow create, update, delete: if false;
+    }
+
+    match /moderation/{uid} {
+      allow read: if isSelf(uid) || isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly([
+          'uid', 'status', 'reason', 'suspendedBy', 'suspendedAt',
+          'suspendedUntil', 'updatedAt'
+        ])
+        && request.resource.data.uid == uid
+        && request.resource.data.status in ['active', 'suspended']
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() <= 240
+        && request.resource.data.suspendedBy == request.auth.uid
+        && (
+          request.resource.data.suspendedUntil == null
+          || request.resource.data.suspendedUntil is timestamp
+        );
+      allow delete: if false;
+    }
+
+    match /withdrawalRequests/{requestId} {
+      allow read: if (signedIn() && resource.data.uid == request.auth.uid)
+        || isAdmin();
+      allow create: if notSuspended()
+        && request.resource.data.keys().hasOnly([
+          'uid', 'nickname', 'beansAmount', 'method',
+          'accountLastDigits', 'accountTitle', 'status', 'adminNote',
+          'reviewedBy', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.nickname == profileData(request.auth.uid).nickname
+        && request.resource.data.beansAmount is int
+        && request.resource.data.beansAmount >= 1000
+        && exists(/databases/$(database)/documents/wallets/$(request.auth.uid))
+        && request.resource.data.beansAmount <= get(/databases/$(database)/documents/wallets/$(request.auth.uid)).data.beans
+        && request.resource.data.method in ['Easypaisa', 'JazzCash', 'Bank']
+        && request.resource.data.accountLastDigits is string
+        && request.resource.data.accountLastDigits.size() == 4
+        && request.resource.data.accountTitle is string
+        && request.resource.data.accountTitle.size() >= 3
+        && request.resource.data.accountTitle.size() <= 80
+        && request.resource.data.status == 'pending'
+        && request.resource.data.adminNote == ''
+        && request.resource.data.reviewedBy == '';
+      allow update: if isAdmin()
+        && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'adminNote', 'reviewedBy', 'reviewedAt', 'updatedAt'
+        ])
+        && request.resource.data.status in ['approved', 'rejected']
+        && request.resource.data.adminNote is string
+        && request.resource.data.adminNote.size() <= 240
+        && request.resource.data.reviewedBy == request.auth.uid;
+      allow delete: if false;
+    }
+
+    match /paymentOrders/{orderId} {
+      allow read, write: if false;
     }
 
     match /{document=**} {

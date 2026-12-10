@@ -10,6 +10,7 @@ import '../../widgets/gold_button.dart';
 import '../auth/login_screen.dart';
 import 'blocked_screen.dart';
 import 'help_screen.dart';
+import 'safety_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -117,6 +118,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   final messenger = ScaffoldMessenger.of(context);
                   final navigator = Navigator.of(context);
                   try {
+                    await state.pushService.stop();
                     await AuthService().signOut();
                     state.logout();
                     navigator.pushAndRemoveUntil(
@@ -141,7 +143,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           const SizedBox(height: 18),
-          _row(context, 'Privacy policy', onTap: () => _privacyPolicy(context)),
+          _row(
+            context,
+            'Community guidelines',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) =>
+                    const SafetyScreen(initialSection: 'guidelines'),
+              ),
+            ),
+          ),
+          _row(
+            context,
+            'Privacy policy',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => const SafetyScreen(initialSection: 'privacy'),
+              ),
+            ),
+          ),
+          _row(
+            context,
+            'Terms of use',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => const SafetyScreen(initialSection: 'terms'),
+              ),
+            ),
+          ),
           _row(
             context,
             'Destroy account',
@@ -154,6 +183,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 final messenger = ScaffoldMessenger.of(context);
                 final navigator = Navigator.of(context);
                 try {
+                  await state.pushService.stop();
                   await AuthService().deleteAccount();
                   state.logout();
                   navigator.pushAndRemoveUntil(
@@ -611,27 +641,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           );
         },
-      ),
-    );
-  }
-
-  void _privacyPolicy(BuildContext context) {
-    _sheet(
-      context,
-      Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _sheetTitle('Privacy policy', 'How Zomeo handles your information.'),
-          Text(
-            'Zomeo uses your account, profile, room and message activity to provide live voice rooms, gifts, games and support. '
-            'Your email address is used for sign-in and account safety. Public profile details, room activity and gifts may be visible to other users according to your privacy settings.\n\n'
-            'We do not sell your personal information. Service providers may process limited data only to operate, secure and improve Zomeo. '
-            'You can block users, change privacy settings, log out, or request account deletion from Settings.\n\n'
-            'For privacy questions, contact the Zomeo team through Help and support.',
-            style: AppTheme.body(14, color: AppTheme.text),
-          ),
-        ],
       ),
     );
   }

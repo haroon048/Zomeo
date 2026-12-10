@@ -14,11 +14,15 @@ import '../models/room_member.dart';
 import '../models/blocked_user.dart';
 import '../models/store_item.dart';
 import '../models/wallet_model.dart';
+import '../models/admin_user.dart';
+import '../models/moderation_status.dart';
 import '../services/room_service.dart';
 import '../services/social_service.dart';
 import '../services/phase2_service.dart';
 import '../services/voice_service.dart';
 import '../services/economy_service.dart';
+import '../services/phase5_service.dart';
+import '../services/push_service.dart';
 import 'package:firebase_core/firebase_core.dart';
 
 class AppState extends ChangeNotifier {
@@ -66,6 +70,13 @@ class AppState extends ChangeNotifier {
   final Phase2Service phase2Service = Phase2Service();
   final VoiceService voiceService = VoiceService();
   final EconomyService economyService = EconomyService();
+  final Phase5Service phase5Service = Phase5Service();
+  final PushService pushService = PushService();
+  AdminUser? adminUser;
+  ModerationStatus? moderationStatus;
+  bool get isAdmin => adminUser?.isAdmin ?? false;
+  bool get isSuspended => moderationStatus?.isSuspended ?? false;
+  String get suspensionMessage => moderationStatus?.message ?? '';
   WalletModel? wallet;
   List<LedgerEntry> ledgerEntries = [];
   List<InventoryItem> inventoryItems = [];
@@ -83,6 +94,8 @@ class AppState extends ChangeNotifier {
   StreamSubscription<WalletModel?>? _walletSub;
   StreamSubscription<List<LedgerEntry>>? _ledgerSub;
   StreamSubscription<List<InventoryItem>>? _inventorySub;
+  StreamSubscription<AdminUser?>? _adminSub;
+  StreamSubscription<ModerationStatus>? _moderationSub;
   String homeCountry = 'Hot';
   int bannerIndex = 0;
   String gameTab = 'Game center';
@@ -439,6 +452,29 @@ class AppState extends ChangeNotifier {
             notifyListeners();
           },
         );
+    _adminSub?.cancel();
+    _moderationSub?.cancel();
+    _adminSub = phase5Service
+        .adminStream(authUid!)
+        .listen(
+          (value) {
+            adminUser = value;
+            notifyListeners();
+          },
+          onError: (Object error) {
+            adminUser = null;
+            notifyListeners();
+          },
+        );
+    _moderationSub = phase5Service.moderationStream(authUid!).listen((value) {
+      moderationStatus = value;
+      if (value.isSuspended && inRoom) {
+        leaveRoom(silent: true);
+        backendError = value.message;
+      }
+      notifyListeners();
+    }, onError: (Object error) {});
+    pushService.start(authUid!);
   }
 
   void stopBackendSync() {
@@ -450,6 +486,8 @@ class AppState extends ChangeNotifier {
     _walletSub?.cancel();
     _ledgerSub?.cancel();
     _inventorySub?.cancel();
+    _adminSub?.cancel();
+    _moderationSub?.cancel();
     _membersSub?.cancel();
     _messagesSub?.cancel();
     _roomsSub = null;
@@ -460,6 +498,8 @@ class AppState extends ChangeNotifier {
     _walletSub = null;
     _ledgerSub = null;
     _inventorySub = null;
+    _adminSub = null;
+    _moderationSub = null;
     _membersSub = null;
     _messagesSub = null;
   }
@@ -506,6 +546,11 @@ class AppState extends ChangeNotifier {
   }
 
   void enterRoomModel(RoomModel room) {
+    if (isSuspended) {
+      backendError = suspensionMessage;
+      notifyListeners();
+      return;
+    }
     if (currentRoom != null && currentRoom!.id == room.id) {
       roomMinimised = false;
       notifyListeners();
@@ -1053,6 +1098,7 @@ class AppState extends ChangeNotifier {
       equippedVehicleId: item.equipField == 'equippedVehicleId'
           ? item.id
           : profile.equippedVehicleId,
+      avatarPreset: profile.avatarPreset,
     );
     me = AppUser(
       id: me.id,
@@ -1066,6 +1112,45 @@ class AppState extends ChangeNotifier {
       equippedSeatFrameId: myProfile!.equippedSeatFrameId,
       equippedMicWaveId: myProfile!.equippedMicWaveId,
       equippedVehicleId: myProfile!.equippedVehicleId,
+      avatarPreset: myProfile!.avatarPreset,
+    );
+    notifyListeners();
+  }
+
+  Future<void> saveAvatarPreset(String presetId) async {
+    if (myProfile == null) return;
+    await phase5Service.saveAvatarPreset(myProfile!.uid, presetId);
+    final profile = myProfile!;
+    myProfile = UserProfile(
+      uid: profile.uid,
+      email: profile.email,
+      nickname: profile.nickname,
+      gender: profile.gender,
+      country: profile.country,
+      level: profile.level,
+      bio: profile.bio,
+      isAnonymous: profile.isAnonymous,
+      avatarUrl: profile.avatarUrl,
+      familyId: profile.familyId,
+      equippedFrameId: profile.equippedFrameId,
+      equippedSeatFrameId: profile.equippedSeatFrameId,
+      equippedMicWaveId: profile.equippedMicWaveId,
+      equippedVehicleId: profile.equippedVehicleId,
+      avatarPreset: presetId,
+    );
+    me = AppUser(
+      id: me.id,
+      uid: me.uid,
+      name: me.name,
+      level: me.level,
+      country: me.country,
+      bio: me.bio,
+      muted: me.muted,
+      equippedFrameId: me.equippedFrameId,
+      equippedSeatFrameId: me.equippedSeatFrameId,
+      equippedMicWaveId: me.equippedMicWaveId,
+      equippedVehicleId: me.equippedVehicleId,
+      avatarPreset: presetId,
     );
     notifyListeners();
   }
@@ -1165,15 +1250,19 @@ class AppState extends ChangeNotifier {
       equippedSeatFrameId: profile.equippedSeatFrameId,
       equippedMicWaveId: profile.equippedMicWaveId,
       equippedVehicleId: profile.equippedVehicleId,
+      avatarPreset: profile.avatarPreset,
     );
     startBackendSync();
     notifyListeners();
   }
 
   void logout() {
+    pushService.stop();
     leaveRoom(silent: true);
     stopBackendSync();
     myProfile = null;
+    adminUser = null;
+    moderationStatus = null;
     wallet = null;
     ledgerEntries = [];
     inventoryItems = [];
@@ -1205,6 +1294,7 @@ class AppState extends ChangeNotifier {
     voiceService.onStatus = null;
     voiceService.onSpeaking = null;
     voiceService.dispose();
+    pushService.dispose();
     stopBackendSync();
     super.dispose();
   }

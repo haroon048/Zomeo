@@ -11,6 +11,12 @@ import 'package:zomeo/services/phase2_service.dart';
 import 'package:zomeo/services/voice_service.dart';
 import 'package:zomeo/data/economy_catalog.dart';
 import 'package:zomeo/models/wallet_model.dart';
+import 'package:zomeo/models/admin_user.dart';
+import 'package:zomeo/models/moderation_status.dart';
+import 'package:zomeo/models/withdrawal_request.dart';
+import 'package:zomeo/services/push_service.dart';
+import 'package:zomeo/views/admin/admin_panel_screen.dart';
+import 'package:zomeo/views/settings/safety_screen.dart';
 import 'package:zomeo/models/room_model.dart';
 import 'package:zomeo/models/user_profile.dart';
 import 'package:zomeo/providers/app_state.dart';
@@ -698,5 +704,94 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     state.leaveRoom();
+  });
+
+  test('phase5 admin gating suspension withdrawal and token hash', () {
+    expect(AdminUser.roleCanModerate('admin'), isTrue);
+    expect(AdminUser.roleCanModerate('moderator'), isTrue);
+    expect(AdminUser.roleCanModerate('user'), isFalse);
+    expect(AdminUser.roleCanModerate(null), isFalse);
+    final now = DateTime(2026, 12, 10);
+    expect(
+      ModerationStatus(
+        uid: 'u1',
+        status: 'suspended',
+        suspendedUntil: now.add(const Duration(days: 1)),
+      ).isSuspendedAt(now),
+      isTrue,
+    );
+    expect(
+      ModerationStatus(
+        uid: 'u1',
+        status: 'suspended',
+        suspendedUntil: now.subtract(const Duration(days: 1)),
+      ).isSuspendedAt(now),
+      isFalse,
+    );
+    expect(
+      const ModerationStatus(uid: 'u1', status: 'suspended').isSuspendedAt(now),
+      isTrue,
+    );
+    expect(
+      WithdrawalRequest.validate(
+        beansAmount: 1000,
+        availableBeans: 2000,
+        method: 'Easypaisa',
+        accountLastDigits: '1234',
+        accountTitle: 'Haroon',
+      ),
+      isNull,
+    );
+    expect(
+      WithdrawalRequest.validate(
+        beansAmount: 999,
+        availableBeans: 2000,
+        method: 'Easypaisa',
+        accountLastDigits: '1234',
+        accountTitle: 'Haroon',
+      ),
+      isNotNull,
+    );
+    expect(
+      WithdrawalRequest.validate(
+        beansAmount: 3000,
+        availableBeans: 2000,
+        method: 'Easypaisa',
+        accountLastDigits: '1234',
+        accountTitle: 'Haroon',
+      ),
+      isNotNull,
+    );
+    expect(
+      WithdrawalRequest.validate(
+        beansAmount: 1000,
+        availableBeans: 2000,
+        method: 'Easypaisa',
+        accountLastDigits: '03001234567',
+        accountTitle: 'Haroon',
+      ),
+      isNotNull,
+    );
+    expect(PushService.tokenHash('abc123'), PushService.tokenHash('abc123'));
+    expect(
+      PushService.tokenHash('abc123'),
+      isNot(PushService.tokenHash('xyz789')),
+    );
+    expect(PushService.tokenHash('abc123'), startsWith('dev_'));
+  });
+
+  testWidgets('phase5 admin gate and safety screens render', (tester) async {
+    final state = AppState();
+    await pumpScreen(tester, state, const AdminPanelScreen());
+    expect(
+      find.text('Admin access is not enabled for this account.'),
+      findsOneWidget,
+    );
+    await pumpScreen(tester, state, const SafetyScreen());
+    expect(find.text('Community guidelines'), findsOneWidget);
+    await pumpScreen(tester, state, const WithdrawScreen());
+    expect(find.text('Request withdrawal'), findsOneWidget);
+    expect(find.textContaining('payout is not live'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

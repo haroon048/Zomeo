@@ -10,6 +10,7 @@ class AppUser {
   final String equippedSeatFrameId;
   final String equippedMicWaveId;
   final String equippedVehicleId;
+  final String avatarPreset;
 
   AppUser({
     required this.id,
@@ -23,6 +24,7 @@ class AppUser {
     this.equippedSeatFrameId = '',
     this.equippedMicWaveId = '',
     this.equippedVehicleId = '',
+    this.avatarPreset = '',
   });
 
   AppUser copy() => AppUser(
@@ -37,6 +39,7 @@ class AppUser {
     equippedSeatFrameId: equippedSeatFrameId,
     equippedMicWaveId: equippedMicWaveId,
     equippedVehicleId: equippedVehicleId,
+    avatarPreset: avatarPreset,
   );
 
   String get initials => name.length >= 2

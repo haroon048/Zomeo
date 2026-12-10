@@ -27,7 +27,7 @@ class RechargeScreen extends StatelessWidget {
             Text('Recharge coming soon', style: AppTheme.display(20)),
             const SizedBox(height: 8),
             Text(
-              'Coin recharge is not live yet. No payment will be taken and no coins will be added from this screen.',
+              'Coin recharge is not live yet. Payment orders are disabled until a payment gateway, identity checks and Play Store policy review are complete. No payment will be taken and no coins will be added from this screen.',
               textAlign: TextAlign.center,
               style: AppTheme.body(14, color: AppTheme.muted),
             ),

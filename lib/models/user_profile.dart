@@ -13,6 +13,7 @@ class UserProfile {
   final String equippedSeatFrameId;
   final String equippedMicWaveId;
   final String equippedVehicleId;
+  final String avatarPreset;
 
   const UserProfile({
     required this.uid,
@@ -29,6 +30,7 @@ class UserProfile {
     this.equippedSeatFrameId = '',
     this.equippedMicWaveId = '',
     this.equippedVehicleId = '',
+    this.avatarPreset = '',
   });
 
   bool get needsSetup => nickname.trim().length < 2 || gender.trim().isEmpty;
@@ -49,6 +51,7 @@ class UserProfile {
       equippedSeatFrameId: data['equippedSeatFrameId'] as String? ?? '',
       equippedMicWaveId: data['equippedMicWaveId'] as String? ?? '',
       equippedVehicleId: data['equippedVehicleId'] as String? ?? '',
+      avatarPreset: data['avatarPreset'] as String? ?? '',
     );
   }
 }
