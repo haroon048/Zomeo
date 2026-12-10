@@ -75,6 +75,13 @@ service cloud.firestore {
         + (pkt.day() < 10 ? '0' : '') + string(pkt.day());
     }
 
+    function pktYesterdayKey() {
+      let pkt = request.time + duration.value(5, 'h') - duration.value(1, 'd');
+      return string(pkt.year()) + '-'
+        + (pkt.month() < 10 ? '0' : '') + string(pkt.month()) + '-'
+        + (pkt.day() < 10 ? '0' : '') + string(pkt.day());
+    }
+
     function profileData(uid) {
       return get(/databases/$(database)/documents/users/$(uid)).data;
     }
@@ -1328,6 +1335,33 @@ service cloud.firestore {
         ])
         && request.resource.data.status in ['approved', 'rejected']
         && request.resource.data.reviewedBy == request.auth.uid;
+      allow delete: if false;
+    }
+
+    match /hostStats/{uid}/days/{dateKey} {
+      allow read: if isSelf(uid);
+      allow create: if isSelf(uid)
+        && request.resource.data.keys().hasOnly([
+          'dateKey', 'liveSeconds', 'updatedAt'
+        ])
+        && request.resource.data.dateKey == dateKey
+        && (dateKey == pktDateKey() || dateKey == pktYesterdayKey())
+        && request.resource.data.liveSeconds is int
+        && request.resource.data.liveSeconds >= 1
+        && request.resource.data.liveSeconds <= 300
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isSelf(uid)
+        && request.resource.data.keys().hasOnly([
+          'dateKey', 'liveSeconds', 'updatedAt'
+        ])
+        && request.resource.data.dateKey == dateKey
+        && resource.data.dateKey == dateKey
+        && (dateKey == pktDateKey() || dateKey == pktYesterdayKey())
+        && request.resource.data.liveSeconds is int
+        && request.resource.data.liveSeconds > resource.data.liveSeconds
+        && request.resource.data.liveSeconds <= resource.data.liveSeconds + 300
+        && request.resource.data.liveSeconds <= 86400
+        && request.resource.data.updatedAt == request.time;
       allow delete: if false;
     }
 

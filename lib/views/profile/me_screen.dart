@@ -22,6 +22,7 @@ import '../settings/settings_screen.dart';
 import '../settings/help_screen.dart';
 import '../store/store_screen.dart';
 import '../family/family_screen.dart';
+import 'edit_profile_screen.dart';
 import 'follows_screen.dart';
 import 'medal_gallery_screen.dart';
 import 'my_dress_screen.dart';
@@ -230,7 +231,11 @@ class MeScreen extends StatelessWidget {
                             label: 'Edit',
                             small: true,
                             ghost: true,
-                            onPressed: () => _edit(context, state),
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const EditProfileScreen(),
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -507,6 +512,17 @@ class MeScreen extends StatelessWidget {
                     'Agency',
                     () => Navigator.of(context).push(
                       MaterialPageRoute(builder: (_) => const AgencyScreen()),
+                    ),
+                  ),
+                  _menuRow(
+                    context,
+                    Icons.edit_outlined,
+                    AppTheme.purple,
+                    'Edit profile',
+                    () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const EditProfileScreen(),
+                      ),
                     ),
                   ),
                   _menuRow(
@@ -944,63 +960,6 @@ class MeScreen extends StatelessWidget {
                   size: 18,
                   color: AppTheme.muted,
                 ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _edit(BuildContext context, AppState state) {
-    final nameCtrl = TextEditingController(text: state.me.name);
-    final bioCtrl = TextEditingController(text: state.me.bio);
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom,
-          left: 16,
-          right: 16,
-          top: 16,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Edit profile', style: AppTheme.display(16)),
-            const SizedBox(height: 12),
-            Text('Nickname', style: AppTheme.body(12, color: AppTheme.muted)),
-            TextField(
-              controller: nameCtrl,
-              maxLength: 16,
-              decoration: const InputDecoration(counterText: ''),
-            ),
-            const SizedBox(height: 12),
-            Text('Bio', style: AppTheme.body(12, color: AppTheme.muted)),
-            TextField(controller: bioCtrl, maxLength: 80, maxLines: 3),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: GoldButton(
-                label: 'Save',
-                onPressed: () {
-                  if (nameCtrl.text.trim().length < 2) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Nickname needs at least 2 characters.'),
-                      ),
-                    );
-                    return;
-                  }
-                  state.updateProfile(nameCtrl.text.trim(), bioCtrl.text);
-                  Navigator.of(context).pop();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Profile updated')),
-                  );
-                },
-              ),
-            ),
-            const SizedBox(height: 16),
           ],
         ),
       ),

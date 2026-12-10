@@ -17,6 +17,8 @@ import 'package:zomeo/models/withdrawal_request.dart';
 import 'package:zomeo/services/push_service.dart';
 import 'package:zomeo/services/cloudinary_service.dart';
 import 'package:zomeo/models/app_user.dart';
+import 'package:zomeo/models/host_stats.dart';
+import 'package:zomeo/views/profile/edit_profile_screen.dart';
 import 'package:zomeo/widgets/avatar_widget.dart';
 import 'package:zomeo/widgets/decoration_frame.dart';
 import 'package:zomeo/views/admin/admin_panel_screen.dart';
@@ -954,5 +956,62 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     state.leaveRoom();
+  });
+
+  test('host live time and gift diamond aggregation', () {
+    expect(HostStatsCalc.diamondsForCoins(100), 70);
+    expect(HostStatsCalc.diamondsForCoins(10), 7);
+    expect(HostStatsCalc.formatHms(3661), '01:01:01');
+    expect(HostStatsCalc.formatValidHours(5400), '1.5h');
+    final segments = HostStatsCalc.splitByPktDay(
+      DateTime.utc(2026, 12, 10, 18, 59, 30),
+      DateTime.utc(2026, 12, 10, 19, 0, 30),
+    );
+    expect(segments.map((e) => e.key), ['2026-12-10', '2026-12-11']);
+    expect(segments.map((e) => e.value), [30, 30]);
+    final now = DateTime.utc(2026, 12, 10, 12);
+    final summary = HostStatsCalc.summarizeGifts([
+      GiftReceipt(
+        senderUid: 'a',
+        totalCoins: 100,
+        beansEarned: 70,
+        createdAt: DateTime.utc(2026, 12, 10, 10),
+      ),
+      GiftReceipt(
+        senderUid: 'a',
+        totalCoins: 50,
+        beansEarned: 35,
+        createdAt: DateTime.utc(2026, 12, 9, 10),
+      ),
+      GiftReceipt(
+        senderUid: 'b',
+        totalCoins: 10,
+        beansEarned: 7,
+        createdAt: DateTime.utc(2026, 12, 10, 11),
+      ),
+    ], now);
+    expect(summary.todayCoins, 110);
+    expect(summary.todayDiamonds, 77);
+    expect(summary.todaySpenders, 1 + 1);
+    expect(summary.weekDiamonds, 112);
+    expect(summary.weekSpenders, 2);
+    final days = [
+      const HostDayStats(dateKey: '2026-12-10', liveSeconds: 3600),
+      const HostDayStats(dateKey: '2026-12-09', liveSeconds: 1800),
+    ];
+    expect(HostStatsCalc.validDaysInWeek(days, now), 2);
+  });
+
+  testWidgets('edit profile shows photo upload and fields', (tester) async {
+    final state = AppState();
+    addTearDown(state.dispose);
+    await pumpScreen(tester, state, const EditProfileScreen());
+    expect(find.text('Edit profile'), findsOneWidget);
+    expect(find.text('Upload profile photo'), findsOneWidget);
+    expect(find.byIcon(Icons.camera_alt), findsOneWidget);
+    expect(find.text('Nickname'), findsOneWidget);
+    expect(find.text('Bio'), findsOneWidget);
+    expect(find.text('Save profile'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

@@ -16,6 +16,7 @@ import '../models/store_item.dart';
 import '../models/wallet_model.dart';
 import '../models/admin_user.dart';
 import '../models/moderation_status.dart';
+import '../models/host_stats.dart';
 import '../services/room_service.dart';
 import '../services/social_service.dart';
 import '../services/phase2_service.dart';
@@ -23,6 +24,7 @@ import '../services/voice_service.dart';
 import '../services/economy_service.dart';
 import '../services/phase5_service.dart';
 import '../services/push_service.dart';
+import '../services/host_stats_service.dart';
 import '../widgets/decoration_frame.dart';
 import '../services/cloudinary_service.dart';
 import 'package:image_picker/image_picker.dart';
@@ -76,6 +78,69 @@ class AppState extends ChangeNotifier {
   final Phase5Service phase5Service = Phase5Service();
   final PushService pushService = PushService();
   final CloudinaryService cloudinaryService = CloudinaryService();
+  final HostStatsService hostStatsService = HostStatsService();
+  List<HostDayStats> hostDays = [];
+  List<GiftReceipt> receivedGifts = [];
+  DateTime? _liveSessionStart;
+  DateTime? _liveCheckpoint;
+  Timer? _liveHeartbeat;
+  bool get isLiveSeated => _liveSessionStart != null;
+  int get liveSessionSeconds => _liveSessionStart == null
+      ? 0
+      : DateTime.now().difference(_liveSessionStart!).inSeconds;
+  int get todayLiveSeconds {
+    final now = DateTime.now().toUtc();
+    final today = HostStatsCalc.pktDateOnly(now);
+    final stored = HostStatsCalc.liveSecondsForRange(
+      hostDays,
+      today,
+      today.add(const Duration(days: 1)),
+    );
+    final pendingToday = _liveCheckpoint == null
+        ? 0
+        : HostStatsCalc.splitByPktDay(
+                _liveCheckpoint!.toUtc(),
+                DateTime.now().toUtc(),
+              )
+              .where((e) => e.key == HostStatsCalc.pktDateKey(now))
+              .fold(0, (a, e) => a + e.value);
+    return stored + pendingToday;
+  }
+
+  int get weekLiveSeconds {
+    final now = DateTime.now().toUtc();
+    final start = HostStatsCalc.weekStartPkt(now);
+    final stored = HostStatsCalc.liveSecondsForRange(
+      hostDays,
+      start,
+      start.add(const Duration(days: 7)),
+    );
+    final pending = _liveCheckpoint == null
+        ? 0
+        : HostStatsCalc.splitByPktDay(
+                _liveCheckpoint!.toUtc(),
+                DateTime.now().toUtc(),
+              )
+              .where(
+                (e) => e.key.compareTo(HostStatsCalc.dateKeyOfPkt(start)) >= 0,
+              )
+              .fold(0, (a, e) => a + e.value);
+    return stored + pending;
+  }
+
+  int get validDaysThisWeek =>
+      HostStatsCalc.validDaysInWeek(hostDays, DateTime.now().toUtc()) +
+      (isLiveSeated &&
+              !hostDays.any(
+                (d) =>
+                    d.dateKey ==
+                        HostStatsCalc.pktDateKey(DateTime.now().toUtc()) &&
+                    d.liveSeconds > 0,
+              )
+          ? 1
+          : 0);
+  HostGiftSummary get hostGiftSummary =>
+      HostStatsCalc.summarizeGifts(receivedGifts, DateTime.now().toUtc());
   bool avatarUploading = false;
   AdminUser? adminUser;
   ModerationStatus? moderationStatus;
@@ -101,6 +166,8 @@ class AppState extends ChangeNotifier {
   StreamSubscription<List<InventoryItem>>? _inventorySub;
   StreamSubscription<AdminUser?>? _adminSub;
   StreamSubscription<ModerationStatus>? _moderationSub;
+  StreamSubscription<List<HostDayStats>>? _hostDaysSub;
+  StreamSubscription<List<GiftReceipt>>? _receivedGiftsSub;
   String homeCountry = 'Hot';
   int bannerIndex = 0;
   String gameTab = 'Game center';
@@ -479,6 +546,18 @@ class AppState extends ChangeNotifier {
       }
       notifyListeners();
     }, onError: (Object error) {});
+    _hostDaysSub?.cancel();
+    _receivedGiftsSub?.cancel();
+    _hostDaysSub = hostStatsService.daysStream(authUid!).listen((days) {
+      hostDays = days;
+      notifyListeners();
+    }, onError: (Object error) {});
+    _receivedGiftsSub = hostStatsService.receivedGiftsStream(authUid!).listen((
+      gifts,
+    ) {
+      receivedGifts = gifts;
+      notifyListeners();
+    }, onError: (Object error) {});
     pushService.start(authUid!);
   }
 
@@ -493,6 +572,8 @@ class AppState extends ChangeNotifier {
     _inventorySub?.cancel();
     _adminSub?.cancel();
     _moderationSub?.cancel();
+    _hostDaysSub?.cancel();
+    _receivedGiftsSub?.cancel();
     _membersSub?.cancel();
     _messagesSub?.cancel();
     _roomsSub = null;
@@ -505,6 +586,8 @@ class AppState extends ChangeNotifier {
     _inventorySub = null;
     _adminSub = null;
     _moderationSub = null;
+    _hostDaysSub = null;
+    _receivedGiftsSub = null;
     _membersSub = null;
     _messagesSub = null;
   }
@@ -708,6 +791,7 @@ class AppState extends ChangeNotifier {
 
   void _roomTick() {
     if (currentRoom == null) return;
+    _syncLiveSession();
     _tick++;
     if (boxSeconds > 0) boxSeconds--;
     if (_tick % 15 == 0) {
@@ -742,6 +826,7 @@ class AppState extends ChangeNotifier {
       roomMinimised = false;
       micIndex = -1;
     }
+    await _stopLiveSession();
     await voiceService.stop();
     if (leaving != null &&
         leaving.isReal &&
@@ -754,6 +839,52 @@ class AppState extends ChangeNotifier {
       }
     }
     if (!silent && !_disposed) notifyListeners();
+  }
+
+  void _syncLiveSession() {
+    if (micIndex >= 0 && inRoom && authUid != null && !isGuest) {
+      if (_liveSessionStart == null) {
+        _liveSessionStart = DateTime.now();
+        _liveCheckpoint = _liveSessionStart;
+        _liveHeartbeat?.cancel();
+        _liveHeartbeat = Timer.periodic(
+          const Duration(seconds: 30),
+          (_) => _flushLiveTime(),
+        );
+      }
+    } else if (_liveSessionStart != null) {
+      _stopLiveSession();
+    }
+  }
+
+  Future<void> _flushLiveTime() async {
+    final uid = authUid;
+    final checkpoint = _liveCheckpoint;
+    if (uid == null || checkpoint == null) return;
+    final now = DateTime.now();
+    final segments = HostStatsCalc.splitByPktDay(
+      checkpoint.toUtc(),
+      now.toUtc(),
+    );
+    if (segments.isEmpty) return;
+    _liveCheckpoint = now;
+    try {
+      for (final segment in segments) {
+        await hostStatsService.addLiveSeconds(uid, segment.key, segment.value);
+      }
+    } catch (_) {
+      if (_liveSessionStart != null) _liveCheckpoint = checkpoint;
+    }
+  }
+
+  Future<void> _stopLiveSession() async {
+    if (_liveSessionStart == null) return;
+    _liveHeartbeat?.cancel();
+    _liveHeartbeat = null;
+    await _flushLiveTime();
+    _liveSessionStart = null;
+    _liveCheckpoint = null;
+    if (!_disposed) notifyListeners();
   }
 
   void minimiseRoom() {
@@ -1022,14 +1153,21 @@ class AppState extends ChangeNotifier {
 
   void buyVip(int tier) {}
 
-  void updateProfile(String name, String bio) {
-    me = AppUser(
-      id: me.id,
-      name: name,
-      level: me.level,
-      country: me.country,
-      bio: bio,
+  Future<void> saveProfileDetails(String name, String bio) async {
+    final profile = myProfile;
+    if (profile == null) throw StateError('Sign in to edit your profile.');
+    await phase5Service.saveProfileDetails(
+      uid: profile.uid,
+      nickname: name.trim(),
+      bio: bio.trim(),
     );
+    myProfile = profile.copyWith(nickname: name.trim(), bio: bio.trim());
+    me = me.copyWith(name: name.trim(), bio: bio.trim());
+    notifyListeners();
+  }
+
+  void updateProfile(String name, String bio) {
+    me = me.copyWith(name: name, bio: bio);
     notifyListeners();
   }
 
@@ -1334,6 +1472,8 @@ class AppState extends ChangeNotifier {
     wallet = null;
     ledgerEntries = [];
     inventoryItems = [];
+    hostDays = [];
+    receivedGifts = [];
     liveRooms = [];
     followingUids.clear();
     followerUids.clear();
@@ -1359,6 +1499,7 @@ class AppState extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _roomTimer?.cancel();
+    _liveHeartbeat?.cancel();
     voiceService.onStatus = null;
     voiceService.onSpeaking = null;
     voiceService.dispose();

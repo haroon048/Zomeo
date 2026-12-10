@@ -1,6 +1,9 @@
+import 'dart:async';
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../../models/host_stats.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/gold_button.dart';
@@ -23,8 +26,18 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
   String? _nameError;
   String? _termsError;
   bool _autoMsg = false;
+  Timer? _ticker;
+  @override
+  void initState() {
+    super.initState();
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
   @override
   void dispose() {
+    _ticker?.cancel();
     _nameCtrl.dispose();
     _codeCtrl.dispose();
     _msgCtrl.dispose();
@@ -52,7 +65,7 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
                 child: Column(
                   children: [
                     Text(
-                      'Beans Wallet Balance',
+                      'Diamond Wallet Balance',
                       style: AppTheme.body(14, color: AppTheme.muted),
                     ),
                     const SizedBox(height: 4),
@@ -65,6 +78,15 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
                   ],
                 ),
               ),
+              const SizedBox(height: 6),
+              Center(
+                child: Text(
+                  'Gift coins convert to diamonds (beans) at 70%',
+                  style: AppTheme.body(12, color: AppTheme.muted),
+                ),
+              ),
+              const SizedBox(height: 14),
+              _liveCard(state),
               const SizedBox(height: 16),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -316,11 +338,24 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
               ),
               const SizedBox(height: 12),
               _dataCard('Today\'s working data', const Color(0xFF19C2B8), 3, [
-                ['Receive gold', '0'],
-                ['Receive diamond', '0'],
-                ['Valid hours', '0h'],
-                ['Spenders', '0'],
-                ['Diamond wallet consumption', '0'],
+                [
+                  'Receive gold',
+                  state.formatNumber(state.hostGiftSummary.todayCoins),
+                ],
+                [
+                  'Receive diamond',
+                  state.formatNumber(state.hostGiftSummary.todayDiamonds),
+                ],
+                [
+                  'Valid hours',
+                  HostStatsCalc.formatValidHours(state.todayLiveSeconds),
+                ],
+                ['Live time', HostStatsCalc.formatHms(state.todayLiveSeconds)],
+                ['Spenders', '${state.hostGiftSummary.todaySpenders}'],
+                [
+                  'Diamond wallet consumption',
+                  state.formatNumber(_diamondConsumption(state, true)),
+                ],
               ]),
               const SizedBox(height: 12),
               _dataCard(
@@ -330,76 +365,46 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
                 [
                   [
                     'Gift coins received',
-                    state.formatNumber(state.wallet?.totalGiftReceived ?? 0),
+                    state.formatNumber(state.hostGiftSummary.weekCoins),
                   ],
-                  ['Receive diamond', state.formatNumber(state.beans)],
-                  ['Valid day', '0'],
-                  ['Valid hours', '0h'],
-                  ['Spenders', '0'],
-                  ['Diamond wallet consumption', '0'],
+                  [
+                    'Receive diamond',
+                    state.formatNumber(state.hostGiftSummary.weekDiamonds),
+                  ],
+                  ['Valid day', '${state.validDaysThisWeek}'],
+                  [
+                    'Valid hours',
+                    HostStatsCalc.formatValidHours(state.weekLiveSeconds),
+                  ],
+                  ['Live time', HostStatsCalc.formatHms(state.weekLiveSeconds)],
+                  ['Spenders', '${state.hostGiftSummary.weekSpenders}'],
+                  [
+                    'Diamond wallet consumption',
+                    state.formatNumber(_diamondConsumption(state, false)),
+                  ],
                 ],
               ),
               const SizedBox(height: 12),
-              WeekChart(
-                title: 'Gift coins received',
-                lastWeek: const [0, 0, 0, 0, 0, 0, 0],
-                thisWeek: [
-                  0,
-                  0,
-                  0,
-                  0,
-                  (state.wallet?.totalGiftReceived ?? 0).toDouble(),
-                  0,
-                  0,
-                ],
-                labels: ['11-09', '11-11', '11-13', '11-15'],
-                yLabels: [
-                  '0',
-                  '3,000',
-                  '6,000',
-                  '9,000',
-                  '12,000',
-                  '15,000',
-                  '18,000',
-                  '21,000',
-                ],
-                yMax: 21000,
-                peakLast: '0',
-                peakThis: state.formatNumber(
-                  state.wallet?.totalGiftReceived ?? 0,
-                ),
+              _chart(
+                'Gift coins received',
+                state.hostGiftSummary.lastWeekDailyCoins,
+                state.hostGiftSummary.thisWeekDailyCoins,
+                state,
               ),
               const SizedBox(height: 12),
-              WeekChart(
-                title: 'Beans balance',
-                lastWeek: const [0, 0, 0, 0, 0, 0, 0],
-                thisWeek: [0, 0, 0, 0, state.beans.toDouble(), 0, 0],
-                labels: ['11-09', '11-11', '11-13', '11-15'],
-                yLabels: [
-                  '0',
-                  '1,000',
-                  '2,000',
-                  '3,000',
-                  '4,000',
-                  '5,000',
-                  '6,000',
-                ],
-                yMax: 6000,
-                peakLast: '0',
-                peakThis: state.formatNumber(state.beans),
+              _chart(
+                'Receive diamond',
+                state.hostGiftSummary.lastWeekDailyDiamonds,
+                state.hostGiftSummary.thisWeekDailyDiamonds,
+                state,
               ),
               const SizedBox(height: 12),
-              const WeekChart(
-                title: 'Number of gift spenders',
-                lastWeek: [0, 3, 0, 0, 0, 0, 0],
-                thisWeek: [0, 0, 0, 0, 3, 0, 0],
-                labels: ['11-09', '11-11', '11-13', '11-15'],
-                yLabels: ['0', '0.5', '1', '1.5', '2', '2.5', '3'],
-                yMax: 3,
-                peakLast: '3',
-                peakThis: '3',
+              _chart(
+                'Number of gift spenders',
+                state.hostGiftSummary.lastWeekDailySpenders,
+                state.hostGiftSummary.thisWeekDailySpenders,
+                state,
               ),
-              const SizedBox(height: 12),
               const SizedBox(height: 12),
               Text(
                 'Billing period',
@@ -407,7 +412,7 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
               ),
               const SizedBox(height: 2),
               Text(
-                '2026-11-09 00:00:00 ~ 2026-11-15 23:59:59',
+                _billingPeriod(),
                 style: AppTheme.body(15, weight: FontWeight.w800),
               ),
               Text(
@@ -421,7 +426,7 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
               ),
               const SizedBox(height: 2),
               Text(
-                '24 : 46',
+                _updateIn(),
                 style: AppTheme.body(15, weight: FontWeight.w800),
               ),
               const SizedBox(height: 16),
@@ -583,6 +588,149 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _liveCard(AppState state) {
+    final live = state.isLiveSeated;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        gradient: AppTheme.headerGradient,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: live ? AppTheme.ok : Colors.white54,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                live ? 'Live now: Yes' : 'Live now: No',
+                style: AppTheme.display(16).copyWith(color: Colors.white),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _liveStat(
+                  'This session',
+                  HostStatsCalc.formatHms(state.liveSessionSeconds),
+                ),
+              ),
+              Expanded(
+                child: _liveStat(
+                  'Today live time',
+                  HostStatsCalc.formatHms(state.todayLiveSeconds),
+                ),
+              ),
+              Expanded(
+                child: _liveStat(
+                  'Week live time',
+                  HostStatsCalc.formatHms(state.weekLiveSeconds),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Live time counts while you are seated on a mic seat, even if muted.',
+            style: AppTheme.body(12, color: Colors.white),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _liveStat(String label, String value) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: AppTheme.body(11, color: Colors.white70)),
+        const SizedBox(height: 2),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            value,
+            style: AppTheme.display(18).copyWith(color: Colors.white),
+          ),
+        ),
+      ],
+    );
+  }
+
+  int _diamondConsumption(AppState state, bool todayOnly) {
+    final now = DateTime.now().toUtc();
+    final start = todayOnly
+        ? HostStatsCalc.pktDateOnly(now)
+        : HostStatsCalc.weekStartPkt(now);
+    var total = 0;
+    for (final entry in state.ledgerEntries) {
+      if (entry.type != 'withdrawal_hold' || entry.createdAt == null) {
+        continue;
+      }
+      final day = HostStatsCalc.pktDateOnly(entry.createdAt!.toUtc());
+      if (!day.isBefore(start)) total += -entry.amountBeans;
+    }
+    return total;
+  }
+
+  String _billingPeriod() {
+    final start = HostStatsCalc.weekStartPkt(DateTime.now().toUtc());
+    final end = start.add(const Duration(days: 6));
+    return '${HostStatsCalc.dateKeyOfPkt(start)} 00:00:00 ~ '
+        '${HostStatsCalc.dateKeyOfPkt(end)} 23:59:59';
+  }
+
+  String _updateIn() {
+    final pkt = HostStatsCalc.pktNow(DateTime.now().toUtc());
+    final midnight = DateTime.utc(pkt.year, pkt.month, pkt.day + 1);
+    final left = midnight.difference(pkt);
+    final hours = left.inHours.toString().padLeft(2, '0');
+    final minutes = (left.inMinutes % 60).toString().padLeft(2, '0');
+    return '$hours : $minutes';
+  }
+
+  Widget _chart(
+    String title,
+    List<double> lastWeek,
+    List<double> thisWeek,
+    AppState state,
+  ) {
+    final peak = [...lastWeek, ...thisWeek].fold<double>(0, max);
+    final yMax = peak <= 0 ? 10.0 : peak * 1.25;
+    final start = HostStatsCalc.weekStartPkt(DateTime.now().toUtc());
+    String label(int offset) {
+      final day = start.add(Duration(days: offset));
+      return '${day.month.toString().padLeft(2, '0')}-'
+          '${day.day.toString().padLeft(2, '0')}';
+    }
+
+    return WeekChart(
+      title: title,
+      lastWeek: lastWeek,
+      thisWeek: thisWeek,
+      labels: [label(0), label(2), label(4), label(6)],
+      yLabels: [
+        '0',
+        state.formatNumber((yMax / 2).round()),
+        state.formatNumber(yMax.round()),
+      ],
+      yMax: yMax,
+      peakLast: state.formatNumber(lastWeek.fold<double>(0, max).round()),
+      peakThis: state.formatNumber(thisWeek.fold<double>(0, max).round()),
     );
   }
 

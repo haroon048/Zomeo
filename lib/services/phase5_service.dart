@@ -371,6 +371,19 @@ class Phase5Service {
     });
   }
 
+  Future<void> saveProfileDetails({
+    required String uid,
+    required String nickname,
+    required String bio,
+  }) {
+    return firestore.collection('users').doc(uid).update({
+      'nickname': nickname,
+      'nicknameLower': nickname.toLowerCase(),
+      'bio': bio,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
   Future<void> saveAvatarUrl(String uid, String avatarUrl) {
     return firestore.collection('users').doc(uid).update({
       'avatarUrl': avatarUrl,
