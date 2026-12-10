@@ -10,9 +10,19 @@ import '../models/transaction_model.dart';
 import '../models/moment_model.dart';
 import '../models/mission_model.dart';
 import '../models/game_room_model.dart';
+import '../models/user_profile.dart';
 
 class AppState extends ChangeNotifier {
-  AppUser me = AppUser(id: 62933717, name: 'Haroon', level: 6, country: 'PK', bio: 'New to Zomeo.');
+  AppUser me = AppUser(
+    id: 62933717,
+    name: 'Haroon',
+    level: 6,
+    country: 'PK',
+    bio: 'New to Zomeo.',
+  );
+  String? authUid;
+  String authEmail = '';
+  bool isGuest = false;
   int followCount = 11;
   int fansCount = 27;
   int friendsCount = 2;
@@ -76,7 +86,12 @@ class AppState extends ChangeNotifier {
   final Set<String> unlockedRooms = {};
   final List<int> requests = [9, 10];
   final Map<int, List<ChatMessage>> threads = {
-    1: [ChatMessage(sender: 'Hira', text: 'Salaam! Did you catch the ghazal tonight?')],
+    1: [
+      ChatMessage(
+        sender: 'Hira',
+        text: 'Salaam! Did you catch the ghazal tonight?',
+      ),
+    ],
     2: [ChatMessage(sender: 'Zayn', text: 'Come by Midnight Lounge later.')],
     5: [ChatMessage(sender: 'Sana', text: 'Study room at 9?')],
   };
@@ -107,16 +122,23 @@ class AppState extends ChangeNotifier {
     if (id == 0) return me;
     return users.firstWhere((u) => u.id == id, orElse: () => users.first);
   }
+
   List<RoomModel> get allRooms {
     final seen = <String>{};
-    return [...myRooms, ...MockData.homeRooms(), ...baseRooms].where((r) => seen.add(r.id)).toList();
+    return [
+      ...myRooms,
+      ...MockData.homeRooms(),
+      ...baseRooms,
+    ].where((r) => seen.add(r.id)).toList();
   }
+
   RoomModel? roomById(String id) {
     for (final r in allRooms) {
       if (r.id == id) return r;
     }
     return null;
   }
+
   String formatNumber(int n) {
     final s = n.toString();
     final buf = StringBuffer();
@@ -126,15 +148,21 @@ class AppState extends ChangeNotifier {
     }
     return buf.toString();
   }
+
   String formatCompact(int n) {
     if (n >= 1000000) return '${(n / 1000000).toStringAsFixed(1)}M';
     if (n >= 1000) return '${(n / 1000).toStringAsFixed(1)}K';
     return '$n';
   }
+
   void addTransaction(String label, int amount) {
-    transactions.insert(0, TransactionModel(label: label, amount: amount, date: 'Just now'));
+    transactions.insert(
+      0,
+      TransactionModel(label: label, amount: amount, date: 'Just now'),
+    );
     notifyListeners();
   }
+
   void setHomeTab(String tab) {
     homeTab = tab;
     homeLoading = true;
@@ -144,54 +172,129 @@ class AppState extends ChangeNotifier {
       notifyListeners();
     });
   }
+
   void setHomeCategory(String cat) {
     homeCategory = cat;
     notifyListeners();
   }
+
   void setHomeCountry(String v) {
     homeCountry = v;
     notifyListeners();
   }
+
   void nextBanner() {
     bannerIndex = (bannerIndex + 1) % MockData.promoBanners.length;
     notifyListeners();
   }
+
   void setGameTab(String v) {
     gameTab = v;
     notifyListeners();
   }
+
   void toggleMomentLike(int index) {
     final m = moments[index];
     m.liked = !m.liked;
-    moments[index] = MomentModel(userId: m.userId, text: m.text, timeAgo: m.timeAgo, likes: m.likes + (m.liked ? 1 : -1), comments: m.comments, hasImage: m.hasImage, imageColors: m.imageColors, liked: m.liked);
+    moments[index] = MomentModel(
+      userId: m.userId,
+      text: m.text,
+      timeAgo: m.timeAgo,
+      likes: m.likes + (m.liked ? 1 : -1),
+      comments: m.comments,
+      hasImage: m.hasImage,
+      imageColors: m.imageColors,
+      liked: m.liked,
+    );
     notifyListeners();
   }
+
   void addMomentComment(int index) {
     final m = moments[index];
-    moments[index] = MomentModel(userId: m.userId, text: m.text, timeAgo: m.timeAgo, likes: m.likes, comments: m.comments + 1, hasImage: m.hasImage, imageColors: m.imageColors, liked: m.liked);
+    moments[index] = MomentModel(
+      userId: m.userId,
+      text: m.text,
+      timeAgo: m.timeAgo,
+      likes: m.likes,
+      comments: m.comments + 1,
+      hasImage: m.hasImage,
+      imageColors: m.imageColors,
+      liked: m.liked,
+    );
     notifyListeners();
   }
+
   void addMoment(String text) {
-    moments.insert(0, MomentModel(userId: 0, text: text, timeAgo: 'Just now', likes: 0, comments: 0));
+    moments.insert(
+      0,
+      MomentModel(
+        userId: 0,
+        text: text,
+        timeAgo: 'Just now',
+        likes: 0,
+        comments: 0,
+      ),
+    );
     notifyListeners();
   }
+
   List<RoomModel> homeRoomList() {
     var all = allRooms;
     if (homeTab == 'Video') {
       all = all.where((r) => r.isVideo).toList();
     }
     if (homeCountry == 'Hot') return all;
-    final code = {'Pakistan': 'PK', 'UAE': 'AE', 'Saudi Arabia': 'SA', 'Afghanistan': 'AF'}[homeCountry] ?? '';
+    final code =
+        {
+          'Pakistan': 'PK',
+          'UAE': 'AE',
+          'Saudi Arabia': 'SA',
+          'Afghanistan': 'AF',
+        }[homeCountry] ??
+        '';
     return all.where((r) => userById(r.hostId).country == code).toList();
   }
-  void setRankTab(String v) { rankTab = v; notifyListeners(); }
-  void setRankPeriod(String v) { rankPeriod = v; notifyListeners(); }
-  void setMessagesTab(String v) { messagesTab = v; notifyListeners(); }
-  void setFollowsTab(String v) { followsTab = v; notifyListeners(); }
-  void setTransactionFilter(String v) { transactionFilter = v; notifyListeners(); }
-  void setWithdrawTab(String v) { withdrawTab = v; notifyListeners(); }
-  void setLanguage(String v) { language = v; notifyListeners(); }
-  void setAgencyBeans(int v) { agencyBeans = v; notifyListeners(); }
+
+  void setRankTab(String v) {
+    rankTab = v;
+    notifyListeners();
+  }
+
+  void setRankPeriod(String v) {
+    rankPeriod = v;
+    notifyListeners();
+  }
+
+  void setMessagesTab(String v) {
+    messagesTab = v;
+    notifyListeners();
+  }
+
+  void setFollowsTab(String v) {
+    followsTab = v;
+    notifyListeners();
+  }
+
+  void setTransactionFilter(String v) {
+    transactionFilter = v;
+    notifyListeners();
+  }
+
+  void setWithdrawTab(String v) {
+    withdrawTab = v;
+    notifyListeners();
+  }
+
+  void setLanguage(String v) {
+    language = v;
+    notifyListeners();
+  }
+
+  void setAgencyBeans(int v) {
+    agencyBeans = v;
+    notifyListeners();
+  }
+
   List<RoomModel> filteredRooms() {
     return allRooms.where((r) {
       if (homeCategory != 'All' && r.category != homeCategory) return false;
@@ -201,6 +304,7 @@ class AppState extends ChangeNotifier {
       return true;
     }).toList();
   }
+
   void toggleFollow(int id) {
     if (following.contains(id)) {
       following.remove(id);
@@ -215,6 +319,7 @@ class AppState extends ChangeNotifier {
     }
     notifyListeners();
   }
+
   void enterRoom(String id) {
     final room = roomById(id);
     if (room == null) return;
@@ -235,11 +340,33 @@ class AppState extends ChangeNotifier {
     luckyBagClaimed = false;
     extraOnline = 0;
     _tick = 0;
-    announcement = room.hostId == 0 ? 'Welcome! Tell people what your room is about.' : 'Be kind. No spam. Enjoy the voice.';
-    roomChat = [ChatMessage(sender: '', text: 'Welcome to ${room.title}. Be kind and keep it clean.', isSystem: true)];
-    roomChat.add(ChatMessage(sender: '', text: '☆${me.name}💕 enter the room', isSystem: true));
+    announcement = room.hostId == 0
+        ? 'Welcome! Tell people what your room is about.'
+        : 'Be kind. No spam. Enjoy the voice.';
+    roomChat = [
+      ChatMessage(
+        sender: '',
+        text: 'Welcome to ${room.title}. Be kind and keep it clean.',
+        isSystem: true,
+      ),
+    ];
+    roomChat.add(
+      ChatMessage(
+        sender: '',
+        text: '☆${me.name}💕 enter the room',
+        isSystem: true,
+      ),
+    );
     if (room.hostId != 0) {
-      final candidates = [3, 4, 6, 7, 8, 13, 14].where((x) => x != room.hostId).take(5).toList();
+      final candidates = [
+        3,
+        4,
+        6,
+        7,
+        8,
+        13,
+        14,
+      ].where((x) => x != room.hostId).take(5).toList();
       for (int i = 0; i < candidates.length; i++) {
         seats[i * 2] = userById(candidates[i]).copy();
       }
@@ -254,29 +381,47 @@ class AppState extends ChangeNotifier {
     _roomTimer = Timer.periodic(const Duration(seconds: 1), (_) => _roomTick());
     notifyListeners();
   }
+
   void _roomTick() {
     if (currentRoom == null) return;
     _tick++;
     if (boxSeconds > 0) boxSeconds--;
     if (_tick % 15 == 0) {
-      final mi = missions.indexWhere((m) => m.title == 'Stay in a room for 10 minutes');
+      final mi = missions.indexWhere(
+        (m) => m.title == 'Stay in a room for 10 minutes',
+      );
       if (mi >= 0 && missions[mi].progress < missions[mi].target) {
-        missions[mi] = missions[mi].copyWith(progress: missions[mi].progress + 1);
+        missions[mi] = missions[mi].copyWith(
+          progress: missions[mi].progress + 1,
+        );
       }
     }
     if (_tick % 3 == 0) {
       final u = users[_random.nextInt(users.length)];
       if (!blocked.contains(u.id)) {
-        roomChat.add(ChatMessage(sender: u.name, text: MockData.chatLines[_random.nextInt(MockData.chatLines.length)]));
+        roomChat.add(
+          ChatMessage(
+            sender: u.name,
+            text:
+                MockData.chatLines[_random.nextInt(MockData.chatLines.length)],
+          ),
+        );
         if (roomChat.length > 60) roomChat.removeAt(0);
       }
     }
     if (_tick % 11 == 0) {
       extraOnline++;
-      roomChat.add(ChatMessage(sender: '', text: '${users[(_tick + 3) % users.length].name} joined the room', isSystem: true));
+      roomChat.add(
+        ChatMessage(
+          sender: '',
+          text: '${users[(_tick + 3) % users.length].name} joined the room',
+          isSystem: true,
+        ),
+      );
     }
     notifyListeners();
   }
+
   void leaveRoom({bool silent = false}) {
     _roomTimer?.cancel();
     _roomTimer = null;
@@ -286,16 +431,20 @@ class AppState extends ChangeNotifier {
     micIndex = -1;
     if (!silent) notifyListeners();
   }
+
   void minimiseRoom() {
     roomMinimised = true;
     notifyListeners();
   }
+
   void resumeRoom() {
     roomMinimised = false;
     notifyListeners();
   }
+
   void takeSeat(int index) {
-    if (currentRoom == null || seats[index] != null || seatLocked[index]) return;
+    if (currentRoom == null || seats[index] != null || seatLocked[index])
+      return;
     if (micIndex >= 0) seats[micIndex] = null;
     seats[index] = me;
     micIndex = index;
@@ -303,6 +452,7 @@ class AppState extends ChangeNotifier {
     me.muted = false;
     notifyListeners();
   }
+
   void leaveMic() {
     if (micIndex < 0) return;
     seats[micIndex] = null;
@@ -310,9 +460,15 @@ class AppState extends ChangeNotifier {
     muted = true;
     notifyListeners();
   }
+
   void toggleMic() {
     if (micIndex < 0) {
-      final free = seats.asMap().entries.where((e) => e.value == null && !seatLocked[e.key]).map((e) => e.key).toList();
+      final free = seats
+          .asMap()
+          .entries
+          .where((e) => e.value == null && !seatLocked[e.key])
+          .map((e) => e.key)
+          .toList();
       if (free.isEmpty) return;
       takeSeat(free.first);
       return;
@@ -321,6 +477,7 @@ class AppState extends ChangeNotifier {
     me.muted = muted;
     notifyListeners();
   }
+
   void toggleSeatLock(int index) {
     seatLocked[index] = !seatLocked[index];
     if (seatLocked[index]) {
@@ -332,12 +489,14 @@ class AppState extends ChangeNotifier {
     }
     notifyListeners();
   }
+
   void toggleMuteUser(int index) {
     final u = seats[index];
     if (u == null) return;
     u.muted = !u.muted;
     notifyListeners();
   }
+
   void kickFromSeat(int index) {
     if (micIndex == index) {
       micIndex = -1;
@@ -346,15 +505,18 @@ class AppState extends ChangeNotifier {
     seats[index] = null;
     notifyListeners();
   }
+
   void sendRoomChat(String text) {
     if (text.trim().isEmpty || currentRoom == null) return;
     roomChat.add(ChatMessage(sender: me.name, text: text.trim(), isMe: true));
     notifyListeners();
   }
+
   void addRoomChat(ChatMessage m) {
     roomChat.add(m);
     notifyListeners();
   }
+
   bool sendGift(int targetId) {
     if (selectedGiftIndex == null) return false;
     final gift = gifts[selectedGiftIndex!];
@@ -364,13 +526,26 @@ class AppState extends ChangeNotifier {
     xp += total;
     while (xp >= me.level * 100) {
       xp -= me.level * 100;
-      me = AppUser(id: me.id, name: me.name, level: me.level + 1, country: me.country, bio: me.bio);
+      me = AppUser(
+        id: me.id,
+        name: me.name,
+        level: me.level + 1,
+        country: me.country,
+        bio: me.bio,
+      );
     }
     addTransaction('Gift: ${gift.name} x$giftQuantity', -total);
     final mi = missions.indexWhere((m) => m.title == 'Send a gift');
     if (mi >= 0) missions[mi] = missions[mi].copyWith(progress: 1);
     if (currentRoom != null) {
-      roomChat.add(ChatMessage(sender: me.name, text: 'sent ${gift.name} x$giftQuantity to ${userById(targetId).name}', isGift: true));
+      roomChat.add(
+        ChatMessage(
+          sender: me.name,
+          text:
+              'sent ${gift.name} x$giftQuantity to ${userById(targetId).name}',
+          isGift: true,
+        ),
+      );
     }
     giftFlyText = '${gift.name} x$giftQuantity';
     notifyListeners();
@@ -380,6 +555,7 @@ class AppState extends ChangeNotifier {
     });
     return true;
   }
+
   void claimTreasureBox() {
     if (boxSeconds > 0 || currentRoom == null) return;
     boxSeconds = 60;
@@ -392,12 +568,14 @@ class AppState extends ChangeNotifier {
       notifyListeners();
     });
   }
+
   void recharge(int packIndex) {
     final pack = MockData.packs()[packIndex];
     coins += pack.coins;
     addTransaction('Recharge', pack.coins);
     notifyListeners();
   }
+
   void checkIn() {
     if (checkedInToday) return;
     checkedInToday = true;
@@ -407,6 +585,7 @@ class AppState extends ChangeNotifier {
     addTransaction('Check-in reward', reward);
     notifyListeners();
   }
+
   void claimMission(int index) {
     final m = missions[index];
     if (m.claimed || m.progress < m.target) return;
@@ -415,69 +594,115 @@ class AppState extends ChangeNotifier {
     addTransaction('Mission reward', m.reward);
     notifyListeners();
   }
+
   void withdraw(int amount, String method) {
     if (amount <= 0 || amount > beans) return;
     beans -= amount;
-    withdrawals.insert(0, {'amount': amount, 'method': method, 'status': 'Pending', 'date': 'Today'});
+    withdrawals.insert(0, {
+      'amount': amount,
+      'method': method,
+      'status': 'Pending',
+      'date': 'Today',
+    });
     notifyListeners();
   }
+
   void buyVip(int tier) {
     const costs = [3000, 8000, 20000];
     if (vip == tier || coins < costs[tier - 1]) return;
     coins -= costs[tier - 1];
     vip = tier;
-    addTransaction('VIP ${['Bronze', 'Silver', 'Gold'][tier - 1]}', -costs[tier - 1]);
+    addTransaction(
+      'VIP ${['Bronze', 'Silver', 'Gold'][tier - 1]}',
+      -costs[tier - 1],
+    );
     notifyListeners();
   }
+
   void acceptRequest(int id) {
     requests.remove(id);
-    threads.putIfAbsent(id, () => [ChatMessage(sender: userById(id).name, text: 'Hi! Thanks for accepting.')]);
+    threads.putIfAbsent(
+      id,
+      () => [
+        ChatMessage(
+          sender: userById(id).name,
+          text: 'Hi! Thanks for accepting.',
+        ),
+      ],
+    );
     lastMessages[id] = 'Hi! Thanks for accepting.';
     notifyListeners();
   }
+
   void declineRequest(int id) {
     requests.remove(id);
     notifyListeners();
   }
+
   void sendThreadMessage(int id, String text) {
     if (text.trim().isEmpty) return;
     threads.putIfAbsent(id, () => []);
-    threads[id]!.add(ChatMessage(sender: me.name, text: text.trim(), isMe: true));
+    threads[id]!.add(
+      ChatMessage(sender: me.name, text: text.trim(), isMe: true),
+    );
     lastMessages[id] = text.trim();
     notifyListeners();
-    final reply = ['Haha nice!', 'Tell me more.', 'See you in the room later.'][_random.nextInt(3)];
+    final reply = [
+      'Haha nice!',
+      'Tell me more.',
+      'See you in the room later.',
+    ][_random.nextInt(3)];
     Future.delayed(const Duration(milliseconds: 900), () {
       threads[id]!.add(ChatMessage(sender: userById(id).name, text: reply));
       notifyListeners();
     });
   }
+
   void blockUser(int id) {
     blocked.add(id);
     following.remove(id);
     notifyListeners();
   }
+
   void unblockUser(int id) {
     blocked.remove(id);
     notifyListeners();
   }
+
   void updateProfile(String name, String bio) {
-    me = AppUser(id: me.id, name: name, level: me.level, country: me.country, bio: bio);
+    me = AppUser(
+      id: me.id,
+      name: name,
+      level: me.level,
+      country: me.country,
+      bio: bio,
+    );
     notifyListeners();
   }
+
   void setHostStatus(String s) {
     hostStatus = s;
     notifyListeners();
   }
+
   void createRoom(String name, String category) {
-    final room = RoomModel(id: (80000 + _random.nextInt(9999)).toString(), title: name, hostId: 0, category: category, online: 1);
+    final room = RoomModel(
+      id: (80000 + _random.nextInt(9999)).toString(),
+      title: name,
+      hostId: 0,
+      category: category,
+      online: 1,
+    );
     myRooms.insert(0, room);
     notifyListeners();
     enterRoom(room.id);
   }
+
   void clearRoomChat() {
     roomChat.clear();
     notifyListeners();
   }
+
   bool claimLuckyBag() {
     if (luckyBagClaimed) return false;
     luckyBagClaimed = true;
@@ -485,20 +710,24 @@ class AppState extends ChangeNotifier {
     addTransaction('Lucky Bag', 20);
     return true;
   }
+
   void setPrivacyToggle(String key, bool v) {
     if (key == 'online') showOnline = v;
     if (key == 'messages') allowMessages = v;
     if (key == 'visitors') showVisitors = v;
     notifyListeners();
   }
+
   void addRoomAdmin(String name) {
     if (!roomAdmins.contains(name)) roomAdmins.add(name);
     notifyListeners();
   }
+
   void removeRoomAdmin(String name) {
     roomAdmins.remove(name);
     notifyListeners();
   }
+
   bool buyStoreItem(String name, int price, bool perDay) {
     if (price > coins) return false;
     coins -= price;
@@ -506,10 +735,12 @@ class AppState extends ChangeNotifier {
     addTransaction(perDay ? '$name rented' : '$name bought', -price);
     return true;
   }
+
   void setOffline(bool v) {
     offline = v;
     notifyListeners();
   }
+
   void setToggle(String key, bool v) {
     if (key == 'notif') notificationsOn = v;
     if (key == 'sfx') soundOn = v;
@@ -519,15 +750,47 @@ class AppState extends ChangeNotifier {
     if (key == 'entryEffect') entryEffectOn = v;
     notifyListeners();
   }
+
   void login(String name) {
-    me = AppUser(id: 62933717, name: name, level: 6, country: 'PK', bio: 'New to Zomeo.');
+    me = AppUser(
+      id: 62933717,
+      name: name,
+      level: 6,
+      country: 'PK',
+      bio: 'New to Zomeo.',
+    );
     notifyListeners();
   }
+
+  void setAuthenticatedProfile(UserProfile profile) {
+    authUid = profile.uid;
+    authEmail = profile.email;
+    isGuest = profile.isAnonymous;
+    me = AppUser(
+      id: 62933717,
+      name: profile.nickname.isEmpty ? 'Zomeo user' : profile.nickname,
+      level: profile.level,
+      country: profile.country,
+      bio: profile.bio,
+    );
+    notifyListeners();
+  }
+
   void logout() {
     leaveRoom(silent: true);
-    me = AppUser(id: 0, name: 'Guest', level: 6, country: 'PK', bio: 'New to Zomeo.');
+    authUid = null;
+    authEmail = '';
+    isGuest = false;
+    me = AppUser(
+      id: 0,
+      name: 'Guest',
+      level: 6,
+      country: 'PK',
+      bio: 'New to Zomeo.',
+    );
     notifyListeners();
   }
+
   @override
   void dispose() {
     _roomTimer?.cancel();

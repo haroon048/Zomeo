@@ -1,0 +1,143 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+
+import '../models/user_profile.dart';
+
+class AuthService {
+  AuthService({FirebaseAuth? auth, FirebaseFirestore? firestore})
+    : _auth = auth,
+      _firestore = firestore;
+
+  final FirebaseAuth? _auth;
+  final FirebaseFirestore? _firestore;
+
+  FirebaseAuth get auth => _auth ?? FirebaseAuth.instance;
+  FirebaseFirestore get firestore => _firestore ?? FirebaseFirestore.instance;
+
+  User? get currentUser {
+    if (Firebase.apps.isEmpty) return null;
+    return auth.currentUser;
+  }
+
+  Future<UserProfile> signIn(String email, String password) async {
+    final credential = await auth.signInWithEmailAndPassword(
+      email: email.trim(),
+      password: password,
+    );
+    return loadOrCreateProfile(credential.user!);
+  }
+
+  Future<UserProfile> signUp(String email, String password) async {
+    final credential = await auth.createUserWithEmailAndPassword(
+      email: email.trim(),
+      password: password,
+    );
+    return loadOrCreateProfile(credential.user!);
+  }
+
+  Future<UserProfile> continueAsGuest() async {
+    final user = currentUser ?? (await auth.signInAnonymously()).user!;
+    return loadOrCreateProfile(user);
+  }
+
+  Future<void> sendPasswordReset(String email) {
+    return auth.sendPasswordResetEmail(email: email.trim());
+  }
+
+  Future<UserProfile?> loadCurrentProfile() async {
+    final user = currentUser;
+    if (user == null) return null;
+    return loadOrCreateProfile(user);
+  }
+
+  Future<UserProfile> loadOrCreateProfile(User user) async {
+    final ref = firestore.collection('users').doc(user.uid);
+    final snapshot = await ref.get();
+    if (snapshot.exists && snapshot.data() != null) {
+      return UserProfile.fromMap(user.uid, snapshot.data()!);
+    }
+    final data = <String, dynamic>{
+      'email': user.email ?? '',
+      'nickname': user.displayName ?? '',
+      'gender': '',
+      'country': 'PK',
+      'level': 1,
+      'bio': 'New to Zomeo.',
+      'isAnonymous': user.isAnonymous,
+      'createdAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+    await ref.set(data);
+    return UserProfile.fromMap(user.uid, data);
+  }
+
+  Future<UserProfile> saveProfile({
+    required String nickname,
+    required String gender,
+  }) async {
+    final user = auth.currentUser;
+    if (user == null) {
+      throw FirebaseAuthException(
+        code: 'no-current-user',
+        message: 'Please log in again.',
+      );
+    }
+    await user.updateDisplayName(nickname.trim());
+    final ref = firestore.collection('users').doc(user.uid);
+    await ref.set({
+      'email': user.email ?? '',
+      'nickname': nickname.trim(),
+      'gender': gender,
+      'country': 'PK',
+      'level': 1,
+      'bio': 'New to Zomeo.',
+      'isAnonymous': user.isAnonymous,
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+    final snapshot = await ref.get();
+    return UserProfile.fromMap(user.uid, snapshot.data() ?? {});
+  }
+
+  Future<void> signOut() => auth.signOut();
+
+  Future<void> deleteAccount() async {
+    final user = auth.currentUser;
+    if (user == null) return;
+    await firestore.collection('users').doc(user.uid).delete();
+    await user.delete();
+  }
+
+  static String messageFor(Object error) {
+    if (error is FirebaseAuthException) {
+      switch (error.code) {
+        case 'invalid-email':
+          return 'Enter a valid email address.';
+        case 'user-disabled':
+          return 'This account has been disabled.';
+        case 'user-not-found':
+        case 'wrong-password':
+        case 'invalid-credential':
+          return 'Email or password is incorrect.';
+        case 'email-already-in-use':
+          return 'An account already exists with this email. Log in instead.';
+        case 'weak-password':
+          return 'Password must be at least 6 characters.';
+        case 'too-many-requests':
+          return 'Too many attempts. Please wait and try again.';
+        case 'network-request-failed':
+          return 'Network error. Check your internet and try again.';
+        case 'requires-recent-login':
+          return 'Please log out, log in again, then delete your account.';
+        case 'operation-not-allowed':
+          return 'This sign-in method is not enabled yet.';
+        default:
+          return error.message ?? 'Authentication failed. Please try again.';
+      }
+    }
+    if (error is FirebaseException && error.code == 'permission-denied') {
+      return 'Database permission denied. Please try again later.';
+    }
+    return 'Something went wrong. Please try again.';
+  }
+}

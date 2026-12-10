@@ -1,8 +1,13 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../providers/app_state.dart';
+import '../../services/auth_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_logo.dart';
 import '../auth/login_screen.dart';
+import '../auth/profile_setup_screen.dart';
+import '../shell/app_shell.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -10,27 +15,55 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderStateMixin {
+class _SplashScreenState extends State<SplashScreen>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _c;
   Timer? _timer;
+  bool _routing = false;
   @override
   void initState() {
     super.initState();
-    _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1200))..repeat();
-    _timer = Timer(const Duration(milliseconds: 2200), () {
-      if (mounted) Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const LoginScreen()));
-    });
+    _c = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    )..repeat();
+    _timer = Timer(const Duration(milliseconds: 2200), _route);
   }
+
   @override
   void dispose() {
     _timer?.cancel();
     _c.dispose();
     super.dispose();
   }
+
   void _goToLogin() {
     _timer?.cancel();
-    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const LoginScreen()));
+    _route();
   }
+
+  Future<void> _route() async {
+    if (_routing || !mounted) return;
+    _routing = true;
+    Widget next = const LoginScreen();
+    try {
+      final profile = await AuthService().loadCurrentProfile();
+      if (profile != null && mounted) {
+        context.read<AppState>().setAuthenticatedProfile(profile);
+        next = profile.needsSetup
+            ? const ProfileSetupScreen()
+            : const AppShell();
+      }
+    } catch (_) {
+      next = const LoginScreen();
+    }
+    if (mounted) {
+      Navigator.of(
+        context,
+      ).pushReplacement(MaterialPageRoute(builder: (_) => next));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
@@ -45,7 +78,11 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   stops: [0.0, 0.45, 1.0],
-                  colors: [Color(0xFF17C3B2), Color(0xFF2F7CF6), Color(0xFFB45CF0)],
+                  colors: [
+                    Color(0xFF17C3B2),
+                    Color(0xFF2F7CF6),
+                    Color(0xFFB45CF0),
+                  ],
                 ),
               ),
             ),
@@ -70,7 +107,12 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                 children: [
                   const AppLogo(size: 104, color: Colors.white),
                   const SizedBox(height: 18),
-                  Text('ZOMEO', style: AppTheme.display(30).copyWith(color: Colors.white, letterSpacing: 10)),
+                  Text(
+                    'ZOMEO',
+                    style: AppTheme.display(
+                      30,
+                    ).copyWith(color: Colors.white, letterSpacing: 10),
+                  ),
                   const SizedBox(height: 36),
                   AnimatedBuilder(
                     animation: _c,
@@ -79,8 +121,17 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [0, 1, 2].map((i) {
                           final t = (_c.value + i / 3) % 1.0;
-                          final opacity = 0.25 + 0.75 * (t < 0.5 ? t * 2 : (1 - t) * 2);
-                          return Container(width: 7, height: 7, margin: const EdgeInsets.symmetric(horizontal: 4), decoration: BoxDecoration(color: Colors.white.withValues(alpha: opacity), shape: BoxShape.circle));
+                          final opacity =
+                              0.25 + 0.75 * (t < 0.5 ? t * 2 : (1 - t) * 2);
+                          return Container(
+                            width: 7,
+                            height: 7,
+                            margin: const EdgeInsets.symmetric(horizontal: 4),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: opacity),
+                              shape: BoxShape.circle,
+                            ),
+                          );
                         }).toList(),
                       );
                     },
@@ -108,11 +159,20 @@ class _PatternPainter extends CustomPainter {
       for (double x = offset; x < size.width; x += 54) {
         final c = Offset(x, y);
         canvas.drawCircle(c, 7, paint);
-        canvas.drawLine(Offset(c.dx - 11, c.dy), Offset(c.dx + 11, c.dy), paint);
-        canvas.drawLine(Offset(c.dx, c.dy - 11), Offset(c.dx, c.dy + 11), paint);
+        canvas.drawLine(
+          Offset(c.dx - 11, c.dy),
+          Offset(c.dx + 11, c.dy),
+          paint,
+        );
+        canvas.drawLine(
+          Offset(c.dx, c.dy - 11),
+          Offset(c.dx, c.dy + 11),
+          paint,
+        );
       }
     }
   }
+
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
@@ -127,6 +187,7 @@ class _ArchPainter extends CustomPainter {
         ..quadraticBezierTo(w * 0.24, 128 + dy, w * 0.5, 96 + dy)
         ..quadraticBezierTo(w * 0.76, 128 + dy, w + 12, 218 + dy);
     }
+
     canvas.drawPath(
       arch(0),
       Paint()
@@ -144,6 +205,7 @@ class _ArchPainter extends CustomPainter {
         ..strokeCap = StrokeCap.round,
     );
   }
+
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
@@ -153,7 +215,8 @@ class _MosquePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
-    final paint = Paint()..color = const Color(0xFF1B2340).withValues(alpha: 0.42);
+    final paint = Paint()
+      ..color = const Color(0xFF1B2340).withValues(alpha: 0.42);
     final base = h - 62;
     canvas.drawRect(Rect.fromLTWH(0, base, w, 62), paint);
     void dome(double cx, double radius, double top) {
@@ -163,15 +226,24 @@ class _MosquePainter extends CustomPainter {
         ..close();
       canvas.drawPath(path, paint);
     }
+
     void minaret(double cx, double top, double halfWidth) {
-      canvas.drawRect(Rect.fromLTWH(cx - halfWidth, top, halfWidth * 2, base - top), paint);
+      canvas.drawRect(
+        Rect.fromLTWH(cx - halfWidth, top, halfWidth * 2, base - top),
+        paint,
+      );
       final cap = Path()
         ..moveTo(cx - halfWidth - 3, top)
         ..quadraticBezierTo(cx, top - 22, cx + halfWidth + 3, top)
         ..close();
       canvas.drawPath(cap, paint);
-      canvas.drawLine(Offset(cx, top - 22), Offset(cx, top - 32), paint..strokeWidth = 2);
+      canvas.drawLine(
+        Offset(cx, top - 22),
+        Offset(cx, top - 32),
+        paint..strokeWidth = 2,
+      );
     }
+
     dome(w * 0.5, 64, base - 96);
     dome(w * 0.30, 34, base - 52);
     dome(w * 0.70, 34, base - 52);
@@ -180,11 +252,16 @@ class _MosquePainter extends CustomPainter {
     minaret(w * 0.05, base - 104, 6);
     minaret(w * 0.95, base - 104, 6);
     final crescent = Path()
-      ..addOval(Rect.fromCircle(center: Offset(w * 0.5, base - 128), radius: 13))
-      ..addOval(Rect.fromCircle(center: Offset(w * 0.5 + 6, base - 131), radius: 11))
+      ..addOval(
+        Rect.fromCircle(center: Offset(w * 0.5, base - 128), radius: 13),
+      )
+      ..addOval(
+        Rect.fromCircle(center: Offset(w * 0.5 + 6, base - 131), radius: 11),
+      )
       ..fillType = PathFillType.evenOdd;
     canvas.drawPath(crescent, paint);
   }
+
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

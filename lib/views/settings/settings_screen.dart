@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/app_state.dart';
+import '../../services/auth_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/gold_button.dart';
 import '../auth/login_screen.dart';
@@ -53,18 +54,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _row(
             context,
             'Language',
-            trailing: Text(state.language, style: AppTheme.body(13, color: AppTheme.muted)),
+            trailing: Text(
+              state.language,
+              style: AppTheme.body(13, color: AppTheme.muted),
+            ),
             onTap: () => _languageSheet(context, state),
           ),
-          _row(context, 'Privacy Settings', onTap: () => _privacySheet(context, state)),
-          _row(context, 'Media & Playback', onTap: () => _mediaSheet(context, state)),
-          _row(context, 'Admin of room', onTap: () => _roomAdminSheet(context, state)),
+          _row(
+            context,
+            'Privacy Settings',
+            onTap: () => _privacySheet(context, state),
+          ),
+          _row(
+            context,
+            'Media & Playback',
+            onTap: () => _mediaSheet(context, state),
+          ),
+          _row(
+            context,
+            'Admin of room',
+            onTap: () => _roomAdminSheet(context, state),
+          ),
           _row(
             context,
             'Block List',
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const BlockedScreen()),
-            ),
+            onTap: () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute(builder: (_) => const BlockedScreen())),
           ),
           _row(
             context,
@@ -90,19 +106,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
               'Destroy account?',
               'This removes your profile, coins and messages. It cannot be undone.',
               'Destroy',
-              () {
+              () async {
                 final messenger = ScaffoldMessenger.of(context);
-                state.logout();
-                Navigator.of(context).pushAndRemoveUntil(
-                  MaterialPageRoute(builder: (_) => const LoginScreen()),
-                  (_) => false,
-                );
-                messenger.showSnackBar(const SnackBar(content: Text('Account destroyed')));
+                final navigator = Navigator.of(context);
+                try {
+                  await AuthService().deleteAccount();
+                  state.logout();
+                  navigator.pushAndRemoveUntil(
+                    MaterialPageRoute(builder: (_) => const LoginScreen()),
+                    (_) => false,
+                  );
+                  messenger.showSnackBar(
+                    const SnackBar(content: Text('Account destroyed')),
+                  );
+                } catch (error) {
+                  messenger.showSnackBar(
+                    SnackBar(content: Text(AuthService.messageFor(error))),
+                  );
+                }
               },
             ),
           ),
           _row(context, 'Privacy policy', onTap: () => _privacyPolicy(context)),
-          _row(context, 'Upload sounds logs', onTap: () => _uploadLogs(context)),
+          _row(
+            context,
+            'Upload sounds logs',
+            onTap: () => _uploadLogs(context),
+          ),
           _row(context, 'About us', onTap: () => _about(context)),
           _row(
             context,
@@ -111,26 +141,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onTap: () => _confirm(
               context,
               'Log out?',
-              'You can log back in with your phone number.',
+              'You can log back in with your email.',
               'Log out',
-              () {
-                state.logout();
-                Navigator.of(context).pushAndRemoveUntil(
-                  MaterialPageRoute(builder: (_) => const LoginScreen()),
-                  (_) => false,
-                );
+              () async {
+                final messenger = ScaffoldMessenger.of(context);
+                final navigator = Navigator.of(context);
+                try {
+                  await AuthService().signOut();
+                  state.logout();
+                  navigator.pushAndRemoveUntil(
+                    MaterialPageRoute(builder: (_) => const LoginScreen()),
+                    (_) => false,
+                  );
+                } catch (error) {
+                  messenger.showSnackBar(
+                    SnackBar(content: Text(AuthService.messageFor(error))),
+                  );
+                }
               },
             ),
           ),
           const SizedBox(height: 16),
           Center(
             child: TextButton(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const HelpScreen()),
-              ),
+              onPressed: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const HelpScreen())),
               child: const Text(
                 'Help and support',
-                style: TextStyle(color: AppTheme.gold, fontWeight: FontWeight.w700),
+                style: TextStyle(
+                  color: AppTheme.gold,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ),
@@ -141,7 +183,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _statusText(String text) {
-    return Text(text, style: AppTheme.body(13, weight: FontWeight.w700, color: AppTheme.ok));
+    return Text(
+      text,
+      style: AppTheme.body(13, weight: FontWeight.w700, color: AppTheme.ok),
+    );
   }
 
   void _message(String text) {
@@ -216,7 +261,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  void _applySheet(BuildContext context, AppState state, {required bool agency}) {
+  void _applySheet(
+    BuildContext context,
+    AppState state, {
+    required bool agency,
+  }) {
     var name = state.me.name;
     var phone = '';
     var agencyName = '';
@@ -239,7 +288,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               TextFormField(
                 initialValue: name,
-                decoration: InputDecoration(labelText: 'Full name', errorText: nameError),
+                decoration: InputDecoration(
+                  labelText: 'Full name',
+                  errorText: nameError,
+                ),
                 textInputAction: TextInputAction.next,
                 onChanged: (value) => name = value,
               ),
@@ -251,7 +303,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   errorText: phoneError,
                 ),
                 keyboardType: TextInputType.phone,
-                textInputAction: agency ? TextInputAction.next : TextInputAction.done,
+                textInputAction: agency
+                    ? TextInputAction.next
+                    : TextInputAction.done,
                 onChanged: (value) => phone = value,
               ),
               if (agency) ...[
@@ -273,13 +327,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onPressed: () {
                     final digits = phone.replaceAll(RegExp(r'[^0-9]'), '');
                     setSheetState(() {
-                      nameError = name.trim().length < 3 ? 'Enter your full name.' : null;
-                      phoneError = digits.length < 10 ? 'Enter a valid phone number.' : null;
+                      nameError = name.trim().length < 3
+                          ? 'Enter your full name.'
+                          : null;
+                      phoneError = digits.length < 10
+                          ? 'Enter a valid phone number.'
+                          : null;
                       agencyError = agency && agencyName.trim().length < 3
                           ? 'Enter your agency name.'
                           : null;
                     });
-                    if (nameError != null || phoneError != null || agencyError != null) return;
+                    if (nameError != null ||
+                        phoneError != null ||
+                        agencyError != null)
+                      return;
                     Navigator.of(sheetContext).pop();
                     setState(() {
                       if (agency) {
@@ -288,7 +349,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         _bdApplied = true;
                       }
                     });
-                    _message('Application submitted. The Zomeo team will review it.');
+                    _message(
+                      'Application submitted. The Zomeo team will review it.',
+                    );
                   },
                 ),
               ),
@@ -365,7 +428,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _sheetTitle('Privacy Settings', 'Control what other people can see and do.'),
+              _sheetTitle(
+                'Privacy Settings',
+                'Control what other people can see and do.',
+              ),
               _toggleRow(
                 title: 'Show online status',
                 subtitle: 'Let people see when you are active.',
@@ -414,7 +480,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _sheetTitle('Media & Playback', 'Choose how media and effects behave.'),
+              _sheetTitle(
+                'Media & Playback',
+                'Choose how media and effects behave.',
+              ),
               _toggleRow(
                 title: 'Notifications',
                 subtitle: 'Receive room, message and gift alerts.',
@@ -463,22 +532,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 'Admin of room',
                 'Room admins can help manage seats, chat and room order.',
               ),
-              Text('Current admins', style: AppTheme.body(14, weight: FontWeight.w800)),
+              Text(
+                'Current admins',
+                style: AppTheme.body(14, weight: FontWeight.w800),
+              ),
               const SizedBox(height: 8),
               if (state.roomAdmins.isEmpty)
-                Text('No room admins yet.', style: AppTheme.body(13, color: AppTheme.muted))
+                Text(
+                  'No room admins yet.',
+                  style: AppTheme.body(13, color: AppTheme.muted),
+                )
               else
                 for (final admin in List<String>.from(state.roomAdmins))
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const CircleAvatar(
                       backgroundColor: AppTheme.champagne,
-                      child: Icon(Icons.shield_outlined, color: AppTheme.darkGold),
+                      child: Icon(
+                        Icons.shield_outlined,
+                        color: AppTheme.darkGold,
+                      ),
                     ),
-                    title: Text(admin, style: AppTheme.body(15, weight: FontWeight.w600)),
+                    title: Text(
+                      admin,
+                      style: AppTheme.body(15, weight: FontWeight.w600),
+                    ),
                     trailing: IconButton(
                       tooltip: 'Remove $admin',
-                      icon: const Icon(Icons.remove_circle_outline, color: AppTheme.err),
+                      icon: const Icon(
+                        Icons.remove_circle_outline,
+                        color: AppTheme.err,
+                      ),
                       onPressed: () {
                         state.removeRoomAdmin(admin);
                         setSheetState(() {});
@@ -486,7 +570,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ),
               const SizedBox(height: 12),
-              Text('Add admin', style: AppTheme.body(14, weight: FontWeight.w800)),
+              Text(
+                'Add admin',
+                style: AppTheme.body(14, weight: FontWeight.w800),
+              ),
               const SizedBox(height: 8),
               for (final user in candidates)
                 ListTile(
@@ -495,8 +582,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     backgroundColor: AppTheme.card2,
                     child: Icon(Icons.person_outline, color: AppTheme.muted),
                   ),
-                  title: Text(user.name, style: AppTheme.body(15, weight: FontWeight.w600)),
-                  subtitle: Text('ID ${user.id}', style: AppTheme.body(12, color: AppTheme.muted)),
+                  title: Text(
+                    user.name,
+                    style: AppTheme.body(15, weight: FontWeight.w600),
+                  ),
+                  subtitle: Text(
+                    'ID ${user.id}',
+                    style: AppTheme.body(12, color: AppTheme.muted),
+                  ),
                   trailing: GoldButton(
                     label: 'Add',
                     small: true,
@@ -523,7 +616,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _sheetTitle('Privacy policy', 'How Zomeo handles your information.'),
           Text(
             'Zomeo uses your account, profile, room and message activity to provide live voice rooms, gifts, games and support. '
-            'Your phone number is used for sign-in and account safety. Public profile details, room activity and gifts may be visible to other users according to your privacy settings.\n\n'
+            'Your email address is used for sign-in and account safety. Public profile details, room activity and gifts may be visible to other users according to your privacy settings.\n\n'
             'We do not sell your personal information. Service providers may process limited data only to operate, secure and improve Zomeo. '
             'You can block users, change privacy settings, log out, or request account deletion from Settings.\n\n'
             'For privacy questions, contact the Zomeo team through Help and support.',
@@ -591,7 +684,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Cancel', style: TextStyle(color: AppTheme.muted)),
+            child: const Text(
+              'Cancel',
+              style: TextStyle(color: AppTheme.muted),
+            ),
           ),
           TextButton(
             onPressed: () {

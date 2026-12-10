@@ -7,7 +7,6 @@ import 'package:zomeo/providers/app_state.dart';
 import 'package:zomeo/theme/app_theme.dart';
 import 'package:zomeo/views/agency/agency_screen.dart';
 import 'package:zomeo/views/auth/login_screen.dart';
-import 'package:zomeo/views/auth/otp_screen.dart';
 import 'package:zomeo/views/auth/profile_setup_screen.dart';
 import 'package:zomeo/views/games/game_center_screen.dart';
 import 'package:zomeo/views/home/home_screen.dart';
@@ -107,7 +106,6 @@ void main() {
     addTearDown(state.dispose);
     final screens = <String, Widget>{
       'login': const LoginScreen(),
-      'otp': const OtpScreen(phone: '+92 3001234567'),
       'profile setup': const ProfileSetupScreen(),
       'home': const HomeScreen(),
       'search': const SearchScreen(),
@@ -155,6 +153,22 @@ void main() {
     await tester.pump(const Duration(milliseconds: 2300));
     await tester.pumpAndSettle();
     expect(find.text('Welcome to Zomeo'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('email login validates before calling Firebase', (tester) async {
+    final state = AppState();
+    addTearDown(state.dispose);
+    await pumpScreen(tester, state, const LoginScreen());
+    await tester.enterText(find.byType(TextField).first, 'not-an-email');
+    await tester.enterText(find.byType(TextField).last, '123');
+    await tester.tap(find.text('Log in').last);
+    await tester.pump();
+    expect(find.text('Enter a valid email address.'), findsOneWidget);
+    expect(
+      find.text('Password must be at least 6 characters.'),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 
