@@ -36,7 +36,10 @@ class CloudinaryService {
         uri.path.startsWith('/$cloudName/');
   }
 
-  Future<String> uploadProfileImage(XFile file, String uid) async {
+  Future<String> uploadProfileImage(XFile file, String uid) =>
+      uploadImage(file, folderFor(uid));
+
+  Future<String> uploadImage(XFile file, String folder) async {
     final bytes = await file.readAsBytes();
     if (bytes.isEmpty) {
       throw const CloudinaryException('Selected photo is empty.');
@@ -47,7 +50,7 @@ class CloudinaryService {
       );
     }
     try {
-      return await _upload(bytes, file.name, folderFor(uid));
+      return await _upload(bytes, file.name, folder);
     } on CloudinaryException catch (error) {
       if (!error.message.toLowerCase().contains('folder')) rethrow;
       return _upload(bytes, file.name, null);

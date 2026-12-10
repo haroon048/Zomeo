@@ -4,6 +4,8 @@ import '../../data/mock_data.dart';
 import '../../models/store_item.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/avatar_widget.dart';
+import '../../widgets/decoration_frame.dart';
 import '../../widgets/gold_button.dart';
 
 class StoreScreen extends StatefulWidget {
@@ -221,10 +223,12 @@ class _StoreScreenState extends State<StoreScreen> {
               child: Stack(
                 children: [
                   Center(
-                    child: Icon(
-                      item.icon,
-                      size: 42,
-                      color: item.colors.last.withValues(alpha: 0.75),
+                    child: DecorationPreview(
+                      item: item,
+                      sampleAvatar: AvatarWidget(
+                        user: context.watch<AppState>().me,
+                        size: 38,
+                      ),
                     ),
                   ),
                   Positioned(
@@ -244,7 +248,7 @@ class _StoreScreenState extends State<StoreScreen> {
                     ),
                   ),
                   if (context.watch<AppState>().ownedStoreItems.contains(
-                    item.name,
+                    item.id,
                   ))
                     Positioned(
                       left: 8,
@@ -321,17 +325,27 @@ class _StoreScreenState extends State<StoreScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              height: 110,
+              height: 128,
+              width: double.infinity,
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: item.colors,
+                  colors: [
+                    const Color(0xFF241332),
+                    item.colors.last.withValues(alpha: 0.72),
+                  ],
                 ),
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Center(
-                child: Icon(item.icon, size: 56, color: Colors.white),
+                child: Transform.scale(
+                  scale: 1.35,
+                  child: DecorationPreview(
+                    item: item,
+                    sampleAvatar: AvatarWidget(user: state.me, size: 42),
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 14),

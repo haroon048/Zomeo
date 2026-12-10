@@ -21,12 +21,32 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _cacheCleaned = false;
-  bool _agencyApplied = false;
-  bool _bdApplied = false;
+  String _agencyStatus = '';
+  String _bdStatus = '';
+  bool _applicationsLoaded = false;
 
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
+    if (!_applicationsLoaded && state.myProfile != null) {
+      _applicationsLoaded = true;
+      state.phase5Service
+          .myApplicationsStream(state.myProfile!.uid)
+          .first
+          .then((items) {
+            if (!mounted) return;
+            setState(() {
+              for (final item in items) {
+                final label = item.status == 'pending'
+                    ? 'Applied'
+                    : item.status;
+                if (item.type == 'agency') _agencyStatus = label;
+                if (item.type == 'bd') _bdStatus = label;
+              }
+            });
+          })
+          .catchError((_) {});
+    }
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -80,13 +100,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _row(
             context,
             'Apply to be agency',
-            trailing: _agencyApplied ? _statusText('Applied') : null,
+            trailing: _agencyStatus.isEmpty ? null : _statusText(_agencyStatus),
             onTap: () => _applySheet(context, state, agency: true),
           ),
           _row(
             context,
             'Apply to be BD',
-            trailing: _bdApplied ? _statusText('Applied') : null,
+            trailing: _bdStatus.isEmpty ? null : _statusText(_bdStatus),
             onTap: () => _applySheet(context, state, agency: false),
           ),
           _row(
@@ -380,17 +400,40 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         phoneError != null ||
                         agencyError != null)
                       return;
+                    final profile = state.myProfile;
+                    if (profile == null) {
+                      _message('Sign in to submit an application.');
+                      return;
+                    }
+                    state.phase5Service
+                        .submitApplication(
+                          profile: profile,
+                          type: agency ? 'agency' : 'bd',
+                          name: name,
+                          phone: phone,
+                          agencyName: agencyName,
+                        )
+                        .then((_) {
+                          if (!mounted) return;
+                          setState(() {
+                            if (agency) {
+                              _agencyStatus = 'Applied';
+                            } else {
+                              _bdStatus = 'Applied';
+                            }
+                          });
+                          _message(
+                            'Application submitted. The Zomeo team will review it.',
+                          );
+                        })
+                        .catchError((_) {
+                          if (mounted) {
+                            _message(
+                              'Application could not submit. Check internet and try again.',
+                            );
+                          }
+                        });
                     Navigator.of(sheetContext).pop();
-                    setState(() {
-                      if (agency) {
-                        _agencyApplied = true;
-                      } else {
-                        _bdApplied = true;
-                      }
-                    });
-                    _message(
-                      'Application submitted. The Zomeo team will review it.',
-                    );
                   },
                 ),
               ),

@@ -269,7 +269,7 @@ service cloud.firestore {
       allow create: if notSuspended()
         && request.resource.data.keys().hasOnly([
           'title', 'titleLower', 'hostUid', 'hostName', 'hostCountry',
-          'hostLevel', 'hostLine', 'category', 'country', 'themeIndex',
+          'hostLevel', 'hostLine', 'category', 'country', 'themeIndex', 'themeImageUrl',
           'isVideo', 'isLocked', 'onlineCount', 'heat', 'seatLocks',
           'announcement', 'giftCoinsTotal', 'lastGiftTransactionId',
           'createdAt', 'updatedAt'
@@ -283,17 +283,19 @@ service cloud.firestore {
         && request.resource.data.heat == 0
         && request.resource.data.seatLocks.size() == 12
         && request.resource.data.giftCoinsTotal == 0
-        && request.resource.data.lastGiftTransactionId == '';
+        && request.resource.data.lastGiftTransactionId == ''
+        && validAvatarField(request.resource.data, 'themeImageUrl');
 
       allow update: if signedIn() && (
         (
           resource.data.hostUid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'title', 'titleLower', 'category', 'country', 'themeIndex',
+            'title', 'titleLower', 'category', 'country', 'themeIndex', 'themeImageUrl',
             'isVideo', 'isLocked', 'seatLocks', 'announcement', 'updatedAt'
           ])
           && request.resource.data.titleLower == request.resource.data.title.lower()
           && request.resource.data.seatLocks.size() == 12
+          && validAvatarField(request.resource.data, 'themeImageUrl')
         )
         ||
         (
@@ -585,10 +587,11 @@ service cloud.firestore {
       allow create: if notSuspended()
         && request.resource.data.keys().hasOnly([
           'authorUid', 'authorName', 'authorCountry', 'authorLevel', 'text',
-          'authorAvatarUrl', 'createdAt', 'updatedAt'
+          'authorAvatarUrl', 'imageUrl', 'createdAt', 'updatedAt'
         ])
         && request.resource.data.authorUid == request.auth.uid
         && equippedValue(request.resource.data, 'authorAvatarUrl') == equippedValue(profileData(request.auth.uid), 'avatarUrl')
+        && validAvatarField(request.resource.data, 'imageUrl')
         && request.resource.data.authorName is string
         && request.resource.data.authorName.size() >= 1
         && request.resource.data.authorName.size() <= 40
@@ -598,8 +601,9 @@ service cloud.firestore {
         && request.resource.data.authorLevel >= 1
         && request.resource.data.authorLevel <= 100
         && request.resource.data.text is string
-        && request.resource.data.text.size() >= 1
-        && request.resource.data.text.size() <= 280;
+        && request.resource.data.text.size() <= 280
+        && (request.resource.data.text.size() >= 1
+          || request.resource.data.imageUrl.size() >= 1);
       allow update: if signedIn()
         && resource.data.authorUid == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
@@ -719,7 +723,7 @@ service cloud.firestore {
           );
         allow create: if isChatParticipantAfter(chatId) && notSuspended()
           && request.resource.data.keys().hasOnly([
-            'senderUid', 'senderName', 'text', 'createdAt'
+            'senderUid', 'senderName', 'text', 'imageUrl', 'createdAt'
           ])
           && request.resource.data.senderUid == request.auth.uid
           && request.resource.data.senderName is string
@@ -728,6 +732,7 @@ service cloud.firestore {
           && request.resource.data.text is string
           && request.resource.data.text.size() >= 1
           && request.resource.data.text.size() <= 500
+          && validAvatarField(request.resource.data, 'imageUrl')
           && !exists(/databases/$(database)/documents/blocks/$(request.auth.uid)/blocked/$(chatRecipientAfter(chatId)))
           && !exists(/databases/$(database)/documents/blocks/$(chatRecipientAfter(chatId))/blocked/$(request.auth.uid));
         allow update, delete: if false;
@@ -740,7 +745,7 @@ service cloud.firestore {
         && familyId == 'sweet-family'
         && request.resource.data.keys().hasOnly([
           'name', 'description', 'ownerUid', 'announcement',
-          'backgroundIndex', 'level', 'createdAt', 'updatedAt'
+          'backgroundIndex', 'backgroundImageUrl', 'level', 'createdAt', 'updatedAt'
         ])
         && request.resource.data.name == 'Sweet Family'
         && request.resource.data.description is string
@@ -749,6 +754,7 @@ service cloud.firestore {
         && request.resource.data.announcement is string
         && request.resource.data.announcement.size() <= 240
         && request.resource.data.backgroundIndex == 0
+        && validAvatarField(request.resource.data, 'backgroundImageUrl')
         && request.resource.data.level == 1
         && equippedValue(request.resource.data, 'equippedFrameId') == ''
         && equippedValue(request.resource.data, 'equippedSeatFrameId') == ''
@@ -758,13 +764,14 @@ service cloud.firestore {
         && familyId == 'sweet-family'
         && resource.data.ownerUid == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'announcement', 'backgroundIndex', 'updatedAt'
+          'announcement', 'backgroundIndex', 'backgroundImageUrl', 'updatedAt'
         ])
         && request.resource.data.announcement is string
         && request.resource.data.announcement.size() <= 240
         && request.resource.data.backgroundIndex is int
         && request.resource.data.backgroundIndex >= 0
-        && request.resource.data.backgroundIndex <= 3;
+        && request.resource.data.backgroundIndex <= 3
+        && validAvatarField(request.resource.data, 'backgroundImageUrl');
       allow delete: if false;
 
       match /members/{uid} {
@@ -1182,6 +1189,36 @@ service cloud.firestore {
         && request.resource.data.status in ['approved', 'rejected']
         && request.resource.data.adminNote is string
         && request.resource.data.adminNote.size() <= 240
+        && request.resource.data.reviewedBy == request.auth.uid;
+      allow delete: if false;
+    }
+
+    match /applications/{applicationId} {
+      allow read: if (signedIn() && resource.data.uid == request.auth.uid)
+        || isAdmin();
+      allow create, update: if notSuspended()
+        && applicationId == request.auth.uid + '_' + request.resource.data.type
+        && request.resource.data.keys().hasOnly([
+          'uid', 'type', 'name', 'phone', 'agencyName', 'status',
+          'reviewedBy', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.type in ['agency', 'bd', 'host']
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 3
+        && request.resource.data.name.size() <= 80
+        && request.resource.data.phone is string
+        && request.resource.data.phone.size() <= 24
+        && request.resource.data.agencyName is string
+        && request.resource.data.agencyName.size() <= 80
+        && request.resource.data.status == 'pending'
+        && request.resource.data.reviewedBy == '';
+      allow update: if isAdmin()
+        && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'reviewedBy', 'reviewedAt', 'updatedAt'
+        ])
+        && request.resource.data.status in ['approved', 'rejected']
         && request.resource.data.reviewedBy == request.auth.uid;
       allow delete: if false;
     }

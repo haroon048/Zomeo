@@ -220,7 +220,7 @@ Phase 1 limitations:
 
 Phase 2 limitations:
 
-- Moments are text-only; photo/video upload needs Storage in a later phase.
+- Moments and private chat support Cloudinary photo upload; video upload is later work.
 - Notifications are in-app; Phase 5A adds FCM token registration and foreground display, but server push sending still needs trusted server/Blaze approval.
 - Sweet Family is the only family for now; creating multiple families, ownership transfer, clan roles/permissions beyond owner/member, and family rooms are later work.
 - Communities are a fixed five-community catalog; user-created communities and community posts/moderation are later work. Events are catalog events with real reminder records.
@@ -234,3 +234,12 @@ Phase 2 limitations:
 - Do not enable Blaze, billing, paid SMS, paid RTC or payment services without Haroon's explicit approval.
 - Phone OTP remains off because SMS requires Blaze.
 - Real coins/earnings must not launch until trusted server logic and ledger checks exist.
+
+
+## Decoration, overflow and functional audit pass (Dec 10, 2026)
+
+- Premium animated vector decorations: distinct frame motifs (crown, rose, royal wings, star, moon, cherry), seat platforms (gold rays, throne, ocean waves, flowers) and mic waves (fire, rainbow, gold, ice) in `lib/widgets/decoration_frame.dart`; Store/My Dress previews show the real design; animations respect the Settings animations toggle and reduced-motion.
+- Room keyboard overflow fixed (flexible scrollable seat area, bottom bar hidden while keyboard open) and room bottom sheets are scroll-controlled/scrollable; widget test simulates keyboard inset.
+- Agency/BD/host applications persist to `applications/{uid}_{type}` with admin review tab; room theme/announcement/lock persist to the room doc; custom room theme and clan background photos upload via Cloudinary; moment and private-chat photos upload via Cloudinary. Updated `firestore.rules` must be published before testing these.
+- Performance: room timer no longer rebuilds every second, chat auto-scroll only when near bottom, avatar thumbnails use Cloudinary resize transforms, decorations are repaint-isolated.
+- Still honestly not live: real-money recharge/payout, push sending server, phone OTP, playable coin games/Ludo, agency salary payout, secure room password (needs trusted server), VIP coin purchase.

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../models/application_item.dart';
 import '../../models/report_item.dart';
 import '../../models/room_model.dart';
 import '../../models/support_message.dart';
@@ -45,7 +46,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
       );
     }
     return DefaultTabController(
-      length: 5,
+      length: 6,
       child: Scaffold(
         backgroundColor: AppTheme.bg,
         appBar: AppBar(
@@ -64,6 +65,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
               Tab(text: 'Users'),
               Tab(text: 'Rooms'),
               Tab(text: 'Withdrawals'),
+              Tab(text: 'Applications'),
             ],
           ),
         ),
@@ -74,6 +76,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
             _usersTab(state),
             _roomsTab(state),
             _withdrawalsTab(state),
+            _applicationsTab(state),
           ],
         ),
       ),
@@ -504,6 +507,71 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
       style: AppTheme.body(13, color: AppTheme.muted),
     ),
   );
+
+  Widget _applicationsTab(AppState state) {
+    return StreamBuilder<List<ApplicationItem>>(
+      stream: state.phase5Service.applicationsQueueStream(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) return _error('Applications could not load.');
+        if (!snapshot.hasData) return _loading();
+        final items = snapshot.data!;
+        if (items.isEmpty) return _empty('No applications yet.');
+        return ListView.builder(
+          padding: const EdgeInsets.all(16),
+          itemCount: items.length,
+          itemBuilder: (_, i) {
+            final item = items[i];
+            return Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${item.typeLabel} application',
+                      style: AppTheme.display(16),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${item.name} • ${item.phone}${item.agencyName.isEmpty ? '' : ' • ${item.agencyName}'}',
+                      style: AppTheme.body(13, color: AppTheme.muted),
+                    ),
+                    Text(
+                      'Status: ${item.status}',
+                      style: AppTheme.body(12, color: AppTheme.muted),
+                    ),
+                    if (item.status == 'pending')
+                      Row(
+                        children: [
+                          TextButton(
+                            onPressed: () =>
+                                state.phase5Service.reviewApplication(
+                                  applicationId: item.id,
+                                  adminUid: state.authUid ?? '',
+                                  status: 'approved',
+                                ),
+                            child: const Text('Approve'),
+                          ),
+                          TextButton(
+                            onPressed: () =>
+                                state.phase5Service.reviewApplication(
+                                  applicationId: item.id,
+                                  adminUid: state.authUid ?? '',
+                                  status: 'rejected',
+                                ),
+                            child: const Text('Reject'),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
 
   Widget _error(String text) => _empty(text);
 

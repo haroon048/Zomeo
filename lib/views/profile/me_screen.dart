@@ -86,23 +86,11 @@ class MeScreen extends StatelessWidget {
                             child: Stack(
                               clipBehavior: Clip.none,
                               children: [
-                                Container(
-                                  padding: const EdgeInsets.all(3),
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    gradient: LinearGradient(
-                                      colors:
-                                          EconomyCatalog.storeItemById(
-                                            me.equippedFrameId,
-                                          )?.colors ??
-                                          [Colors.white, Colors.white],
-                                    ),
-                                  ),
-                                  child: AvatarWidget(
-                                    user: me,
-                                    size: 64,
-                                    ring: true,
-                                  ),
+                                AvatarWidget(
+                                  user: me,
+                                  size: 64,
+                                  ring: true,
+                                  framed: true,
                                 ),
                                 Positioned(
                                   right: -2,
@@ -152,7 +140,11 @@ class MeScreen extends StatelessWidget {
                                       const SizedBox(width: 4),
                                       _levelPill('6', AppTheme.gold),
                                       const SizedBox(width: 4),
-                                      _levelPill('SVIP 1', AppTheme.pink),
+                                      if (state.vip > 0)
+                                        _levelPill(
+                                          'SVIP ${state.vip}',
+                                          AppTheme.pink,
+                                        ),
                                     ],
                                   ),
                                 ),

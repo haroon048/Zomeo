@@ -162,9 +162,13 @@ class Phase2Service {
         );
   }
 
-  Future<void> createMoment(UserProfile author, String text) {
+  Future<void> createMoment(
+    UserProfile author,
+    String text, {
+    String imageUrl = '',
+  }) {
     final clean = text.trim();
-    if (clean.isEmpty) return Future.value();
+    if (clean.isEmpty && imageUrl.isEmpty) return Future.value();
     return firestore.collection('moments').add({
       'authorUid': author.uid,
       'authorName': author.nickname,
@@ -172,6 +176,7 @@ class Phase2Service {
       'authorLevel': author.level,
       'authorAvatarUrl': author.avatarUrl,
       'text': clean.length > 280 ? clean.substring(0, 280) : clean,
+      'imageUrl': imageUrl,
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
     });
@@ -221,7 +226,7 @@ class Phase2Service {
         .collection('moments')
         .doc(momentId)
         .collection('comments')
-        .orderBy('createdAt')
+        .orderBy('createdAt', descending: true)
         .limit(100)
         .snapshots()
         .map(
@@ -229,6 +234,8 @@ class Phase2Service {
               .map(
                 (doc) => MomentComment.fromMap(doc.id, _withDates(doc.data())),
               )
+              .toList()
+              .reversed
               .toList(),
         );
   }
@@ -343,11 +350,11 @@ class Phase2Service {
         .collection('chats')
         .doc(chatIdFor(myUid, otherUid))
         .collection('messages')
-        .orderBy('createdAt')
+        .orderBy('createdAt', descending: true)
         .limit(100)
         .snapshots()
         .map(
-          (snapshot) => snapshot.docs.map((doc) {
+          (snapshot) => snapshot.docs.reversed.map((doc) {
             final data = doc.data();
             final created = data['createdAt'];
             return ChatMessage(
@@ -357,6 +364,7 @@ class Phase2Service {
               text: data['text'] as String? ?? '',
               isMe: data['senderUid'] == myUid,
               createdAt: created is Timestamp ? created.toDate() : null,
+              imageUrl: data['imageUrl'] as String? ?? '',
             );
           }).toList(),
         );
@@ -366,16 +374,23 @@ class Phase2Service {
     required UserProfile sender,
     required UserProfile recipient,
     required String text,
+    String imageUrl = '',
   }) async {
     final clean = text.trim();
-    if (clean.isEmpty || sender.uid == recipient.uid) return;
+    if ((clean.isEmpty && imageUrl.isEmpty) || sender.uid == recipient.uid) {
+      return;
+    }
     final ids = [sender.uid, recipient.uid]..sort();
     final chatId = chatIdFor(sender.uid, recipient.uid);
     final chatRef = firestore.collection('chats').doc(chatId);
     final messageRef = chatRef.collection('messages').doc();
     final notificationRef = _notificationRef(recipient.uid);
     final senderIsA = ids[0] == sender.uid;
-    final shortText = clean.length > 500 ? clean.substring(0, 500) : clean;
+    final shortText = clean.isEmpty
+        ? 'Photo'
+        : clean.length > 500
+        ? clean.substring(0, 500)
+        : clean;
     await firestore.runTransaction((transaction) async {
       final chat = await transaction.get(chatRef);
       if (!chat.exists) {
@@ -417,6 +432,7 @@ class Phase2Service {
         'senderUid': sender.uid,
         'senderName': sender.nickname,
         'text': shortText,
+        'imageUrl': imageUrl,
         'createdAt': FieldValue.serverTimestamp(),
       });
       transaction.set(
@@ -513,6 +529,7 @@ class Phase2Service {
         'announcement':
             'Family night every Friday at 9 PM. Be kind and support hosts.',
         'backgroundIndex': 0,
+        'backgroundImageUrl': '',
         'level': 1,
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
@@ -671,9 +688,11 @@ class Phase2Service {
   Future<void> updateFamilySettings({
     required int backgroundIndex,
     required String announcement,
+    String? backgroundImageUrl,
   }) {
     return firestore.collection('families').doc(defaultFamilyId).update({
       'backgroundIndex': backgroundIndex,
+      if (backgroundImageUrl != null) 'backgroundImageUrl': backgroundImageUrl,
       'announcement': announcement.trim().length > 240
           ? announcement.trim().substring(0, 240)
           : announcement.trim(),

@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -548,16 +547,36 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
                     _termsError = _terms ? null : 'Accept the host agreement.';
                   });
                   if (_nameError != null || _termsError != null) return;
-                  state.setHostStatus('pending');
-                  Timer(const Duration(milliseconds: 2500), () {
-                    state.setHostStatus('active');
-                    if (!mounted) return;
+                  final profile = state.myProfile;
+                  if (profile == null) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
-                        content: Text('Host application approved'),
+                        content: Text('Sign in to apply as host.'),
                       ),
                     );
-                  });
+                    return;
+                  }
+                  state.setHostStatus('pending');
+                  state.phase5Service
+                      .submitApplication(
+                        profile: profile,
+                        type: 'host',
+                        name: _nameCtrl.text,
+                        phone: '',
+                        agencyName: _codeCtrl.text,
+                      )
+                      .catchError((_) {
+                        state.setHostStatus('none');
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Application could not submit. Try again.',
+                              ),
+                            ),
+                          );
+                        }
+                      });
                 },
               ),
             ),

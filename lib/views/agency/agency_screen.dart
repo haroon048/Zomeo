@@ -1,113 +1,150 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
+import '../../models/application_item.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
-import '../../widgets/avatar_widget.dart';
 
 class AgencyScreen extends StatelessWidget {
   const AgencyScreen({super.key});
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    final hosts = [
-      [2, 48200],
-      [5, 36500],
-      [7, 31800],
-      [1, 19400],
-      [8, 12100],
-    ];
+    final profile = state.myProfile;
     final commission = (state.agencyBeans * 0.1).round();
     return Scaffold(
-      appBar: AppBar(leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => Navigator.of(context).pop()), title: const Text('Agency')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(color: AppTheme.card, border: Border.all(color: AppTheme.line), borderRadius: BorderRadius.circular(16), boxShadow: AppTheme.cardShadow),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Agency code', style: AppTheme.body(12, color: AppTheme.muted)),
-                  Text('AGN-4821', style: AppTheme.display(20)),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            Row(children: [_stat('5', 'Hosts'), _stat('148k', 'Beans, 30d'), _stat('2', 'Pending')]),
-            const SizedBox(height: 14),
-            Text('Hosts', style: AppTheme.display(16)),
-            const SizedBox(height: 6),
-            ...hosts.map((h) {
-              final user = state.userById(h[0]);
-              return Container(
-                margin: const EdgeInsets.only(bottom: 6),
-                decoration: BoxDecoration(color: AppTheme.card, borderRadius: BorderRadius.circular(14), boxShadow: AppTheme.cardShadow),
-                child: Material(color: Colors.transparent, child: ListTile(
-                  leading: AvatarWidget(user: user, size: 40),
-                  title: Text(user.name, style: AppTheme.body(14, weight: FontWeight.w600)),
-                  trailing: Text(state.formatNumber(h[1]), style: AppTheme.body(14, weight: FontWeight.w700, color: AppTheme.darkGold)),
-                )),
-              );
-            }),
-            const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(color: AppTheme.card, border: Border.all(color: AppTheme.line), borderRadius: BorderRadius.circular(16), boxShadow: AppTheme.cardShadow),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Commission calculator', style: AppTheme.body(14, weight: FontWeight.w700)),
-                  Text('Demo rate: 10% of hosts beans.', style: AppTheme.body(12, color: AppTheme.muted)),
-                  Slider(value: state.agencyBeans.toDouble(), min: 10000, max: 200000, divisions: 38, activeColor: AppTheme.gold, onChanged: (v) => state.setAgencyBeans(v.round())),
-                  Row(
-                    children: [
-                      Expanded(child: Text('Hosts earned', style: AppTheme.body(12, color: AppTheme.muted))),
-                      Text(state.formatNumber(state.agencyBeans), style: AppTheme.body(13, weight: FontWeight.w700)),
-                    ],
-                  ),
-                  Row(
-                    children: [
-                      Expanded(child: Text('Your commission', style: AppTheme.body(12, color: AppTheme.muted))),
-                      Text('${state.formatNumber(commission)} beans', style: AppTheme.body(13, weight: FontWeight.w700, color: AppTheme.darkGold)),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-            Text('Payout records', style: AppTheme.display(16)),
-            const SizedBox(height: 6),
-            Container(
-              decoration: BoxDecoration(color: AppTheme.card, borderRadius: BorderRadius.circular(14), boxShadow: AppTheme.cardShadow),
-              child: Material(color: Colors.transparent, child: const ListTile(title: Text('01 Nov'), trailing: Row(mainAxisSize: MainAxisSize.min, children: [Text('12,400 beans', style: TextStyle(fontWeight: FontWeight.w700)), SizedBox(width: 8), Chip(label: Text('Paid'))]))),
-            ),
-            const SizedBox(height: 6),
-            Container(
-              decoration: BoxDecoration(color: AppTheme.card, borderRadius: BorderRadius.circular(14), boxShadow: AppTheme.cardShadow),
-              child: Material(color: Colors.transparent, child: const ListTile(title: Text('01 Oct'), trailing: Row(mainAxisSize: MainAxisSize.min, children: [Text('9,850 beans', style: TextStyle(fontWeight: FontWeight.w700)), SizedBox(width: 8), Chip(label: Text('Paid'))]))),
-            ),
-          ],
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Navigator.of(context).pop(),
         ),
+        title: const Text('Agency'),
       ),
-    );
-  }
-
-  Widget _stat(String value, String label) {
-    return Expanded(
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 4),
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(color: AppTheme.card, border: Border.all(color: AppTheme.line), borderRadius: BorderRadius.circular(14), boxShadow: AppTheme.cardShadow),
-        child: Column(
-          children: [
-            Text(value, style: AppTheme.display(17)),
-            Text(label, style: AppTheme.body(12, color: AppTheme.muted)),
-          ],
-        ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppTheme.card,
+              border: Border.all(color: AppTheme.line),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: profile == null
+                ? Text(
+                    'Sign in and apply from Settings to become an agency.',
+                    style: AppTheme.body(14, color: AppTheme.muted),
+                  )
+                : StreamBuilder<List<ApplicationItem>>(
+                    stream: state.phase5Service.myApplicationsStream(
+                      profile.uid,
+                    ),
+                    builder: (context, snapshot) {
+                      final items = (snapshot.data ?? [])
+                          .where((item) => item.type == 'agency')
+                          .toList();
+                      if (items.isEmpty) {
+                        return Text(
+                          'You are not an agency yet. Apply from Settings > Apply to be agency. The Zomeo team reviews every application.',
+                          style: AppTheme.body(14, color: AppTheme.muted),
+                        );
+                      }
+                      final item = items.first;
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.agencyName.isEmpty
+                                ? 'Agency application'
+                                : item.agencyName,
+                            style: AppTheme.display(19),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Status: ${item.status}',
+                            style: AppTheme.body(
+                              13,
+                              weight: FontWeight.w700,
+                              color: AppTheme.darkGold,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            item.status == 'approved'
+                                ? 'Your agency is approved. Host management and salary payout tools will open after the payout system is live.'
+                                : 'Your application is with the Zomeo team.',
+                            style: AppTheme.body(13, color: AppTheme.muted),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+          ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppTheme.card,
+              border: Border.all(color: AppTheme.line),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Commission estimate',
+                  style: AppTheme.body(15, weight: FontWeight.w800),
+                ),
+                Text(
+                  'Estimate only at 10% of host beans. This is not a payout promise.',
+                  style: AppTheme.body(12, color: AppTheme.muted),
+                ),
+                Slider(
+                  value: state.agencyBeans.toDouble(),
+                  min: 10000,
+                  max: 200000,
+                  divisions: 38,
+                  activeColor: AppTheme.gold,
+                  onChanged: (v) => state.setAgencyBeans(v.round()),
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Hosts earned',
+                        style: AppTheme.body(13, color: AppTheme.muted),
+                      ),
+                    ),
+                    Text(
+                      state.formatNumber(state.agencyBeans),
+                      style: AppTheme.body(13, weight: FontWeight.w700),
+                    ),
+                  ],
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Estimated commission',
+                        style: AppTheme.body(13, color: AppTheme.muted),
+                      ),
+                    ),
+                    Text(
+                      '${state.formatNumber(commission)} beans',
+                      style: AppTheme.body(
+                        13,
+                        weight: FontWeight.w700,
+                        color: AppTheme.darkGold,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

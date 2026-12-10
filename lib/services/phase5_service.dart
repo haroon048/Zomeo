@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 
 import '../models/admin_user.dart';
+import '../models/application_item.dart';
 import '../models/moderation_status.dart';
 import '../models/report_item.dart';
 import '../models/room_model.dart';
@@ -303,6 +304,79 @@ class Phase5Service {
   Future<void> saveAvatarUrl(String uid, String avatarUrl) {
     return firestore.collection('users').doc(uid).update({
       'avatarUrl': avatarUrl,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Future<void> submitApplication({
+    required UserProfile profile,
+    required String type,
+    required String name,
+    required String phone,
+    String agencyName = '',
+  }) {
+    return firestore
+        .collection('applications')
+        .doc('${profile.uid}_$type')
+        .set({
+          'uid': profile.uid,
+          'type': type,
+          'name': name.trim(),
+          'phone': phone.trim(),
+          'agencyName': agencyName.trim(),
+          'status': 'pending',
+          'reviewedBy': '',
+          'createdAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+  }
+
+  Stream<List<ApplicationItem>> myApplicationsStream(String uid) {
+    if (!isReady || uid.isEmpty) return Stream.value([]);
+    return firestore
+        .collection('applications')
+        .where('uid', isEqualTo: uid)
+        .limit(10)
+        .snapshots()
+        .map(
+          (snapshot) => snapshot.docs
+              .map(
+                (doc) =>
+                    ApplicationItem.fromMap(doc.id, _withDates(doc.data())),
+              )
+              .toList(),
+        );
+  }
+
+  Stream<List<ApplicationItem>> applicationsQueueStream() {
+    if (!isReady) return Stream.value([]);
+    return firestore.collection('applications').limit(100).snapshots().map((
+      snapshot,
+    ) {
+      final items = snapshot.docs
+          .map((doc) => ApplicationItem.fromMap(doc.id, _withDates(doc.data())))
+          .toList();
+      items.sort((a, b) {
+        final aPending = a.status == 'pending' ? 0 : 1;
+        final bPending = b.status == 'pending' ? 0 : 1;
+        if (aPending != bPending) return aPending.compareTo(bPending);
+        final aTime = a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+        final bTime = b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+        return bTime.compareTo(aTime);
+      });
+      return items;
+    });
+  }
+
+  Future<void> reviewApplication({
+    required String applicationId,
+    required String adminUid,
+    required String status,
+  }) {
+    return firestore.collection('applications').doc(applicationId).update({
+      'status': status,
+      'reviewedBy': adminUid,
+      'reviewedAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
     });
   }

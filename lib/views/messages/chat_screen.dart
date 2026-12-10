@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/app_user.dart';
 import '../../models/chat_message.dart';
 import '../../models/user_profile.dart';
 import '../../providers/app_state.dart';
+import '../../services/cloudinary_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
 import '../profile/user_profile_screen.dart';
@@ -21,6 +23,7 @@ class _ChatScreenState extends State<ChatScreen> {
   final _ctrl = TextEditingController();
   final _scroll = ScrollController();
   int _seenCount = -1;
+  bool _sendingImage = false;
 
   @override
   void dispose() {
@@ -189,14 +192,37 @@ class _ChatScreenState extends State<ChatScreen> {
                                   bottomRight: Radius.circular(mine ? 4 : 16),
                                 ),
                               ),
-                              child: Text(
-                                message.text,
-                                style: AppTheme.body(
-                                  14,
-                                  color: mine
-                                      ? AppTheme.darkText
-                                      : AppTheme.text,
-                                ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (CloudinaryService.isValidAvatarUrl(
+                                    message.imageUrl,
+                                  ))
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(12),
+                                      child: Image.network(
+                                        message.imageUrl,
+                                        width: 220,
+                                        height: 180,
+                                        fit: BoxFit.cover,
+                                        cacheWidth: 640,
+                                        errorBuilder: (_, _, _) =>
+                                            const SizedBox.shrink(),
+                                      ),
+                                    ),
+                                  if (message.text.isNotEmpty &&
+                                      message.imageUrl.isEmpty)
+                                    Text(
+                                      message.text,
+                                      style: AppTheme.body(
+                                        14,
+                                        color: mine
+                                            ? AppTheme.darkText
+                                            : AppTheme.text,
+                                      ),
+                                    ),
+                                ],
                               ),
                             ),
                           );
@@ -225,6 +251,21 @@ class _ChatScreenState extends State<ChatScreen> {
                     ),
                     child: Row(
                       children: [
+                        IconButton(
+                          tooltip: 'Send photo',
+                          icon: _sendingImage
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.image_outlined),
+                          onPressed: _sendingImage
+                              ? null
+                              : () => _sendImage(state, me),
+                        ),
                         Expanded(
                           child: TextField(
                             controller: _ctrl,
@@ -281,6 +322,36 @@ class _ChatScreenState extends State<ChatScreen> {
           const SnackBar(content: Text('Message could not send.')),
         );
       }
+    }
+  }
+
+  Future<void> _sendImage(AppState state, UserProfile me) async {
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1280,
+      imageQuality: 78,
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _sendingImage = true);
+    try {
+      final url = await CloudinaryService().uploadImage(
+        picked,
+        'zomeo/chat/${me.uid}',
+      );
+      await state.phase2Service.sendPrivateMessage(
+        sender: me,
+        recipient: widget.profile,
+        text: '',
+        imageUrl: url,
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Photo could not send.')));
+      }
+    } finally {
+      if (mounted) setState(() => _sendingImage = false);
     }
   }
 }

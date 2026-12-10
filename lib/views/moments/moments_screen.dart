@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/app_user.dart';
@@ -7,6 +8,7 @@ import '../../models/moment_comment.dart';
 import '../../models/moment_model.dart';
 import '../../models/user_profile.dart';
 import '../../providers/app_state.dart';
+import '../../services/cloudinary_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../widgets/gold_button.dart';
@@ -194,7 +196,22 @@ class MomentsScreen extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          Text(moment.text, style: AppTheme.body(14)),
+          if (moment.text.isNotEmpty)
+            Text(moment.text, style: AppTheme.body(14)),
+          if (CloudinaryService.isValidAvatarUrl(moment.imageUrl)) ...[
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Image.network(
+                moment.imageUrl,
+                width: double.infinity,
+                height: 210,
+                fit: BoxFit.cover,
+                cacheWidth: 720,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              ),
+            ),
+          ],
           const SizedBox(height: 6),
           Row(
             children: [
@@ -323,6 +340,7 @@ class MomentsScreen extends StatelessWidget {
     var text = '';
     String? error;
     var busy = false;
+    XFile? pickedImage;
     _sheet(
       context,
       StatefulBuilder(
@@ -348,6 +366,25 @@ class MomentsScreen extends StatelessWidget {
                 ),
                 onChanged: (value) => text = value,
               ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: busy
+                    ? null
+                    : () async {
+                        final picked = await ImagePicker().pickImage(
+                          source: ImageSource.gallery,
+                          maxWidth: 1280,
+                          imageQuality: 78,
+                        );
+                        if (picked != null) {
+                          setSheetState(() => pickedImage = picked);
+                        }
+                      },
+                icon: const Icon(Icons.image_outlined),
+                label: Text(
+                  pickedImage == null ? 'Add photo' : 'Photo selected',
+                ),
+              ),
               const SizedBox(height: 14),
               SizedBox(
                 width: double.infinity,
@@ -356,7 +393,7 @@ class MomentsScreen extends StatelessWidget {
                   onPressed: busy
                       ? null
                       : () async {
-                          if (text.trim().isEmpty) {
+                          if (text.trim().isEmpty && pickedImage == null) {
                             setSheetState(
                               () => error = 'Write something first.',
                             );
@@ -364,9 +401,17 @@ class MomentsScreen extends StatelessWidget {
                           }
                           setSheetState(() => busy = true);
                           try {
+                            var imageUrl = '';
+                            if (pickedImage != null) {
+                              imageUrl = await CloudinaryService().uploadImage(
+                                pickedImage!,
+                                'zomeo/moments/${profile.uid}',
+                              );
+                            }
                             await state.phase2Service.createMoment(
                               profile,
                               text,
+                              imageUrl: imageUrl,
                             );
                             if (!sheetContext.mounted) return;
                             Navigator.of(sheetContext).pop();

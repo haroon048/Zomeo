@@ -5,6 +5,7 @@ class FamilyModel {
   final String ownerUid;
   final String announcement;
   final int backgroundIndex;
+  final String backgroundImageUrl;
   final int level;
 
   const FamilyModel({
@@ -14,6 +15,7 @@ class FamilyModel {
     required this.ownerUid,
     required this.announcement,
     required this.backgroundIndex,
+    this.backgroundImageUrl = '',
     required this.level,
   });
 
@@ -25,6 +27,7 @@ class FamilyModel {
       ownerUid: data['ownerUid'] as String? ?? '',
       announcement: data['announcement'] as String? ?? '',
       backgroundIndex: (data['backgroundIndex'] as num?)?.toInt() ?? 0,
+      backgroundImageUrl: data['backgroundImageUrl'] as String? ?? '',
       level: (data['level'] as num?)?.toInt() ?? 1,
     );
   }

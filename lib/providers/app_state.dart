@@ -23,6 +23,7 @@ import '../services/voice_service.dart';
 import '../services/economy_service.dart';
 import '../services/phase5_service.dart';
 import '../services/push_service.dart';
+import '../widgets/decoration_frame.dart';
 import '../services/cloudinary_service.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -560,6 +561,11 @@ class AppState extends ChangeNotifier {
       notifyListeners();
       return;
     }
+    if (room.locked && room.isReal && room.hostUid != authUid) {
+      backendError = 'Locked room: host invite is required.';
+      notifyListeners();
+      return;
+    }
     leaveRoom(silent: true);
     currentRoom = room;
     seats = List.filled(12, null);
@@ -576,7 +582,9 @@ class AppState extends ChangeNotifier {
     extraOnline = 0;
     _tick = 0;
     roomMembers = [];
-    announcement = room.hostUid == authUid
+    announcement = room.announcement.isNotEmpty
+        ? room.announcement
+        : room.hostUid == authUid
         ? 'Welcome! Tell people what your room is about.'
         : 'Be kind. No spam. Enjoy the voice.';
     roomChat = [
@@ -700,9 +708,9 @@ class AppState extends ChangeNotifier {
         missions[mi] = missions[mi].copyWith(
           progress: missions[mi].progress + 1,
         );
+        notifyListeners();
       }
     }
-    notifyListeners();
   }
 
   void leaveRoom({bool silent = false}) {
@@ -1251,7 +1259,10 @@ class AppState extends ChangeNotifier {
   void setToggle(String key, bool v) {
     if (key == 'notif') notificationsOn = v;
     if (key == 'sfx') soundOn = v;
-    if (key == 'anim') animationsOn = v;
+    if (key == 'anim') {
+      animationsOn = v;
+      DecorationAnimations.enabled = v;
+    }
     if (key == 'autoplay') autoPlayVideo = v;
     if (key == 'giftEffect') giftEffectOn = v;
     if (key == 'entryEffect') entryEffectOn = v;

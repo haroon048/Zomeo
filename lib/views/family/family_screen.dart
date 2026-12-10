@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/app_user.dart';
@@ -6,6 +7,7 @@ import '../../models/family_model.dart';
 import '../../models/group_member.dart';
 import '../../models/user_profile.dart';
 import '../../providers/app_state.dart';
+import '../../services/cloudinary_service.dart';
 import '../../services/phase2_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
@@ -160,6 +162,16 @@ class _FamilyScreenState extends State<FamilyScreen> {
               end: Alignment.bottomRight,
               colors: colors,
             ),
+            image: CloudinaryService.isValidAvatarUrl(family.backgroundImageUrl)
+                ? DecorationImage(
+                    image: NetworkImage(family.backgroundImageUrl),
+                    fit: BoxFit.cover,
+                    colorFilter: ColorFilter.mode(
+                      Colors.black.withValues(alpha: 0.42),
+                      BlendMode.darken,
+                    ),
+                  )
+                : null,
             borderRadius: BorderRadius.circular(24),
             boxShadow: AppTheme.cardShadow,
           ),
@@ -362,6 +374,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                           () => state.phase2Service.updateFamilySettings(
                             backgroundIndex: entry.key,
                             announcement: family.announcement,
+                            backgroundImageUrl: '',
                           ),
                         ),
                 ),
@@ -369,6 +382,34 @@ class _FamilyScreenState extends State<FamilyScreen> {
             }).toList(),
           ),
         ),
+        if (isOwner) ...[
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: _busy
+                ? null
+                : () async {
+                    final picked = await ImagePicker().pickImage(
+                      source: ImageSource.gallery,
+                      maxWidth: 1280,
+                      imageQuality: 78,
+                    );
+                    if (picked == null) return;
+                    await _run(() async {
+                      final url = await CloudinaryService().uploadImage(
+                        picked,
+                        'zomeo/family/${profile.uid}',
+                      );
+                      await state.phase2Service.updateFamilySettings(
+                        backgroundIndex: family.backgroundIndex,
+                        announcement: family.announcement,
+                        backgroundImageUrl: url,
+                      );
+                    });
+                  },
+            icon: const Icon(Icons.cloud_upload_outlined),
+            label: const Text('Upload clan background photo'),
+          ),
+        ],
         const SizedBox(height: 18),
         Container(
           padding: const EdgeInsets.all(14),

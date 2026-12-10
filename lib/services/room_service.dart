@@ -70,6 +70,7 @@ class RoomService {
       'category': category,
       'country': host.country,
       'themeIndex': themeIndex,
+      'themeImageUrl': '',
       'isVideo': isVideo,
       'isLocked': isLocked,
       'onlineCount': 0,
@@ -86,6 +87,21 @@ class RoomService {
     final created = data['createdAt'];
     if (created is Timestamp) data['createdAt'] = created.toDate();
     return RoomModel.fromMap(ref.id, data);
+  }
+
+  Future<void> updateRoomSettings(
+    String roomId, {
+    int? themeIndex,
+    String? themeImageUrl,
+    String? announcement,
+    bool? isLocked,
+  }) {
+    final data = <String, dynamic>{'updatedAt': FieldValue.serverTimestamp()};
+    if (themeIndex != null) data['themeIndex'] = themeIndex;
+    if (themeImageUrl != null) data['themeImageUrl'] = themeImageUrl;
+    if (announcement != null) data['announcement'] = announcement;
+    if (isLocked != null) data['isLocked'] = isLocked;
+    return _rooms.doc(roomId).update(data);
   }
 
   Future<void> joinRoom(RoomModel room, UserProfile profile) async {

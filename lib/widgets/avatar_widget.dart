@@ -3,16 +3,21 @@ import '../data/avatar_presets.dart';
 import '../models/app_user.dart';
 import '../services/cloudinary_service.dart';
 import '../theme/app_theme.dart';
+import 'decoration_frame.dart';
 
 class AvatarWidget extends StatelessWidget {
   final AppUser user;
   final double size;
   final bool ring;
+  final bool framed;
+  final String? frameId;
   const AvatarWidget({
     super.key,
     required this.user,
     this.size = 48,
     this.ring = false,
+    this.framed = false,
+    this.frameId,
   });
 
   @override
@@ -50,9 +55,14 @@ class AvatarWidget extends StatelessWidget {
     final circle = CloudinaryService.isValidAvatarUrl(user.avatarUrl)
         ? ClipOval(
             child: Image.network(
-              user.avatarUrl,
+              user.avatarUrl.replaceFirst(
+                '/upload/',
+                '/upload/w_160,h_160,c_fill,f_auto,q_auto/',
+              ),
               width: size,
               height: size,
+              cacheWidth: (size * 2).round(),
+              cacheHeight: (size * 2).round(),
               fit: BoxFit.cover,
               errorBuilder: (_, _, _) => fallback,
               loadingBuilder: (_, child, progress) =>
@@ -60,6 +70,14 @@ class AvatarWidget extends StatelessWidget {
             ),
           )
         : fallback;
+    final effectiveFrameId = frameId ?? user.equippedFrameId;
+    if ((framed || ring) && effectiveFrameId.isNotEmpty) {
+      return AnimatedDecorationFrame(
+        frameId: effectiveFrameId,
+        size: size,
+        child: circle,
+      );
+    }
     if (!ring) return circle;
     return Container(
       width: size + 4,

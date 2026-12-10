@@ -18,6 +18,7 @@ import 'package:zomeo/services/push_service.dart';
 import 'package:zomeo/services/cloudinary_service.dart';
 import 'package:zomeo/models/app_user.dart';
 import 'package:zomeo/widgets/avatar_widget.dart';
+import 'package:zomeo/widgets/decoration_frame.dart';
 import 'package:zomeo/views/admin/admin_panel_screen.dart';
 import 'package:zomeo/views/settings/safety_screen.dart';
 import 'package:zomeo/models/room_model.dart';
@@ -75,7 +76,14 @@ Future<void> pumpScreen(
   await tester.pumpWidget(
     ChangeNotifierProvider<AppState>.value(
       value: state,
-      child: MaterialApp(theme: AppTheme.theme, home: child),
+      child: MaterialApp(
+        theme: AppTheme.theme,
+        builder: (context, appChild) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: appChild!,
+        ),
+        home: child,
+      ),
     ),
   );
   await tester.pump();
@@ -391,7 +399,7 @@ void main() {
     await tester.enterText(find.byType(TextField).at(2), 'Sweet Agency');
     await tester.tap(find.text('Submit application'));
     await tester.pumpAndSettle();
-    expect(find.text('Applied'), findsOneWidget);
+    expect(find.text('Sign in to submit an application.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -852,5 +860,99 @@ void main() {
     );
     expect(find.text('HA'), findsOneWidget);
     expect(find.byType(Image), findsNothing);
+  });
+
+  testWidgets('premium decorations render each category at small size', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final sample = AppUser(
+      id: 1,
+      name: 'Haroon',
+      level: 6,
+      country: 'PK',
+      bio: '',
+      equippedFrameId: 'royal-frame',
+    );
+    final items = EconomyCatalog.storeItems
+        .where(
+          (item) => ['Frame', 'Seat Frame', 'Mic Wave'].contains(item.category),
+        )
+        .toList();
+    expect(items.length, 14);
+    expect(
+      items.map((item) => DecorationStyle.forItem(item).motif).toSet().length,
+      14,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                AvatarWidget(user: sample, size: 48, framed: true),
+                for (final item in items)
+                  SizedBox(
+                    width: 92,
+                    height: 92,
+                    child: Center(
+                      child: DecorationPreview(
+                        item: item,
+                        sampleAvatar: AvatarWidget(user: sample, size: 36),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(AnimatedDecorationFrame), findsWidgets);
+    expect(find.byType(SeatDecoration), findsWidgets);
+    expect(find.byType(MicWaveDecoration), findsWidgets);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('room message box does not overflow with keyboard open', (
+    tester,
+  ) async {
+    final state = AppState();
+    addTearDown(() {
+      state.leaveRoom();
+      state.dispose();
+    });
+    state.liveRooms = [
+      RoomModel(
+        id: 'room1',
+        title: 'Chai Room',
+        hostId: 0,
+        hostUid: 'host1',
+        hostName: 'Haroon',
+        category: 'Chat',
+        online: 1,
+      ),
+    ];
+    state.enterRoom('room1');
+    await pumpScreen(tester, state, const RoomScreen());
+    await tester.tap(find.byIcon(Icons.chat_bubble_outline));
+    await tester.pump();
+    expect(find.byType(TextField), findsOneWidget);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    await tester.enterText(find.byType(TextField), 'hello room');
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    state.leaveRoom();
   });
 }

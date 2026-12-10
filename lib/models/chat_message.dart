@@ -7,6 +7,7 @@ class ChatMessage {
   final bool isGift;
   final bool isMe;
   final DateTime? createdAt;
+  final String imageUrl;
 
   ChatMessage({
     this.id = '',
@@ -17,5 +18,6 @@ class ChatMessage {
     this.isGift = false,
     this.isMe = false,
     this.createdAt,
+    this.imageUrl = '',
   });
 }

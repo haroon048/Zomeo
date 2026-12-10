@@ -9,9 +9,11 @@ import '../../models/app_user.dart';
 import '../../models/private_chat.dart';
 import '../../models/user_profile.dart';
 import '../../providers/app_state.dart';
+import '../../services/cloudinary_service.dart';
 import '../../services/voice_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
+import '../../widgets/decoration_frame.dart';
 import '../../widgets/gold_button.dart';
 import '../games/game_center_screen.dart';
 import '../host/host_center_screen.dart';
@@ -38,6 +40,7 @@ class _RoomScreenState extends State<RoomScreen> {
   String? _entranceVehicleId;
   int _winIndex = 0;
   bool _roomMuted = false;
+  int _lastChatLength = -1;
   Timer? _winTimer;
   Timer? _entranceTimer;
 
@@ -110,20 +113,31 @@ class _RoomScreenState extends State<RoomScreen> {
             bio: '',
           )
         : state.userById(room.hostId);
-    final bg = _bgGradients[state.roomBg % _bgGradients.length];
+    final bg =
+        _bgGradients[(room.isReal ? room.themeIndex : state.roomBg) %
+            _bgGradients.length];
     final isHost = room.isReal
         ? room.hostUid == state.authUid
         : room.hostId == 0;
     final occupied = state.seats.where((s) => s != null).length;
     final isEmptyRoom = isHost && occupied == 0 && state.micIndex < 0;
     final win = MockData.winBanners[_winIndex];
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scrollCtrl.hasClients)
-        _scrollCtrl.jumpTo(_scrollCtrl.position.maxScrollExtent);
-    });
+    if (state.roomChat.length != _lastChatLength) {
+      final firstLoad = _lastChatLength < 0;
+      _lastChatLength = state.roomChat.length;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!_scrollCtrl.hasClients) return;
+        final position = _scrollCtrl.position;
+        final nearBottom = position.maxScrollExtent - position.pixels < 160;
+        if (firstLoad || nearBottom) {
+          _scrollCtrl.jumpTo(position.maxScrollExtent);
+        }
+      });
+    }
     final chat = _chatTab == 'Chat'
         ? state.roomChat.where((m) => !m.isSystem).toList()
         : state.roomChat;
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Scaffold(
       body: Container(
         decoration: BoxDecoration(
@@ -132,6 +146,16 @@ class _RoomScreenState extends State<RoomScreen> {
             end: Alignment.bottomCenter,
             colors: bg,
           ),
+          image: CloudinaryService.isValidAvatarUrl(room.themeImageUrl)
+              ? DecorationImage(
+                  image: NetworkImage(room.themeImageUrl),
+                  fit: BoxFit.cover,
+                  colorFilter: ColorFilter.mode(
+                    Colors.black.withValues(alpha: 0.45),
+                    BlendMode.darken,
+                  ),
+                )
+              : null,
         ),
         child: SafeArea(
           child: Stack(
@@ -522,20 +546,24 @@ class _RoomScreenState extends State<RoomScreen> {
                           ),
                         ),
                       ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(10, 12, 10, 4),
-                      child: GridView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        gridDelegate:
-                            const SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 5,
-                              mainAxisSpacing: 10,
-                              crossAxisSpacing: 2,
-                              childAspectRatio: 0.72,
-                            ),
-                        itemCount: 12,
-                        itemBuilder: (_, i) => _seat(context, state, i),
+                    Flexible(
+                      child: SingleChildScrollView(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(10, 12, 10, 4),
+                          child: GridView.builder(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            gridDelegate:
+                                const SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: 5,
+                                  mainAxisSpacing: 10,
+                                  crossAxisSpacing: 2,
+                                  childAspectRatio: 0.72,
+                                ),
+                            itemCount: 12,
+                            itemBuilder: (_, i) => _seat(context, state, i),
+                          ),
+                        ),
                       ),
                     ),
                   ] else
@@ -848,67 +876,75 @@ class _RoomScreenState extends State<RoomScreen> {
                         ],
                       ),
                     ),
-                  Container(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-                    decoration: BoxDecoration(color: Colors.transparent),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        _bottomAction(Icons.chat_bubble_outline, 'Chat', 0, () {
-                          setState(() => _showInput = !_showInput);
-                          if (_showInput) _inputFocus.requestFocus();
-                        }),
-                        _bottomAction(
-                          Icons.mail_outline,
-                          'Inbox',
-                          9,
-                          () => _inboxSheet(context, state),
-                        ),
-                        InkWell(
-                          onTap: () => _toolsSheet(context, state),
-                          borderRadius: BorderRadius.circular(28),
-                          child: Container(
-                            width: 46,
-                            height: 46,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.35),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.add,
-                              size: 26,
-                              color: Colors.white,
+                  if (!keyboardOpen)
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+                      decoration: const BoxDecoration(
+                        color: Colors.transparent,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceAround,
+                        children: [
+                          _bottomAction(
+                            Icons.chat_bubble_outline,
+                            'Chat',
+                            0,
+                            () {
+                              setState(() => _showInput = !_showInput);
+                              if (_showInput) _inputFocus.requestFocus();
+                            },
+                          ),
+                          _bottomAction(
+                            Icons.mail_outline,
+                            'Inbox',
+                            9,
+                            () => _inboxSheet(context, state),
+                          ),
+                          InkWell(
+                            onTap: () => _toolsSheet(context, state),
+                            borderRadius: BorderRadius.circular(28),
+                            child: Container(
+                              width: 46,
+                              height: 46,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.35),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.add,
+                                size: 26,
+                                color: Colors.white,
+                              ),
                             ),
                           ),
-                        ),
-                        _bottomAction(
-                          Icons.sports_esports,
-                          'Games',
-                          0,
-                          () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => const GameCenterScreen(),
+                          _bottomAction(
+                            Icons.sports_esports,
+                            'Games',
+                            0,
+                            () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const GameCenterScreen(),
+                              ),
                             ),
                           ),
-                        ),
-                        _bottomAction(
-                          Icons.card_giftcard,
-                          'Gift',
-                          0,
-                          () => showModalBottomSheet(
-                            context: context,
-                            isScrollControlled: true,
-                            backgroundColor: Colors.transparent,
-                            builder: (_) => GiftSheet(
-                              targetUid: room.hostUid,
-                              targetName: room.hostName,
+                          _bottomAction(
+                            Icons.card_giftcard,
+                            'Gift',
+                            0,
+                            () => showModalBottomSheet(
+                              context: context,
+                              isScrollControlled: true,
+                              backgroundColor: Colors.transparent,
+                              builder: (_) => GiftSheet(
+                                targetUid: room.hostUid,
+                                targetName: room.hostName,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
                 ],
               ),
               if (state.giftFlyText != null)
@@ -1058,15 +1094,76 @@ class _RoomScreenState extends State<RoomScreen> {
     final locked = state.seatLocked[i];
     final topSeat = i < 5;
     final speaking = user != null && state.speakingUids.contains(user.uid);
-    final seatFrame = user == null
-        ? null
-        : EconomyCatalog.storeItemById(user.equippedSeatFrameId);
-    final avatarFrame = user == null
-        ? null
-        : EconomyCatalog.storeItemById(user.equippedFrameId);
-    final micWave = user == null
-        ? null
-        : EconomyCatalog.storeItemById(user.equippedMicWaveId);
+    final hasMicWave = user != null && user.equippedMicWaveId.isNotEmpty;
+    final showWave = hasMicWave && (speaking || !user.muted);
+    Widget avatarCore;
+    if (locked) {
+      avatarCore = Container(
+        width: 42,
+        height: 42,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: Colors.white.withValues(alpha: 0.12),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+        ),
+        child: const Icon(Icons.lock, size: 18, color: Colors.white70),
+      );
+    } else if (user == null) {
+      avatarCore = Container(
+        width: 42,
+        height: 42,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: Colors.white.withValues(alpha: 0.12),
+          border: Border.all(
+            color: topSeat
+                ? AppTheme.gold2.withValues(alpha: 0.8)
+                : Colors.white.withValues(alpha: 0.35),
+            width: topSeat ? 2 : 1.5,
+          ),
+        ),
+        child: const Icon(Icons.mic, size: 20, color: Colors.white70),
+      );
+    } else {
+      avatarCore = AvatarWidget(user: user, size: 36, framed: true);
+      if (user.equippedFrameId.isEmpty) {
+        avatarCore = Container(
+          width: 42,
+          height: 42,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: speaking
+                  ? AppTheme.ok
+                  : topSeat
+                  ? AppTheme.gold2
+                  : Colors.white.withValues(alpha: 0.5),
+              width: speaking || topSeat ? 2.5 : 1.5,
+            ),
+            boxShadow: speaking || topSeat
+                ? [
+                    BoxShadow(
+                      color: (speaking ? AppTheme.ok : AppTheme.gold2)
+                          .withValues(alpha: 0.6),
+                      blurRadius: 10,
+                    ),
+                  ]
+                : null,
+          ),
+          child: avatarCore,
+        );
+      }
+    }
+    final decorated = user != null && user.equippedSeatFrameId.isNotEmpty
+        ? SeatDecoration(
+            seatFrameId: user.equippedSeatFrameId,
+            speaking: speaking,
+            child: avatarCore,
+          )
+        : SizedBox(width: 56, height: 52, child: Center(child: avatarCore));
     return GestureDetector(
       onTap: () {
         if (user != null) {
@@ -1075,66 +1172,27 @@ class _RoomScreenState extends State<RoomScreen> {
         _seatSheet(context, state, i);
       },
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
           Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.center,
             children: [
-              Container(
-                width: 48,
-                height: 48,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.12),
-                  border: Border.all(
-                    color: speaking
-                        ? (micWave?.colors.last ?? AppTheme.ok)
-                        : seatFrame != null
-                        ? seatFrame.colors.last
-                        : avatarFrame != null
-                        ? avatarFrame.colors.last
-                        : locked
-                        ? Colors.white.withValues(alpha: 0.2)
-                        : user != null
-                        ? (topSeat
-                              ? AppTheme.gold2
-                              : Colors.white.withValues(alpha: 0.5))
-                        : Colors.white.withValues(alpha: 0.35),
-                    width:
-                        speaking ||
-                            seatFrame != null ||
-                            avatarFrame != null ||
-                            (topSeat && user != null)
-                        ? 3
-                        : 1.5,
+              if (showWave)
+                Positioned.fill(
+                  child: MicWaveRings(
+                    micWaveId: user.equippedMicWaveId,
+                    speaking: speaking,
                   ),
-                  boxShadow:
-                      speaking || seatFrame != null || (topSeat && user != null)
-                      ? [
-                          BoxShadow(
-                            color:
-                                (speaking
-                                        ? (micWave?.colors.last ?? AppTheme.ok)
-                                        : (seatFrame?.colors.last ??
-                                              AppTheme.gold2))
-                                    .withValues(alpha: 0.65),
-                            blurRadius: speaking ? 14 : 10,
-                          ),
-                        ]
-                      : null,
                 ),
-                child: locked
-                    ? const Icon(Icons.lock, size: 18, color: Colors.white70)
-                    : user == null
-                    ? const Icon(Icons.mic, size: 22, color: Colors.white70)
-                    : AvatarWidget(user: user, size: 50),
-              ),
+              decorated,
               if (user != null && user.muted)
                 Positioned(
-                  right: 0,
-                  bottom: 0,
+                  right: 2,
+                  bottom: 2,
                   child: Container(
-                    width: 18,
-                    height: 18,
+                    width: 17,
+                    height: 17,
                     decoration: BoxDecoration(
                       color: Colors.white,
                       shape: BoxShape.circle,
@@ -1142,14 +1200,24 @@ class _RoomScreenState extends State<RoomScreen> {
                     ),
                     child: const Icon(
                       Icons.mic_off,
-                      size: 11,
+                      size: 10,
                       color: AppTheme.err,
                     ),
                   ),
                 ),
+              if (showWave)
+                Positioned(
+                  bottom: -1,
+                  child: MicWaveDecoration(
+                    micWaveId: user.equippedMicWaveId,
+                    speaking: speaking,
+                    width: 44,
+                    height: 13,
+                  ),
+                ),
             ],
           ),
-          const SizedBox(height: 3),
+          const SizedBox(height: 1),
           Text(
             locked
                 ? 'Locked'
@@ -1160,32 +1228,14 @@ class _RoomScreenState extends State<RoomScreen> {
             overflow: TextOverflow.ellipsis,
             style: AppTheme.body(
               11,
-              color: Colors.white.withValues(alpha: 0.75),
+              color: Colors.white.withValues(alpha: 0.85),
             ),
           ),
           if (user != null)
             Text(
               'Lv ${user.level}',
-              style: AppTheme.body(10, color: AppTheme.gold2),
-            ),
-          if (user != null && micWave != null && (speaking || !user.muted))
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(
-                  5,
-                  (index) => Container(
-                    width: 3,
-                    height: speaking ? 6.0 + index * 2 : 5,
-                    margin: const EdgeInsets.symmetric(horizontal: 1),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(colors: micWave.colors),
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                  ),
-                ),
-              ),
+              maxLines: 1,
+              style: AppTheme.body(9, color: AppTheme.gold2),
             ),
         ],
       ),
@@ -1201,200 +1251,207 @@ class _RoomScreenState extends State<RoomScreen> {
     final profile = state.myProfile;
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Message', style: AppTheme.display(20)),
-            const SizedBox(height: 12),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Container(
-                width: 48,
-                height: 48,
-                alignment: Alignment.center,
-                decoration: const BoxDecoration(
-                  gradient: AppTheme.goldGradient,
-                  shape: BoxShape.circle,
-                ),
-                child: Text(
-                  'Z',
-                  style: AppTheme.display(
-                    20,
-                  ).copyWith(color: AppTheme.darkText),
-                ),
-              ),
-              title: Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      'Zomeo Team',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTheme.body(15, weight: FontWeight.w700),
-                    ),
+      builder: (_) => SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Message', style: AppTheme.display(20)),
+              const SizedBox(height: 12),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Container(
+                  width: 48,
+                  height: 48,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(
+                    gradient: AppTheme.goldGradient,
+                    shape: BoxShape.circle,
                   ),
-                  const SizedBox(width: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 1,
-                    ),
-                    decoration: BoxDecoration(
-                      gradient: AppTheme.goldGradient,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: const Text(
-                      'Official',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.darkText,
-                      ),
-                    ),
+                  child: Text(
+                    'Z',
+                    style: AppTheme.display(
+                      20,
+                    ).copyWith(color: AppTheme.darkText),
                   ),
-                ],
-              ),
-              subtitle: Text(
-                state.unreadNotifications > 0
-                    ? '${state.unreadNotifications} unread notifications'
-                    : 'Notifications and account updates',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTheme.body(12, color: AppTheme.muted),
-              ),
-              onTap: () {
-                Navigator.of(context).pop();
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const NotificationsScreen(),
-                  ),
-                );
-              },
-            ),
-            if (profile == null)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                child: Text(
-                  'Sign in to see private chats.',
-                  style: AppTheme.body(13, color: AppTheme.muted),
                 ),
-              )
-            else
-              StreamBuilder<List<PrivateChat>>(
-                stream: state.phase2Service.privateChatsStream(profile.uid),
-                builder: (context, snapshot) {
-                  if (snapshot.hasError) {
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
+                title: Row(
+                  children: [
+                    Flexible(
                       child: Text(
-                        'Chats could not load.',
-                        style: AppTheme.body(13, color: AppTheme.muted),
+                        'Zomeo Team',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTheme.body(15, weight: FontWeight.w700),
                       ),
-                    );
-                  }
-                  if (!snapshot.hasData) {
-                    return const Padding(
-                      padding: EdgeInsets.all(20),
-                      child: Center(
-                        child: CircularProgressIndicator(color: AppTheme.gold),
+                    ),
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 1,
                       ),
-                    );
-                  }
-                  final chats = snapshot.data!
-                      .where(
-                        (chat) => !state.blockedUids.contains(chat.otherUid),
-                      )
-                      .take(5)
-                      .toList();
-                  if (chats.isEmpty) {
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      child: Text(
-                        'No private chats yet.',
-                        style: AppTheme.body(13, color: AppTheme.muted),
+                      decoration: BoxDecoration(
+                        gradient: AppTheme.goldGradient,
+                        borderRadius: BorderRadius.circular(6),
                       ),
-                    );
-                  }
-                  return Column(
-                    children: chats.map((chat) {
-                      return ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: CircleAvatar(
-                          radius: 24,
-                          backgroundColor: AppTheme.champagne,
-                          child: Text(
-                            chat.otherName.isEmpty
-                                ? 'Z'
-                                : chat.otherName.substring(0, 1).toUpperCase(),
-                            style: AppTheme.display(
-                              18,
-                            ).copyWith(color: AppTheme.darkGold),
-                          ),
+                      child: const Text(
+                        'Official',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.darkText,
                         ),
-                        title: Text(
-                          chat.otherName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTheme.body(15, weight: FontWeight.w700),
-                        ),
-                        subtitle: Text(
-                          chat.lastMessage,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTheme.body(12, color: AppTheme.muted),
-                        ),
-                        trailing: chat.unreadCount > 0
-                            ? Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 1,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppTheme.err,
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                                child: Text(
-                                  '${chat.unreadCount}',
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              )
-                            : null,
-                        onTap: () {
-                          Navigator.of(context).pop();
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => ChatScreen(
-                                profile: UserProfile(
-                                  uid: chat.otherUid,
-                                  email: '',
-                                  nickname: chat.otherName,
-                                  gender: '',
-                                  country: 'PK',
-                                  level: 1,
-                                  bio: '',
-                                  isAnonymous: false,
-                                ),
-                              ),
-                            ),
-                          );
-                        },
-                      );
-                    }).toList(),
+                      ),
+                    ),
+                  ],
+                ),
+                subtitle: Text(
+                  state.unreadNotifications > 0
+                      ? '${state.unreadNotifications} unread notifications'
+                      : 'Notifications and account updates',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.body(12, color: AppTheme.muted),
+                ),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const NotificationsScreen(),
+                    ),
                   );
                 },
               ),
-          ],
+              if (profile == null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: Text(
+                    'Sign in to see private chats.',
+                    style: AppTheme.body(13, color: AppTheme.muted),
+                  ),
+                )
+              else
+                StreamBuilder<List<PrivateChat>>(
+                  stream: state.phase2Service.privateChatsStream(profile.uid),
+                  builder: (context, snapshot) {
+                    if (snapshot.hasError) {
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        child: Text(
+                          'Chats could not load.',
+                          style: AppTheme.body(13, color: AppTheme.muted),
+                        ),
+                      );
+                    }
+                    if (!snapshot.hasData) {
+                      return const Padding(
+                        padding: EdgeInsets.all(20),
+                        child: Center(
+                          child: CircularProgressIndicator(
+                            color: AppTheme.gold,
+                          ),
+                        ),
+                      );
+                    }
+                    final chats = snapshot.data!
+                        .where(
+                          (chat) => !state.blockedUids.contains(chat.otherUid),
+                        )
+                        .take(5)
+                        .toList();
+                    if (chats.isEmpty) {
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        child: Text(
+                          'No private chats yet.',
+                          style: AppTheme.body(13, color: AppTheme.muted),
+                        ),
+                      );
+                    }
+                    return Column(
+                      children: chats.map((chat) {
+                        return ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: CircleAvatar(
+                            radius: 24,
+                            backgroundColor: AppTheme.champagne,
+                            child: Text(
+                              chat.otherName.isEmpty
+                                  ? 'Z'
+                                  : chat.otherName
+                                        .substring(0, 1)
+                                        .toUpperCase(),
+                              style: AppTheme.display(
+                                18,
+                              ).copyWith(color: AppTheme.darkGold),
+                            ),
+                          ),
+                          title: Text(
+                            chat.otherName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTheme.body(15, weight: FontWeight.w700),
+                          ),
+                          subtitle: Text(
+                            chat.lastMessage,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTheme.body(12, color: AppTheme.muted),
+                          ),
+                          trailing: chat.unreadCount > 0
+                              ? Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 1,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.err,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    '${chat.unreadCount}',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                )
+                              : null,
+                          onTap: () {
+                            Navigator.of(context).pop();
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => ChatScreen(
+                                  profile: UserProfile(
+                                    uid: chat.otherUid,
+                                    email: '',
+                                    nickname: chat.otherName,
+                                    gender: '',
+                                    country: 'PK',
+                                    level: 1,
+                                    bio: '',
+                                    isAnonymous: false,
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        );
+                      }).toList(),
+                    );
+                  },
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -1416,6 +1473,7 @@ class _RoomScreenState extends State<RoomScreen> {
     ];
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -1557,6 +1615,7 @@ class _RoomScreenState extends State<RoomScreen> {
         .toList();
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -1617,6 +1676,7 @@ class _RoomScreenState extends State<RoomScreen> {
         : 'Tap play to start.';
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -1710,79 +1770,82 @@ class _RoomScreenState extends State<RoomScreen> {
   void _contributorsSheet(BuildContext context, AppState state) {
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Top contributors', style: AppTheme.display(18)),
-            const SizedBox(height: 4),
-            Text(
-              'Gift points in this room session.',
-              style: AppTheme.body(12, color: AppTheme.muted),
-            ),
-            const SizedBox(height: 10),
-            if (state.topContributors.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(18),
-                child: Center(child: Text('No gifts yet in this room')),
-              )
-            else
-              ...state.topContributors.asMap().entries.map((entry) {
-                final member = state.roomMembers
-                    .where((item) => item.uid == entry.value.key)
-                    .firstOrNull;
-                final user = member == null
-                    ? state.me
-                    : AppUser(
-                        id: 0,
-                        uid: member.uid,
-                        name: member.nickname,
-                        level: member.level,
-                        country: member.country,
-                        bio: '',
-                      );
-                return ListTile(
-                  leading: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox(
-                        width: 24,
-                        child: Text(
-                          '#${entry.key + 1}',
-                          style: AppTheme.body(
-                            13,
-                            weight: FontWeight.w800,
-                            color: AppTheme.darkGold,
+      builder: (_) => SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Top contributors', style: AppTheme.display(18)),
+              const SizedBox(height: 4),
+              Text(
+                'Gift points in this room session.',
+                style: AppTheme.body(12, color: AppTheme.muted),
+              ),
+              const SizedBox(height: 10),
+              if (state.topContributors.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(18),
+                  child: Center(child: Text('No gifts yet in this room')),
+                )
+              else
+                ...state.topContributors.asMap().entries.map((entry) {
+                  final member = state.roomMembers
+                      .where((item) => item.uid == entry.value.key)
+                      .firstOrNull;
+                  final user = member == null
+                      ? state.me
+                      : AppUser(
+                          id: 0,
+                          uid: member.uid,
+                          name: member.nickname,
+                          level: member.level,
+                          country: member.country,
+                          bio: '',
+                        );
+                  return ListTile(
+                    leading: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          width: 24,
+                          child: Text(
+                            '#${entry.key + 1}',
+                            style: AppTheme.body(
+                              13,
+                              weight: FontWeight.w800,
+                              color: AppTheme.darkGold,
+                            ),
                           ),
                         ),
-                      ),
-                      AvatarWidget(user: user, size: 38),
-                    ],
-                  ),
-                  title: Text(
-                    user.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTheme.body(14, weight: FontWeight.w700),
-                  ),
-                  trailing: Text(
-                    state.formatNumber(entry.value.value),
-                    style: AppTheme.body(
-                      13,
-                      weight: FontWeight.w800,
-                      color: AppTheme.darkGold,
+                        AvatarWidget(user: user, size: 38),
+                      ],
                     ),
-                  ),
-                );
-              }),
-            const SizedBox(height: 8),
-          ],
+                    title: Text(
+                      user.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTheme.body(14, weight: FontWeight.w700),
+                    ),
+                    trailing: Text(
+                      state.formatNumber(entry.value.value),
+                      style: AppTheme.body(
+                        13,
+                        weight: FontWeight.w800,
+                        color: AppTheme.darkGold,
+                      ),
+                    ),
+                  );
+                }),
+              const SizedBox(height: 8),
+            ],
+          ),
         ),
       ),
     );
@@ -1797,101 +1860,104 @@ class _RoomScreenState extends State<RoomScreen> {
     );
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text('PK Battle', style: AppTheme.display(18)),
-            const SizedBox(height: 6),
-            Text(
-              'Challenge another room to a gift battle.',
-              style: AppTheme.body(13, color: AppTheme.muted),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                Column(
-                  children: [
-                    AvatarWidget(
-                      user: state.userById(room.hostId),
-                      size: 56,
-                      ring: true,
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      state.userById(room.hostId).name,
-                      style: AppTheme.body(13, weight: FontWeight.w700),
-                    ),
-                  ],
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
+      builder: (_) => SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('PK Battle', style: AppTheme.display(18)),
+              const SizedBox(height: 6),
+              Text(
+                'Challenge another room to a gift battle.',
+                style: AppTheme.body(13, color: AppTheme.muted),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  Column(
+                    children: [
+                      AvatarWidget(
+                        user: state.userById(room.hostId),
+                        size: 56,
+                        ring: true,
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        state.userById(room.hostId).name,
+                        style: AppTheme.body(13, weight: FontWeight.w700),
+                      ),
+                    ],
                   ),
-                  decoration: BoxDecoration(
-                    gradient: AppTheme.goldGradient,
-                    borderRadius: BorderRadius.circular(999),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      gradient: AppTheme.goldGradient,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      'VS',
+                      style: AppTheme.display(
+                        14,
+                      ).copyWith(color: AppTheme.darkText),
+                    ),
+                  ),
+                  Column(
+                    children: [
+                      AvatarWidget(user: rival, size: 56),
+                      const SizedBox(height: 6),
+                      Text(
+                        rival.name,
+                        style: AppTheme.body(13, weight: FontWeight.w700),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('PK challenge sent to ${rival.name}'),
+                      ),
+                    );
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.pink,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
                   ),
                   child: Text(
-                    'VS',
-                    style: AppTheme.display(
+                    'Start PK',
+                    style: AppTheme.body(
                       14,
-                    ).copyWith(color: AppTheme.darkText),
-                  ),
-                ),
-                Column(
-                  children: [
-                    AvatarWidget(user: rival, size: 56),
-                    const SizedBox(height: 6),
-                    Text(
-                      rival.name,
-                      style: AppTheme.body(13, weight: FontWeight.w700),
+                      weight: FontWeight.w800,
+                      color: Colors.white,
                     ),
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: 18),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () {
-                  Navigator.of(context).pop();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('PK challenge sent to ${rival.name}'),
-                    ),
-                  );
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.pink,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  padding: const EdgeInsets.symmetric(vertical: 13),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                child: Text(
-                  'Start PK',
-                  style: AppTheme.body(
-                    14,
-                    weight: FontWeight.w800,
-                    color: Colors.white,
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: 8),
-          ],
+              const SizedBox(height: 8),
+            ],
+          ),
         ),
       ),
     );
@@ -1905,163 +1971,169 @@ class _RoomScreenState extends State<RoomScreen> {
         : state.currentRoom?.hostId == 0;
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              locked
-                  ? 'Seat ${i + 1}'
-                  : user == null
-                  ? 'Seat ${i + 1}'
-                  : user.name,
-              style: AppTheme.display(16),
-            ),
-            const SizedBox(height: 12),
-            if (locked)
-              ListTile(
-                leading: const Icon(Icons.lock, color: AppTheme.gold),
-                title: Text('Unlock seat', style: AppTheme.body(14)),
-                onTap: () {
-                  state.toggleSeatLock(i);
-                  Navigator.of(context).pop();
-                },
+      builder: (_) => SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                locked
+                    ? 'Seat ${i + 1}'
+                    : user == null
+                    ? 'Seat ${i + 1}'
+                    : user.name,
+                style: AppTheme.display(16),
               ),
-            if (!locked && user == null) ...[
-              ListTile(
-                leading: const Icon(Icons.mic, color: AppTheme.gold),
-                title: Text(
-                  state.micIndex >= 0 ? 'Move here' : 'Take the mic',
-                  style: AppTheme.body(14),
-                ),
-                onTap: () {
-                  state.takeSeat(i);
-                  Navigator.of(context).pop();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('You are on the mic')),
-                  );
-                },
-              ),
-              if (isHost)
+              const SizedBox(height: 12),
+              if (locked)
                 ListTile(
                   leading: const Icon(Icons.lock, color: AppTheme.gold),
-                  title: Text('Lock seat', style: AppTheme.body(14)),
+                  title: Text('Unlock seat', style: AppTheme.body(14)),
                   onTap: () {
                     state.toggleSeatLock(i);
                     Navigator.of(context).pop();
                   },
                 ),
-              ListTile(
-                leading: const Icon(Icons.people, color: AppTheme.gold),
-                title: Text('Invite a friend', style: AppTheme.body(14)),
-                onTap: () {
-                  Navigator.of(context).pop();
-                  ScaffoldMessenger.of(
-                    context,
-                  ).showSnackBar(const SnackBar(content: Text('Invite sent')));
-                },
-              ),
-            ],
-            if (user != null &&
-                (user.uid.isNotEmpty
-                    ? user.uid == state.authUid
-                    : user.id == 0)) ...[
-              ListTile(
-                leading: const Icon(Icons.mic_off, color: AppTheme.gold),
-                title: Text('Mute or unmute', style: AppTheme.body(14)),
-                onTap: () {
-                  state.toggleMic();
-                  Navigator.of(context).pop();
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.close, color: AppTheme.gold),
-                title: Text('Leave the mic', style: AppTheme.body(14)),
-                onTap: () {
-                  state.leaveMic();
-                  Navigator.of(context).pop();
-                },
-              ),
-            ],
-            if (user != null &&
-                (user.uid.isNotEmpty
-                    ? user.uid != state.authUid
-                    : user.id != 0)) ...[
-              ListTile(
-                leading: const Icon(Icons.person, color: AppTheme.gold),
-                title: Text('View profile', style: AppTheme.body(14)),
-                onTap: () {
-                  Navigator.of(context).pop();
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => UserProfileScreen(
-                        userId: user.id,
-                        profile: user.uid.isEmpty
-                            ? null
-                            : UserProfile(
-                                uid: user.uid,
-                                email: '',
-                                nickname: user.name,
-                                gender: '',
-                                country: user.country,
-                                level: user.level,
-                                bio: user.bio,
-                                isAnonymous: false,
-                              ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.card_giftcard, color: AppTheme.gold),
-                title: Text('Send a gift', style: AppTheme.body(14)),
-                onTap: () {
-                  Navigator.of(context).pop();
-                  showModalBottomSheet(
-                    context: context,
-                    isScrollControlled: true,
-                    backgroundColor: Colors.transparent,
-                    builder: (_) =>
-                        GiftSheet(targetUid: user.uid, targetName: user.name),
-                  );
-                },
-              ),
-              if (isHost)
+              if (!locked && user == null) ...[
                 ListTile(
-                  leading: const Icon(Icons.mic_off, color: AppTheme.gold),
+                  leading: const Icon(Icons.mic, color: AppTheme.gold),
                   title: Text(
-                    user.muted ? 'Unmute speaker' : 'Mute speaker',
+                    state.micIndex >= 0 ? 'Move here' : 'Take the mic',
                     style: AppTheme.body(14),
                   ),
                   onTap: () {
-                    state.toggleMuteUser(i);
-                    Navigator.of(context).pop();
-                  },
-                ),
-              if (isHost)
-                ListTile(
-                  leading: const Icon(Icons.close, color: AppTheme.err),
-                  title: Text(
-                    'Remove from mic',
-                    style: AppTheme.body(14, color: AppTheme.err),
-                  ),
-                  onTap: () {
-                    state.kickFromSeat(i);
+                    state.takeSeat(i);
                     Navigator.of(context).pop();
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Removed from mic')),
+                      const SnackBar(content: Text('You are on the mic')),
                     );
                   },
                 ),
+                if (isHost)
+                  ListTile(
+                    leading: const Icon(Icons.lock, color: AppTheme.gold),
+                    title: Text('Lock seat', style: AppTheme.body(14)),
+                    onTap: () {
+                      state.toggleSeatLock(i);
+                      Navigator.of(context).pop();
+                    },
+                  ),
+                ListTile(
+                  leading: const Icon(Icons.people, color: AppTheme.gold),
+                  title: Text('Invite a friend', style: AppTheme.body(14)),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Invite sent')),
+                    );
+                  },
+                ),
+              ],
+              if (user != null &&
+                  (user.uid.isNotEmpty
+                      ? user.uid == state.authUid
+                      : user.id == 0)) ...[
+                ListTile(
+                  leading: const Icon(Icons.mic_off, color: AppTheme.gold),
+                  title: Text('Mute or unmute', style: AppTheme.body(14)),
+                  onTap: () {
+                    state.toggleMic();
+                    Navigator.of(context).pop();
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.close, color: AppTheme.gold),
+                  title: Text('Leave the mic', style: AppTheme.body(14)),
+                  onTap: () {
+                    state.leaveMic();
+                    Navigator.of(context).pop();
+                  },
+                ),
+              ],
+              if (user != null &&
+                  (user.uid.isNotEmpty
+                      ? user.uid != state.authUid
+                      : user.id != 0)) ...[
+                ListTile(
+                  leading: const Icon(Icons.person, color: AppTheme.gold),
+                  title: Text('View profile', style: AppTheme.body(14)),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => UserProfileScreen(
+                          userId: user.id,
+                          profile: user.uid.isEmpty
+                              ? null
+                              : UserProfile(
+                                  uid: user.uid,
+                                  email: '',
+                                  nickname: user.name,
+                                  gender: '',
+                                  country: user.country,
+                                  level: user.level,
+                                  bio: user.bio,
+                                  isAnonymous: false,
+                                ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(
+                    Icons.card_giftcard,
+                    color: AppTheme.gold,
+                  ),
+                  title: Text('Send a gift', style: AppTheme.body(14)),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    showModalBottomSheet(
+                      context: context,
+                      isScrollControlled: true,
+                      backgroundColor: Colors.transparent,
+                      builder: (_) =>
+                          GiftSheet(targetUid: user.uid, targetName: user.name),
+                    );
+                  },
+                ),
+                if (isHost)
+                  ListTile(
+                    leading: const Icon(Icons.mic_off, color: AppTheme.gold),
+                    title: Text(
+                      user.muted ? 'Unmute speaker' : 'Mute speaker',
+                      style: AppTheme.body(14),
+                    ),
+                    onTap: () {
+                      state.toggleMuteUser(i);
+                      Navigator.of(context).pop();
+                    },
+                  ),
+                if (isHost)
+                  ListTile(
+                    leading: const Icon(Icons.close, color: AppTheme.err),
+                    title: Text(
+                      'Remove from mic',
+                      style: AppTheme.body(14, color: AppTheme.err),
+                    ),
+                    onTap: () {
+                      state.kickFromSeat(i);
+                      Navigator.of(context).pop();
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Removed from mic')),
+                      );
+                    },
+                  ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -2070,158 +2142,171 @@ class _RoomScreenState extends State<RoomScreen> {
   void _roomMenu(BuildContext context, AppState state, bool isHost) {
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.sports_mma, color: AppTheme.pink),
-              title: Text('PK battle', style: AppTheme.body(14)),
-              onTap: () {
-                Navigator.of(context).pop();
-                _pkSheet(context, state);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.emoji_events, color: AppTheme.gold),
-              title: Text('Top contributors', style: AppTheme.body(14)),
-              onTap: () {
-                Navigator.of(context).pop();
-                _contributorsSheet(context, state);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.image, color: AppTheme.gold),
-              title: Text('Upload room theme', style: AppTheme.body(14)),
-              onTap: () {
-                Navigator.of(context).pop();
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const UploadRoomThemeScreen(),
-                  ),
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(
-                Icons.keyboard_arrow_down,
-                color: AppTheme.gold,
-              ),
-              title: Text('Minimise room', style: AppTheme.body(14)),
-              onTap: () {
-                Navigator.of(context).pop();
-                state.minimiseRoom();
-                Navigator.of(context).pop();
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.people, color: AppTheme.gold),
-              title: Text('Members', style: AppTheme.body(14)),
-              onTap: () {
-                Navigator.of(context).pop();
-                _members(context, state);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.notifications, color: AppTheme.gold),
-              title: Text('Announcement', style: AppTheme.body(14)),
-              onTap: () {
-                Navigator.of(context).pop();
-                _announcement(context, state, isHost);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.star, color: AppTheme.gold),
-              title: Text('Room background', style: AppTheme.body(14)),
-              onTap: () {
-                Navigator.of(context).pop();
-                _background(context, state);
-              },
-            ),
-            if (isHost)
+      builder: (_) => SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
               ListTile(
-                leading: const Icon(Icons.lock, color: AppTheme.gold),
-                title: Text(
-                  state.roomLocked ? 'Unlock room' : 'Lock room',
-                  style: AppTheme.body(14),
-                ),
+                leading: const Icon(Icons.sports_mma, color: AppTheme.pink),
+                title: Text('PK battle', style: AppTheme.body(14)),
                 onTap: () {
-                  state.roomLocked = !state.roomLocked;
                   Navigator.of(context).pop();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        state.roomLocked ? 'Room locked' : 'Room unlocked',
-                      ),
+                  _pkSheet(context, state);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.emoji_events, color: AppTheme.gold),
+                title: Text('Top contributors', style: AppTheme.body(14)),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  _contributorsSheet(context, state);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.image, color: AppTheme.gold),
+                title: Text('Upload room theme', style: AppTheme.body(14)),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const UploadRoomThemeScreen(),
                     ),
                   );
                 },
               ),
-            ListTile(
-              leading: const Icon(Icons.share, color: AppTheme.gold),
-              title: Text('Share room', style: AppTheme.body(14)),
-              onTap: () {
-                Navigator.of(context).pop();
-                _shareRoom(context, state.currentRoom!.id);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.flag, color: AppTheme.err),
-              title: Text(
-                'Report room',
-                style: AppTheme.body(14, color: AppTheme.err),
+              ListTile(
+                leading: const Icon(
+                  Icons.keyboard_arrow_down,
+                  color: AppTheme.gold,
+                ),
+                title: Text('Minimise room', style: AppTheme.body(14)),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  state.minimiseRoom();
+                  Navigator.of(context).pop();
+                },
               ),
-              onTap: () async {
-                Navigator.of(context).pop();
-                final me = state.myProfile;
-                final room = state.currentRoom;
-                if (me == null || room == null) return;
-                try {
-                  await state.phase2Service.report(
-                    reporter: me,
-                    targetType: 'room',
-                    targetUid: room.hostUid,
-                    targetId: room.id,
-                    reason: 'Inappropriate room behavior',
-                  );
-                  if (context.mounted) {
+              ListTile(
+                leading: const Icon(Icons.people, color: AppTheme.gold),
+                title: Text('Members', style: AppTheme.body(14)),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  _members(context, state);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.notifications, color: AppTheme.gold),
+                title: Text('Announcement', style: AppTheme.body(14)),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  _announcement(context, state, isHost);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.star, color: AppTheme.gold),
+                title: Text('Room background', style: AppTheme.body(14)),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  _background(context, state);
+                },
+              ),
+              if (isHost)
+                ListTile(
+                  leading: const Icon(Icons.lock, color: AppTheme.gold),
+                  title: Text(
+                    (state.currentRoom?.locked ?? state.roomLocked)
+                        ? 'Unlock room'
+                        : 'Lock room',
+                    style: AppTheme.body(14),
+                  ),
+                  onTap: () {
+                    state.roomLocked =
+                        !(state.currentRoom?.locked ?? state.roomLocked);
+                    final room = state.currentRoom;
+                    if (room != null && room.isReal) {
+                      state.roomService.updateRoomSettings(
+                        room.id,
+                        isLocked: state.roomLocked,
+                      );
+                    }
+                    Navigator.of(context).pop();
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
+                      SnackBar(
                         content: Text(
-                          'Report sent. Thanks for keeping Zomeo safe.',
+                          state.roomLocked ? 'Room locked' : 'Room unlocked',
                         ),
                       ),
                     );
-                  }
-                } catch (_) {
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Report could not send.')),
-                    );
-                  }
-                }
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.close, color: AppTheme.err),
-              title: Text(
-                'Leave room',
-                style: AppTheme.body(14, color: AppTheme.err),
+                  },
+                ),
+              ListTile(
+                leading: const Icon(Icons.share, color: AppTheme.gold),
+                title: Text('Share room', style: AppTheme.body(14)),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  _shareRoom(context, state.currentRoom!.id);
+                },
               ),
-              onTap: () {
-                Navigator.of(context).pop();
-                state.leaveRoom();
-                Navigator.of(context).pushReplacement(
-                  MaterialPageRoute(builder: (_) => const ExitRoomScreen()),
-                );
-              },
-            ),
-          ],
+              ListTile(
+                leading: const Icon(Icons.flag, color: AppTheme.err),
+                title: Text(
+                  'Report room',
+                  style: AppTheme.body(14, color: AppTheme.err),
+                ),
+                onTap: () async {
+                  Navigator.of(context).pop();
+                  final me = state.myProfile;
+                  final room = state.currentRoom;
+                  if (me == null || room == null) return;
+                  try {
+                    await state.phase2Service.report(
+                      reporter: me,
+                      targetType: 'room',
+                      targetUid: room.hostUid,
+                      targetId: room.id,
+                      reason: 'Inappropriate room behavior',
+                    );
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Report sent. Thanks for keeping Zomeo safe.',
+                          ),
+                        ),
+                      );
+                    }
+                  } catch (_) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Report could not send.')),
+                      );
+                    }
+                  }
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.close, color: AppTheme.err),
+                title: Text(
+                  'Leave room',
+                  style: AppTheme.body(14, color: AppTheme.err),
+                ),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  state.leaveRoom();
+                  Navigator.of(context).pushReplacement(
+                    MaterialPageRoute(builder: (_) => const ExitRoomScreen()),
+                  );
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -2231,113 +2316,130 @@ class _RoomScreenState extends State<RoomScreen> {
     final members = state.roomMembers;
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Members (${members.length})', style: AppTheme.display(16)),
-            const SizedBox(height: 8),
-            if (members.isEmpty)
-              Text(
-                'Members are loading or nobody is online yet.',
-                style: AppTheme.body(13, color: AppTheme.muted),
-              )
-            else
-              ...members.map((member) {
-                final user = AppUser(
-                  id: member.uid.hashCode.abs() % 100000,
-                  uid: member.uid,
-                  name: member.nickname,
-                  level: member.level,
-                  country: member.country,
-                  bio: '',
-                  muted: member.muted,
-                );
-                return ListTile(
-                  leading: AvatarWidget(user: user, size: 36),
-                  title: Text(member.nickname, style: AppTheme.body(14)),
-                  trailing: Text(
-                    member.role == 'host'
-                        ? 'Host'
-                        : member.seatIndex >= 0
-                        ? 'On mic'
-                        : 'Listening',
-                    style: AppTheme.body(
-                      12,
-                      weight: FontWeight.w700,
-                      color: member.role == 'host'
-                          ? AppTheme.darkGold
-                          : AppTheme.muted,
+      builder: (_) => SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Members (${members.length})', style: AppTheme.display(16)),
+              const SizedBox(height: 8),
+              if (members.isEmpty)
+                Text(
+                  'Members are loading or nobody is online yet.',
+                  style: AppTheme.body(13, color: AppTheme.muted),
+                )
+              else
+                ...members.map((member) {
+                  final user = AppUser(
+                    id: member.uid.hashCode.abs() % 100000,
+                    uid: member.uid,
+                    name: member.nickname,
+                    level: member.level,
+                    country: member.country,
+                    bio: '',
+                    muted: member.muted,
+                  );
+                  return ListTile(
+                    leading: AvatarWidget(user: user, size: 36),
+                    title: Text(member.nickname, style: AppTheme.body(14)),
+                    trailing: Text(
+                      member.role == 'host'
+                          ? 'Host'
+                          : member.seatIndex >= 0
+                          ? 'On mic'
+                          : 'Listening',
+                      style: AppTheme.body(
+                        12,
+                        weight: FontWeight.w700,
+                        color: member.role == 'host'
+                            ? AppTheme.darkGold
+                            : AppTheme.muted,
+                      ),
                     ),
-                  ),
-                );
-              }),
-          ],
+                  );
+                }),
+            ],
+          ),
         ),
       ),
     );
   }
 
   void _announcement(BuildContext context, AppState state, bool isHost) {
-    final ctrl = TextEditingController(text: state.announcement);
+    final ctrl = TextEditingController(
+      text: state.currentRoom?.announcement.isNotEmpty == true
+          ? state.currentRoom!.announcement
+          : state.announcement,
+    );
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text('Announcement', style: AppTheme.display(16)),
-            const SizedBox(height: 12),
-            TextField(
-              controller: ctrl,
-              maxLength: 120,
-              maxLines: 3,
-              decoration: const InputDecoration(hintText: 'Announcement'),
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () {
-                  if (isHost && ctrl.text.trim().isNotEmpty) {
-                    state.announcement = ctrl.text.trim();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Announcement updated')),
-                    );
-                  }
-                  Navigator.of(context).pop();
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.gold,
-                  foregroundColor: AppTheme.darkText,
-                  elevation: 0,
-                  padding: const EdgeInsets.symmetric(vertical: 13),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+      builder: (_) => SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Announcement', style: AppTheme.display(16)),
+              const SizedBox(height: 12),
+              TextField(
+                controller: ctrl,
+                maxLength: 120,
+                maxLines: 3,
+                decoration: const InputDecoration(hintText: 'Announcement'),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () {
+                    if (isHost && ctrl.text.trim().isNotEmpty) {
+                      state.announcement = ctrl.text.trim();
+                      final room = state.currentRoom;
+                      if (room != null && room.isReal) {
+                        state.roomService.updateRoomSettings(
+                          room.id,
+                          announcement: ctrl.text.trim(),
+                        );
+                      }
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Announcement updated')),
+                      );
+                    }
+                    Navigator.of(context).pop();
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.gold,
+                    foregroundColor: AppTheme.darkText,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
                   ),
-                ),
-                child: Text(
-                  isHost ? 'Save' : 'Close',
-                  style: AppTheme.body(
-                    14,
-                    weight: FontWeight.w800,
-                    color: AppTheme.darkText,
+                  child: Text(
+                    isHost ? 'Save' : 'Close',
+                    style: AppTheme.body(
+                      14,
+                      weight: FontWeight.w800,
+                      color: AppTheme.darkText,
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -2352,45 +2454,57 @@ class _RoomScreenState extends State<RoomScreen> {
     ];
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Room background', style: AppTheme.display(16)),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              children: names.asMap().entries.map((e) {
-                final selected = state.roomBg == e.key;
-                return ChoiceChip(
-                  label: Text(
-                    e.value,
-                    style: AppTheme.body(
-                      13,
-                      color: selected ? AppTheme.darkText : AppTheme.muted,
+      builder: (_) => SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Room background', style: AppTheme.display(16)),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                children: names.asMap().entries.map((e) {
+                  final selected =
+                      (state.currentRoom?.themeIndex ?? state.roomBg) == e.key;
+                  return ChoiceChip(
+                    label: Text(
+                      e.value,
+                      style: AppTheme.body(
+                        13,
+                        color: selected ? AppTheme.darkText : AppTheme.muted,
+                      ),
                     ),
-                  ),
-                  selected: selected,
-                  selectedColor: AppTheme.gold2,
-                  backgroundColor: AppTheme.card2,
-                  side: BorderSide(
-                    color: selected ? AppTheme.gold : AppTheme.line,
-                  ),
-                  onSelected: (_) {
-                    state.roomBg = e.key;
-                    Navigator.of(context).pop();
-                  },
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 8),
-          ],
+                    selected: selected,
+                    selectedColor: AppTheme.gold2,
+                    backgroundColor: AppTheme.card2,
+                    side: BorderSide(
+                      color: selected ? AppTheme.gold : AppTheme.line,
+                    ),
+                    onSelected: (_) {
+                      state.roomBg = e.key;
+                      final room = state.currentRoom;
+                      if (room != null && room.isReal) {
+                        state.roomService.updateRoomSettings(
+                          room.id,
+                          themeIndex: e.key,
+                          themeImageUrl: '',
+                        );
+                      }
+                      Navigator.of(context).pop();
+                    },
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
         ),
       ),
     );

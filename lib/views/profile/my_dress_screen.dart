@@ -4,6 +4,8 @@ import '../../data/economy_catalog.dart';
 import '../../models/store_item.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/avatar_widget.dart';
+import '../../widgets/decoration_frame.dart';
 import '../store/store_screen.dart';
 
 class MyDressScreen extends StatefulWidget {
@@ -167,13 +169,32 @@ class _MyDressScreenState extends State<MyDressScreen> {
                                 boxShadow: AppTheme.cardShadow,
                               ),
                               child: Center(
-                                child: Icon(
-                                  owned ? item.icon : Icons.lock,
-                                  size: 44,
-                                  color: Colors.white,
+                                child: DecorationPreview(
+                                  item: item,
+                                  sampleAvatar: AvatarWidget(
+                                    user: state.me,
+                                    size: 38,
+                                  ),
                                 ),
                               ),
                             ),
+                            if (!owned)
+                              Positioned(
+                                top: 8,
+                                left: 8,
+                                child: Container(
+                                  padding: const EdgeInsets.all(4),
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.45),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(
+                                    Icons.lock,
+                                    size: 12,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
                             if (using || owned)
                               Positioned(
                                 top: 8,

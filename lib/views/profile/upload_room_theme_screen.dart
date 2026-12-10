@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart';
 import '../../data/mock_data.dart';
+import '../../providers/app_state.dart';
+import '../../services/cloudinary_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/gold_button.dart';
 
@@ -11,6 +15,7 @@ class UploadRoomThemeScreen extends StatefulWidget {
 
 class _UploadRoomThemeScreenState extends State<UploadRoomThemeScreen> {
   int _selected = 0;
+  bool _busy = false;
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +38,9 @@ class _UploadRoomThemeScreenState extends State<UploadRoomThemeScreen> {
               itemBuilder: (_, i) {
                 final t = themes[i];
                 final selected = _selected == i;
-                final colors = (t['colors'] as List).map((c) => Color(c as int)).toList();
+                final colors = (t['colors'] as List)
+                    .map((c) => Color(c as int))
+                    .toList();
                 return InkWell(
                   onTap: () => setState(() => _selected = i),
                   borderRadius: BorderRadius.circular(16),
@@ -41,8 +48,15 @@ class _UploadRoomThemeScreenState extends State<UploadRoomThemeScreen> {
                     height: 96,
                     margin: const EdgeInsets.only(bottom: 12),
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors),
-                      border: Border.all(color: selected ? AppTheme.gold : Colors.transparent, width: 2.5),
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: colors,
+                      ),
+                      border: Border.all(
+                        color: selected ? AppTheme.gold : Colors.transparent,
+                        width: 2.5,
+                      ),
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: AppTheme.cardShadow,
                     ),
@@ -51,7 +65,12 @@ class _UploadRoomThemeScreenState extends State<UploadRoomThemeScreen> {
                         Positioned(
                           left: 16,
                           bottom: 14,
-                          child: Text(t['name'] as String, style: AppTheme.display(18).copyWith(color: Colors.white)),
+                          child: Text(
+                            t['name'] as String,
+                            style: AppTheme.display(
+                              18,
+                            ).copyWith(color: Colors.white),
+                          ),
                         ),
                         if (selected)
                           Positioned(
@@ -61,8 +80,15 @@ class _UploadRoomThemeScreenState extends State<UploadRoomThemeScreen> {
                               width: 28,
                               height: 28,
                               alignment: Alignment.center,
-                              decoration: const BoxDecoration(color: AppTheme.gold, shape: BoxShape.circle),
-                              child: const Icon(Icons.check, size: 16, color: AppTheme.darkText),
+                              decoration: const BoxDecoration(
+                                color: AppTheme.gold,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.check,
+                                size: 16,
+                                color: AppTheme.darkText,
+                              ),
                             ),
                           ),
                       ],
@@ -73,14 +99,52 @@ class _UploadRoomThemeScreenState extends State<UploadRoomThemeScreen> {
             ),
           ),
           Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _busy ? null : () => _uploadCustom(context),
+                icon: const Icon(Icons.cloud_upload_outlined),
+                label: Text(
+                  _busy ? 'Uploading...' : 'Upload custom theme photo',
+                ),
+              ),
+            ),
+          ),
+          Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
             child: SizedBox(
               width: double.infinity,
               child: GoldButton(
                 label: 'Save theme',
-                onPressed: () {
+                onPressed: () async {
+                  final state = context.read<AppState>();
+                  final room = state.currentRoom;
+                  state.roomBg = _selected;
+                  if (room != null && room.isReal) {
+                    try {
+                      await state.roomService.updateRoomSettings(
+                        room.id,
+                        themeIndex: _selected,
+                        themeImageUrl: '',
+                      );
+                    } catch (_) {
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Theme could not save. Only the room host can change it.',
+                          ),
+                        ),
+                      );
+                      return;
+                    }
+                  }
+                  if (!context.mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('${themes[_selected]['name']} theme saved')),
+                    SnackBar(
+                      content: Text('${themes[_selected]['name']} theme saved'),
+                    ),
                   );
                   Navigator.of(context).pop();
                 },
@@ -90,5 +154,48 @@ class _UploadRoomThemeScreenState extends State<UploadRoomThemeScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _uploadCustom(BuildContext context) async {
+    final state = context.read<AppState>();
+    final room = state.currentRoom;
+    final profile = state.myProfile;
+    if (room == null || !room.isReal || profile == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Join your own room first, then upload a theme.'),
+        ),
+      );
+      return;
+    }
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1280,
+      imageQuality: 78,
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final url = await CloudinaryService().uploadImage(
+        picked,
+        'zomeo/room-themes/${profile.uid}',
+      );
+      await state.roomService.updateRoomSettings(room.id, themeImageUrl: url);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Custom room theme applied')),
+      );
+      Navigator.of(context).pop();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Theme upload failed. Only the host can change it.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 }

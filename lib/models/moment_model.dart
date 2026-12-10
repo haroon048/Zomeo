@@ -6,6 +6,7 @@ class MomentModel {
   final int authorLevel;
   final String text;
   final String authorAvatarUrl;
+  final String imageUrl;
   final DateTime? createdAt;
 
   const MomentModel({
@@ -16,6 +17,7 @@ class MomentModel {
     required this.authorLevel,
     required this.text,
     this.authorAvatarUrl = '',
+    this.imageUrl = '',
     this.createdAt,
   });
 
@@ -29,6 +31,7 @@ class MomentModel {
       authorLevel: (data['authorLevel'] as num?)?.toInt() ?? 1,
       text: data['text'] as String? ?? '',
       authorAvatarUrl: data['authorAvatarUrl'] as String? ?? '',
+      imageUrl: data['imageUrl'] as String? ?? '',
       createdAt: created is DateTime ? created : null,
     );
   }

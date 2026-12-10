@@ -14,6 +14,8 @@ class RoomModel {
   final bool isVideo;
   final int coins;
   final int themeIndex;
+  final String themeImageUrl;
+  final String announcement;
   final List<bool> seatLocks;
   final DateTime? createdAt;
 
@@ -33,6 +35,8 @@ class RoomModel {
     this.isVideo = false,
     this.coins = 0,
     this.themeIndex = 0,
+    this.themeImageUrl = '',
+    this.announcement = '',
     this.seatLocks = const [],
     this.createdAt,
   });
@@ -58,6 +62,8 @@ class RoomModel {
       isVideo: data['isVideo'] as bool? ?? false,
       coins: (data['giftCoinsTotal'] as num?)?.toInt() ?? 0,
       themeIndex: (data['themeIndex'] as num?)?.toInt() ?? 0,
+      themeImageUrl: data['themeImageUrl'] as String? ?? '',
+      announcement: data['announcement'] as String? ?? '',
       seatLocks: locks is List
           ? locks.map((value) => value == true).toList()
           : const [],
