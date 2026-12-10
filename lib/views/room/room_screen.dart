@@ -14,6 +14,7 @@ import '../messages/chat_screen.dart';
 import '../messages/notifications_screen.dart';
 import '../profile/upload_room_theme_screen.dart';
 import '../profile/user_profile_screen.dart';
+import 'exit_room_screen.dart';
 import 'gift_sheet.dart';
 
 class RoomScreen extends StatefulWidget {
@@ -347,6 +348,28 @@ class _RoomScreenState extends State<RoomScreen> {
                             ),
                           ),
                         ),
+                        const SizedBox(width: 8),
+                        Container(
+                          height: 30,
+                          child: ElevatedButton.icon(
+                            onPressed: () => _contributorsSheet(context, state),
+                            icon: const Icon(Icons.emoji_events, size: 15),
+                            label: const Text('Top'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.white.withValues(
+                                alpha: 0.18,
+                              ),
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                            ),
+                          ),
+                        ),
                         const Spacer(),
                         IconButton(
                           icon: const Icon(
@@ -558,52 +581,52 @@ class _RoomScreenState extends State<RoomScreen> {
                           const Spacer(),
                           Flexible(
                             child: InkWell(
-                            onTap: () {
-                              state.sendRoomChat('Welcome everyone!');
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Welcome message sent'),
+                              onTap: () {
+                                state.sendRoomChat('Welcome everyone!');
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Welcome message sent'),
+                                  ),
+                                );
+                              },
+                              borderRadius: BorderRadius.circular(999),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 7,
                                 ),
-                              );
-                            },
-                            borderRadius: BorderRadius.circular(999),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 7,
-                              ),
-                              decoration: BoxDecoration(
-                                gradient: const LinearGradient(
-                                  colors: [
-                                    Color(0xFF4A90E2),
-                                    Color(0xFF2E5AAC),
-                                  ],
+                                decoration: BoxDecoration(
+                                  gradient: const LinearGradient(
+                                    colors: [
+                                      Color(0xFF4A90E2),
+                                      Color(0xFF2E5AAC),
+                                    ],
+                                  ),
+                                  borderRadius: BorderRadius.circular(999),
                                 ),
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(
-                                      Icons.celebration,
-                                      size: 14,
-                                      color: Colors.white,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      'Welcome everyone!',
-                                      style: AppTheme.body(
-                                        12,
-                                        weight: FontWeight.w800,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.celebration,
+                                        size: 14,
                                         color: Colors.white,
                                       ),
-                                    ),
-                                  ],
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        'Welcome everyone!',
+                                        style: AppTheme.body(
+                                          12,
+                                          weight: FontWeight.w800,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
-                            ),
                             ),
                           ),
                         ],
@@ -1189,12 +1212,17 @@ class _RoomScreenState extends State<RoomScreen> {
                   }
                   final name = m['name'] as String;
                   final user = state.users.firstWhere(
-                    (u) => name.toLowerCase().contains(u.name.toLowerCase()) ||
-                        u.name.toLowerCase().contains(name.split(' ').last.toLowerCase()),
+                    (u) =>
+                        name.toLowerCase().contains(u.name.toLowerCase()) ||
+                        u.name.toLowerCase().contains(
+                          name.split(' ').last.toLowerCase(),
+                        ),
                     orElse: () => state.users.first,
                   );
                   Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => ChatScreen(userId: user.id)),
+                    MaterialPageRoute(
+                      builder: (_) => ChatScreen(userId: user.id),
+                    ),
                   );
                 },
               );
@@ -1516,6 +1544,75 @@ class _RoomScreenState extends State<RoomScreen> {
             ),
           );
         },
+      ),
+    );
+  }
+
+  void _contributorsSheet(BuildContext context, AppState state) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Top contributors', style: AppTheme.display(18)),
+            const SizedBox(height: 4),
+            Text(
+              'Gift points in this room session.',
+              style: AppTheme.body(12, color: AppTheme.muted),
+            ),
+            const SizedBox(height: 10),
+            if (state.topContributors.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(18),
+                child: Center(child: Text('No gifts yet in this room')),
+              )
+            else
+              ...state.topContributors.asMap().entries.map((entry) {
+                final user = state.userById(entry.value.key);
+                return ListTile(
+                  leading: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(
+                        width: 24,
+                        child: Text(
+                          '#${entry.key + 1}',
+                          style: AppTheme.body(
+                            13,
+                            weight: FontWeight.w800,
+                            color: AppTheme.darkGold,
+                          ),
+                        ),
+                      ),
+                      AvatarWidget(user: user, size: 38),
+                    ],
+                  ),
+                  title: Text(
+                    user.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.body(14, weight: FontWeight.w700),
+                  ),
+                  trailing: Text(
+                    state.formatNumber(entry.value.value),
+                    style: AppTheme.body(
+                      13,
+                      weight: FontWeight.w800,
+                      color: AppTheme.darkGold,
+                    ),
+                  ),
+                );
+              }),
+            const SizedBox(height: 8),
+          ],
+        ),
       ),
     );
   }
@@ -1865,9 +1962,8 @@ class _RoomScreenState extends State<RoomScreen> {
               onTap: () {
                 Navigator.of(context).pop();
                 state.leaveRoom();
-                Navigator.of(context).pop();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('You left the room')),
+                Navigator.of(context).pushReplacement(
+                  MaterialPageRoute(builder: (_) => const ExitRoomScreen()),
                 );
               },
             ),

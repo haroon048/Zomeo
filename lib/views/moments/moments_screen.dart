@@ -6,6 +6,7 @@ import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../widgets/gold_button.dart';
+import '../community/community_screen.dart';
 import '../profile/user_profile_screen.dart';
 
 class MomentsScreen extends StatelessWidget {
@@ -15,13 +16,27 @@ class MomentsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     return Scaffold(
-      appBar: AppBar(title: const Text('Moments')),
+      appBar: AppBar(
+        title: const Text('Moments'),
+        actions: [
+          IconButton(
+            tooltip: 'Community',
+            icon: const Icon(Icons.diversity_3),
+            onPressed: () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute(builder: (_) => const CommunityScreen())),
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: AppTheme.gold,
         foregroundColor: AppTheme.darkText,
         onPressed: () => _createMoment(context, state),
         icon: const Icon(Icons.add),
-        label: const Text('New moment', style: TextStyle(fontWeight: FontWeight.w800)),
+        label: const Text(
+          'New moment',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
       ),
       body: state.moments.isEmpty
           ? Center(
@@ -30,7 +45,11 @@ class MomentsScreen extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.photo_library_outlined, size: 52, color: AppTheme.gold),
+                    const Icon(
+                      Icons.photo_library_outlined,
+                      size: 52,
+                      color: AppTheme.gold,
+                    ),
                     const SizedBox(height: 12),
                     Text('No moments yet', style: AppTheme.display(18)),
                     const SizedBox(height: 4),
@@ -66,11 +85,12 @@ class MomentsScreen extends StatelessWidget {
                             onTap: moment.userId == 0
                                 ? null
                                 : () => Navigator.of(context).push(
-                                      MaterialPageRoute(
-                                        builder: (_) =>
-                                            UserProfileScreen(userId: moment.userId),
+                                    MaterialPageRoute(
+                                      builder: (_) => UserProfileScreen(
+                                        userId: moment.userId,
                                       ),
                                     ),
+                                  ),
                             borderRadius: BorderRadius.circular(999),
                             child: AvatarWidget(user: user, size: 44),
                           ),
@@ -86,7 +106,10 @@ class MomentsScreen extends StatelessWidget {
                                         user.name,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: AppTheme.body(15, weight: FontWeight.w700),
+                                        style: AppTheme.body(
+                                          15,
+                                          weight: FontWeight.w700,
+                                        ),
                                       ),
                                     ),
                                     const SizedBox(width: 6),
@@ -98,7 +121,10 @@ class MomentsScreen extends StatelessWidget {
                                 const SizedBox(height: 2),
                                 Text(
                                   moment.timeAgo,
-                                  style: AppTheme.body(12, color: AppTheme.muted),
+                                  style: AppTheme.body(
+                                    12,
+                                    color: AppTheme.muted,
+                                  ),
                                 ),
                               ],
                             ),
@@ -115,7 +141,9 @@ class MomentsScreen extends StatelessWidget {
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
-                              colors: moment.imageColors.map((c) => Color(c)).toList(),
+                              colors: moment.imageColors
+                                  .map((c) => Color(c))
+                                  .toList(),
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                             ),
@@ -135,7 +163,9 @@ class MomentsScreen extends StatelessWidget {
                       Row(
                         children: [
                           _action(
-                            moment.liked ? Icons.favorite : Icons.favorite_border,
+                            moment.liked
+                                ? Icons.favorite
+                                : Icons.favorite_border,
                             '${moment.likes}',
                             moment.liked ? AppTheme.err : AppTheme.muted,
                             () => state.toggleMomentLike(i),
@@ -150,7 +180,10 @@ class MomentsScreen extends StatelessWidget {
                           const Spacer(),
                           IconButton(
                             tooltip: 'Share moment',
-                            icon: const Icon(Icons.share_outlined, color: AppTheme.muted),
+                            icon: const Icon(
+                              Icons.share_outlined,
+                              color: AppTheme.muted,
+                            ),
                             onPressed: () => _share(context, i),
                           ),
                         ],
@@ -166,10 +199,17 @@ class MomentsScreen extends StatelessWidget {
   Widget _pill(String label, Color color) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6)),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(6),
+      ),
       child: Text(
         label,
-        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Colors.white),
+        style: const TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
+          color: Colors.white,
+        ),
       ),
     );
   }
@@ -301,7 +341,11 @@ class MomentsScreen extends StatelessWidget {
                       const CircleAvatar(
                         radius: 18,
                         backgroundColor: AppTheme.champagne,
-                        child: Icon(Icons.person, size: 18, color: AppTheme.darkGold),
+                        child: Icon(
+                          Icons.person,
+                          size: 18,
+                          color: AppTheme.darkGold,
+                        ),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -326,12 +370,17 @@ class MomentsScreen extends StatelessWidget {
                 children: [
                   Expanded(
                     child: TextField(
-                      decoration: const InputDecoration(hintText: 'Add a comment'),
+                      decoration: const InputDecoration(
+                        hintText: 'Add a comment',
+                      ),
                       textInputAction: TextInputAction.send,
                       controller: controller,
                       onSubmitted: (_) {
                         if (controller.text.trim().isEmpty) return;
-                        comments.add({'name': state.me.name, 'text': controller.text.trim()});
+                        comments.add({
+                          'name': state.me.name,
+                          'text': controller.text.trim(),
+                        });
                         state.addMomentComment(index);
                         controller.clear();
                         setSheetState(() {});
@@ -344,7 +393,10 @@ class MomentsScreen extends StatelessWidget {
                     small: true,
                     onPressed: () {
                       if (controller.text.trim().isEmpty) return;
-                      comments.add({'name': state.me.name, 'text': controller.text.trim()});
+                      comments.add({
+                        'name': state.me.name,
+                        'text': controller.text.trim(),
+                      });
                       state.addMomentComment(index);
                       controller.clear();
                       setSheetState(() {});
@@ -376,7 +428,10 @@ class MomentsScreen extends StatelessWidget {
               color: AppTheme.card2,
               borderRadius: BorderRadius.circular(14),
             ),
-            child: Text(link, style: AppTheme.body(14, weight: FontWeight.w600)),
+            child: Text(
+              link,
+              style: AppTheme.body(14, weight: FontWeight.w600),
+            ),
           ),
           const SizedBox(height: 14),
           SizedBox(

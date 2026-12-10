@@ -54,11 +54,23 @@ class AppState extends ChangeNotifier {
   bool luckyBagClaimed = false;
   final Set<String> ownedStoreItems = {};
   final List<String> roomAdmins = ['Hira', 'Zayn'];
+  bool familyJoined = true;
+  bool familyCheckedIn = false;
+  int familyPoints = 982400;
+  int familyBgIndex = 0;
+  bool clanSummoned = false;
+  final List<Map<String, String>> teamMessages = [];
+  final Set<int> cpInvites = {};
+  String? lastExitedRoomId;
+  Map<int, int> roomContributors = {};
+  bool gameChestClaimed = false;
+  final Set<String> joinedCommunities = {'Urdu Poetry'};
+  final Set<String> claimedCoupons = {};
   String language = 'English';
   String homeTab = 'Popular';
   String homeCategory = 'All';
   bool homeLoading = false;
-  String rankTab = 'Gifters';
+  String rankTab = 'Wealth';
   String rankPeriod = 'Weekly';
   String messagesTab = 'Chats';
   String followsTab = 'Following';
@@ -371,6 +383,7 @@ class AppState extends ChangeNotifier {
         seats[i * 2] = userById(candidates[i]).copy();
       }
     }
+    roomContributors = {2: 24000, 13: 18500, 7: 9200, 5: 6100, 1: 3400};
     inRoom = true;
     roomMinimised = false;
     final mi = missions.indexWhere((m) => m.title == 'Join 3 rooms');
@@ -423,6 +436,7 @@ class AppState extends ChangeNotifier {
   }
 
   void leaveRoom({bool silent = false}) {
+    if (currentRoom != null) lastExitedRoomId = currentRoom!.id;
     _roomTimer?.cancel();
     _roomTimer = null;
     currentRoom = null;
@@ -535,6 +549,7 @@ class AppState extends ChangeNotifier {
       );
     }
     addTransaction('Gift: ${gift.name} x$giftQuantity', -total);
+    roomContributors[0] = (roomContributors[0] ?? 0) + total;
     final mi = missions.indexWhere((m) => m.title == 'Send a gift');
     if (mi >= 0) missions[mi] = missions[mi].copyWith(progress: 1);
     if (currentRoom != null) {
@@ -733,6 +748,108 @@ class AppState extends ChangeNotifier {
     coins -= price;
     ownedStoreItems.add(name);
     addTransaction(perDay ? '$name rented' : '$name bought', -price);
+    return true;
+  }
+
+  List<MapEntry<int, int>> get topContributors {
+    final entries = roomContributors.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    return entries;
+  }
+
+  List<RoomModel> recommendedRooms({int limit = 6}) {
+    final exited = lastExitedRoomId == null
+        ? null
+        : roomById(lastExitedRoomId!);
+    final rooms = allRooms
+        .where((r) => r.id != lastExitedRoomId && !blocked.contains(r.hostId))
+        .toList();
+    rooms.sort((a, b) {
+      int score(RoomModel r) {
+        var value = r.online + r.coins ~/ 100;
+        if (exited != null && r.category == exited.category) value += 1000;
+        if (following.contains(r.hostId)) value += 700;
+        if (r.isVideo) value += 150;
+        return value;
+      }
+
+      return score(b).compareTo(score(a));
+    });
+    return rooms.take(limit).toList();
+  }
+
+  bool checkInFamily() {
+    if (!familyJoined || familyCheckedIn) return false;
+    familyCheckedIn = true;
+    familyPoints += 100;
+    notifyListeners();
+    return true;
+  }
+
+  void toggleFamilyMembership() {
+    familyJoined = !familyJoined;
+    if (!familyJoined) {
+      familyCheckedIn = false;
+      clanSummoned = false;
+    }
+    notifyListeners();
+  }
+
+  void setFamilyBackground(int index) {
+    familyBgIndex = index;
+    notifyListeners();
+  }
+
+  bool summonClan() {
+    if (!familyJoined || clanSummoned) return false;
+    clanSummoned = true;
+    familyPoints += 50;
+    notifyListeners();
+    return true;
+  }
+
+  void sendTeamMessage(String team, String text) {
+    if (text.trim().isEmpty) return;
+    teamMessages.insert(0, {
+      'team': team,
+      'text': text.trim(),
+      'time': 'Just now',
+    });
+    notifyListeners();
+  }
+
+  void toggleCpInvite(int userId) {
+    if (cpInvites.contains(userId)) {
+      cpInvites.remove(userId);
+    } else {
+      cpInvites.add(userId);
+    }
+    notifyListeners();
+  }
+
+  bool claimGameChest() {
+    if (gameChestClaimed) return false;
+    gameChestClaimed = true;
+    winGolds += 100;
+    notifyListeners();
+    return true;
+  }
+
+  void toggleCommunity(String name) {
+    if (joinedCommunities.contains(name)) {
+      joinedCommunities.remove(name);
+    } else {
+      joinedCommunities.add(name);
+    }
+    notifyListeners();
+  }
+
+  bool claimGoldBeanCoupon(String id, int amount) {
+    if (claimedCoupons.contains(id)) return false;
+    claimedCoupons.add(id);
+    beans += amount;
+    addTransaction('Gold Bean coupon', amount);
+    notifyListeners();
     return true;
   }
 

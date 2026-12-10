@@ -6,6 +6,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../widgets/gold_button.dart';
 import '../agency/agency_screen.dart';
+import '../community/community_screen.dart';
 import '../moments/moments_screen.dart';
 import '../tasks/tasks_screen.dart';
 import '../wallet/wallet_screen.dart';
@@ -15,7 +16,7 @@ import '../host/host_center_screen.dart';
 import '../settings/settings_screen.dart';
 import '../settings/help_screen.dart';
 import '../store/store_screen.dart';
-import '../rankings/family_ranking_screen.dart';
+import '../family/family_screen.dart';
 import 'follows_screen.dart';
 import 'medal_gallery_screen.dart';
 import 'my_dress_screen.dart';
@@ -34,11 +35,39 @@ class MeScreen extends StatelessWidget {
             Container(
               width: double.infinity,
               padding: const EdgeInsets.fromLTRB(16, 48, 16, 20),
-              decoration: const BoxDecoration(gradient: AppTheme.headerGradient, borderRadius: BorderRadius.only(bottomLeft: Radius.circular(24), bottomRight: Radius.circular(24))),
+              decoration: const BoxDecoration(
+                gradient: AppTheme.headerGradient,
+                borderRadius: BorderRadius.only(
+                  bottomLeft: Radius.circular(24),
+                  bottomRight: Radius.circular(24),
+                ),
+              ),
               child: Stack(
                 children: [
-                  Positioned(top: -30, right: 30, child: Container(width: 110, height: 110, decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.12)))),
-                  Positioned(bottom: -40, right: -10, child: Container(width: 90, height: 90, decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.1)))),
+                  Positioned(
+                    top: -30,
+                    right: 30,
+                    child: Container(
+                      width: 110,
+                      height: 110,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withValues(alpha: 0.12),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    bottom: -40,
+                    right: -10,
+                    child: Container(
+                      width: 90,
+                      height: 90,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withValues(alpha: 0.1),
+                      ),
+                    ),
+                  ),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -54,15 +83,20 @@ class MeScreen extends StatelessWidget {
                                   fit: BoxFit.scaleDown,
                                   alignment: Alignment.centerLeft,
                                   child: Row(
-                                  children: [
-                                    Text(me.name, style: AppTheme.display(20).copyWith(color: Colors.white)),
-                                    const SizedBox(width: 6),
-                                    _levelPill('5', AppTheme.ok),
-                                    const SizedBox(width: 4),
-                                    _levelPill('6', AppTheme.gold),
-                                    const SizedBox(width: 4),
-                                    _levelPill('SVIP 1', AppTheme.pink),
-                                  ],
+                                    children: [
+                                      Text(
+                                        me.name,
+                                        style: AppTheme.display(
+                                          20,
+                                        ).copyWith(color: Colors.white),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      _levelPill('5', AppTheme.ok),
+                                      const SizedBox(width: 4),
+                                      _levelPill('6', AppTheme.gold),
+                                      const SizedBox(width: 4),
+                                      _levelPill('SVIP 1', AppTheme.pink),
+                                    ],
                                   ),
                                 ),
                                 const SizedBox(height: 4),
@@ -70,45 +104,118 @@ class MeScreen extends StatelessWidget {
                                   fit: BoxFit.scaleDown,
                                   alignment: Alignment.centerLeft,
                                   child: Row(
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: Colors.white.withValues(alpha: 0.2),
-                                        borderRadius: BorderRadius.circular(999),
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white.withValues(
+                                            alpha: 0.2,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            999,
+                                          ),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(
+                                              Icons.family_restroom,
+                                              size: 12,
+                                              color: Colors.white,
+                                            ),
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              'Sweet Family',
+                                              style: AppTheme.body(
+                                                11,
+                                                weight: FontWeight.w700,
+                                                color: Colors.white,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                       ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          const Icon(Icons.family_restroom, size: 12, color: Colors.white),
-                                          const SizedBox(width: 4),
-                                          Text('Sweet Family', style: AppTheme.body(11, weight: FontWeight.w700, color: Colors.white)),
-                                        ],
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        'ID ${me.id}',
+                                        style: AppTheme.body(
+                                          12,
+                                          color: Colors.white.withValues(
+                                            alpha: 0.85,
+                                          ),
+                                        ),
                                       ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text('ID ${me.id}', style: AppTheme.body(12, color: Colors.white.withValues(alpha: 0.85))),
-                                    const SizedBox(width: 6),
-                                    InkWell(
-                                      onTap: () async { await Clipboard.setData(ClipboardData(text: '${me.id}')); if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ID copied'))); },
-                                      child: Icon(Icons.copy, size: 14, color: Colors.white.withValues(alpha: 0.85)),
-                                    ),
-                                  ],
+                                      const SizedBox(width: 6),
+                                      InkWell(
+                                        onTap: () async {
+                                          await Clipboard.setData(
+                                            ClipboardData(text: '${me.id}'),
+                                          );
+                                          if (context.mounted)
+                                            ScaffoldMessenger.of(
+                                              context,
+                                            ).showSnackBar(
+                                              const SnackBar(
+                                                content: Text('ID copied'),
+                                              ),
+                                            );
+                                        },
+                                        child: Icon(
+                                          Icons.copy,
+                                          size: 14,
+                                          color: Colors.white.withValues(
+                                            alpha: 0.85,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                          GoldButton(label: 'Edit', small: true, ghost: true, onPressed: () => _edit(context, state)),
+                          GoldButton(
+                            label: 'Edit',
+                            small: true,
+                            ghost: true,
+                            onPressed: () => _edit(context, state),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 16),
                       Row(
                         children: [
-                          _headerStat(context, state, state.followCount, 'Follow', 'Following'),
-                          _headerStat(context, state, state.fansCount, 'Fans', 'Followers'),
-                          _headerStat(context, state, state.friendsCount, 'Friends', 'Following'),
-                          _headerStatWithBadge(context, state, state.visitorsCount, 'Visitors', state.visitorsBadge),
+                          _headerStat(
+                            context,
+                            state,
+                            state.followCount,
+                            'Follow',
+                            'Following',
+                          ),
+                          _headerStat(
+                            context,
+                            state,
+                            state.fansCount,
+                            'Fans',
+                            'Followers',
+                          ),
+                          _headerStat(
+                            context,
+                            state,
+                            state.friendsCount,
+                            'Friends',
+                            'Following',
+                          ),
+                          _headerStatWithBadge(
+                            context,
+                            state,
+                            state.visitorsCount,
+                            'Visitors',
+                            state.visitorsBadge,
+                          ),
                         ],
                       ),
                     ],
@@ -122,24 +229,104 @@ class MeScreen extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Expanded(child: _balanceCard(context, 'Balance', '14 >', AppTheme.balanceGradient, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WalletScreen())))),
+                      Expanded(
+                        child: _balanceCard(
+                          context,
+                          'Balance',
+                          '14 >',
+                          AppTheme.balanceGradient,
+                          () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const WalletScreen(),
+                            ),
+                          ),
+                        ),
+                      ),
                       const SizedBox(width: 12),
-                      Expanded(child: _balanceCard(context, 'SVIP', '2026-11-17 >', AppTheme.svipGradient, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const VipScreen())))),
+                      Expanded(
+                        child: _balanceCard(
+                          context,
+                          'SVIP',
+                          '2026-11-17 >',
+                          AppTheme.svipGradient,
+                          () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const VipScreen(),
+                            ),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 8),
-                  _menuRow(context, Icons.headset, AppTheme.purple, 'Host center', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HostCenterScreen()))),
-                  _menuRow(context, Icons.image, AppTheme.pink, 'Upload room theme', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UploadRoomThemeScreen()))),
-                  _menuRow(context, Icons.emoji_events, AppTheme.gold, 'Medal gallery', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MedalGalleryScreen()))),
-                  _menuRow(context, Icons.store, AppTheme.orange, 'Store', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StoreScreen()))),
-                  _menuRow(context, Icons.checkroom, AppTheme.purple, 'My dress', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyDressScreen()))),
-                  _menuRow(context, Icons.family_restroom, AppTheme.ok, 'Family', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FamilyRankingScreen()))),
+                  _menuRow(
+                    context,
+                    Icons.headset,
+                    AppTheme.purple,
+                    'Host center',
+                    () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const HostCenterScreen(),
+                      ),
+                    ),
+                  ),
+                  _menuRow(
+                    context,
+                    Icons.image,
+                    AppTheme.pink,
+                    'Upload room theme',
+                    () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const UploadRoomThemeScreen(),
+                      ),
+                    ),
+                  ),
+                  _menuRow(
+                    context,
+                    Icons.emoji_events,
+                    AppTheme.gold,
+                    'Medal gallery',
+                    () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const MedalGalleryScreen(),
+                      ),
+                    ),
+                  ),
+                  _menuRow(
+                    context,
+                    Icons.store,
+                    AppTheme.orange,
+                    'Store',
+                    () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const StoreScreen()),
+                    ),
+                  ),
+                  _menuRow(
+                    context,
+                    Icons.checkroom,
+                    AppTheme.purple,
+                    'My dress',
+                    () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const MyDressScreen()),
+                    ),
+                  ),
+                  _menuRow(
+                    context,
+                    Icons.family_restroom,
+                    AppTheme.ok,
+                    'Family / Clan',
+                    () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const FamilyScreen()),
+                    ),
+                  ),
                   _menuRow(
                     context,
                     Icons.star,
                     AppTheme.gold,
                     'Level',
-                    () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LevelScreen())),
+                    () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const LevelScreen()),
+                    ),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -147,15 +334,70 @@ class MeScreen extends StatelessWidget {
                         const SizedBox(width: 4),
                         _levelPill('6', AppTheme.gold),
                         const SizedBox(width: 6),
-                        const Icon(Icons.chevron_right, size: 18, color: AppTheme.muted),
+                        const Icon(
+                          Icons.chevron_right,
+                          size: 18,
+                          color: AppTheme.muted,
+                        ),
                       ],
                     ),
                   ),
-                  _menuRow(context, Icons.photo_library_outlined, AppTheme.pink, 'Moments', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MomentsScreen()))),
-                  _menuRow(context, Icons.task_alt, AppTheme.ok, 'Tasks and check-in', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TasksScreen()))),
-                  _menuRow(context, Icons.groups, AppTheme.linkBlue, 'Agency', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AgencyScreen()))),
-                  _menuRow(context, Icons.help_outline, AppTheme.purple, 'Feedback & Help', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HelpScreen()))),
-                  _menuRow(context, Icons.settings, AppTheme.muted, 'Setting', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen()))),
+                  _menuRow(
+                    context,
+                    Icons.diversity_3,
+                    AppTheme.linkBlue,
+                    'Community',
+                    () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const CommunityScreen(),
+                      ),
+                    ),
+                  ),
+                  _menuRow(
+                    context,
+                    Icons.photo_library_outlined,
+                    AppTheme.pink,
+                    'Moments',
+                    () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const MomentsScreen()),
+                    ),
+                  ),
+                  _menuRow(
+                    context,
+                    Icons.task_alt,
+                    AppTheme.ok,
+                    'Tasks and check-in',
+                    () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const TasksScreen()),
+                    ),
+                  ),
+                  _menuRow(
+                    context,
+                    Icons.groups,
+                    AppTheme.linkBlue,
+                    'Agency',
+                    () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const AgencyScreen()),
+                    ),
+                  ),
+                  _menuRow(
+                    context,
+                    Icons.help_outline,
+                    AppTheme.purple,
+                    'Feedback & Help',
+                    () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const HelpScreen()),
+                    ),
+                  ),
+                  _menuRow(
+                    context,
+                    Icons.settings,
+                    AppTheme.muted,
+                    'Setting',
+                    () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const SettingsScreen()),
+                    ),
+                  ),
                   const SizedBox(height: 16),
                 ],
               ),
@@ -169,81 +411,183 @@ class MeScreen extends StatelessWidget {
   Widget _levelPill(String label, Color color) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(999)),
-      child: Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white)),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: Colors.white,
+        ),
+      ),
     );
   }
 
-  Widget _headerStat(BuildContext context, AppState state, int value, String label, String tab) {
+  Widget _headerStat(
+    BuildContext context,
+    AppState state,
+    int value,
+    String label,
+    String tab,
+  ) {
     return Expanded(
       child: InkWell(
         onTap: () {
           state.setFollowsTab(tab);
-          Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FollowsScreen()));
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (_) => const FollowsScreen()));
         },
         child: Column(
-        children: [
-          Text('$value', style: AppTheme.display(17).copyWith(color: Colors.white)),
-          Text(label, style: AppTheme.body(11, color: Colors.white.withValues(alpha: 0.85))),
-        ],
+          children: [
+            Text(
+              '$value',
+              style: AppTheme.display(17).copyWith(color: Colors.white),
+            ),
+            Text(
+              label,
+              style: AppTheme.body(
+                11,
+                color: Colors.white.withValues(alpha: 0.85),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _headerStatWithBadge(BuildContext context, AppState state, int value, String label, int badge) {
+  Widget _headerStatWithBadge(
+    BuildContext context,
+    AppState state,
+    int value,
+    String label,
+    int badge,
+  ) {
     return Expanded(
       child: InkWell(
         onTap: () {
           state.setFollowsTab('Followers');
-          Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FollowsScreen()));
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (_) => const FollowsScreen()));
         },
         child: Stack(
-        clipBehavior: Clip.none,
-        alignment: Alignment.topCenter,
-        children: [
-          Column(
-            children: [
-              Text('$value', style: AppTheme.display(17).copyWith(color: Colors.white)),
-              Text(label, style: AppTheme.body(11, color: Colors.white.withValues(alpha: 0.85))),
-            ],
-          ),
-          Positioned(
-            top: -8,
-            right: 8,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-              decoration: BoxDecoration(color: AppTheme.err, borderRadius: BorderRadius.circular(999)),
-              child: Text('+$badge', style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: Colors.white)),
+          clipBehavior: Clip.none,
+          alignment: Alignment.topCenter,
+          children: [
+            Column(
+              children: [
+                Text(
+                  '$value',
+                  style: AppTheme.display(17).copyWith(color: Colors.white),
+                ),
+                Text(
+                  label,
+                  style: AppTheme.body(
+                    11,
+                    color: Colors.white.withValues(alpha: 0.85),
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
+            Positioned(
+              top: -8,
+              right: 8,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                decoration: BoxDecoration(
+                  color: AppTheme.err,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '+$badge',
+                  style: const TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _balanceCard(BuildContext context, String title, String value, Gradient gradient, VoidCallback onTap) {
+  Widget _balanceCard(
+    BuildContext context,
+    String title,
+    String value,
+    Gradient gradient,
+    VoidCallback onTap,
+  ) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
       child: Container(
         height: 86,
         padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(gradient: gradient, borderRadius: BorderRadius.circular(16), boxShadow: AppTheme.cardShadow),
+        decoration: BoxDecoration(
+          gradient: gradient,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: AppTheme.cardShadow,
+        ),
         child: Stack(
           children: [
-            Positioned(top: -22, right: -12, child: Container(width: 64, height: 64, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppTheme.gold.withValues(alpha: 0.5), width: 1.5)))),
-            Positioned(top: -12, right: 4, child: Container(width: 44, height: 44, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppTheme.gold.withValues(alpha: 0.35), width: 1.5)))),
+            Positioned(
+              top: -22,
+              right: -12,
+              child: Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: AppTheme.gold.withValues(alpha: 0.5),
+                    width: 1.5,
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: -12,
+              right: 4,
+              child: Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: AppTheme.gold.withValues(alpha: 0.35),
+                    width: 1.5,
+                  ),
+                ),
+              ),
+            ),
             FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: AppTheme.body(13, weight: FontWeight.w700, color: AppTheme.gold2)),
+                  Text(
+                    title,
+                    style: AppTheme.body(
+                      13,
+                      weight: FontWeight.w700,
+                      color: AppTheme.gold2,
+                    ),
+                  ),
                   const SizedBox(height: 6),
-                  Text(value, style: AppTheme.display(19).copyWith(color: Colors.white)),
+                  Text(
+                    value,
+                    style: AppTheme.display(19).copyWith(color: Colors.white),
+                  ),
                 ],
               ),
             ),
@@ -253,20 +597,49 @@ class MeScreen extends StatelessWidget {
     );
   }
 
-  Widget _menuRow(BuildContext context, IconData icon, Color tint, String title, VoidCallback onTap, {Widget? trailing}) {
+  Widget _menuRow(
+    BuildContext context,
+    IconData icon,
+    Color tint,
+    String title,
+    VoidCallback onTap, {
+    Widget? trailing,
+  }) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(14),
       child: Container(
         margin: const EdgeInsets.only(bottom: 6),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        decoration: BoxDecoration(color: AppTheme.card, borderRadius: BorderRadius.circular(14), boxShadow: AppTheme.cardShadow),
+        decoration: BoxDecoration(
+          color: AppTheme.card,
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: AppTheme.cardShadow,
+        ),
         child: Row(
           children: [
-            Container(width: 36, height: 36, decoration: BoxDecoration(color: tint.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)), child: Icon(icon, color: tint, size: 20)),
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: tint.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, color: tint, size: 20),
+            ),
             const SizedBox(width: 12),
-            Expanded(child: Text(title, style: AppTheme.body(14, weight: FontWeight.w600))),
-            trailing ?? const Icon(Icons.chevron_right, size: 18, color: AppTheme.muted),
+            Expanded(
+              child: Text(
+                title,
+                style: AppTheme.body(14, weight: FontWeight.w600),
+              ),
+            ),
+            trailing ??
+                const Icon(
+                  Icons.chevron_right,
+                  size: 18,
+                  color: AppTheme.muted,
+                ),
           ],
         ),
       ),
@@ -280,7 +653,12 @@ class MeScreen extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       builder: (_) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom, left: 16, right: 16, top: 16),
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewInsets.bottom,
+          left: 16,
+          right: 16,
+          top: 16,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -288,7 +666,11 @@ class MeScreen extends StatelessWidget {
             Text('Edit profile', style: AppTheme.display(16)),
             const SizedBox(height: 12),
             Text('Nickname', style: AppTheme.body(12, color: AppTheme.muted)),
-            TextField(controller: nameCtrl, maxLength: 16, decoration: const InputDecoration(counterText: '')),
+            TextField(
+              controller: nameCtrl,
+              maxLength: 16,
+              decoration: const InputDecoration(counterText: ''),
+            ),
             const SizedBox(height: 12),
             Text('Bio', style: AppTheme.body(12, color: AppTheme.muted)),
             TextField(controller: bioCtrl, maxLength: 80, maxLines: 3),
@@ -299,12 +681,18 @@ class MeScreen extends StatelessWidget {
                 label: 'Save',
                 onPressed: () {
                   if (nameCtrl.text.trim().length < 2) {
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Nickname needs at least 2 characters.')));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Nickname needs at least 2 characters.'),
+                      ),
+                    );
                     return;
                   }
                   state.updateProfile(nameCtrl.text.trim(), bioCtrl.text);
                   Navigator.of(context).pop();
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile updated')));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Profile updated')),
+                  );
                 },
               ),
             ),

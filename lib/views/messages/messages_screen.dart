@@ -6,6 +6,7 @@ import '../../widgets/avatar_widget.dart';
 import '../../widgets/gold_button.dart';
 import 'chat_screen.dart';
 import 'notifications_screen.dart';
+import 'team_contacts_screen.dart';
 
 class MessagesScreen extends StatelessWidget {
   const MessagesScreen({super.key});
@@ -29,6 +30,15 @@ class MessagesScreen extends StatelessWidget {
             Row(
               children: [
                 Expanded(child: Text('Message', style: AppTheme.display(24))),
+                IconButton(
+                  tooltip: 'Team contacts',
+                  icon: const Icon(Icons.contacts_outlined),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const TeamContactsScreen(),
+                    ),
+                  ),
+                ),
                 IconButton(
                   tooltip: 'Notifications',
                   icon: const Icon(Icons.notifications_none),
@@ -69,32 +79,32 @@ class MessagesScreen extends StatelessWidget {
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
                     child: Row(
-                    children: [
-                      Text(
-                        'Zomeo Team',
-                        maxLines: 1,
-                        style: AppTheme.body(15, weight: FontWeight.w700),
-                      ),
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 1,
+                      children: [
+                        Text(
+                          'Zomeo Team',
+                          maxLines: 1,
+                          style: AppTheme.body(15, weight: FontWeight.w700),
                         ),
-                        decoration: BoxDecoration(
-                          gradient: AppTheme.goldGradient,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: const Text(
-                          'Official',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            color: AppTheme.darkText,
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            gradient: AppTheme.goldGradient,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: const Text(
+                            'Official',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.darkText,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
                     ),
                   ),
                   subtitle: Text(
@@ -110,6 +120,40 @@ class MessagesScreen extends StatelessWidget {
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) => const NotificationsScreen(),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              decoration: BoxDecoration(
+                color: AppTheme.card,
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: AppTheme.cardShadow,
+              ),
+              child: Material(
+                color: Colors.transparent,
+                child: ListTile(
+                  leading: const Icon(
+                    Icons.support_agent,
+                    color: AppTheme.gold,
+                  ),
+                  title: Text(
+                    'Team contacts',
+                    style: AppTheme.body(15, weight: FontWeight.w700),
+                  ),
+                  subtitle: Text(
+                    'Support, host, agency and safety teams',
+                    style: AppTheme.body(12, color: AppTheme.muted),
+                  ),
+                  trailing: const Icon(
+                    Icons.chevron_right,
+                    color: AppTheme.muted,
+                  ),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const TeamContactsScreen(),
                     ),
                   ),
                 ),
@@ -247,42 +291,47 @@ class MessagesScreen extends StatelessWidget {
                       ),
                       Flexible(
                         child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            TextButton(
-                              style: TextButton.styleFrom(
-                          minimumSize: Size.zero,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 8,
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              TextButton(
+                                style: TextButton.styleFrom(
+                                  minimumSize: Size.zero,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 8,
+                                  ),
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                ),
+                                onPressed: () {
+                                  state.declineRequest(id);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text('Request declined'),
+                                    ),
+                                  );
+                                },
+                                child: const Text(
+                                  'Decline',
+                                  style: TextStyle(color: AppTheme.muted),
+                                ),
+                              ),
+                              GoldButton(
+                                label: 'Accept',
+                                small: true,
+                                onPressed: () {
+                                  state.acceptRequest(id);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text('Request accepted'),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ],
                           ),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        onPressed: () {
-                          state.declineRequest(id);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Request declined')),
-                          );
-                        },
-                        child: const Text(
-                          'Decline',
-                          style: TextStyle(color: AppTheme.muted),
-                        ),
-                      ),
-                            GoldButton(
-                              label: 'Accept',
-                              small: true,
-                              onPressed: () {
-                                state.acceptRequest(id);
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('Request accepted')),
-                                );
-                              },
-                            ),
-                          ],
-                        ),
                         ),
                       ),
                     ],

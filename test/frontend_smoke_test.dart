@@ -8,6 +8,8 @@ import 'package:zomeo/theme/app_theme.dart';
 import 'package:zomeo/views/agency/agency_screen.dart';
 import 'package:zomeo/views/auth/login_screen.dart';
 import 'package:zomeo/views/auth/profile_setup_screen.dart';
+import 'package:zomeo/views/community/community_screen.dart';
+import 'package:zomeo/views/family/family_screen.dart';
 import 'package:zomeo/views/games/game_center_screen.dart';
 import 'package:zomeo/views/home/home_screen.dart';
 import 'package:zomeo/views/host/host_center_screen.dart';
@@ -15,6 +17,7 @@ import 'package:zomeo/views/level/level_screen.dart';
 import 'package:zomeo/views/messages/chat_screen.dart';
 import 'package:zomeo/views/messages/messages_screen.dart';
 import 'package:zomeo/views/messages/notifications_screen.dart';
+import 'package:zomeo/views/messages/team_contacts_screen.dart';
 import 'package:zomeo/views/moments/moments_screen.dart';
 import 'package:zomeo/views/profile/follows_screen.dart';
 import 'package:zomeo/views/profile/me_screen.dart';
@@ -24,6 +27,7 @@ import 'package:zomeo/views/profile/upload_room_theme_screen.dart';
 import 'package:zomeo/views/profile/user_profile_screen.dart';
 import 'package:zomeo/views/rankings/family_ranking_screen.dart';
 import 'package:zomeo/views/rankings/rankings_screen.dart';
+import 'package:zomeo/views/room/exit_room_screen.dart';
 import 'package:zomeo/views/room/room_screen.dart';
 import 'package:zomeo/views/search/search_screen.dart';
 import 'package:zomeo/views/settings/blocked_screen.dart';
@@ -111,6 +115,10 @@ void main() {
       'search': const SearchScreen(),
       'rankings': const RankingsScreen(),
       'family ranking': const FamilyRankingScreen(),
+      'family clan': const FamilyScreen(),
+      'team contacts': const TeamContactsScreen(),
+      'exit room': const ExitRoomScreen(),
+      'community': const CommunityScreen(),
       'messages': const MessagesScreen(),
       'chat': const ChatScreen(userId: 1),
       'notifications': const NotificationsScreen(),
@@ -264,6 +272,115 @@ void main() {
     await tester.enterText(find.byType(TextField), 'Sweet');
     await tester.pump();
     expect(find.text('Sweet Family'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('family clan check-in summon and background work', (
+    tester,
+  ) async {
+    final state = AppState();
+    addTearDown(state.dispose);
+    await pumpScreen(tester, state, const FamilyScreen());
+    expect(find.text('Sweet Family'), findsOneWidget);
+    await tester.tap(find.text('Daily check-in'));
+    await tester.pump();
+    expect(state.familyCheckedIn, isTrue);
+    await tester.tap(find.text('Clan summon'));
+    await tester.pump();
+    expect(state.clanSummoned, isTrue);
+    await tester.scrollUntilVisible(
+      find.text('Royal Night'),
+      160,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Royal Night'));
+    await tester.pump();
+    expect(state.familyBgIndex, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('team contacts search and local message work', (tester) async {
+    final state = AppState();
+    addTearDown(state.dispose);
+    await pumpScreen(tester, state, const TeamContactsScreen());
+    expect(find.text('Zomeo Support'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'safety');
+    await tester.pump();
+    expect(find.text('Safety Team'), findsOneWidget);
+    expect(find.text('Zomeo Support'), findsNothing);
+    await tester.tap(find.text('Message'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextField).last,
+      'Please check this room',
+    );
+    await tester.tap(find.text('Save message'));
+    await tester.pumpAndSettle();
+    expect(state.teamMessages.length, 1);
+    expect(find.text('Please check this room'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('exit room page recommends other rooms', (tester) async {
+    final state = AppState();
+    addTearDown(() {
+      state.leaveRoom();
+      state.dispose();
+    });
+    state.enterRoom(MockData.homeRooms().first.id);
+    state.leaveRoom();
+    await pumpScreen(tester, state, const ExitRoomScreen());
+    expect(find.text('Recommended for you'), findsOneWidget);
+    expect(state.recommendedRooms(), isNotEmpty);
+    expect(
+      state.recommendedRooms().any((room) => room.id == state.lastExitedRoomId),
+      isFalse,
+    );
+    expect(find.text('Rejoin room'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('rankings include wealth charm CP and monthly', (tester) async {
+    final state = AppState();
+    addTearDown(state.dispose);
+    await pumpScreen(tester, state, const RankingsScreen());
+    expect(find.text('Wealth'), findsOneWidget);
+    expect(find.text('Charm'), findsOneWidget);
+    await tester.tap(find.text('CP'));
+    await tester.pump();
+    expect(state.rankTab, 'CP');
+    await tester.tap(find.text('Monthly'));
+    await tester.pump();
+    expect(state.rankPeriod, 'Monthly');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('game chest can be claimed once', (tester) async {
+    final state = AppState();
+    addTearDown(state.dispose);
+    await pumpScreen(tester, state, const GameCenterScreen());
+    await tester.tap(find.text('Game chest'));
+    await tester.pump();
+    expect(state.gameChestClaimed, isTrue);
+    expect(state.winGolds, 100);
+    expect(find.text('Chest claimed'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('community join and gold bean coupon work', (tester) async {
+    final state = AppState();
+    addTearDown(state.dispose);
+    await pumpScreen(tester, state, const CommunityScreen());
+    expect(find.text('Find your people'), findsOneWidget);
+    await tester.tap(find.text('Join').first);
+    await tester.pump();
+    expect(state.joinedCommunities, contains('Music Lounge'));
+    final beans = state.beans;
+    expect(state.claimGoldBeanCoupon('welcome-beans', 100), isTrue);
+    expect(state.beans, beans + 100);
+    expect(state.claimGoldBeanCoupon('welcome-beans', 100), isFalse);
     expect(tester.takeException(), isNull);
   });
 
