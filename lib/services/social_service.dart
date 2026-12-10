@@ -59,7 +59,11 @@ class SocialService {
   Stream<int> followersCountStream(String uid) =>
       followerIdsStream(uid).map((ids) => ids.length);
 
-  Future<void> follow(String myUid, String targetUid) async {
+  Future<void> follow(
+    String myUid,
+    String targetUid, {
+    UserProfile? actor,
+  }) async {
     if (myUid.isEmpty || targetUid.isEmpty || myUid == targetUid) return;
     final batch = firestore.batch();
     batch.set(_users.doc(myUid).collection('following').doc(targetUid), {
@@ -70,6 +74,26 @@ class SocialService {
       'followerUid': myUid,
       'createdAt': FieldValue.serverTimestamp(),
     });
+    if (actor != null && actor.uid == myUid) {
+      batch.set(
+        firestore
+            .collection('notifications')
+            .doc(targetUid)
+            .collection('items')
+            .doc(),
+        {
+          'recipientUid': targetUid,
+          'actorUid': actor.uid,
+          'actorName': actor.nickname,
+          'type': 'follow',
+          'title': 'New follower',
+          'body': '${actor.nickname} started following you.',
+          'relatedId': actor.uid,
+          'read': false,
+          'createdAt': FieldValue.serverTimestamp(),
+        },
+      );
+    }
     await batch.commit();
   }
 

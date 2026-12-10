@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
+import '../../models/chat_message.dart';
+import '../../models/user_profile.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
 import '../profile/user_profile_screen.dart';
 
 class ChatScreen extends StatefulWidget {
-  final int userId;
-  const ChatScreen({super.key, required this.userId});
+  final UserProfile profile;
+  const ChatScreen({super.key, required this.profile});
+
   @override
   State<ChatScreen> createState() => _ChatScreenState();
 }
@@ -14,6 +18,8 @@ class ChatScreen extends StatefulWidget {
 class _ChatScreenState extends State<ChatScreen> {
   final _ctrl = TextEditingController();
   final _scroll = ScrollController();
+  int _seenCount = -1;
+
   @override
   void dispose() {
     _ctrl.dispose();
@@ -24,83 +30,235 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    final user = state.userById(widget.userId);
-    final messages = state.threads[widget.userId] ?? [];
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
-    });
+    final me = state.myProfile;
+    final blocked = state.blockedUids.contains(widget.profile.uid);
     return Scaffold(
       backgroundColor: AppTheme.card,
       appBar: AppBar(
         backgroundColor: AppTheme.card,
-        leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => Navigator.of(context).pop()),
-        title: Text(user.name),
-        actions: [IconButton(icon: const Icon(Icons.person), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => UserProfileScreen(userId: user.id))))],
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: messages.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.chat_bubble, size: 56, color: AppTheme.gold),
-                        const SizedBox(height: 12),
-                        Text('Say hello', style: AppTheme.display(16)),
-                        Text('Start the conversation with ${user.name}.', style: AppTheme.body(13, color: AppTheme.muted)),
-                      ],
-                    ),
-                  )
-                : ListView.builder(
-                    controller: _scroll,
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    itemCount: messages.length,
-                    itemBuilder: (_, i) {
-                      final m = messages[i];
-                      final me = m.isMe;
-                      return Align(
-                        alignment: me ? Alignment.centerRight : Alignment.centerLeft,
-                        child: Container(
-                          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                          decoration: BoxDecoration(
-                            gradient: me ? AppTheme.goldGradient : null,
-                            color: me ? null : Colors.white,
-                            boxShadow: me ? null : AppTheme.cardShadow,
-                            border: me ? null : Border.all(color: AppTheme.line),
-                            borderRadius: BorderRadius.only(topLeft: const Radius.circular(16), topRight: const Radius.circular(16), bottomLeft: Radius.circular(me ? 16 : 4), bottomRight: Radius.circular(me ? 4 : 16)),
-                          ),
-                          child: Text(m.text, style: AppTheme.body(14, color: me ? AppTheme.darkText : AppTheme.text)),
-                        ),
-                      );
-                    },
-                  ),
-          ),
-          Container(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-            decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: AppTheme.line))),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _ctrl,
-                    decoration: InputDecoration(hintText: 'Message', border: OutlineInputBorder(borderRadius: BorderRadius.circular(21), borderSide: const BorderSide(color: AppTheme.line))),
-                    onSubmitted: (_) => _send(state),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Container(decoration: const BoxDecoration(gradient: AppTheme.goldGradient, shape: BoxShape.circle), child: IconButton(icon: const Icon(Icons.send, size: 18, color: AppTheme.darkText), onPressed: () => _send(state))),
-              ],
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        title: Text(
+          widget.profile.nickname,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.person),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) =>
+                    UserProfileScreen(userId: 0, profile: widget.profile),
+              ),
             ),
           ),
         ],
       ),
+      body: me == null
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  'Sign in to use private chat.',
+                  textAlign: TextAlign.center,
+                  style: AppTheme.body(14, color: AppTheme.muted),
+                ),
+              ),
+            )
+          : Column(
+              children: [
+                Expanded(
+                  child: StreamBuilder<List<ChatMessage>>(
+                    stream: state.phase2Service.privateMessagesStream(
+                      me.uid,
+                      widget.profile.uid,
+                    ),
+                    builder: (context, snapshot) {
+                      if (snapshot.hasError) {
+                        return Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Text(
+                              'Chat could not load. Check internet and Firestore rules.',
+                              textAlign: TextAlign.center,
+                              style: AppTheme.body(13, color: AppTheme.muted),
+                            ),
+                          ),
+                        );
+                      }
+                      if (!snapshot.hasData) {
+                        return const Center(
+                          child: CircularProgressIndicator(
+                            color: AppTheme.gold,
+                          ),
+                        );
+                      }
+                      final messages = snapshot.data!;
+                      if (messages.length != _seenCount) {
+                        _seenCount = messages.length;
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          state.phase2Service.markPrivateChatRead(
+                            me.uid,
+                            widget.profile.uid,
+                          );
+                          if (_scroll.hasClients) {
+                            _scroll.jumpTo(_scroll.position.maxScrollExtent);
+                          }
+                        });
+                      }
+                      if (messages.isEmpty) {
+                        return Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.chat_bubble,
+                                size: 56,
+                                color: AppTheme.gold,
+                              ),
+                              const SizedBox(height: 12),
+                              Text('Say hello', style: AppTheme.display(16)),
+                              Text(
+                                'Start the conversation with ${widget.profile.nickname}.',
+                                style: AppTheme.body(13, color: AppTheme.muted),
+                              ),
+                            ],
+                          ),
+                        );
+                      }
+                      return ListView.builder(
+                        controller: _scroll,
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        itemCount: messages.length,
+                        itemBuilder: (_, index) {
+                          final message = messages[index];
+                          final mine = message.isMe;
+                          return Align(
+                            alignment: mine
+                                ? Alignment.centerRight
+                                : Alignment.centerLeft,
+                            child: Container(
+                              constraints: BoxConstraints(
+                                maxWidth:
+                                    MediaQuery.of(context).size.width * 0.78,
+                              ),
+                              margin: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 4,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 9,
+                              ),
+                              decoration: BoxDecoration(
+                                gradient: mine ? AppTheme.goldGradient : null,
+                                color: mine ? null : Colors.white,
+                                boxShadow: mine ? null : AppTheme.cardShadow,
+                                border: mine
+                                    ? null
+                                    : Border.all(color: AppTheme.line),
+                                borderRadius: BorderRadius.only(
+                                  topLeft: const Radius.circular(16),
+                                  topRight: const Radius.circular(16),
+                                  bottomLeft: Radius.circular(mine ? 16 : 4),
+                                  bottomRight: Radius.circular(mine ? 4 : 16),
+                                ),
+                              ),
+                              child: Text(
+                                message.text,
+                                style: AppTheme.body(
+                                  14,
+                                  color: mine
+                                      ? AppTheme.darkText
+                                      : AppTheme.text,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      );
+                    },
+                  ),
+                ),
+                if (blocked)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(14),
+                    color: AppTheme.card2,
+                    child: Text(
+                      'You blocked this user. Unblock them from Settings to message again.',
+                      textAlign: TextAlign.center,
+                      style: AppTheme.body(13, color: AppTheme.muted),
+                    ),
+                  )
+                else
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      border: Border(top: BorderSide(color: AppTheme.line)),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _ctrl,
+                            maxLength: 500,
+                            decoration: InputDecoration(
+                              hintText: 'Message',
+                              counterText: '',
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(21),
+                                borderSide: const BorderSide(
+                                  color: AppTheme.line,
+                                ),
+                              ),
+                            ),
+                            onSubmitted: (_) => _send(state, me),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          decoration: const BoxDecoration(
+                            gradient: AppTheme.goldGradient,
+                            shape: BoxShape.circle,
+                          ),
+                          child: IconButton(
+                            icon: const Icon(
+                              Icons.send,
+                              size: 18,
+                              color: AppTheme.darkText,
+                            ),
+                            onPressed: () => _send(state, me),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
     );
   }
 
-  void _send(AppState state) {
-    state.sendThreadMessage(widget.userId, _ctrl.text);
+  Future<void> _send(AppState state, UserProfile me) async {
+    final text = _ctrl.text.trim();
+    if (text.isEmpty) return;
     _ctrl.clear();
+    try {
+      await state.phase2Service.sendPrivateMessage(
+        sender: me,
+        recipient: widget.profile,
+        text: text,
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Message could not send.')),
+        );
+      }
+    }
   }
 }

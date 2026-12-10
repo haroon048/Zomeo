@@ -10,7 +10,7 @@ Date: 2026-12-10
 - Cloud Firestore database active in `asia-south1`.
 - App login, signup, guest login, forgot password, profile setup, logout and delete account are connected to Firebase.
 - Firestore profile document: `users/{uid}`.
-- Phase 1 Firestore rules are in `firestore.rules`: signed-in users can read public profiles/rooms, edit only their own profile, follow/unfollow, join rooms, sync seats/presence, and send room chat as online members. Money/earnings fields are not client-writable and unspecified collections are denied. Rules must be published in Firebase Console before phone testing if the console still has the old owner-only rules.
+- Phase 1 and Phase 2 Firestore rules are in `firestore.rules`: signed-in users can read public profiles/rooms/moments/family/community data, edit only their own profile, follow/unfollow, join rooms, sync seats/presence, send room/private chat, create moments/likes/comments, receive notifications, join family/communities, block/report and send support messages. Money/earnings fields are not client-writable and unspecified collections are denied.
 
 ## Start order
 
@@ -43,7 +43,7 @@ Rules work:
 - Only room members can send room chat.
 - Nobody can directly edit coins, beans, earnings, level rewards or rankings from the app.
 
-### Phase 2: Social features
+### Phase 2: Social features — implemented in app, phone test pending
 
 Collections:
 
@@ -56,11 +56,12 @@ Collections:
 
 App work:
 
-- Moments feed, create, like, comment and share use Firestore.
-- Private chat and notifications become real.
-- Family/clan join, check-in, summon request and members become real.
-- Community join/leave and events become real.
-- Block/report write real records for moderation.
+- Moments feed, create, like/unlike, comments and share/copy link use Firestore; like/comment counts derive from subcollections.
+- Private 1-to-1 chat uses deterministic `chats/{sortedUidA_sortedUidB}`, participant-only rules, last message, unread count and read timestamps.
+- Notifications are created for follow, moment like/comment, private message, family join and clan summon. No push/FCM yet.
+- Default Sweet Family is created idempotently by the first signed-in user who opens Family; that user becomes owner. Join/leave, members, daily check-in, once-per-day summon, owner announcement/background and `users/{uid}.familyId` are real.
+- Five catalog communities are created idempotently on first join with exact catalog validation in rules; membership/counts and event reminders are real.
+- Block/unblock, user/room reports and team support messages write real Firestore records. Reports/support are not readable by normal users except a sender can read own support messages.
 
 ### Phase 3: Real voice rooms
 
@@ -117,19 +118,31 @@ Order:
 
 ## Immediate next step
 
-Phase 1 app code is implemented. Before moving to Phase 2:
+Phase 1 and Phase 2 app code are implemented. Haroon is testing Phase 1 on phone; then test Phase 2 with two accounts after pulling latest code:
 
-1. Publish the Phase 1 `firestore.rules` in Firebase Console project `zomeo-523c2` if not already published.
-2. Haroon pulls latest code and runs the app.
-3. Test with two accounts: create room, second account sees it on Home, joins, both chat, seat/mute sync, search and follow/unfollow, leave room.
-4. Fix any phone/Firestore rule errors found in that test.
+1. Account A creates a moment. Account B likes and comments. Account A checks the like/comment counts and notifications.
+2. Account B follows Account A. Account A checks the follow notification.
+3. Account A opens Account B from Search/profile and sends a private message. Account B checks chat list, unread count, opens chat, replies, and Account A checks the reply/unread clearing.
+4. Account A opens Family first and joins Sweet Family, checks in, and changes announcement/background as owner. Account B opens Family, joins, checks member count/list, checks in, and sends clan summon. Account A checks the summon notification. Account B leaves and rejoins.
+5. Both accounts join the same community, check real member count, save an event reminder, then one leaves and count decreases.
+6. Account B blocks Account A from the real profile, checks Settings Block List, confirms private messaging is blocked, then unblocks. Report a user/room and send a Team Contacts support message; support message should appear under Your support messages with open status.
+7. Report any exact phone/Firestore error for fixing before Phase 3.
 
 Phase 1 limitations:
 
 - Locked rooms are host-only for now; no plaintext password is stored and invite/password entry needs a trusted backend design.
 - Presence is member-document based; if the app crashes, online status/count can stay stale until the user rejoins/leaves cleanly.
 - Clear Chat only clears the local view; it does not delete other members' messages.
-- Gifts, coins, beans, rankings, moments, private chat, family/community data, games and store remain mock/local until later phases.
+
+Phase 2 limitations:
+
+- Moments are text-only; photo/video upload needs Storage in a later phase.
+- Notifications are in-app only; push/FCM is Phase 5.
+- Sweet Family is the only family for now; creating multiple families, ownership transfer, clan roles/permissions beyond owner/member, and family rooms are later work.
+- Communities are a fixed five-community catalog; user-created communities and community posts/moderation are later work. Events are catalog events with real reminder records.
+- Support messages are saved as open records; there is no support-agent reply inbox yet.
+- Blocking prevents private messages and hides blocked users in Phase 2 lists, but full room/search/ranking exclusion and moderation enforcement need the admin/moderation phase.
+- Gifts, coins, beans, rankings, games and store remain mock/local until later phases.
 
 ## Cost guardrails
 

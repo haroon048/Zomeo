@@ -7,13 +7,14 @@ import '../models/room_model.dart';
 import '../models/gift_model.dart';
 import '../models/chat_message.dart';
 import '../models/transaction_model.dart';
-import '../models/moment_model.dart';
 import '../models/mission_model.dart';
 import '../models/game_room_model.dart';
 import '../models/user_profile.dart';
 import '../models/room_member.dart';
+import '../models/blocked_user.dart';
 import '../services/room_service.dart';
 import '../services/social_service.dart';
+import '../services/phase2_service.dart';
 import 'package:firebase_core/firebase_core.dart';
 
 class AppState extends ChangeNotifier {
@@ -42,16 +43,18 @@ class AppState extends ChangeNotifier {
   List<RoomMember> roomMembers = [];
   final RoomService roomService = RoomService();
   final SocialService socialService = SocialService();
+  final Phase2Service phase2Service = Phase2Service();
   StreamSubscription<List<RoomModel>>? _roomsSub;
   StreamSubscription<Set<String>>? _followingSub;
   StreamSubscription<Set<String>>? _followersSub;
+  StreamSubscription<int>? _notificationsSub;
+  StreamSubscription<List<BlockedUser>>? _blockedSub;
   StreamSubscription<List<RoomMember>>? _membersSub;
   StreamSubscription<List<ChatMessage>>? _messagesSub;
   String homeCountry = 'Hot';
   int bannerIndex = 0;
   String gameTab = 'Game center';
   int winGolds = 0;
-  List<MomentModel> moments = MockData.moments();
   final List<GameRoomModel> gameRooms = MockData.gameRooms();
   int coins = 1200;
   int beans = 5400;
@@ -73,17 +76,10 @@ class AppState extends ChangeNotifier {
   bool luckyBagClaimed = false;
   final Set<String> ownedStoreItems = {};
   final List<String> roomAdmins = ['Hira', 'Zayn'];
-  bool familyJoined = true;
-  bool familyCheckedIn = false;
-  int familyPoints = 982400;
-  int familyBgIndex = 0;
-  bool clanSummoned = false;
-  final List<Map<String, String>> teamMessages = [];
   final Set<int> cpInvites = {};
   String? lastExitedRoomId;
   Map<int, int> roomContributors = {};
   bool gameChestClaimed = false;
-  final Set<String> joinedCommunities = {'Urdu Poetry'};
   final Set<String> claimedCoupons = {};
   bool weeklyRankingRewardClaimed = false;
   String language = 'English';
@@ -114,25 +110,9 @@ class AppState extends ChangeNotifier {
   ];
   List<MissionModel> missions = MockData.missions();
   final Set<int> following = {2, 5};
-  final Set<int> blocked = {};
+  final Set<String> blockedUids = {};
+  int unreadNotifications = 0;
   final Set<String> unlockedRooms = {};
-  final List<int> requests = [9, 10];
-  final Map<int, List<ChatMessage>> threads = {
-    1: [
-      ChatMessage(
-        sender: 'Hira',
-        text: 'Salaam! Did you catch the ghazal tonight?',
-      ),
-    ],
-    2: [ChatMessage(sender: 'Zayn', text: 'Come by Midnight Lounge later.')],
-    5: [ChatMessage(sender: 'Sana', text: 'Study room at 9?')],
-  };
-  final Map<int, String> lastMessages = {
-    1: 'Salaam! Did you catch the ghazal tonight?',
-    2: 'Come by Midnight Lounge later.',
-    3: 'Say hi to Maya',
-    5: 'Study room at 9?',
-  };
   RoomModel? currentRoom;
   List<AppUser?> seats = List.filled(12, null);
   List<bool> seatLocked = List.filled(12, false);
@@ -218,51 +198,6 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void toggleMomentLike(int index) {
-    final m = moments[index];
-    m.liked = !m.liked;
-    moments[index] = MomentModel(
-      userId: m.userId,
-      text: m.text,
-      timeAgo: m.timeAgo,
-      likes: m.likes + (m.liked ? 1 : -1),
-      comments: m.comments,
-      hasImage: m.hasImage,
-      imageColors: m.imageColors,
-      liked: m.liked,
-    );
-    notifyListeners();
-  }
-
-  void addMomentComment(int index) {
-    final m = moments[index];
-    moments[index] = MomentModel(
-      userId: m.userId,
-      text: m.text,
-      timeAgo: m.timeAgo,
-      likes: m.likes,
-      comments: m.comments + 1,
-      hasImage: m.hasImage,
-      imageColors: m.imageColors,
-      liked: m.liked,
-    );
-    notifyListeners();
-  }
-
-  void addMoment(String text) {
-    moments.insert(
-      0,
-      MomentModel(
-        userId: 0,
-        text: text,
-        timeAgo: 'Just now',
-        likes: 0,
-        comments: 0,
-      ),
-    );
-    notifyListeners();
-  }
-
   List<RoomModel> homeRoomList() {
     var all = allRooms;
     if (homeTab == 'Video') {
@@ -335,6 +270,8 @@ class AppState extends ChangeNotifier {
     _roomsSub?.cancel();
     _followingSub?.cancel();
     _followersSub?.cancel();
+    _notificationsSub?.cancel();
+    _blockedSub?.cancel();
     roomsLoading = true;
     roomsError = null;
     _roomsSub = roomService.roomsStream().listen(
@@ -389,17 +326,47 @@ class AppState extends ChangeNotifier {
             notifyListeners();
           },
         );
+    _notificationsSub = phase2Service
+        .unreadNotificationsStream(authUid!)
+        .listen(
+          (count) {
+            unreadNotifications = count;
+            notifyListeners();
+          },
+          onError: (Object error) {
+            backendError = 'Notifications could not load.';
+            notifyListeners();
+          },
+        );
+    _blockedSub = phase2Service
+        .blockedUsersStream(authUid!)
+        .listen(
+          (users) {
+            blockedUids
+              ..clear()
+              ..addAll(users.map((user) => user.uid));
+            notifyListeners();
+          },
+          onError: (Object error) {
+            backendError = 'Blocked list could not load.';
+            notifyListeners();
+          },
+        );
   }
 
   void stopBackendSync() {
     _roomsSub?.cancel();
     _followingSub?.cancel();
     _followersSub?.cancel();
+    _notificationsSub?.cancel();
+    _blockedSub?.cancel();
     _membersSub?.cancel();
     _messagesSub?.cancel();
     _roomsSub = null;
     _followingSub = null;
     _followersSub = null;
+    _notificationsSub = null;
+    _blockedSub = null;
     _membersSub = null;
     _messagesSub = null;
   }
@@ -410,7 +377,7 @@ class AppState extends ChangeNotifier {
       if (followingUids.contains(targetUid)) {
         await socialService.unfollow(authUid!, targetUid);
       } else {
-        await socialService.follow(authUid!, targetUid);
+        await socialService.follow(authUid!, targetUid, actor: myProfile);
       }
       backendError = null;
     } catch (_) {
@@ -853,56 +820,6 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void acceptRequest(int id) {
-    requests.remove(id);
-    threads.putIfAbsent(
-      id,
-      () => [
-        ChatMessage(
-          sender: userById(id).name,
-          text: 'Hi! Thanks for accepting.',
-        ),
-      ],
-    );
-    lastMessages[id] = 'Hi! Thanks for accepting.';
-    notifyListeners();
-  }
-
-  void declineRequest(int id) {
-    requests.remove(id);
-    notifyListeners();
-  }
-
-  void sendThreadMessage(int id, String text) {
-    if (text.trim().isEmpty) return;
-    threads.putIfAbsent(id, () => []);
-    threads[id]!.add(
-      ChatMessage(sender: me.name, text: text.trim(), isMe: true),
-    );
-    lastMessages[id] = text.trim();
-    notifyListeners();
-    final reply = [
-      'Haha nice!',
-      'Tell me more.',
-      'See you in the room later.',
-    ][_random.nextInt(3)];
-    Future.delayed(const Duration(milliseconds: 900), () {
-      threads[id]!.add(ChatMessage(sender: userById(id).name, text: reply));
-      notifyListeners();
-    });
-  }
-
-  void blockUser(int id) {
-    blocked.add(id);
-    following.remove(id);
-    notifyListeners();
-  }
-
-  void unblockUser(int id) {
-    blocked.remove(id);
-    notifyListeners();
-  }
-
   void updateProfile(String name, String bio) {
     me = AppUser(
       id: me.id,
@@ -999,46 +916,6 @@ class AppState extends ChangeNotifier {
     return rooms.take(limit).toList();
   }
 
-  bool checkInFamily() {
-    if (!familyJoined || familyCheckedIn) return false;
-    familyCheckedIn = true;
-    familyPoints += 100;
-    notifyListeners();
-    return true;
-  }
-
-  void toggleFamilyMembership() {
-    familyJoined = !familyJoined;
-    if (!familyJoined) {
-      familyCheckedIn = false;
-      clanSummoned = false;
-    }
-    notifyListeners();
-  }
-
-  void setFamilyBackground(int index) {
-    familyBgIndex = index;
-    notifyListeners();
-  }
-
-  bool summonClan() {
-    if (!familyJoined || clanSummoned) return false;
-    clanSummoned = true;
-    familyPoints += 50;
-    notifyListeners();
-    return true;
-  }
-
-  void sendTeamMessage(String team, String text) {
-    if (text.trim().isEmpty) return;
-    teamMessages.insert(0, {
-      'team': team,
-      'text': text.trim(),
-      'time': 'Just now',
-    });
-    notifyListeners();
-  }
-
   void toggleCpInvite(int userId) {
     if (cpInvites.contains(userId)) {
       cpInvites.remove(userId);
@@ -1054,15 +931,6 @@ class AppState extends ChangeNotifier {
     winGolds += 100;
     notifyListeners();
     return true;
-  }
-
-  void toggleCommunity(String name) {
-    if (joinedCommunities.contains(name)) {
-      joinedCommunities.remove(name);
-    } else {
-      joinedCommunities.add(name);
-    }
-    notifyListeners();
   }
 
   bool claimGoldBeanCoupon(String id, int amount) {
@@ -1140,6 +1008,8 @@ class AppState extends ChangeNotifier {
     liveRooms = [];
     followingUids.clear();
     followerUids.clear();
+    blockedUids.clear();
+    unreadNotifications = 0;
     followCount = 0;
     fansCount = 0;
     friendsCount = 0;

@@ -1,12 +1,32 @@
 class MomentModel {
-  final int userId;
+  final String id;
+  final String authorUid;
+  final String authorName;
+  final String authorCountry;
+  final int authorLevel;
   final String text;
-  final String timeAgo;
-  final int likes;
-  final int comments;
-  final bool hasImage;
-  final List<int> imageColors;
-  bool liked;
-  MomentModel({required this.userId, required this.text, required this.timeAgo, required this.likes, required this.comments, this.hasImage = false, this.imageColors = const [0xFFFF9A8B, 0xFFFF6A88], this.liked = false});
-  MomentModel copy() => MomentModel(userId: userId, text: text, timeAgo: timeAgo, likes: likes, comments: comments, hasImage: hasImage, imageColors: imageColors, liked: liked);
+  final DateTime? createdAt;
+
+  const MomentModel({
+    required this.id,
+    required this.authorUid,
+    required this.authorName,
+    required this.authorCountry,
+    required this.authorLevel,
+    required this.text,
+    this.createdAt,
+  });
+
+  factory MomentModel.fromMap(String id, Map<String, dynamic> data) {
+    final created = data['createdAt'];
+    return MomentModel(
+      id: id,
+      authorUid: data['authorUid'] as String? ?? '',
+      authorName: data['authorName'] as String? ?? 'Zomeo user',
+      authorCountry: data['authorCountry'] as String? ?? 'PK',
+      authorLevel: (data['authorLevel'] as num?)?.toInt() ?? 1,
+      text: data['text'] as String? ?? '',
+      createdAt: created is DateTime ? created : null,
+    );
+  }
 }

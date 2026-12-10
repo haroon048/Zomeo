@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../data/mock_data.dart';
 import '../../models/app_user.dart';
+import '../../models/private_chat.dart';
 import '../../models/user_profile.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
@@ -1064,6 +1065,7 @@ class _RoomScreenState extends State<RoomScreen> {
   }
 
   void _inboxSheet(BuildContext context, AppState state) {
+    final profile = state.myProfile;
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.white,
@@ -1078,130 +1080,187 @@ class _RoomScreenState extends State<RoomScreen> {
           children: [
             Text('Message', style: AppTheme.display(20)),
             const SizedBox(height: 12),
-            ...MockData.roomInbox.map((m) {
-              final unread = m['unread'] as int;
-              final official = m['official'] == true;
-              return ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Container(
-                  width: 48,
-                  height: 48,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    gradient: official
-                        ? AppTheme.goldGradient
-                        : LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors:
-                                AppTheme.roomGradients[(m['name'] as String)
-                                        .length %
-                                    AppTheme.roomGradients.length],
-                          ),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Text(
-                    (m['name'] as String).substring(0, 1),
-                    style: AppTheme.display(20).copyWith(
-                      color: official ? AppTheme.darkText : Colors.white,
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Container(
+                width: 48,
+                height: 48,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(
+                  gradient: AppTheme.goldGradient,
+                  shape: BoxShape.circle,
+                ),
+                child: Text(
+                  'Z',
+                  style: AppTheme.display(
+                    20,
+                  ).copyWith(color: AppTheme.darkText),
+                ),
+              ),
+              title: Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      'Zomeo Team',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTheme.body(15, weight: FontWeight.w700),
                     ),
                   ),
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      gradient: AppTheme.goldGradient,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: const Text(
+                      'Official',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.darkText,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              subtitle: Text(
+                state.unreadNotifications > 0
+                    ? '${state.unreadNotifications} unread notifications'
+                    : 'Notifications and account updates',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTheme.body(12, color: AppTheme.muted),
+              ),
+              onTap: () {
+                Navigator.of(context).pop();
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const NotificationsScreen(),
+                  ),
+                );
+              },
+            ),
+            if (profile == null)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Text(
+                  'Sign in to see private chats.',
+                  style: AppTheme.body(13, color: AppTheme.muted),
                 ),
-                title: Row(
-                  children: [
-                    Flexible(
+              )
+            else
+              StreamBuilder<List<PrivateChat>>(
+                stream: state.phase2Service.privateChatsStream(profile.uid),
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
                       child: Text(
-                        m['name'] as String,
-                        style: AppTheme.body(15, weight: FontWeight.w700),
-                      ),
-                    ),
-                    if (official) ...[
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 1,
-                        ),
-                        decoration: BoxDecoration(
-                          gradient: AppTheme.goldGradient,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: const Text(
-                          'Official',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            color: AppTheme.darkText,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-                subtitle: Text(
-                  m['preview'] as String,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTheme.body(12, color: AppTheme.muted),
-                ),
-                trailing: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      m['date'] as String,
-                      style: AppTheme.body(11, color: AppTheme.muted),
-                    ),
-                    if (unread > 0) ...[
-                      const SizedBox(height: 4),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 1,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppTheme.err,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          '$unread',
-                          style: const TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-                onTap: () {
-                  Navigator.of(context).pop();
-                  if (official) {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const NotificationsScreen(),
+                        'Chats could not load.',
+                        style: AppTheme.body(13, color: AppTheme.muted),
                       ),
                     );
-                    return;
                   }
-                  final name = m['name'] as String;
-                  final user = state.users.firstWhere(
-                    (u) =>
-                        name.toLowerCase().contains(u.name.toLowerCase()) ||
-                        u.name.toLowerCase().contains(
-                          name.split(' ').last.toLowerCase(),
+                  if (!snapshot.hasData) {
+                    return const Padding(
+                      padding: EdgeInsets.all(20),
+                      child: Center(
+                        child: CircularProgressIndicator(color: AppTheme.gold),
+                      ),
+                    );
+                  }
+                  final chats = snapshot.data!
+                      .where(
+                        (chat) => !state.blockedUids.contains(chat.otherUid),
+                      )
+                      .take(5)
+                      .toList();
+                  if (chats.isEmpty) {
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      child: Text(
+                        'No private chats yet.',
+                        style: AppTheme.body(13, color: AppTheme.muted),
+                      ),
+                    );
+                  }
+                  return Column(
+                    children: chats.map((chat) {
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: CircleAvatar(
+                          radius: 24,
+                          backgroundColor: AppTheme.champagne,
+                          child: Text(
+                            chat.otherName.isEmpty
+                                ? 'Z'
+                                : chat.otherName.substring(0, 1).toUpperCase(),
+                            style: AppTheme.display(
+                              18,
+                            ).copyWith(color: AppTheme.darkGold),
+                          ),
                         ),
-                    orElse: () => state.users.first,
-                  );
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => ChatScreen(userId: user.id),
-                    ),
+                        title: Text(
+                          chat.otherName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTheme.body(15, weight: FontWeight.w700),
+                        ),
+                        subtitle: Text(
+                          chat.lastMessage,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTheme.body(12, color: AppTheme.muted),
+                        ),
+                        trailing: chat.unreadCount > 0
+                            ? Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 1,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.err,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  '${chat.unreadCount}',
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              )
+                            : null,
+                        onTap: () {
+                          Navigator.of(context).pop();
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => ChatScreen(
+                                profile: UserProfile(
+                                  uid: chat.otherUid,
+                                  email: '',
+                                  nickname: chat.otherName,
+                                  gender: '',
+                                  country: 'PK',
+                                  level: 1,
+                                  bio: '',
+                                  isAnonymous: false,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      );
+                    }).toList(),
                   );
                 },
-              );
-            }),
+              ),
           ],
         ),
       ),
@@ -1979,15 +2038,35 @@ class _RoomScreenState extends State<RoomScreen> {
                 'Report room',
                 style: AppTheme.body(14, color: AppTheme.err),
               ),
-              onTap: () {
+              onTap: () async {
                 Navigator.of(context).pop();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'Report sent. Thanks for keeping Zomeo safe.',
-                    ),
-                  ),
-                );
+                final me = state.myProfile;
+                final room = state.currentRoom;
+                if (me == null || room == null) return;
+                try {
+                  await state.phase2Service.report(
+                    reporter: me,
+                    targetType: 'room',
+                    targetUid: room.hostUid,
+                    targetId: room.id,
+                    reason: 'Inappropriate room behavior',
+                  );
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Report sent. Thanks for keeping Zomeo safe.',
+                        ),
+                      ),
+                    );
+                  }
+                } catch (_) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Report could not send.')),
+                    );
+                  }
+                }
               },
             ),
             ListTile(

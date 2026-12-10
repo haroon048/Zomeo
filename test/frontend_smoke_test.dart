@@ -2,7 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import 'package:zomeo/models/app_notification.dart';
+import 'package:zomeo/models/family_model.dart';
+import 'package:zomeo/models/group_member.dart';
+import 'package:zomeo/models/moment_model.dart';
 import 'package:zomeo/models/room_member.dart';
+import 'package:zomeo/services/phase2_service.dart';
 import 'package:zomeo/models/room_model.dart';
 import 'package:zomeo/models/user_profile.dart';
 import 'package:zomeo/providers/app_state.dart';
@@ -109,6 +114,48 @@ void main() {
     expect(profile.needsSetup, isFalse);
   });
 
+  test('phase 2 models and deterministic ids parse safely', () {
+    final moment = MomentModel.fromMap('moment1', {
+      'authorUid': 'user1',
+      'authorName': 'Haroon',
+      'authorCountry': 'PK',
+      'authorLevel': 3,
+      'text': 'Hello Zomeo',
+    });
+    expect(moment.authorUid, 'user1');
+    final notification = AppNotification.fromMap('n1', {
+      'actorUid': 'user2',
+      'actorName': 'Ayesha',
+      'type': 'follow',
+      'title': 'New follower',
+      'body': 'Ayesha started following you.',
+      'relatedId': 'user2',
+      'read': false,
+    });
+    expect(notification.read, isFalse);
+    final family = FamilyModel.fromMap('sweet-family', {
+      'name': 'Sweet Family',
+      'ownerUid': 'user1',
+      'announcement': 'Welcome',
+      'backgroundIndex': 1,
+      'level': 1,
+    });
+    expect(family.backgroundIndex, 1);
+    final member = GroupMember.fromMap('user1', {
+      'nickname': 'Haroon',
+      'country': 'PK',
+      'level': 3,
+      'role': 'owner',
+      'lastCheckInDate': '2026-12-10',
+      'checkInCount': 2,
+    });
+    expect(member.checkInCount, 2);
+    expect(Phase2Service.chatIdFor('b', 'a'), 'a_b');
+    expect(Phase2Service.chatIdFor('a', 'b'), 'a_b');
+    expect(Phase2Service.dateKey(DateTime(2026, 1, 2)), '2026-01-02');
+    expect(Phase2Service.communityCatalog.length, 5);
+  });
+
   test('home rooms can be entered and core state guards work', () {
     final state = AppState();
     addTearDown(state.dispose);
@@ -171,7 +218,18 @@ void main() {
       'exit room': const ExitRoomScreen(),
       'community': const CommunityScreen(),
       'messages': const MessagesScreen(),
-      'chat': const ChatScreen(userId: 1),
+      'chat': const ChatScreen(
+        profile: UserProfile(
+          uid: 'user2',
+          email: '',
+          nickname: 'Ayesha',
+          gender: '',
+          country: 'PK',
+          level: 2,
+          bio: '',
+          isAnonymous: false,
+        ),
+      ),
       'notifications': const NotificationsScreen(),
       'me': const MeScreen(),
       'follows': const FollowsScreen(),
@@ -262,27 +320,12 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('moments can be created and commented on', (tester) async {
+  testWidgets('moments require sign in without live Firebase', (tester) async {
     final state = AppState();
     addTearDown(state.dispose);
-    final before = state.moments.length;
     await pumpScreen(tester, state, const MomentsScreen());
-
-    await tester.tap(find.text('New moment'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'Testing Zomeo moments');
-    await tester.tap(find.text('Post moment'));
-    await tester.pumpAndSettle();
-    expect(state.moments.length, before + 1);
-    expect(find.text('Testing Zomeo moments'), findsOneWidget);
-
-    await tester.tap(find.byIcon(Icons.chat_bubble_outline).first);
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'Nice moment');
-    await tester.tap(find.text('Send'));
-    await tester.pump();
-    expect(find.text('Nice moment'), findsOneWidget);
-    expect(state.moments.first.comments, 1);
+    expect(find.text('Sign in to see moments'), findsOneWidget);
+    expect(find.text('New moment'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -331,31 +374,20 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('family clan check-in summon and background work', (
+  testWidgets('family clan requires sign in without live Firebase', (
     tester,
   ) async {
     final state = AppState();
     addTearDown(state.dispose);
     await pumpScreen(tester, state, const FamilyScreen());
     expect(find.text('Sweet Family'), findsOneWidget);
-    await tester.tap(find.text('Daily check-in'));
-    await tester.pump();
-    expect(state.familyCheckedIn, isTrue);
-    await tester.tap(find.text('Clan summon'));
-    await tester.pump();
-    expect(state.clanSummoned, isTrue);
-    await tester.scrollUntilVisible(
-      find.text('Royal Night'),
-      160,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.tap(find.text('Royal Night'));
-    await tester.pump();
-    expect(state.familyBgIndex, 1);
+    expect(find.text('Sign in to join Sweet Family.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('team contacts search and local message work', (tester) async {
+  testWidgets('team contacts search and support sign in guard work', (
+    tester,
+  ) async {
     final state = AppState();
     addTearDown(state.dispose);
     await pumpScreen(tester, state, const TeamContactsScreen());
@@ -370,10 +402,9 @@ void main() {
       find.byType(TextField).last,
       'Please check this room',
     );
-    await tester.tap(find.text('Save message'));
-    await tester.pumpAndSettle();
-    expect(state.teamMessages.length, 1);
-    expect(find.text('Please check this room'), findsOneWidget);
+    await tester.tap(find.text('Send message'));
+    await tester.pump();
+    expect(find.text('Sign in to message support.'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
@@ -445,14 +476,17 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('community join and gold bean coupon work', (tester) async {
+  testWidgets('community requires sign in and gold bean coupon works', (
+    tester,
+  ) async {
     final state = AppState();
     addTearDown(state.dispose);
     await pumpScreen(tester, state, const CommunityScreen());
     expect(find.text('Find your people'), findsOneWidget);
-    await tester.tap(find.text('Join').first);
-    await tester.pump();
-    expect(state.joinedCommunities, contains('Music Lounge'));
+    expect(
+      find.text('Sign in to join communities and see real member counts.'),
+      findsOneWidget,
+    );
     final beans = state.beans;
     expect(state.claimGoldBeanCoupon('welcome-beans', 100), isTrue);
     expect(state.beans, beans + 100);

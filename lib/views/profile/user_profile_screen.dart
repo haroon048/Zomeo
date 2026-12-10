@@ -76,7 +76,7 @@ class UserProfileScreen extends StatelessWidget {
                               Icons.more_vert,
                               color: Colors.white,
                             ),
-                            onPressed: () => _menu(context, state, userId),
+                            onPressed: () => _menu(context, state, user),
                           ),
                         ],
                       ),
@@ -208,7 +208,9 @@ class UserProfileScreen extends StatelessWidget {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                'Sweet Family  •  Clan Lv 8',
+                                profile?.familyId == 'sweet-family'
+                                    ? 'Sweet Family member'
+                                    : 'Sweet Family',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: AppTheme.body(
@@ -235,32 +237,10 @@ class UserProfileScreen extends StatelessWidget {
                           ],
                         ),
                         Text(
-                          'CP / relation badge appears here after both users accept.',
+                          'Open the family page to join, check in and see real members.',
                           style: AppTheme.body(
                             12,
                             color: Colors.white.withValues(alpha: 0.9),
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        SizedBox(
-                          width: double.infinity,
-                          child: GoldButton(
-                            label: state.cpInvites.contains(userId)
-                                ? 'CP invite sent'
-                                : 'Invite for CP',
-                            ghost: true,
-                            onPressed: () {
-                              state.toggleCpInvite(userId);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    state.cpInvites.contains(userId)
-                                        ? 'CP invite saved locally'
-                                        : 'CP invite removed',
-                                  ),
-                                ),
-                              );
-                            },
                           ),
                         ),
                       ],
@@ -317,11 +297,15 @@ class UserProfileScreen extends StatelessWidget {
                         child: GoldButton(
                           label: 'Message',
                           ghost: true,
-                          onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => ChatScreen(userId: userId),
-                            ),
-                          ),
+                          onPressed:
+                              profile == null || profile!.uid == state.authUid
+                              ? null
+                              : () => Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        ChatScreen(profile: profile!),
+                                  ),
+                                ),
                         ),
                       ),
                     ],
@@ -368,8 +352,9 @@ class UserProfileScreen extends StatelessWidget {
     );
   }
 
-  void _menu(BuildContext context, AppState state, int id) {
-    final user = state.userById(id);
+  void _menu(BuildContext context, AppState state, AppUser user) {
+    final me = state.myProfile;
+    final target = profile;
     showModalBottomSheet(
       context: context,
       builder: (_) => Padding(
@@ -383,27 +368,70 @@ class UserProfileScreen extends StatelessWidget {
                 'Report',
                 style: TextStyle(color: AppTheme.err),
               ),
-              onTap: () {
+              onTap: () async {
                 Navigator.of(context).pop();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'Report sent. Thanks for keeping Zomeo safe.',
+                if (me == null || target == null) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Open a real user profile to report.'),
                     ),
-                  ),
-                );
+                  );
+                  return;
+                }
+                try {
+                  await state.phase2Service.report(
+                    reporter: me,
+                    targetType: 'user',
+                    targetUid: target.uid,
+                    targetId: target.uid,
+                    reason: 'Inappropriate behavior',
+                  );
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Report sent. Thanks for keeping Zomeo safe.',
+                        ),
+                      ),
+                    );
+                  }
+                } catch (_) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Report could not send.')),
+                    );
+                  }
+                }
               },
             ),
             ListTile(
               leading: const Icon(Icons.shield, color: AppTheme.err),
               title: const Text('Block', style: TextStyle(color: AppTheme.err)),
-              onTap: () {
+              onTap: () async {
                 Navigator.of(context).pop();
-                state.blockUser(id);
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(SnackBar(content: Text('${user.name} blocked')));
-                Navigator.of(context).pop();
+                if (me == null || target == null) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Open a real user profile to block.'),
+                    ),
+                  );
+                  return;
+                }
+                try {
+                  await state.phase2Service.blockUser(me, target);
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('${user.name} blocked')),
+                    );
+                    Navigator.of(context).pop();
+                  }
+                } catch (_) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Block failed.')),
+                    );
+                  }
+                }
               },
             ),
           ],

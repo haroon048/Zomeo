@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../models/support_message.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/gold_button.dart';
@@ -132,34 +133,65 @@ class _TeamContactsScreenState extends State<TeamContactsScreen> {
             )
           else
             ...contacts.map((contact) => _contactCard(context, contact)),
-          if (state.teamMessages.isNotEmpty) ...[
+          if (state.myProfile != null) ...[
             const SizedBox(height: 18),
-            Text('Your saved messages', style: AppTheme.display(16)),
+            Text('Your support messages', style: AppTheme.display(16)),
             const SizedBox(height: 8),
-            ...state.teamMessages.map(
-              (message) => Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppTheme.card,
-                  border: Border.all(color: AppTheme.line),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${message['team']}  •  ${message['time']}',
-                      style: AppTheme.body(12, weight: FontWeight.w800),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      message['text'] ?? '',
-                      style: AppTheme.body(13, color: AppTheme.muted),
-                    ),
-                  ],
-                ),
+            StreamBuilder<List<SupportMessage>>(
+              stream: state.phase2Service.supportMessagesStream(
+                state.myProfile!.uid,
               ),
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return Text(
+                    'Support messages could not load.',
+                    style: AppTheme.body(13, color: AppTheme.muted),
+                  );
+                }
+                if (!snapshot.hasData) {
+                  return const Center(
+                    child: CircularProgressIndicator(color: AppTheme.gold),
+                  );
+                }
+                if (snapshot.data!.isEmpty) {
+                  return Text(
+                    'No support messages yet.',
+                    style: AppTheme.body(13, color: AppTheme.muted),
+                  );
+                }
+                return Column(
+                  children: snapshot.data!
+                      .map(
+                        (message) => Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppTheme.card,
+                            border: Border.all(color: AppTheme.line),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${message.team}  •  ${message.status}',
+                                style: AppTheme.body(
+                                  12,
+                                  weight: FontWeight.w800,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                message.message,
+                                style: AppTheme.body(13, color: AppTheme.muted),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                      .toList(),
+                );
+              },
             ),
           ],
         ],
@@ -243,14 +275,16 @@ class _TeamContactsScreenState extends State<TeamContactsScreen> {
           GoldButton(
             label: 'Message',
             small: true,
-            onPressed: () => _compose(context, contact['name'] as String),
+            onPressed: () => _compose(context, contact),
           ),
         ],
       ),
     );
   }
 
-  void _compose(BuildContext context, String team) {
+  void _compose(BuildContext context, Map<String, Object> contact) {
+    final team = contact['name'] as String;
+    final category = contact['category'] as String;
     _messageCtrl.clear();
     final controller = _messageCtrl;
     showModalBottomSheet(
@@ -274,7 +308,7 @@ class _TeamContactsScreenState extends State<TeamContactsScreen> {
             Text('Message $team', style: AppTheme.display(18)),
             const SizedBox(height: 6),
             Text(
-              'Support inbox backend is pending, so this message is saved in this app session only.',
+              'Your message will be saved for the Zomeo team. Replies are not available in the app yet.',
               style: AppTheme.body(12, color: AppTheme.muted),
             ),
             const SizedBox(height: 12),
@@ -290,17 +324,42 @@ class _TeamContactsScreenState extends State<TeamContactsScreen> {
             SizedBox(
               width: double.infinity,
               child: GoldButton(
-                label: 'Save message',
-                onPressed: () {
+                label: 'Send message',
+                onPressed: () async {
+                  final state = context.read<AppState>();
+                  final profile = state.myProfile;
                   if (controller.text.trim().isEmpty) return;
-                  context.read<AppState>().sendTeamMessage(
-                    team,
-                    controller.text,
-                  );
-                  Navigator.of(sheetContext).pop();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Message saved locally')),
-                  );
+                  if (profile == null) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Sign in to message support.'),
+                      ),
+                    );
+                    return;
+                  }
+                  try {
+                    await state.phase2Service.sendSupportMessage(
+                      sender: profile,
+                      team: team,
+                      category: category,
+                      message: controller.text,
+                    );
+                    if (!sheetContext.mounted) return;
+                    Navigator.of(sheetContext).pop();
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Support message sent')),
+                      );
+                    }
+                  } catch (_) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Support message could not send.'),
+                        ),
+                      );
+                    }
+                  }
                 },
               ),
             ),
