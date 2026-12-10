@@ -383,8 +383,10 @@ service cloud.firestore {
 
       match /messages/{messageId} {
         allow read: if signedIn()
-          && exists(/databases/$(database)/documents/chats/$(chatId))
-          && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
+          && (
+            chatId.split('_')[0] == request.auth.uid
+            || chatId.split('_')[1] == request.auth.uid
+          );
         allow create: if isChatParticipantAfter(chatId)
           && request.resource.data.keys().hasOnly([
             'senderUid', 'senderName', 'text', 'createdAt'
