@@ -169,6 +169,62 @@ class RankingsScreen extends StatelessWidget {
                 }).toList(),
               ),
             ),
+            if (state.rankPeriod == 'Weekly')
+              Container(
+                margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  gradient: AppTheme.goldGradient,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.emoji_events, color: AppTheme.darkText),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Weekly ranking rewards',
+                            style: AppTheme.body(
+                              14,
+                              weight: FontWeight.w800,
+                              color: AppTheme.darkText,
+                            ),
+                          ),
+                          Text(
+                            'Climb the leaderboard and claim 500 coins.',
+                            style: AppTheme.body(12, color: AppTheme.darkText),
+                          ),
+                        ],
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: state.weeklyRankingRewardClaimed
+                          ? null
+                          : () {
+                              state.claimWeeklyRankingReward();
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Weekly reward claimed: +500 coins',
+                                  ),
+                                ),
+                              );
+                            },
+                      child: Text(
+                        state.weeklyRankingRewardClaimed ? 'Claimed' : 'Claim',
+                        style: AppTheme.body(
+                          13,
+                          weight: FontWeight.w800,
+                          color: AppTheme.darkText,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             Padding(
               padding: const EdgeInsets.all(16),
               child: Row(

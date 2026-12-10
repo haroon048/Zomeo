@@ -258,6 +258,57 @@ class MeScreen extends StatelessWidget {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 12),
+                  InkWell(
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const MyDressScreen()),
+                    ),
+                    borderRadius: BorderRadius.circular(16),
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        gradient: AppTheme.headerGradient,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Row(
+                        children: [
+                          TweenAnimationBuilder<double>(
+                            tween: Tween(begin: 0, end: 10),
+                            duration: const Duration(milliseconds: 900),
+                            curve: Curves.easeInOut,
+                            builder: (_, value, child) => Transform.translate(
+                              offset: Offset(value, 0),
+                              child: child,
+                            ),
+                            child: const Icon(
+                              Icons.directions_car,
+                              size: 42,
+                              color: Colors.white,
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Animated vehicle',
+                                  style: AppTheme.display(
+                                    16,
+                                  ).copyWith(color: Colors.white),
+                                ),
+                                Text(
+                                  'Golden SUV entrance effect',
+                                  style: AppTheme.body(12, color: Colors.white),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(Icons.chevron_right, color: Colors.white),
+                        ],
+                      ),
+                    ),
+                  ),
                   const SizedBox(height: 8),
                   _menuRow(
                     context,

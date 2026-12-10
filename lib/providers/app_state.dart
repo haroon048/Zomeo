@@ -66,6 +66,7 @@ class AppState extends ChangeNotifier {
   bool gameChestClaimed = false;
   final Set<String> joinedCommunities = {'Urdu Poetry'};
   final Set<String> claimedCoupons = {};
+  bool weeklyRankingRewardClaimed = false;
   String language = 'English';
   String homeTab = 'Popular';
   String homeCategory = 'All';
@@ -849,6 +850,15 @@ class AppState extends ChangeNotifier {
     claimedCoupons.add(id);
     beans += amount;
     addTransaction('Gold Bean coupon', amount);
+    notifyListeners();
+    return true;
+  }
+
+  bool claimWeeklyRankingReward() {
+    if (weeklyRankingRewardClaimed) return false;
+    weeklyRankingRewardClaimed = true;
+    coins += 500;
+    addTransaction('Weekly ranking reward', 500);
     notifyListeners();
     return true;
   }

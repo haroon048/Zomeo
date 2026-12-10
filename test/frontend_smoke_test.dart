@@ -384,6 +384,20 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('weekly ranking reward can be claimed once', (tester) async {
+    final state = AppState();
+    addTearDown(state.dispose);
+    final coins = state.coins;
+    await pumpScreen(tester, state, const RankingsScreen());
+    expect(find.text('Weekly ranking rewards'), findsOneWidget);
+    await tester.tap(find.text('Claim'));
+    await tester.pump();
+    expect(state.weeklyRankingRewardClaimed, isTrue);
+    expect(state.coins, coins + 500);
+    expect(find.text('Claimed'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('room tools open a working dice sheet', (tester) async {
     final state = AppState();
     addTearDown(() {
