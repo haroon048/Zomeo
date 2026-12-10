@@ -1,0 +1,121 @@
+# Zomeo Backend Plan
+
+Date: 2026-12-10
+
+## Already done
+
+- Firebase project: `zomeo-523c2` on Spark plan, $0, no billing.
+- Android app registered: `com.zomeo.app`.
+- Firebase Auth enabled: Email/Password and Anonymous guest.
+- Cloud Firestore database active in `asia-south1`.
+- App login, signup, guest login, forgot password, profile setup, logout and delete account are connected to Firebase.
+- Firestore profile document: `users/{uid}`.
+- Current Firestore rules: a signed-in user can only read/write their own `users/{uid}` document; everything else is denied.
+
+## Start order
+
+### Phase 1: Core social data
+
+Build first, because every other feature depends on real users and rooms.
+
+Collections:
+
+- `users/{uid}`: nickname, gender, country, level, bio, avatar, familyId, host/agency status, createdAt, updatedAt.
+- `users/{uid}/following/{targetUid}` and `users/{uid}/followers/{followerUid}`.
+- `rooms/{roomId}`: title, hostUid, category, country, cover/theme, isVideo, isLocked, heat, onlineCount, createdAt, updatedAt.
+- `rooms/{roomId}/members/{uid}`: role, seatIndex, muted, joinedAt.
+- `rooms/{roomId}/messages/{messageId}`: senderUid, text, type, createdAt.
+
+App work:
+
+- Home room list reads live rooms from Firestore.
+- Create room writes a real room document.
+- Enter room joins member list; leave room removes/updates member.
+- Room chat sends and receives real messages.
+- Search reads users and rooms.
+- Follow/unfollow writes real follow documents and updates counts safely.
+
+Rules work:
+
+- Public profile fields readable by signed-in users.
+- Only owner can edit own profile.
+- Only host/admins can edit room settings.
+- Only room members can send room chat.
+- Nobody can directly edit coins, beans, earnings, level rewards or rankings from the app.
+
+### Phase 2: Social features
+
+Collections:
+
+- `moments/{momentId}` and `moments/{momentId}/comments/{commentId}`.
+- `notifications/{uid}/items/{notificationId}`.
+- `families/{familyId}`, `families/{familyId}/members/{uid}`.
+- `communities/{communityId}`, `communities/{communityId}/members/{uid}`.
+- `chats/{chatId}/messages/{messageId}` for private messages.
+- `reports/{reportId}` and `blocks/{uid}/blocked/{targetUid}`.
+
+App work:
+
+- Moments feed, create, like, comment and share use Firestore.
+- Private chat and notifications become real.
+- Family/clan join, check-in, summon request and members become real.
+- Community join/leave and events become real.
+- Block/report write real records for moderation.
+
+### Phase 3: Real voice rooms
+
+Firebase does not provide live voice. Add an RTC provider such as Agora, LiveKit or ZEGOCLOUD after comparing free quota, Pakistan availability, Flutter SDK quality and price.
+
+Needed:
+
+- RTC account/project.
+- Token server or Firebase Cloud Function to generate room tokens.
+- Android microphone permission.
+- Seat/mic state synced through Firestore or RTC data channel.
+- Host controls: mute, remove from seat, lock seat, room admins.
+- Background/foreground and reconnect handling.
+
+Do not put RTC secret keys inside the Flutter app.
+
+### Phase 4: Coins, gifts and earnings
+
+Money-related values must be changed only by trusted server code, never directly by the app.
+
+Needed:
+
+- Firebase Cloud Functions or a small backend server.
+- Blaze plan decision before Cloud Functions deployment, because Functions normally require billing enabled. Do not enable billing without Haroon's explicit approval.
+- Wallet ledger collections: `wallets/{uid}`, `transactions/{transactionId}`, `giftTransactions/{transactionId}`.
+- Gift sending checks balance on server, deducts coins, credits host beans/diamonds, updates rankings and writes ledger entries in one transaction.
+- Host/agency commission calculated on server.
+- Daily/weekly/monthly ranking jobs.
+- Abuse controls: rate limits, duplicate request protection, audit logs.
+
+### Phase 5: Payments, withdrawals, admin and moderation
+
+Needed:
+
+- Payment gateway decision: Google Play Billing for in-app coins, plus local methods only if legally and technically supported.
+- Withdrawal requests, approval flow and payout records.
+- Admin panel with server-side admin role checks.
+- Moderation: reports queue, ban/mute users, close rooms, review agency/host applications.
+- Push notifications with Firebase Cloud Messaging.
+- Storage for avatars, room themes, clan backgrounds and moment media.
+- Privacy policy, terms, account deletion and data export flows for Play Store.
+
+## Immediate next step
+
+Start Phase 1 only:
+
+1. Expand Firestore data model and rules for users, follows, rooms, members and room chat.
+2. Connect Home rooms and Create Room to Firestore.
+3. Connect room join/leave and room chat to Firestore.
+4. Connect follow/unfollow and user search.
+5. Test with two accounts on phone before moving to Phase 2.
+
+## Cost guardrails
+
+- Keep Spark $0 for Auth/Firestore testing.
+- Do not enable Blaze, billing, paid SMS, paid RTC or payment services without Haroon's explicit approval.
+- Phone OTP remains off because SMS requires Blaze.
+- Real coins/earnings must not launch until trusted server logic and ledger checks exist.
