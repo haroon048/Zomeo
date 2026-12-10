@@ -8,8 +8,29 @@ import 'recharge_screen.dart';
 import 'transactions_screen.dart';
 import 'withdraw_screen.dart';
 
-class WalletScreen extends StatelessWidget {
+class WalletScreen extends StatefulWidget {
   const WalletScreen({super.key});
+
+  @override
+  State<WalletScreen> createState() => _WalletScreenState();
+}
+
+class _WalletScreenState extends State<WalletScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      try {
+        await context.read<AppState>().ensureWalletNow();
+      } catch (error) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Testing coins could not be added: $error')),
+        );
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {

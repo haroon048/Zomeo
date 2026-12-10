@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -303,6 +304,12 @@ void main() {
   test('phase 4 economy catalog pricing and dates are stable', () {
     expect(EconomyCatalog.welcomeCoins, 100000);
     expect(EconomyCatalog.testTopUpCoins, 100000);
+    final rules = File('firestore.rules').readAsStringSync();
+    expect(rules, contains('match /walletLedger/{ledgerId}'));
+    expect(
+      rules,
+      contains('resource == null || resource.data.uid == request.auth.uid'),
+    );
     expect(EconomyCatalog.dailyRewardCoins, 50);
     expect(EconomyCatalog.beansForGift(10), 7);
     expect(EconomyCatalog.beansForGift(99), 69);

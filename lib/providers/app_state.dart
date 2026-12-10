@@ -172,6 +172,7 @@ class AppState extends ChangeNotifier {
   List<LedgerEntry> ledgerEntries = [];
   List<InventoryItem> inventoryItems = [];
   String? walletError;
+  String? _walletEnsureError;
   VoiceStatus voiceStatus = VoiceStatus.idle;
   String? voiceError;
   Set<String> speakingUids = {};
@@ -614,17 +615,13 @@ class AppState extends ChangeNotifier {
     _walletSub?.cancel();
     _ledgerSub?.cancel();
     _inventorySub?.cancel();
-    economyService.ensureWallet(myProfile!).catchError((Object error) {
-      walletError =
-          'Wallet could not load. Check internet and Firestore rules.';
-      notifyListeners();
-    });
+    ensureWalletNow().catchError((Object _) {});
     _walletSub = economyService
         .walletStream(authUid!)
         .listen(
           (value) {
             wallet = value;
-            walletError = null;
+            walletError = _walletEnsureError;
             notifyListeners();
           },
           onError: (Object error) {
@@ -691,6 +688,24 @@ class AppState extends ChangeNotifier {
       notifyListeners();
     }, onError: (Object error) {});
     pushService.start(authUid!);
+  }
+
+  Future<void> ensureWalletNow() async {
+    final profile = myProfile;
+    if (profile == null) return;
+    try {
+      await economyService.ensureWallet(profile);
+      _walletEnsureError = null;
+      walletError = null;
+      notifyListeners();
+    } catch (error) {
+      _walletEnsureError =
+          'Testing coins could not be added ($error). '
+          'Check internet and Firestore rules, then reopen Wallet.';
+      walletError = _walletEnsureError;
+      notifyListeners();
+      rethrow;
+    }
   }
 
   void stopBackendSync() {

@@ -1246,7 +1246,11 @@ service cloud.firestore {
     }
 
     match /giftTransactions/{giftId} {
-      allow read: if signedIn()
+      allow get: if signedIn()
+        && (resource == null
+          || resource.data.senderUid == request.auth.uid
+          || resource.data.recipientUid == request.auth.uid);
+      allow list: if signedIn()
         && (resource.data.senderUid == request.auth.uid
           || resource.data.recipientUid == request.auth.uid);
       allow create: if notSuspended()
@@ -1276,7 +1280,9 @@ service cloud.firestore {
     }
 
     match /walletLedger/{ledgerId} {
-      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+      allow get: if signedIn()
+        && (resource == null || resource.data.uid == request.auth.uid);
+      allow list: if signedIn() && resource.data.uid == request.auth.uid;
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly([
           'uid', 'type', 'label', 'amountCoins', 'amountBeans',
@@ -1396,7 +1402,10 @@ service cloud.firestore {
     }
 
     match /withdrawalRequests/{requestId} {
-      allow read: if (signedIn() && resource.data.uid == request.auth.uid)
+      allow get: if (signedIn()
+          && (resource == null || resource.data.uid == request.auth.uid))
+        || isAdmin();
+      allow list: if (signedIn() && resource.data.uid == request.auth.uid)
         || isAdmin();
       allow create: if notSuspended()
         && profileData(request.auth.uid).isAnonymous != true
