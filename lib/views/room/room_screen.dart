@@ -10,6 +10,7 @@ import '../../models/private_chat.dart';
 import '../../models/user_profile.dart';
 import '../../providers/app_state.dart';
 import '../../services/cloudinary_service.dart';
+import '../../services/error_text.dart';
 import '../../services/voice_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
@@ -2282,10 +2283,14 @@ class _RoomScreenState extends State<RoomScreen> {
                         ),
                       );
                     }
-                  } catch (_) {
+                  } catch (error) {
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Report could not send.')),
+                        SnackBar(
+                          content: Text(
+                            friendlyErrorText('Report could not send', error),
+                          ),
+                        ),
                       );
                     }
                   }

@@ -5,6 +5,7 @@ import '../models/chat_message.dart';
 import '../models/room_member.dart';
 import '../models/room_model.dart';
 import '../models/user_profile.dart';
+import 'phase2_service.dart';
 
 class RoomService {
   RoomService({FirebaseFirestore? firestore}) : _firestore = firestore;
@@ -115,7 +116,7 @@ class RoomService {
       }
       final wasOnline = member.exists && member.data()?['online'] == true;
       transaction.set(memberRef, {
-        'nickname': profile.nickname,
+        'nickname': Phase2Service.safeName(profile.nickname),
         'country': profile.country,
         'level': profile.level,
         'role': room.hostUid == profile.uid ? 'host' : 'member',
@@ -128,7 +129,7 @@ class RoomService {
         'equippedSeatFrameId': profile.equippedSeatFrameId,
         'equippedMicWaveId': profile.equippedMicWaveId,
         'equippedVehicleId': profile.equippedVehicleId,
-        'avatarUrl': profile.avatarUrl,
+        'avatarUrl': Phase2Service.safeAvatarUrl(profile.avatarUrl),
         'avatarPreset': profile.avatarPreset,
       }, SetOptions(merge: true));
       if (!wasOnline) {
@@ -240,12 +241,29 @@ class RoomService {
     required String roomId,
     required UserProfile sender,
     required String text,
-  }) {
+    String hostUid = '',
+  }) async {
     final clean = text.trim();
-    if (clean.isEmpty) return Future.value();
-    return _rooms.doc(roomId).collection('messages').add({
+    if (clean.isEmpty) return;
+    final memberRef = _rooms.doc(roomId).collection('members').doc(sender.uid);
+    final member = await memberRef.get();
+    if (!member.exists || member.data()?['online'] != true) {
+      await joinRoom(
+        RoomModel(
+          id: roomId,
+          title: '',
+          hostId: 0,
+          hostUid: hostUid,
+          category: '',
+          country: sender.country,
+          online: 0,
+        ),
+        sender,
+      );
+    }
+    await _rooms.doc(roomId).collection('messages').add({
       'senderUid': sender.uid,
-      'senderName': sender.nickname,
+      'senderName': Phase2Service.safeName(sender.nickname),
       'senderCountry': sender.country,
       'senderLevel': sender.level,
       'text': clean.length > 500 ? clean.substring(0, 500) : clean,

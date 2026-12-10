@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../models/support_message.dart';
 import '../../providers/app_state.dart';
+import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/gold_button.dart';
 
@@ -361,11 +362,16 @@ class _TeamContactsScreenState extends State<TeamContactsScreen> {
                         const SnackBar(content: Text('Support message sent')),
                       );
                     }
-                  } catch (_) {
+                  } catch (error) {
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Support message could not send.'),
+                        SnackBar(
+                          content: Text(
+                            friendlyErrorText(
+                              'Support message could not send',
+                              error,
+                            ),
+                          ),
                         ),
                       );
                     }

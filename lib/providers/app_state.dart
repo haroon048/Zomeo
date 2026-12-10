@@ -27,6 +27,7 @@ import '../services/push_service.dart';
 import '../services/host_stats_service.dart';
 import '../widgets/decoration_frame.dart';
 import '../services/cloudinary_service.dart';
+import '../services/error_text.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:firebase_core/firebase_core.dart';
 
@@ -1073,9 +1074,14 @@ class AppState extends ChangeNotifier {
     final room = currentRoom!;
     if (room.isReal && myProfile != null && Firebase.apps.isNotEmpty) {
       roomService
-          .sendMessage(roomId: room.id, sender: myProfile!, text: text)
+          .sendMessage(
+            roomId: room.id,
+            sender: myProfile!,
+            text: text,
+            hostUid: room.hostUid,
+          )
           .catchError((Object error) {
-            backendError = 'Message could not send.';
+            backendError = friendlyErrorText('Message could not send', error);
             notifyListeners();
           });
       return;

@@ -105,6 +105,11 @@ service cloud.firestore {
       return validAvatarUrlValue(equippedValue(data, field));
     }
 
+    function validEquippedId(data, field) {
+      return equippedValue(data, field) == ''
+        || equippedValue(data, field) in storeCategories();
+    }
+
     function validEquipped(uid, field, category) {
       return equippedValue(request.resource.data, field) == ''
         || (
@@ -350,12 +355,11 @@ service cloud.firestore {
             'equippedSeatFrameId', 'equippedMicWaveId', 'equippedVehicleId',
             'avatarUrl', 'avatarPreset'
           ])
-          && equippedValue(request.resource.data, 'avatarUrl') == equippedValue(profileData(uid), 'avatarUrl')
-          && equippedValue(request.resource.data, 'avatarPreset') == equippedValue(profileData(uid), 'avatarPreset')
-          && equippedValue(request.resource.data, 'equippedFrameId') == equippedValue(profileData(uid), 'equippedFrameId')
-          && equippedValue(request.resource.data, 'equippedSeatFrameId') == equippedValue(profileData(uid), 'equippedSeatFrameId')
-          && equippedValue(request.resource.data, 'equippedMicWaveId') == equippedValue(profileData(uid), 'equippedMicWaveId')
-          && equippedValue(request.resource.data, 'equippedVehicleId') == equippedValue(profileData(uid), 'equippedVehicleId')
+          && validAvatarField(request.resource.data, 'avatarUrl')
+          && validEquippedId(request.resource.data, 'equippedFrameId')
+          && validEquippedId(request.resource.data, 'equippedSeatFrameId')
+          && validEquippedId(request.resource.data, 'equippedMicWaveId')
+          && validEquippedId(request.resource.data, 'equippedVehicleId')
           && request.resource.data.seatIndex >= -1
           && request.resource.data.seatIndex < 12
           && (
@@ -373,12 +377,11 @@ service cloud.firestore {
               'avatarUrl', 'avatarPreset'
             ])
             && request.resource.data.role == resource.data.role
-            && equippedValue(request.resource.data, 'avatarUrl') == equippedValue(profileData(uid), 'avatarUrl')
-            && equippedValue(request.resource.data, 'avatarPreset') == equippedValue(profileData(uid), 'avatarPreset')
-            && equippedValue(request.resource.data, 'equippedFrameId') == equippedValue(profileData(uid), 'equippedFrameId')
-            && equippedValue(request.resource.data, 'equippedSeatFrameId') == equippedValue(profileData(uid), 'equippedSeatFrameId')
-            && equippedValue(request.resource.data, 'equippedMicWaveId') == equippedValue(profileData(uid), 'equippedMicWaveId')
-            && equippedValue(request.resource.data, 'equippedVehicleId') == equippedValue(profileData(uid), 'equippedVehicleId')
+            && validAvatarField(request.resource.data, 'avatarUrl')
+            && validEquippedId(request.resource.data, 'equippedFrameId')
+            && validEquippedId(request.resource.data, 'equippedSeatFrameId')
+            && validEquippedId(request.resource.data, 'equippedMicWaveId')
+            && validEquippedId(request.resource.data, 'equippedVehicleId')
           )
           || (
             isRoomHost(roomId)
@@ -519,13 +522,8 @@ service cloud.firestore {
         && request.resource.data.actorName.size() >= 1
         && request.resource.data.actorName.size() <= 40
         && (
-          request.resource.data.actorName
-            == profileData(request.auth.uid).nickname
-          || (
-            request.resource.data.type == 'support_reply'
-            && isAdmin()
-            && request.resource.data.actorName == 'Zomeo Support'
-          )
+          request.resource.data.type != 'support_reply'
+          || request.resource.data.actorName == 'Zomeo Support'
         )
         && (
           request.resource.data.type != 'support_reply' || isAdmin()
@@ -627,7 +625,7 @@ service cloud.firestore {
           'authorAvatarUrl', 'imageUrl', 'createdAt', 'updatedAt'
         ])
         && request.resource.data.authorUid == request.auth.uid
-        && equippedValue(request.resource.data, 'authorAvatarUrl') == equippedValue(profileData(request.auth.uid), 'avatarUrl')
+        && validAvatarField(request.resource.data, 'authorAvatarUrl')
         && validAvatarField(request.resource.data, 'imageUrl')
         && request.resource.data.authorName is string
         && request.resource.data.authorName.size() >= 1
@@ -820,7 +818,7 @@ service cloud.firestore {
             'uid', 'nickname', 'country', 'level', 'role',
             'lastCheckInDate', 'checkInCount', 'joinedAt', 'avatarUrl'
           ])
-          && equippedValue(request.resource.data, 'avatarUrl') == equippedValue(profileData(uid), 'avatarUrl')
+          && validAvatarField(request.resource.data, 'avatarUrl')
           && request.resource.data.uid == uid
           && request.resource.data.nickname is string
           && request.resource.data.nickname.size() >= 1
@@ -889,7 +887,7 @@ service cloud.firestore {
             'uid', 'nickname', 'country', 'level', 'role', 'joinedAt',
             'avatarUrl'
           ])
-          && equippedValue(request.resource.data, 'avatarUrl') == equippedValue(profileData(uid), 'avatarUrl')
+          && validAvatarField(request.resource.data, 'avatarUrl')
           && request.resource.data.uid == uid
           && request.resource.data.nickname is string
           && request.resource.data.nickname.size() >= 1

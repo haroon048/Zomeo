@@ -8,6 +8,7 @@ import 'package:zomeo/models/group_member.dart';
 import 'package:zomeo/models/moment_model.dart';
 import 'package:zomeo/models/room_member.dart';
 import 'package:zomeo/services/phase2_service.dart';
+import 'package:zomeo/services/error_text.dart';
 import 'package:zomeo/services/voice_service.dart';
 import 'package:zomeo/data/economy_catalog.dart';
 import 'package:zomeo/models/wallet_model.dart';
@@ -176,6 +177,23 @@ void main() {
     expect(Phase2Service.chatIdFor('a', 'b'), 'a_b');
     expect(Phase2Service.dateKey(DateTime(2026, 1, 2)), '2026-01-02');
     expect(Phase2Service.communityCatalog.length, 5);
+    expect(Phase2Service.safeName('  '), 'Zomeo user');
+    expect(Phase2Service.safeName('a' * 50).length, 40);
+    expect(
+      Phase2Service.safeAvatarUrl(
+        'https://res.cloudinary.com/lvjjcyef/image/upload/x.png',
+      ),
+      isNotEmpty,
+    );
+    expect(
+      Phase2Service.safeAvatarUrl('https://example.com/avatar.png'),
+      isEmpty,
+    );
+    expect(Phase2Service.clampText('abcdef', 3), 'abc');
+    expect(
+      friendlyErrorText('Message could not send', StateError('boom')),
+      contains('boom'),
+    );
   });
 
   test('phase 3 voice signaling ids offerer and publisher cap are stable', () {

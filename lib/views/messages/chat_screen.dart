@@ -7,6 +7,7 @@ import '../../models/chat_message.dart';
 import '../../models/user_profile.dart';
 import '../../providers/app_state.dart';
 import '../../services/cloudinary_service.dart';
+import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
 import '../profile/user_profile_screen.dart';
@@ -316,10 +317,12 @@ class _ChatScreenState extends State<ChatScreen> {
         recipient: widget.profile,
         text: text,
       );
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Message could not send.')),
+          SnackBar(
+            content: Text(friendlyErrorText('Message could not send', error)),
+          ),
         );
       }
     }
@@ -344,11 +347,13 @@ class _ChatScreenState extends State<ChatScreen> {
         text: '',
         imageUrl: url,
       );
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Photo could not send.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(friendlyErrorText('Photo could not send', error)),
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _sendingImage = false);

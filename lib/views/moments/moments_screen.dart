@@ -9,6 +9,7 @@ import '../../models/moment_model.dart';
 import '../../models/user_profile.dart';
 import '../../providers/app_state.dart';
 import '../../services/cloudinary_service.dart';
+import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../widgets/gold_button.dart';
@@ -560,8 +561,10 @@ class MomentsScreen extends StatelessWidget {
     controller.clear();
     try {
       await state.phase2Service.addMomentComment(moment, profile, text);
-    } catch (_) {
-      if (context.mounted) _message(context, 'Comment could not send.');
+    } catch (error) {
+      if (context.mounted) {
+        _message(context, friendlyErrorText('Comment could not send', error));
+      }
     }
   }
 

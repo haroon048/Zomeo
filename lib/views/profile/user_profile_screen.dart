@@ -4,6 +4,7 @@ import '../../models/app_user.dart';
 import '../../models/user_profile.dart';
 import '../../providers/app_state.dart';
 import '../../services/social_service.dart';
+import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../widgets/gold_button.dart';
@@ -396,10 +397,14 @@ class UserProfileScreen extends StatelessWidget {
                       ),
                     );
                   }
-                } catch (_) {
+                } catch (error) {
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Report could not send.')),
+                      SnackBar(
+                        content: Text(
+                          friendlyErrorText('Report could not send', error),
+                        ),
+                      ),
                     );
                   }
                 }

@@ -86,6 +86,25 @@ class Phase2Service {
     return '${date.year}-$month-$day';
   }
 
+  static String safeName(String name) {
+    final clean = name.trim();
+    if (clean.isEmpty) return 'Zomeo user';
+    return clean.length > 40 ? clean.substring(0, 40) : clean;
+  }
+
+  static String safeAvatarUrl(String url) {
+    final clean = url.trim();
+    final ok =
+        clean.startsWith('https://res.cloudinary.com/lvjjcyef/') ||
+        clean.startsWith('https://res.cloudinary.com/jevhaphy/');
+    return ok && clean.length <= 500 ? clean : '';
+  }
+
+  static String clampText(String text, int max) {
+    final clean = text.trim();
+    return clean.length > max ? clean.substring(0, max) : clean;
+  }
+
   Map<String, dynamic> _withDates(Map<String, dynamic> data) {
     final copy = Map<String, dynamic>.from(data);
     for (final entry in copy.entries.toList()) {
@@ -107,7 +126,7 @@ class Phase2Service {
     return {
       'recipientUid': recipientUid,
       'actorUid': actor.uid,
-      'actorName': actor.nickname,
+      'actorName': safeName(actor.nickname),
       'type': type,
       'title': title,
       'body': body.length > 180 ? body.substring(0, 180) : body,
@@ -162,6 +181,29 @@ class Phase2Service {
         );
   }
 
+  Future<void> notifyBestEffort({
+    required String recipientUid,
+    required UserProfile actor,
+    required String type,
+    required String title,
+    required String body,
+    required String relatedId,
+  }) async {
+    if (recipientUid.isEmpty || recipientUid == actor.uid) return;
+    try {
+      await _notificationRef(recipientUid).set(
+        _notificationData(
+          recipientUid: recipientUid,
+          actor: actor,
+          type: type,
+          title: title,
+          body: body,
+          relatedId: relatedId,
+        ),
+      );
+    } catch (_) {}
+  }
+
   Future<void> createMoment(
     UserProfile author,
     String text, {
@@ -171,12 +213,12 @@ class Phase2Service {
     if (clean.isEmpty && imageUrl.isEmpty) return Future.value();
     return firestore.collection('moments').add({
       'authorUid': author.uid,
-      'authorName': author.nickname,
+      'authorName': safeName(author.nickname),
       'authorCountry': author.country,
       'authorLevel': author.level,
-      'authorAvatarUrl': author.avatarUrl,
+      'authorAvatarUrl': safeAvatarUrl(author.avatarUrl),
       'text': clean.length > 280 ? clean.substring(0, 280) : clean,
-      'imageUrl': imageUrl,
+      'imageUrl': safeAvatarUrl(imageUrl),
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
     });
@@ -203,21 +245,18 @@ class Phase2Service {
       await ref.delete();
       return;
     }
-    final batch = firestore.batch();
-    batch.set(ref, {
+    await ref.set({
       'uid': actor.uid,
       'createdAt': FieldValue.serverTimestamp(),
     });
-    _addNotification(
-      batch,
+    await notifyBestEffort(
       recipientUid: moment.authorUid,
       actor: actor,
       type: 'moment_like',
       title: 'New moment like',
-      body: '${actor.nickname} liked your moment.',
+      body: '${safeName(actor.nickname)} liked your moment.',
       relatedId: moment.id,
     );
-    await batch.commit();
   }
 
   Stream<List<MomentComment>> momentCommentsStream(String momentId) {
@@ -255,22 +294,20 @@ class Phase2Service {
         .doc();
     batch.set(ref, {
       'authorUid': author.uid,
-      'authorName': author.nickname,
+      'authorName': safeName(author.nickname),
       'authorCountry': author.country,
       'authorLevel': author.level,
       'text': clean.length > 300 ? clean.substring(0, 300) : clean,
       'createdAt': FieldValue.serverTimestamp(),
     });
-    _addNotification(
-      batch,
+    await notifyBestEffort(
       recipientUid: moment.authorUid,
       actor: author,
       type: 'moment_comment',
       title: 'New moment comment',
-      body: '${author.nickname}: $clean',
+      body: '${safeName(author.nickname)}: $clean',
       relatedId: moment.id,
     );
-    await batch.commit();
   }
 
   Stream<List<PrivateChat>> privateChatsStream(String uid) {
@@ -384,7 +421,6 @@ class Phase2Service {
     final chatId = chatIdFor(sender.uid, recipient.uid);
     final chatRef = firestore.collection('chats').doc(chatId);
     final messageRef = chatRef.collection('messages').doc();
-    final notificationRef = _notificationRef(recipient.uid);
     final senderIsA = ids[0] == sender.uid;
     final shortText = clean.isEmpty
         ? 'Photo'
@@ -398,10 +434,14 @@ class Phase2Service {
           'participants': ids,
           'participantA': ids[0],
           'participantB': ids[1],
-          'nameA': senderIsA ? sender.nickname : recipient.nickname,
-          'nameB': senderIsA ? recipient.nickname : sender.nickname,
-          'avatarA': senderIsA ? sender.avatarUrl : recipient.avatarUrl,
-          'avatarB': senderIsA ? recipient.avatarUrl : sender.avatarUrl,
+          'nameA': safeName(senderIsA ? sender.nickname : recipient.nickname),
+          'nameB': safeName(senderIsA ? recipient.nickname : sender.nickname),
+          'avatarA': safeAvatarUrl(
+            senderIsA ? sender.avatarUrl : recipient.avatarUrl,
+          ),
+          'avatarB': safeAvatarUrl(
+            senderIsA ? recipient.avatarUrl : sender.avatarUrl,
+          ),
           'lastMessage': shortText,
           'lastSenderUid': sender.uid,
           'lastMessageAt': FieldValue.serverTimestamp(),
@@ -416,10 +456,10 @@ class Phase2Service {
         });
       } else {
         transaction.update(chatRef, {
-          senderIsA ? 'nameA' : 'nameB': sender.nickname,
-          senderIsA ? 'nameB' : 'nameA': recipient.nickname,
-          senderIsA ? 'avatarA' : 'avatarB': sender.avatarUrl,
-          senderIsA ? 'avatarB' : 'avatarA': recipient.avatarUrl,
+          senderIsA ? 'nameA' : 'nameB': safeName(sender.nickname),
+          senderIsA ? 'nameB' : 'nameA': safeName(recipient.nickname),
+          senderIsA ? 'avatarA' : 'avatarB': safeAvatarUrl(sender.avatarUrl),
+          senderIsA ? 'avatarB' : 'avatarA': safeAvatarUrl(recipient.avatarUrl),
           'lastMessage': shortText,
           'lastSenderUid': sender.uid,
           'lastMessageAt': FieldValue.serverTimestamp(),
@@ -430,23 +470,20 @@ class Phase2Service {
       }
       transaction.set(messageRef, {
         'senderUid': sender.uid,
-        'senderName': sender.nickname,
+        'senderName': safeName(sender.nickname),
         'text': shortText,
-        'imageUrl': imageUrl,
+        'imageUrl': safeAvatarUrl(imageUrl),
         'createdAt': FieldValue.serverTimestamp(),
       });
-      transaction.set(
-        notificationRef,
-        _notificationData(
-          recipientUid: recipient.uid,
-          actor: sender,
-          type: 'private_message',
-          title: 'New message',
-          body: '${sender.nickname}: $shortText',
-          relatedId: chatId,
-        ),
-      );
     });
+    await notifyBestEffort(
+      recipientUid: recipient.uid,
+      actor: sender,
+      type: 'private_message',
+      title: 'New message',
+      body: '${safeName(sender.nickname)}: $shortText',
+      relatedId: chatId,
+    );
   }
 
   Future<void> markPrivateChatRead(String myUid, String otherUid) async {
@@ -851,11 +888,11 @@ class Phase2Service {
   }) {
     return firestore.collection('reports').add({
       'reporterUid': reporter.uid,
-      'reporterName': reporter.nickname,
+      'reporterName': safeName(reporter.nickname),
       'targetType': targetType,
-      'targetUid': targetUid,
-      'targetId': targetId,
-      'reason': reason,
+      'targetUid': clampText(targetUid, 160),
+      'targetId': clampText(targetId, 160),
+      'reason': clampText(reason, 120),
       'details': details.trim().length > 500
           ? details.trim().substring(0, 500)
           : details.trim(),
@@ -895,8 +932,8 @@ class Phase2Service {
     if (clean.isEmpty) return Future.value();
     return firestore.collection('supportMessages').add({
       'senderUid': sender.uid,
-      'senderName': sender.nickname,
-      'team': team,
+      'senderName': safeName(sender.nickname),
+      'team': clampText(team, 60),
       'category': category,
       'message': clean.length > 500 ? clean.substring(0, 500) : clean,
       'status': 'open',
