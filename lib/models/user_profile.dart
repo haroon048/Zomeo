@@ -9,6 +9,10 @@ class UserProfile {
   final bool isAnonymous;
   final String avatarUrl;
   final String familyId;
+  final String equippedFrameId;
+  final String equippedSeatFrameId;
+  final String equippedMicWaveId;
+  final String equippedVehicleId;
 
   const UserProfile({
     required this.uid,
@@ -21,6 +25,10 @@ class UserProfile {
     required this.isAnonymous,
     this.avatarUrl = '',
     this.familyId = '',
+    this.equippedFrameId = '',
+    this.equippedSeatFrameId = '',
+    this.equippedMicWaveId = '',
+    this.equippedVehicleId = '',
   });
 
   bool get needsSetup => nickname.trim().length < 2 || gender.trim().isEmpty;
@@ -37,6 +45,10 @@ class UserProfile {
       isAnonymous: data['isAnonymous'] as bool? ?? false,
       avatarUrl: data['avatarUrl'] as String? ?? '',
       familyId: data['familyId'] as String? ?? '',
+      equippedFrameId: data['equippedFrameId'] as String? ?? '',
+      equippedSeatFrameId: data['equippedSeatFrameId'] as String? ?? '',
+      equippedMicWaveId: data['equippedMicWaveId'] as String? ?? '',
+      equippedVehicleId: data['equippedVehicleId'] as String? ?? '',
     );
   }
 }

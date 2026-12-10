@@ -24,28 +24,117 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid)).data.online == true;
     }
 
+
+    function giftPrices() {
+      return {'rose': 10, 'star': 50, 'spark': 100, 'mic-drop': 200, 'crown': 999, 'diamond': 1999, 'trophy': 4999, 'gold-box': 9999, 'lucky-coin': 20, 'lucky-star': 88, 'lucky-bolt': 188, 'lucky-box': 288};
+    }
+
+    function giftNames() {
+      return {'rose': 'Rose', 'star': 'Star', 'spark': 'Spark', 'mic-drop': 'Mic drop', 'crown': 'Crown', 'diamond': 'Diamond', 'trophy': 'Trophy', 'gold-box': 'Gold box', 'lucky-coin': 'Lucky coin', 'lucky-star': 'Lucky star', 'lucky-bolt': 'Lucky bolt', 'lucky-box': 'Lucky box'};
+    }
+
+    function storePrices() {
+      return {'golden-suv': 2999, 'bomber': 1850, 'magic-lamp': 2500, 'cp-swan': 2477, 'golden-knight': 4100, 'queen-descends': 2977, 'hero-descends': 3300, 'golden-lambor': 2300, 'spaceship': 1600, 'golden-frame': 1200, 'rose-frame': 900, 'royal-frame': 2500, 'star-frame': 1500, 'night-frame': 1800, 'cherry-frame': 750, 'gold-seat': 2000, 'throne-seat': 4500, 'ocean-seat': 1400, 'flower-seat': 1100, 'fire-wave': 1600, 'rainbow-wave': 2200, 'gold-wave': 1900, 'ice-wave': 1300, 'cp-love-card': 20777, 'cp-separation-card': 4000, 'brother-relation': 10000, 'brother-separation': 3000, 'lucky-id-8888': 50000, 'vip-id-1111': 30000, 'star-id-7777': 40000};
+    }
+
+    function storeNames() {
+      return {'golden-suv': 'Golden SUV', 'bomber': 'Bomber', 'magic-lamp': 'Magic lamp', 'cp-swan': 'CP Swan', 'golden-knight': 'Golden Knight', 'queen-descends': 'Queen Descends', 'hero-descends': 'Hero Descends', 'golden-lambor': 'Golden Lambor', 'spaceship': 'SpaceShip', 'golden-frame': 'Golden Frame', 'rose-frame': 'Rose Frame', 'royal-frame': 'Royal Frame', 'star-frame': 'Star Frame', 'night-frame': 'Night Frame', 'cherry-frame': 'Cherry Frame', 'gold-seat': 'Gold Seat', 'throne-seat': 'Throne Seat', 'ocean-seat': 'Ocean Seat', 'flower-seat': 'Flower Seat', 'fire-wave': 'Fire Wave', 'rainbow-wave': 'Rainbow Wave', 'gold-wave': 'Gold Wave', 'ice-wave': 'Ice Wave', 'cp-love-card': 'CP love card', 'cp-separation-card': 'CP separation card', 'brother-relation': 'Brother Relation', 'brother-separation': 'Brother Separation', 'lucky-id-8888': 'Lucky ID 8888', 'vip-id-1111': 'VIP ID 1111', 'star-id-7777': 'Star ID 7777'};
+    }
+
+    function storeCategories() {
+      return {'golden-suv': 'Car', 'bomber': 'Car', 'magic-lamp': 'Car', 'cp-swan': 'Car', 'golden-knight': 'Car', 'queen-descends': 'Car', 'hero-descends': 'Car', 'golden-lambor': 'Car', 'spaceship': 'Car', 'golden-frame': 'Frame', 'rose-frame': 'Frame', 'royal-frame': 'Frame', 'star-frame': 'Frame', 'night-frame': 'Frame', 'cherry-frame': 'Frame', 'gold-seat': 'Seat Frame', 'throne-seat': 'Seat Frame', 'ocean-seat': 'Seat Frame', 'flower-seat': 'Seat Frame', 'fire-wave': 'Mic Wave', 'rainbow-wave': 'Mic Wave', 'gold-wave': 'Mic Wave', 'ice-wave': 'Mic Wave', 'cp-love-card': 'Special', 'cp-separation-card': 'Special', 'brother-relation': 'Special', 'brother-separation': 'Special', 'lucky-id-8888': 'Unique ID', 'vip-id-1111': 'Unique ID', 'star-id-7777': 'Unique ID'};
+    }
+
+    function storePerDay() {
+      return {'golden-suv': true, 'bomber': true, 'magic-lamp': true, 'cp-swan': true, 'golden-knight': true, 'queen-descends': true, 'hero-descends': true, 'golden-lambor': true, 'spaceship': true, 'golden-frame': true, 'rose-frame': true, 'royal-frame': true, 'star-frame': true, 'night-frame': true, 'cherry-frame': true, 'gold-seat': true, 'throne-seat': true, 'ocean-seat': true, 'flower-seat': true, 'fire-wave': true, 'rainbow-wave': true, 'gold-wave': true, 'ice-wave': true, 'cp-love-card': false, 'cp-separation-card': false, 'brother-relation': false, 'brother-separation': false, 'lucky-id-8888': false, 'vip-id-1111': false, 'star-id-7777': false};
+    }
+
+    function pktDateKey() {
+      let pkt = request.time + duration.value(5, 'h');
+      return string(pkt.year()) + '-'
+        + (pkt.month() < 10 ? '0' : '') + string(pkt.month()) + '-'
+        + (pkt.day() < 10 ? '0' : '') + string(pkt.day());
+    }
+
+    function profileData(uid) {
+      return get(/databases/$(database)/documents/users/$(uid)).data;
+    }
+
+    function equippedValue(data, field) {
+      return field in data ? data[field] : '';
+    }
+
+    function validEquipped(uid, field, category) {
+      return equippedValue(request.resource.data, field) == ''
+        || (
+          equippedValue(request.resource.data, field) in storeCategories()
+          && storeCategories()[equippedValue(request.resource.data, field)] == category
+          && exists(/databases/$(database)/documents/users/$(uid)/inventory/$(equippedValue(request.resource.data, field)))
+          && (
+            get(/databases/$(database)/documents/users/$(uid)/inventory/$(equippedValue(request.resource.data, field))).data.expiresAt == null
+            || get(/databases/$(database)/documents/users/$(uid)/inventory/$(equippedValue(request.resource.data, field))).data.expiresAt > request.time
+          )
+        );
+    }
+
+    function validAllEquipped(uid) {
+      return validEquipped(uid, 'equippedFrameId', 'Frame')
+        && validEquipped(uid, 'equippedSeatFrameId', 'Seat Frame')
+        && validEquipped(uid, 'equippedMicWaveId', 'Mic Wave')
+        && validEquipped(uid, 'equippedVehicleId', 'Car');
+    }
+
+    function giftPath(giftId) {
+      return /databases/$(database)/documents/giftTransactions/$(giftId);
+    }
+
+    function ledgerPath(ledgerId) {
+      return /databases/$(database)/documents/walletLedger/$(ledgerId);
+    }
+
+    function walletPath(uid) {
+      return /databases/$(database)/documents/wallets/$(uid);
+    }
+
+    function newGift(giftId) {
+      return !exists(giftPath(giftId)) && existsAfter(giftPath(giftId));
+    }
+
+    function newLedger(ledgerId) {
+      return !exists(ledgerPath(ledgerId)) && existsAfter(ledgerPath(ledgerId));
+    }
+
     match /users/{uid} {
       allow read: if signedIn();
 
       allow create: if isSelf(uid)
         && request.resource.data.keys().hasOnly([
           'nickname', 'nicknameLower', 'gender', 'country', 'level', 'bio',
-          'isAnonymous', 'avatarUrl', 'familyId', 'createdAt', 'updatedAt'
+          'isAnonymous', 'avatarUrl', 'familyId', 'equippedFrameId',
+          'equippedSeatFrameId', 'equippedMicWaveId', 'equippedVehicleId',
+          'createdAt', 'updatedAt'
         ])
         && request.resource.data.nickname is string
         && request.resource.data.nickname.size() <= 40
         && request.resource.data.nicknameLower == request.resource.data.nickname.lower()
-        && request.resource.data.level == 1;
+        && request.resource.data.level == 1
+        && equippedValue(request.resource.data, 'equippedFrameId') == ''
+        && equippedValue(request.resource.data, 'equippedSeatFrameId') == ''
+        && equippedValue(request.resource.data, 'equippedMicWaveId') == ''
+        && equippedValue(request.resource.data, 'equippedVehicleId') == '';
 
       allow update: if isSelf(uid)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'email', 'nickname', 'nicknameLower', 'gender', 'country', 'bio',
-          'isAnonymous', 'avatarUrl', 'familyId', 'updatedAt'
+          'isAnonymous', 'avatarUrl', 'familyId', 'equippedFrameId',
+          'equippedSeatFrameId', 'equippedMicWaveId', 'equippedVehicleId',
+          'updatedAt'
         ])
         && !('email' in request.resource.data)
         && request.resource.data.nickname is string
         && request.resource.data.nickname.size() <= 40
-        && request.resource.data.nicknameLower == request.resource.data.nickname.lower();
+        && request.resource.data.nicknameLower == request.resource.data.nickname.lower()
+        && validAllEquipped(uid);
 
       allow delete: if isSelf(uid);
 
@@ -70,6 +159,57 @@ service cloud.firestore {
       }
     }
 
+      match /inventory/{itemId} {
+        allow read: if isSelf(uid);
+        allow create: if isSelf(uid)
+          && itemId in storePrices()
+          && request.resource.data.keys().hasOnly([
+            'itemId', 'name', 'category', 'price', 'perDay',
+            'lastTransactionId', 'acquiredAt', 'expiresAt'
+          ])
+          && request.resource.data.itemId == itemId
+          && request.resource.data.name == storeNames()[itemId]
+          && request.resource.data.category == storeCategories()[itemId]
+          && request.resource.data.price == storePrices()[itemId]
+          && request.resource.data.perDay == storePerDay()[itemId]
+          && newLedger(request.resource.data.lastTransactionId)
+          && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.uid == uid
+          && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.type == 'store'
+          && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.amountCoins == -request.resource.data.price
+          && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.relatedId == itemId
+          && getAfter(walletPath(uid)).data.lastTransactionId == request.resource.data.lastTransactionId
+          && (
+            (request.resource.data.perDay == true
+              && request.resource.data.expiresAt > request.time + duration.value(6, 'd')
+              && request.resource.data.expiresAt < request.time + duration.value(8, 'd'))
+            || (request.resource.data.perDay == false
+              && request.resource.data.expiresAt == null)
+          );
+        allow update: if isSelf(uid)
+          && resource.data.expiresAt != null
+          && resource.data.expiresAt <= request.time
+          && itemId in storePrices()
+          && request.resource.data.keys().hasOnly([
+            'itemId', 'name', 'category', 'price', 'perDay',
+            'lastTransactionId', 'acquiredAt', 'expiresAt'
+          ])
+          && request.resource.data.itemId == itemId
+          && request.resource.data.name == storeNames()[itemId]
+          && request.resource.data.category == storeCategories()[itemId]
+          && request.resource.data.price == storePrices()[itemId]
+          && request.resource.data.perDay == storePerDay()[itemId]
+          && request.resource.data.lastTransactionId != resource.data.lastTransactionId
+          && newLedger(request.resource.data.lastTransactionId)
+          && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.uid == uid
+          && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.type == 'store'
+          && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.amountCoins == -request.resource.data.price
+          && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.relatedId == itemId
+          && getAfter(walletPath(uid)).data.lastTransactionId == request.resource.data.lastTransactionId
+          && request.resource.data.expiresAt > request.time + duration.value(6, 'd')
+          && request.resource.data.expiresAt < request.time + duration.value(8, 'd');
+        allow delete: if false;
+      }
+
     match /rooms/{roomId} {
       allow read: if signedIn();
 
@@ -78,7 +218,8 @@ service cloud.firestore {
           'title', 'titleLower', 'hostUid', 'hostName', 'hostCountry',
           'hostLevel', 'hostLine', 'category', 'country', 'themeIndex',
           'isVideo', 'isLocked', 'onlineCount', 'heat', 'seatLocks',
-          'announcement', 'createdAt', 'updatedAt'
+          'announcement', 'giftCoinsTotal', 'lastGiftTransactionId',
+          'createdAt', 'updatedAt'
         ])
         && request.resource.data.hostUid == request.auth.uid
         && request.resource.data.title is string
@@ -87,7 +228,9 @@ service cloud.firestore {
         && request.resource.data.titleLower == request.resource.data.title.lower()
         && request.resource.data.onlineCount == 0
         && request.resource.data.heat == 0
-        && request.resource.data.seatLocks.size() == 12;
+        && request.resource.data.seatLocks.size() == 12
+        && request.resource.data.giftCoinsTotal == 0
+        && request.resource.data.lastGiftTransactionId == '';
 
       allow update: if signedIn() && (
         (
@@ -111,6 +254,18 @@ service cloud.firestore {
             || request.resource.data.onlineCount == resource.data.onlineCount - 1
           )
         )
+        ||
+        (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'giftCoinsTotal', 'lastGiftTransactionId', 'updatedAt'
+          ])
+          && newGift(request.resource.data.lastGiftTransactionId)
+          && getAfter(giftPath(request.resource.data.lastGiftTransactionId)).data.senderUid == request.auth.uid
+          && getAfter(giftPath(request.resource.data.lastGiftTransactionId)).data.roomId == roomId
+          && request.resource.data.giftCoinsTotal ==
+            ('giftCoinsTotal' in resource.data ? resource.data.giftCoinsTotal : 0)
+            + getAfter(giftPath(request.resource.data.lastGiftTransactionId)).data.totalCoins
+        )
       );
 
       allow delete: if signedIn() && resource.data.hostUid == request.auth.uid;
@@ -121,8 +276,13 @@ service cloud.firestore {
         allow create: if isSelf(uid)
           && request.resource.data.keys().hasOnly([
             'nickname', 'country', 'level', 'role', 'seatIndex', 'muted',
-            'online', 'joinedAt', 'lastSeenAt'
+            'online', 'joinedAt', 'lastSeenAt', 'equippedFrameId',
+            'equippedSeatFrameId', 'equippedMicWaveId', 'equippedVehicleId'
           ])
+          && equippedValue(request.resource.data, 'equippedFrameId') == equippedValue(profileData(uid), 'equippedFrameId')
+          && equippedValue(request.resource.data, 'equippedSeatFrameId') == equippedValue(profileData(uid), 'equippedSeatFrameId')
+          && equippedValue(request.resource.data, 'equippedMicWaveId') == equippedValue(profileData(uid), 'equippedMicWaveId')
+          && equippedValue(request.resource.data, 'equippedVehicleId') == equippedValue(profileData(uid), 'equippedVehicleId')
           && request.resource.data.seatIndex >= -1
           && request.resource.data.seatIndex < 12
           && (
@@ -134,9 +294,14 @@ service cloud.firestore {
             isSelf(uid)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
               'nickname', 'country', 'level', 'seatIndex', 'muted', 'online',
-              'joinedAt', 'lastSeenAt'
+              'joinedAt', 'lastSeenAt', 'equippedFrameId',
+              'equippedSeatFrameId', 'equippedMicWaveId', 'equippedVehicleId'
             ])
             && request.resource.data.role == resource.data.role
+            && equippedValue(request.resource.data, 'equippedFrameId') == equippedValue(profileData(uid), 'equippedFrameId')
+            && equippedValue(request.resource.data, 'equippedSeatFrameId') == equippedValue(profileData(uid), 'equippedSeatFrameId')
+            && equippedValue(request.resource.data, 'equippedMicWaveId') == equippedValue(profileData(uid), 'equippedMicWaveId')
+            && equippedValue(request.resource.data, 'equippedVehicleId') == equippedValue(profileData(uid), 'equippedVehicleId')
           )
           || (
             isRoomHost(roomId)
@@ -159,7 +324,15 @@ service cloud.firestore {
           && request.resource.data.text is string
           && request.resource.data.text.size() >= 1
           && request.resource.data.text.size() <= 500
-          && request.resource.data.type == 'text';
+          && (
+            request.resource.data.type == 'text'
+            || (
+              request.resource.data.type == 'gift'
+              && newGift(messageId)
+              && getAfter(giftPath(messageId)).data.senderUid == request.auth.uid
+              && getAfter(giftPath(messageId)).data.roomId == roomId
+            )
+          );
         allow update: if false;
         allow delete: if isRoomHost(roomId);
       }
@@ -270,7 +443,7 @@ service cloud.firestore {
         && request.resource.data.actorName.size() <= 40
         && request.resource.data.type in [
           'follow', 'moment_like', 'moment_comment', 'private_message',
-          'family_join', 'family_summon'
+          'family_join', 'family_summon', 'gift_received'
         ]
         && request.resource.data.title is string
         && request.resource.data.title.size() >= 1
@@ -510,7 +683,11 @@ service cloud.firestore {
         && request.resource.data.announcement is string
         && request.resource.data.announcement.size() <= 240
         && request.resource.data.backgroundIndex == 0
-        && request.resource.data.level == 1;
+        && request.resource.data.level == 1
+        && equippedValue(request.resource.data, 'equippedFrameId') == ''
+        && equippedValue(request.resource.data, 'equippedSeatFrameId') == ''
+        && equippedValue(request.resource.data, 'equippedMicWaveId') == ''
+        && equippedValue(request.resource.data, 'equippedVehicleId') == '';
       allow update: if signedIn()
         && familyId == 'sweet-family'
         && resource.data.ownerUid == request.auth.uid
@@ -675,6 +852,192 @@ service cloud.firestore {
         && request.resource.data.message.size() >= 1
         && request.resource.data.message.size() <= 500
         && request.resource.data.status == 'open';
+      allow update, delete: if false;
+    }
+
+
+    match /wallets/{uid} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && exists(/databases/$(database)/documents/users/$(uid))
+        && request.resource.data.keys().hasOnly([
+          'uid', 'nickname', 'country', 'level', 'coins', 'beans',
+          'totalGiftSent', 'totalGiftReceived', 'lastDailyCheckInDate',
+          'lastTransactionId', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.uid == uid
+        && request.resource.data.nickname == profileData(uid).nickname
+        && request.resource.data.country == profileData(uid).country
+        && request.resource.data.level == profileData(uid).level
+        && request.resource.data.coins == 1200
+        && request.resource.data.lastDailyCheckInDate == ''
+        && (
+          (
+            isSelf(uid)
+            && request.resource.data.beans == 0
+            && request.resource.data.totalGiftSent == 0
+            && request.resource.data.totalGiftReceived == 0
+            && request.resource.data.lastTransactionId == uid + '_welcome'
+            && newLedger(uid + '_welcome')
+          )
+          || (
+            uid != request.auth.uid
+            && newGift(request.resource.data.lastTransactionId)
+            && getAfter(giftPath(request.resource.data.lastTransactionId)).data.senderUid == request.auth.uid
+            && getAfter(giftPath(request.resource.data.lastTransactionId)).data.recipientUid == uid
+            && request.resource.data.beans == getAfter(giftPath(request.resource.data.lastTransactionId)).data.beansEarned
+            && request.resource.data.totalGiftSent == 0
+            && request.resource.data.totalGiftReceived == getAfter(giftPath(request.resource.data.lastTransactionId)).data.totalCoins
+          )
+        );
+      allow update: if signedIn()
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.lastTransactionId != resource.data.lastTransactionId
+        && (
+          (
+            isSelf(uid)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'coins', 'totalGiftSent', 'lastTransactionId', 'updatedAt'
+            ])
+            && newGift(request.resource.data.lastTransactionId)
+            && getAfter(giftPath(request.resource.data.lastTransactionId)).data.senderUid == uid
+            && request.resource.data.coins == resource.data.coins
+              - getAfter(giftPath(request.resource.data.lastTransactionId)).data.totalCoins
+            && request.resource.data.coins >= 0
+            && request.resource.data.totalGiftSent == resource.data.totalGiftSent
+              + getAfter(giftPath(request.resource.data.lastTransactionId)).data.totalCoins
+          )
+          || (
+            uid != request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'beans', 'totalGiftReceived', 'lastTransactionId', 'updatedAt'
+            ])
+            && newGift(request.resource.data.lastTransactionId)
+            && getAfter(giftPath(request.resource.data.lastTransactionId)).data.senderUid == request.auth.uid
+            && getAfter(giftPath(request.resource.data.lastTransactionId)).data.recipientUid == uid
+            && request.resource.data.beans == resource.data.beans
+              + getAfter(giftPath(request.resource.data.lastTransactionId)).data.beansEarned
+            && request.resource.data.totalGiftReceived == resource.data.totalGiftReceived
+              + getAfter(giftPath(request.resource.data.lastTransactionId)).data.totalCoins
+          )
+          || (
+            isSelf(uid)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'coins', 'lastTransactionId', 'updatedAt'
+            ])
+            && newLedger(request.resource.data.lastTransactionId)
+            && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.uid == uid
+            && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.type == 'store'
+            && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.amountCoins < 0
+            && request.resource.data.coins == resource.data.coins
+              + getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.amountCoins
+            && request.resource.data.coins >= 0
+          )
+          || (
+            isSelf(uid)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'coins', 'lastDailyCheckInDate', 'lastTransactionId', 'updatedAt'
+            ])
+            && resource.data.lastDailyCheckInDate != pktDateKey()
+            && request.resource.data.lastDailyCheckInDate == pktDateKey()
+            && request.resource.data.coins == resource.data.coins + 50
+            && request.resource.data.lastTransactionId == uid + '_daily_' + pktDateKey()
+            && newLedger(request.resource.data.lastTransactionId)
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /giftTransactions/{giftId} {
+      allow read: if signedIn()
+        && (resource.data.senderUid == request.auth.uid
+          || resource.data.recipientUid == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'senderUid', 'senderName', 'recipientUid', 'recipientName',
+          'roomId', 'giftId', 'giftName', 'unitPrice', 'quantity',
+          'totalCoins', 'beansEarned', 'status', 'createdAt'
+        ])
+        && request.resource.data.senderUid == request.auth.uid
+        && request.resource.data.senderName == profileData(request.auth.uid).nickname
+        && request.resource.data.recipientUid != request.auth.uid
+        && exists(/databases/$(database)/documents/users/$(request.resource.data.recipientUid))
+        && request.resource.data.recipientName == profileData(request.resource.data.recipientUid).nickname
+        && isRoomMember(request.resource.data.roomId)
+        && request.resource.data.giftId in giftPrices()
+        && request.resource.data.giftName == giftNames()[request.resource.data.giftId]
+        && request.resource.data.unitPrice == giftPrices()[request.resource.data.giftId]
+        && request.resource.data.quantity is int
+        && request.resource.data.quantity >= 1
+        && request.resource.data.quantity <= 99
+        && request.resource.data.totalCoins == request.resource.data.unitPrice * request.resource.data.quantity
+        && request.resource.data.beansEarned == math.floor(request.resource.data.totalCoins * 70 / 100)
+        && request.resource.data.status == 'completed'
+        && getAfter(walletPath(request.auth.uid)).data.lastTransactionId == giftId
+        && getAfter(walletPath(request.resource.data.recipientUid)).data.lastTransactionId == giftId;
+      allow update, delete: if false;
+    }
+
+    match /walletLedger/{ledgerId} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'uid', 'type', 'label', 'amountCoins', 'amountBeans',
+          'relatedId', 'createdAt'
+        ])
+        && request.resource.data.label is string
+        && request.resource.data.label.size() >= 1
+        && request.resource.data.label.size() <= 140
+        && (
+          (
+            request.resource.data.type == 'welcome'
+            && isSelf(request.resource.data.uid)
+            && ledgerId == request.resource.data.uid + '_welcome'
+            && request.resource.data.amountCoins == 1200
+            && request.resource.data.amountBeans == 0
+            && request.resource.data.relatedId == 'welcome'
+            && getAfter(walletPath(request.resource.data.uid)).data.lastTransactionId == ledgerId
+            && getAfter(walletPath(request.resource.data.uid)).data.coins == 1200
+          )
+          || (
+            request.resource.data.type == 'daily'
+            && isSelf(request.resource.data.uid)
+            && ledgerId == request.resource.data.uid + '_daily_' + pktDateKey()
+            && request.resource.data.amountCoins == 50
+            && request.resource.data.amountBeans == 0
+            && request.resource.data.relatedId == pktDateKey()
+            && getAfter(walletPath(request.resource.data.uid)).data.lastTransactionId == ledgerId
+            && getAfter(walletPath(request.resource.data.uid)).data.lastDailyCheckInDate == pktDateKey()
+          )
+          || (
+            request.resource.data.type == 'store'
+            && isSelf(request.resource.data.uid)
+            && request.resource.data.relatedId in storePrices()
+            && request.resource.data.amountCoins == -storePrices()[request.resource.data.relatedId]
+            && request.resource.data.amountBeans == 0
+            && getAfter(walletPath(request.resource.data.uid)).data.lastTransactionId == ledgerId
+            && getAfter(/databases/$(database)/documents/users/$(request.resource.data.uid)/inventory/$(request.resource.data.relatedId)).data.lastTransactionId == ledgerId
+          )
+          || (
+            request.resource.data.type == 'gift_sent'
+            && isSelf(request.resource.data.uid)
+            && ledgerId == request.resource.data.relatedId + '_sender'
+            && newGift(request.resource.data.relatedId)
+            && getAfter(giftPath(request.resource.data.relatedId)).data.senderUid == request.resource.data.uid
+            && request.resource.data.amountCoins == -getAfter(giftPath(request.resource.data.relatedId)).data.totalCoins
+            && request.resource.data.amountBeans == 0
+          )
+          || (
+            request.resource.data.type == 'gift_received'
+            && ledgerId == request.resource.data.relatedId + '_recipient'
+            && newGift(request.resource.data.relatedId)
+            && getAfter(giftPath(request.resource.data.relatedId)).data.senderUid == request.auth.uid
+            && getAfter(giftPath(request.resource.data.relatedId)).data.recipientUid == request.resource.data.uid
+            && request.resource.data.amountCoins == 0
+            && request.resource.data.amountBeans == getAfter(giftPath(request.resource.data.relatedId)).data.beansEarned
+          )
+        );
       allow update, delete: if false;
     }
 

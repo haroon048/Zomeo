@@ -53,12 +53,12 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
                 child: Column(
                   children: [
                     Text(
-                      'Diamond Wallet Balance',
+                      'Beans Wallet Balance',
                       style: AppTheme.body(14, color: AppTheme.muted),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '5,687.4',
+                      state.formatNumber(state.beans),
                       style: AppTheme.display(
                         36,
                       ).copyWith(color: AppTheme.linkBlue),
@@ -70,7 +70,7 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(child: _infoCol('Host name', '☆Hãröõñ💕')),
+                  Expanded(child: _infoCol('Host name', state.me.name)),
                   Expanded(
                     child: _infoCol(
                       'Host Zomeo ID',
@@ -329,19 +329,30 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
                 const Color(0xFFFFC107),
                 4,
                 [
-                  ['Receive gold', '18,958'],
-                  ['Receive diamond', '5,687.4'],
-                  ['Valid day', '6'],
-                  ['Valid hours', '21h'],
-                  ['Spenders', '3'],
+                  [
+                    'Gift coins received',
+                    state.formatNumber(state.wallet?.totalGiftReceived ?? 0),
+                  ],
+                  ['Receive diamond', state.formatNumber(state.beans)],
+                  ['Valid day', '0'],
+                  ['Valid hours', '0h'],
+                  ['Spenders', '0'],
                   ['Diamond wallet consumption', '0'],
                 ],
               ),
               const SizedBox(height: 12),
-              const WeekChart(
-                title: 'Week golds data',
-                lastWeek: [0, 10807, 0, 0, 0, 0, 0],
-                thisWeek: [0, 0, 0, 0, 18958, 0, 0],
+              WeekChart(
+                title: 'Gift coins received',
+                lastWeek: const [0, 0, 0, 0, 0, 0, 0],
+                thisWeek: [
+                  0,
+                  0,
+                  0,
+                  0,
+                  (state.wallet?.totalGiftReceived ?? 0).toDouble(),
+                  0,
+                  0,
+                ],
                 labels: ['11-09', '11-11', '11-13', '11-15'],
                 yLabels: [
                   '0',
@@ -354,14 +365,16 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
                   '21,000',
                 ],
                 yMax: 21000,
-                peakLast: '10807',
-                peakThis: '18958',
+                peakLast: '0',
+                peakThis: state.formatNumber(
+                  state.wallet?.totalGiftReceived ?? 0,
+                ),
               ),
               const SizedBox(height: 12),
-              const WeekChart(
-                title: 'Week diamonds data',
-                lastWeek: [0, 3242.1, 0, 0, 0, 0, 0],
-                thisWeek: [0, 0, 0, 0, 5687.4, 0, 0],
+              WeekChart(
+                title: 'Beans balance',
+                lastWeek: const [0, 0, 0, 0, 0, 0, 0],
+                thisWeek: [0, 0, 0, 0, state.beans.toDouble(), 0, 0],
                 labels: ['11-09', '11-11', '11-13', '11-15'],
                 yLabels: [
                   '0',
@@ -373,8 +386,8 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
                   '6,000',
                 ],
                 yMax: 6000,
-                peakLast: '3242.1',
-                peakThis: '5687.4',
+                peakLast: '0',
+                peakThis: state.formatNumber(state.beans),
               ),
               const SizedBox(height: 12),
               const WeekChart(

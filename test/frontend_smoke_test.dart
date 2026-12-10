@@ -9,6 +9,8 @@ import 'package:zomeo/models/moment_model.dart';
 import 'package:zomeo/models/room_member.dart';
 import 'package:zomeo/services/phase2_service.dart';
 import 'package:zomeo/services/voice_service.dart';
+import 'package:zomeo/data/economy_catalog.dart';
+import 'package:zomeo/models/wallet_model.dart';
 import 'package:zomeo/models/room_model.dart';
 import 'package:zomeo/models/user_profile.dart';
 import 'package:zomeo/providers/app_state.dart';
@@ -185,6 +187,42 @@ void main() {
     );
   });
 
+  test('phase 4 economy catalog pricing and dates are stable', () {
+    expect(EconomyCatalog.welcomeCoins, 1200);
+    expect(EconomyCatalog.dailyRewardCoins, 50);
+    expect(EconomyCatalog.beansForGift(10), 7);
+    expect(EconomyCatalog.beansForGift(99), 69);
+    expect(EconomyCatalog.giftById('rose')?.price, 10);
+    expect(EconomyCatalog.storeItemById('cherry-frame')?.price, 750);
+    expect(
+      EconomyCatalog.storeItemById('cherry-frame')?.equipField,
+      'equippedFrameId',
+    );
+    expect(
+      EconomyCatalog.storeItemById('golden-suv')?.equipField,
+      'equippedVehicleId',
+    );
+    expect(
+      EconomyCatalog.pktDateKey(DateTime.utc(2026, 12, 10, 20, 30)),
+      '2026-12-11',
+    );
+    final wallet = WalletModel.fromMap('u1', {
+      'nickname': 'Haroon',
+      'coins': 1150,
+      'beans': 70,
+      'totalGiftSent': 100,
+      'totalGiftReceived': 100,
+    });
+    expect(wallet.coins, 1150);
+    expect(wallet.beans, 70);
+    final expired = InventoryItem(
+      itemId: 'cherry-frame',
+      expiresAt: DateTime.now().subtract(const Duration(days: 1)),
+      acquiredAt: null,
+    );
+    expect(expired.isActive, isFalse);
+  });
+
   test('home rooms can be entered and core state guards work', () {
     final state = AppState();
     addTearDown(state.dispose);
@@ -217,8 +255,7 @@ void main() {
     state.toggleFollow(3);
     expect(state.followCount, followCount);
 
-    expect(state.buyStoreItem('Cherry Frame', 750, true), isTrue);
-    expect(state.ownedStoreItems, contains('Cherry Frame'));
+    expect(state.ownedStoreItems, isEmpty);
 
     state.setPrivacyToggle('online', false);
     state.setToggle('autoplay', false);
@@ -368,7 +405,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('store purchase appears in exhibits', (tester) async {
+  testWidgets('store item is locked without a real wallet purchase', (
+    tester,
+  ) async {
     final state = AppState();
     addTearDown(state.dispose);
     await pumpScreen(tester, state, const StoreScreen());
@@ -381,13 +420,10 @@ void main() {
     );
     await tester.tap(find.text('Cherry Frame'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Rent for 1 day'));
+    expect(find.text('Rent for 7 days'), findsOneWidget);
+    await tester.tap(find.text('Rent for 7 days'));
     await tester.pumpAndSettle();
-    expect(state.ownedStoreItems, contains('Cherry Frame'));
-    await tester.tap(find.text('Exhibits'));
-    await tester.pumpAndSettle();
-    expect(find.text('Cherry Frame'), findsOneWidget);
-    expect(find.text('Owned'), findsWidgets);
+    expect(state.ownedStoreItems, isEmpty);
     expect(tester.takeException(), isNull);
   });
 
@@ -478,7 +514,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('rankings include wealth charm CP and monthly', (tester) async {
+  testWidgets('rankings include wealth charm CP and all time', (tester) async {
     final state = AppState();
     addTearDown(state.dispose);
     await pumpScreen(tester, state, const RankingsScreen());
@@ -487,9 +523,8 @@ void main() {
     await tester.tap(find.text('CP'));
     await tester.pump();
     expect(state.rankTab, 'CP');
-    await tester.tap(find.text('Monthly'));
-    await tester.pump();
-    expect(state.rankPeriod, 'Monthly');
+    expect(find.text('All time'), findsOneWidget);
+    expect(state.rankPeriod, 'All time');
     expect(tester.takeException(), isNull);
   });
 
@@ -505,7 +540,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('community requires sign in and gold bean coupon works', (
+  testWidgets('community requires sign in and coupons do not mint beans', (
     tester,
   ) async {
     final state = AppState();
@@ -517,23 +552,20 @@ void main() {
       findsOneWidget,
     );
     final beans = state.beans;
-    expect(state.claimGoldBeanCoupon('welcome-beans', 100), isTrue);
-    expect(state.beans, beans + 100);
+    expect(state.claimGoldBeanCoupon('welcome-beans', 100), isFalse);
+    expect(state.beans, beans);
     expect(state.claimGoldBeanCoupon('welcome-beans', 100), isFalse);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('weekly ranking reward can be claimed once', (tester) async {
+  testWidgets('rankings do not mint weekly reward coins', (tester) async {
     final state = AppState();
     addTearDown(state.dispose);
     final coins = state.coins;
     await pumpScreen(tester, state, const RankingsScreen());
-    expect(find.text('Weekly ranking rewards'), findsOneWidget);
-    await tester.tap(find.text('Claim'));
-    await tester.pump();
-    expect(state.weeklyRankingRewardClaimed, isTrue);
-    expect(state.coins, coins + 500);
-    expect(find.text('Claimed'), findsOneWidget);
+    expect(find.text('All time'), findsOneWidget);
+    expect(state.claimWeeklyRankingReward(), isFalse);
+    expect(state.coins, coins);
     expect(tester.takeException(), isNull);
   });
 

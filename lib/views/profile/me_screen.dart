@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../providers/app_state.dart';
+import '../../data/economy_catalog.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../widgets/gold_button.dart';
@@ -73,7 +74,20 @@ class MeScreen extends StatelessWidget {
                     children: [
                       Row(
                         children: [
-                          AvatarWidget(user: me, size: 64, ring: true),
+                          Container(
+                            padding: const EdgeInsets.all(3),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: LinearGradient(
+                                colors:
+                                    EconomyCatalog.storeItemById(
+                                      me.equippedFrameId,
+                                    )?.colors ??
+                                    [Colors.white, Colors.white],
+                              ),
+                            ),
+                            child: AvatarWidget(user: me, size: 64, ring: true),
+                          ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(
@@ -240,7 +254,7 @@ class MeScreen extends StatelessWidget {
                         child: _balanceCard(
                           context,
                           'Balance',
-                          '14 >',
+                          '${state.formatNumber(state.coins)} coins >',
                           AppTheme.balanceGradient,
                           () => Navigator.of(context).push(
                             MaterialPageRoute(
@@ -407,7 +421,10 @@ class MeScreen extends StatelessWidget {
                                   ).copyWith(color: Colors.white),
                                 ),
                                 Text(
-                                  'Golden SUV entrance effect',
+                                  EconomyCatalog.storeItemById(
+                                        me.equippedVehicleId,
+                                      )?.name ??
+                                      'Equip a vehicle from My dress',
                                   style: AppTheme.body(12, color: Colors.white),
                                 ),
                               ],

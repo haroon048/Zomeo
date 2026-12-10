@@ -56,6 +56,7 @@ class RoomModel {
       locked: data['isLocked'] as bool? ?? false,
       hostLine: data['hostLine'] as String? ?? '',
       isVideo: data['isVideo'] as bool? ?? false,
+      coins: (data['giftCoinsTotal'] as num?)?.toInt() ?? 0,
       themeIndex: (data['themeIndex'] as num?)?.toInt() ?? 0,
       seatLocks: locks is List
           ? locks.map((value) => value == true).toList()

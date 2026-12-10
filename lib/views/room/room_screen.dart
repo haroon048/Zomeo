@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../data/mock_data.dart';
+import '../../data/economy_catalog.dart';
 import '../../models/app_user.dart';
 import '../../models/private_chat.dart';
 import '../../models/user_profile.dart';
@@ -34,6 +35,7 @@ class _RoomScreenState extends State<RoomScreen> {
   bool _showInput = false;
   String _chatTab = 'All';
   String? _entranceName;
+  String? _entranceVehicleId;
   int _winIndex = 0;
   bool _roomMuted = false;
   Timer? _winTimer;
@@ -49,7 +51,11 @@ class _RoomScreenState extends State<RoomScreen> {
   @override
   void initState() {
     super.initState();
-    _showEntrance('Haroon');
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final state = context.read<AppState>();
+      _showEntrance(state.me.name, vehicleId: state.me.equippedVehicleId);
+    });
     _winTimer = Timer.periodic(const Duration(seconds: 7), (_) {
       if (mounted)
         setState(
@@ -58,11 +64,19 @@ class _RoomScreenState extends State<RoomScreen> {
     });
   }
 
-  void _showEntrance(String name) {
+  void _showEntrance(String name, {String vehicleId = ''}) {
     _entranceTimer?.cancel();
-    setState(() => _entranceName = name);
+    setState(() {
+      _entranceName = name;
+      _entranceVehicleId = vehicleId;
+    });
     _entranceTimer = Timer(const Duration(seconds: 4), () {
-      if (mounted) setState(() => _entranceName = null);
+      if (mounted) {
+        setState(() {
+          _entranceName = null;
+          _entranceVehicleId = null;
+        });
+      }
     });
   }
 
@@ -465,22 +479,36 @@ class _RoomScreenState extends State<RoomScreen> {
                             vertical: 8,
                           ),
                           decoration: BoxDecoration(
-                            gradient: AppTheme.goldGradient,
+                            gradient: LinearGradient(
+                              colors:
+                                  EconomyCatalog.storeItemById(
+                                    _entranceVehicleId ?? '',
+                                  )?.colors ??
+                                  [AppTheme.gold2, AppTheme.gold],
+                            ),
                             borderRadius: BorderRadius.circular(999),
                             boxShadow: AppTheme.cardShadow,
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(
-                                Icons.star,
+                              Icon(
+                                EconomyCatalog.storeItemById(
+                                      _entranceVehicleId ?? '',
+                                    )?.icon ??
+                                    Icons.star,
                                 size: 15,
                                 color: AppTheme.darkText,
                               ),
                               const SizedBox(width: 6),
                               Flexible(
                                 child: Text(
-                                  '☆$_entranceName💕 is coming',
+                                  EconomyCatalog.storeItemById(
+                                            _entranceVehicleId ?? '',
+                                          ) ==
+                                          null
+                                      ? '☆$_entranceName💕 is coming'
+                                      : '$_entranceName arrived in ${EconomyCatalog.storeItemById(_entranceVehicleId ?? '')!.name}',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: AppTheme.body(
@@ -548,7 +576,7 @@ class _RoomScreenState extends State<RoomScreen> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            '0 coins  •  Take a seat to start the show',
+                            '${state.formatNumber(room.coins)} gift coins  •  Take a seat to start the show',
                             style: AppTheme.body(
                               13,
                               color: Colors.white.withValues(alpha: 0.7),
@@ -872,7 +900,10 @@ class _RoomScreenState extends State<RoomScreen> {
                             context: context,
                             isScrollControlled: true,
                             backgroundColor: Colors.transparent,
-                            builder: (_) => GiftSheet(targetId: room.hostId),
+                            builder: (_) => GiftSheet(
+                              targetUid: room.hostUid,
+                              targetName: room.hostName,
+                            ),
                           ),
                         ),
                       ],
@@ -1027,9 +1058,20 @@ class _RoomScreenState extends State<RoomScreen> {
     final locked = state.seatLocked[i];
     final topSeat = i < 5;
     final speaking = user != null && state.speakingUids.contains(user.uid);
+    final seatFrame = user == null
+        ? null
+        : EconomyCatalog.storeItemById(user.equippedSeatFrameId);
+    final avatarFrame = user == null
+        ? null
+        : EconomyCatalog.storeItemById(user.equippedFrameId);
+    final micWave = user == null
+        ? null
+        : EconomyCatalog.storeItemById(user.equippedMicWaveId);
     return GestureDetector(
       onTap: () {
-        if (user != null) _showEntrance(user.name);
+        if (user != null) {
+          _showEntrance(user.name, vehicleId: user.equippedVehicleId);
+        }
         _seatSheet(context, state, i);
       },
       child: Column(
@@ -1045,7 +1087,11 @@ class _RoomScreenState extends State<RoomScreen> {
                   color: Colors.white.withValues(alpha: 0.12),
                   border: Border.all(
                     color: speaking
-                        ? AppTheme.ok
+                        ? (micWave?.colors.last ?? AppTheme.ok)
+                        : seatFrame != null
+                        ? seatFrame.colors.last
+                        : avatarFrame != null
+                        ? avatarFrame.colors.last
                         : locked
                         ? Colors.white.withValues(alpha: 0.2)
                         : user != null
@@ -1053,13 +1099,24 @@ class _RoomScreenState extends State<RoomScreen> {
                               ? AppTheme.gold2
                               : Colors.white.withValues(alpha: 0.5))
                         : Colors.white.withValues(alpha: 0.35),
-                    width: speaking || (topSeat && user != null) ? 3 : 1.5,
+                    width:
+                        speaking ||
+                            seatFrame != null ||
+                            avatarFrame != null ||
+                            (topSeat && user != null)
+                        ? 3
+                        : 1.5,
                   ),
-                  boxShadow: speaking || (topSeat && user != null)
+                  boxShadow:
+                      speaking || seatFrame != null || (topSeat && user != null)
                       ? [
                           BoxShadow(
-                            color: (speaking ? AppTheme.ok : AppTheme.gold2)
-                                .withValues(alpha: 0.65),
+                            color:
+                                (speaking
+                                        ? (micWave?.colors.last ?? AppTheme.ok)
+                                        : (seatFrame?.colors.last ??
+                                              AppTheme.gold2))
+                                    .withValues(alpha: 0.65),
                             blurRadius: speaking ? 14 : 10,
                           ),
                         ]
@@ -1110,6 +1167,25 @@ class _RoomScreenState extends State<RoomScreen> {
             Text(
               'Lv ${user.level}',
               style: AppTheme.body(10, color: AppTheme.gold2),
+            ),
+          if (user != null && micWave != null && (speaking || !user.muted))
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(
+                  5,
+                  (index) => Container(
+                    width: 3,
+                    height: speaking ? 6.0 + index * 2 : 5,
+                    margin: const EdgeInsets.symmetric(horizontal: 1),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(colors: micWave.colors),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                  ),
+                ),
+              ),
             ),
         ],
       ),
@@ -1418,7 +1494,7 @@ class _RoomScreenState extends State<RoomScreen> {
           SnackBar(
             content: Text(
               claimed
-                  ? 'Lucky Bag opened: +20 coins'
+                  ? 'Lucky Bag opened'
                   : 'Lucky Bag already opened in this room',
             ),
           ),
@@ -1553,18 +1629,10 @@ class _RoomScreenState extends State<RoomScreen> {
                 final digits = List.generate(3, (_) => random.nextInt(10));
                 final won = digits[0] == digits[1] && digits[1] == digits[2];
                 result = '${digits.join('  ')}${won ? '  •  Jackpot!' : ''}';
-                if (won) {
-                  state.coins += 77;
-                  state.addTransaction('777 jackpot', 77);
-                }
               } else if (label == 'Dice') {
                 final roll = random.nextInt(6) + 1;
                 result =
                     'You rolled $roll${roll == 6 ? '  •  Lucky six!' : ''}';
-                if (roll == 6) {
-                  state.coins += 10;
-                  state.addTransaction('Dice reward', 10);
-                }
               } else {
                 const options = ['Rock', 'Paper', 'Scissors'];
                 final opponent = options[random.nextInt(options.length)];
@@ -1666,7 +1734,19 @@ class _RoomScreenState extends State<RoomScreen> {
               )
             else
               ...state.topContributors.asMap().entries.map((entry) {
-                final user = state.userById(entry.value.key);
+                final member = state.roomMembers
+                    .where((item) => item.uid == entry.value.key)
+                    .firstOrNull;
+                final user = member == null
+                    ? state.me
+                    : AppUser(
+                        id: 0,
+                        uid: member.uid,
+                        name: member.nickname,
+                        level: member.level,
+                        country: member.country,
+                        bio: '',
+                      );
                 return ListTile(
                   leading: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -1948,7 +2028,8 @@ class _RoomScreenState extends State<RoomScreen> {
                     context: context,
                     isScrollControlled: true,
                     backgroundColor: Colors.transparent,
-                    builder: (_) => GiftSheet(targetId: user.id),
+                    builder: (_) =>
+                        GiftSheet(targetUid: user.uid, targetName: user.name),
                   );
                 },
               ),

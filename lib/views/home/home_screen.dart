@@ -174,7 +174,7 @@ class _HomeScreenState extends State<HomeScreen> {
             Text('Lucky Bag', style: AppTheme.display(20)),
             const SizedBox(height: 4),
             Text(
-              'Open your daily lucky bag for free coins.',
+              'Open your lucky bag. Coin rewards are not live yet.',
               style: AppTheme.body(13, color: AppTheme.muted),
               textAlign: TextAlign.center,
             ),
@@ -183,13 +183,10 @@ class _HomeScreenState extends State<HomeScreen> {
               width: double.infinity,
               child: ElevatedButton(
                 onPressed: () {
-                  state.coins += 20;
-                  state.addTransaction('Lucky Bag', 20);
+                  state.claimLuckyBag();
                   Navigator.of(context).pop();
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Lucky Bag opened: +20 coins'),
-                    ),
+                    const SnackBar(content: Text('Lucky Bag opened')),
                   );
                 },
                 style: ElevatedButton.styleFrom(

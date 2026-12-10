@@ -74,6 +74,8 @@ class RoomService {
       'isLocked': isLocked,
       'onlineCount': 0,
       'heat': 0,
+      'giftCoinsTotal': 0,
+      'lastGiftTransactionId': '',
       'seatLocks': List<bool>.filled(12, false),
       'announcement': 'Welcome! Tell people what your room is about.',
       'createdAt': FieldValue.serverTimestamp(),
@@ -106,6 +108,10 @@ class RoomService {
         'online': true,
         'joinedAt': member.data()?['joinedAt'] ?? FieldValue.serverTimestamp(),
         'lastSeenAt': FieldValue.serverTimestamp(),
+        'equippedFrameId': profile.equippedFrameId,
+        'equippedSeatFrameId': profile.equippedSeatFrameId,
+        'equippedMicWaveId': profile.equippedMicWaveId,
+        'equippedVehicleId': profile.equippedVehicleId,
       }, SetOptions(merge: true));
       if (!wasOnline) {
         final current =

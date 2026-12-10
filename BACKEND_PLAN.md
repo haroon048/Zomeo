@@ -89,19 +89,47 @@ Two-phone Phase 3 test after rules publish and `git pull`:
 8. Leave room on one phone; other phone should no longer hear them. Rejoin and take seat again to check reconnect.
 9. Test once on same Wi-Fi and once on mobile data. If mobile data fails while Wi-Fi works, record it as likely TURN/NAT limitation, not signaling success.
 
-### Phase 4: Coins, gifts and earnings
+### Phase 4: Coins, gifts and earnings — Phase 4A rules-secured ledger implemented, phone test pending
 
-Money-related values must be changed only by trusted server code, never directly by the app.
+Haroon has not approved billing/Blaze or paid services, so Phase 4A stays on Spark $0 with no Cloud Functions, payment gateway, real-money recharge or withdrawal payout. It uses Firestore transactions plus strict security rules as a testing economy. Real-money launch still requires trusted server code (Cloud Functions or a small backend), Blaze/billing approval from Haroon, payment/payout setup, abuse controls and audit tooling.
 
-Needed:
+Economics:
 
-- Firebase Cloud Functions or a small backend server.
-- Blaze plan decision before Cloud Functions deployment, because Functions normally require billing enabled. Do not enable billing without Haroon's explicit approval.
-- Wallet ledger collections: `wallets/{uid}`, `transactions/{transactionId}`, `giftTransactions/{transactionId}`.
-- Gift sending checks balance on server, deducts coins, credits host beans/diamonds, updates rankings and writes ledger entries in one transaction.
-- Host/agency commission calculated on server.
-- Daily/weekly/monthly ranking jobs.
-- Abuse controls: rate limits, duplicate request protection, audit logs.
+- One-time welcome grant: 1,200 coins, created idempotently as `wallets/{uid}` with an immutable `walletLedger/{uid}_welcome` entry. Wallet delete/reset is denied.
+- Daily check-in: 50 coins once per Pakistan date (`Asia/Karachi`, UTC+5), enforced by deterministic ledger ID and wallet `lastDailyCheckInDate`.
+- Gifts: existing 12-gift catalog with stable IDs and exact prices in app and rules. Sender pays `unitPrice * quantity`; recipient receives beans equal to `floor(totalCoins * 70 / 100)`. The remaining 30% is a platform sink in Phase 4A; agency commission is not calculated or paid yet.
+- Gift sending is one Firestore transaction: sender wallet debit, recipient wallet credit (or recipient wallet creation with welcome coins plus gift beans), sender/recipient totals, immutable `giftTransactions/{id}`, sender/recipient ledger entries, room `giftCoinsTotal`, room gift message and recipient notification. Self-gift and insufficient balance are rejected. Client-generated idempotency key is the gift document ID; repeating the same key does not double-charge.
+- Store: existing 30-item catalog with stable IDs and exact prices in app and rules. Rental items last 7 days; permanent items do not expire. Purchase/rent is one transaction: wallet debit, `users/{uid}/inventory/{itemId}`, immutable store ledger entry. Expired rentals can be renewed; active items cannot be bought again.
+- Equip: avatar frame, seat frame, mic wave and vehicle IDs persist on `users/{uid}` and are copied to room member documents on join. Rules require owned, unexpired inventory for equip. Me/profile shows avatar frame, room seat shows seat frame, speaking/unmuted seat shows mic wave, room entry banner shows equipped vehicle.
+- Wallet screen shows real coins/beans/totals and real ledger history. Host Center shows real beans and total gift coins received. Recharge and withdraw screens honestly say not live yet; no fake payment or payout success.
+- Rankings: Wealth uses `wallets.totalGiftSent`, Charm/Hosts use `wallets.totalGiftReceived`, Rooms uses `rooms.giftCoinsTotal`, all all-time with single-field ordering. CP and daily/weekly/monthly boards are honestly not live yet; mock ranking values and weekly coin reward were removed.
+- Fake local coin minting was removed/disabled for coupons, missions, VIP purchase, lucky bag/treasure and room mini-tools. Games remain deferred and no coin games were added.
+
+Rules design:
+
+- Catalog prices/names/categories are duplicated in `firestore.rules`; gift/store writes must match exact catalog values.
+- Wallet updates are only allowed in exact shapes tied to a newly created gift or ledger document in the same transaction (`existsAfter` without prior `exists`), with exact balance/total deltas. This blocks replaying an old gift/ledger to credit beans or coins again.
+- Ledger and gift transaction documents are immutable: no client update/delete.
+- Inventory create/renewal must tie to a new store ledger entry and wallet debit in the same transaction.
+- Direct arbitrary wallet edits, wallet deletion and unspecified collections are denied.
+
+Residual Spark/rules-only risk:
+
+- This is not a substitute for trusted server money logic. A modified client can still attempt valid-shaped transactions, create many accounts for welcome/daily grants, spam gifts within its balance, or exploit any rules mistake. There is no server rate limiting, fraud detection, chargeback handling, tax/KYC, payout approval or admin audit system yet.
+- Do not sell coins, promise cash earnings or enable withdrawals until Phase 5 trusted server, billing approval, payment/payout compliance and moderation/admin controls are complete.
+- Updated `firestore.rules` must be published before phone testing. Parent agent publishes rules; Phase 4 code push does not publish them automatically.
+
+Two-account Phase 4 test after rules publish and `git pull`:
+
+1. Account A and B log in, complete profiles, open Wallet. Each should show 1,200 welcome coins, 0 beans and a Welcome coins history entry. Reopen Wallet/app; balance must not reset or duplicate.
+2. A claims daily check-in in Wallet or Tasks. Coins become 1,250 and history shows Daily check-in reward. Claim again same day; it must say already claimed and balance must not change.
+3. A creates a room, B joins. A sends B a Rose x1. A coins decrease by 10, B beans increase by 7, room chat shows the gift, B gets a gift notification, both Wallet histories show gift entries.
+4. B sends A a Star x1. B coins decrease by 50, A beans increase by 35. Try sending a gift to yourself and a gift costing more than balance; both must fail without balance change.
+5. Open Rankings: Wealth, Charm, Hosts and Rooms should show real all-time gift totals. CP should say not live yet.
+6. A buys/rents Cherry Frame for 750 coins in Store. Coins decrease, item appears Owned/Exhibits and My Dress, equip shows frame on Me profile. Reopen app; ownership/equip persist.
+7. With enough coins, equip a seat frame, mic wave and vehicle in My Dress, then join a room and take a seat. Seat frame should show, mic wave should show while seated/speaking, and entry banner should name the vehicle.
+8. Open Recharge and Withdraw. Both must say not live yet and must not change coins/beans.
+9. Report any exact Firestore permission error with screen name; do not keep retrying gift/store purchases if balances look wrong.
 
 ### Phase 5: Payments, withdrawals, admin and moderation
 
@@ -129,7 +157,7 @@ Order:
 
 ## Immediate next step
 
-Phase 1, Phase 2 and Phase 3 WebRTC mesh app code are implemented. Haroon will test everything together after pulling latest code and after updated Firestore rules are published:
+Phase 1, Phase 2, Phase 3 WebRTC mesh and Phase 4A rules-secured economy app code are implemented. Haroon will test everything together after pulling latest code and after updated Firestore rules are published:
 
 1. Account A creates a moment. Account B likes and comments. Account A checks the like/comment counts and notifications.
 2. Account B follows Account A. Account A checks the follow notification.
@@ -153,7 +181,7 @@ Phase 2 limitations:
 - Communities are a fixed five-community catalog; user-created communities and community posts/moderation are later work. Events are catalog events with real reminder records.
 - Support messages are saved as open records; there is no support-agent reply inbox yet.
 - Blocking prevents private messages and hides blocked users in Phase 2 lists, but full room/search/ranking exclusion and moderation enforcement need the admin/moderation phase.
-- Gifts, coins, beans, rankings, games and store remain mock/local until later phases.
+- Phase 4A gifts, coins, beans, rankings and store are Firestore-backed for testing; recharge, withdrawals, agency commission, CP/daily/weekly/monthly rankings and games remain not live.
 
 ## Cost guardrails
 

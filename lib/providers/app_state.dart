@@ -12,10 +12,13 @@ import '../models/game_room_model.dart';
 import '../models/user_profile.dart';
 import '../models/room_member.dart';
 import '../models/blocked_user.dart';
+import '../models/store_item.dart';
+import '../models/wallet_model.dart';
 import '../services/room_service.dart';
 import '../services/social_service.dart';
 import '../services/phase2_service.dart';
 import '../services/voice_service.dart';
+import '../services/economy_service.dart';
 import 'package:firebase_core/firebase_core.dart';
 
 class AppState extends ChangeNotifier {
@@ -62,6 +65,11 @@ class AppState extends ChangeNotifier {
   final SocialService socialService = SocialService();
   final Phase2Service phase2Service = Phase2Service();
   final VoiceService voiceService = VoiceService();
+  final EconomyService economyService = EconomyService();
+  WalletModel? wallet;
+  List<LedgerEntry> ledgerEntries = [];
+  List<InventoryItem> inventoryItems = [];
+  String? walletError;
   VoiceStatus voiceStatus = VoiceStatus.idle;
   String? voiceError;
   Set<String> speakingUids = {};
@@ -72,13 +80,16 @@ class AppState extends ChangeNotifier {
   StreamSubscription<List<BlockedUser>>? _blockedSub;
   StreamSubscription<List<RoomMember>>? _membersSub;
   StreamSubscription<List<ChatMessage>>? _messagesSub;
+  StreamSubscription<WalletModel?>? _walletSub;
+  StreamSubscription<List<LedgerEntry>>? _ledgerSub;
+  StreamSubscription<List<InventoryItem>>? _inventorySub;
   String homeCountry = 'Hot';
   int bannerIndex = 0;
   String gameTab = 'Game center';
   int winGolds = 0;
   final List<GameRoomModel> gameRooms = MockData.gameRooms();
-  int coins = 1200;
-  int beans = 5400;
+  int get coins => wallet?.coins ?? 0;
+  int get beans => wallet?.beans ?? 0;
   int xp = 420;
   int vip = 0;
   String hostStatus = 'active';
@@ -95,11 +106,14 @@ class AppState extends ChangeNotifier {
   bool giftEffectOn = true;
   bool entryEffectOn = true;
   bool luckyBagClaimed = false;
-  final Set<String> ownedStoreItems = {};
+  Set<String> get ownedStoreItems => inventoryItems
+      .where((item) => item.isActive)
+      .map((item) => item.itemId)
+      .toSet();
   final List<String> roomAdmins = ['Hira', 'Zayn'];
   final Set<int> cpInvites = {};
   String? lastExitedRoomId;
-  Map<int, int> roomContributors = {};
+  Map<String, int> roomContributors = {};
   bool gameChestClaimed = false;
   final Set<String> claimedCoupons = {};
   bool weeklyRankingRewardClaimed = false;
@@ -108,7 +122,7 @@ class AppState extends ChangeNotifier {
   String homeCategory = 'All';
   bool homeLoading = false;
   String rankTab = 'Wealth';
-  String rankPeriod = 'Weekly';
+  String rankPeriod = 'All time';
   String messagesTab = 'Chats';
   String followsTab = 'Following';
   String transactionFilter = 'All';
@@ -125,7 +139,20 @@ class AppState extends ChangeNotifier {
   final List<RoomModel> baseRooms = MockData.rooms();
   final List<RoomModel> myRooms = [];
   final List<GiftModel> gifts = MockData.gifts();
-  final List<TransactionModel> transactions = MockData.transactions();
+  List<TransactionModel> get transactions => ledgerEntries
+      .map(
+        (entry) => TransactionModel(
+          label: entry.label,
+          amount: entry.amountCoins != 0
+              ? entry.amountCoins
+              : entry.amountBeans,
+          date: entry.createdAt == null
+              ? 'Just now'
+              : '${entry.createdAt!.day}/${entry.createdAt!.month}/${entry.createdAt!.year}',
+          type: entry.type,
+        ),
+      )
+      .toList();
   final List<Map<String, dynamic>> withdrawals = [
     {'amount': 2000, 'method': 'JazzCash', 'status': 'Paid', 'date': '05 Nov'},
   ];
@@ -181,13 +208,7 @@ class AppState extends ChangeNotifier {
     return '$n';
   }
 
-  void addTransaction(String label, int amount) {
-    transactions.insert(
-      0,
-      TransactionModel(label: label, amount: amount, date: 'Just now'),
-    );
-    notifyListeners();
-  }
+  void addTransaction(String label, int amount) {}
 
   void setHomeTab(String tab) {
     homeTab = tab;
@@ -373,6 +394,51 @@ class AppState extends ChangeNotifier {
             notifyListeners();
           },
         );
+    _walletSub?.cancel();
+    _ledgerSub?.cancel();
+    _inventorySub?.cancel();
+    economyService.ensureWallet(myProfile!).catchError((Object error) {
+      walletError =
+          'Wallet could not load. Check internet and Firestore rules.';
+      notifyListeners();
+    });
+    _walletSub = economyService
+        .walletStream(authUid!)
+        .listen(
+          (value) {
+            wallet = value;
+            walletError = null;
+            notifyListeners();
+          },
+          onError: (Object error) {
+            walletError = 'Wallet could not load.';
+            notifyListeners();
+          },
+        );
+    _ledgerSub = economyService
+        .ledgerStream(authUid!)
+        .listen(
+          (entries) {
+            ledgerEntries = entries;
+            notifyListeners();
+          },
+          onError: (Object error) {
+            walletError = 'Wallet history could not load.';
+            notifyListeners();
+          },
+        );
+    _inventorySub = economyService
+        .inventoryStream(authUid!)
+        .listen(
+          (items) {
+            inventoryItems = items;
+            notifyListeners();
+          },
+          onError: (Object error) {
+            walletError = 'Inventory could not load.';
+            notifyListeners();
+          },
+        );
   }
 
   void stopBackendSync() {
@@ -381,6 +447,9 @@ class AppState extends ChangeNotifier {
     _followersSub?.cancel();
     _notificationsSub?.cancel();
     _blockedSub?.cancel();
+    _walletSub?.cancel();
+    _ledgerSub?.cancel();
+    _inventorySub?.cancel();
     _membersSub?.cancel();
     _messagesSub?.cancel();
     _roomsSub = null;
@@ -388,6 +457,9 @@ class AppState extends ChangeNotifier {
     _followersSub = null;
     _notificationsSub = null;
     _blockedSub = null;
+    _walletSub = null;
+    _ledgerSub = null;
+    _inventorySub = null;
     _membersSub = null;
     _messagesSub = null;
   }
@@ -503,6 +575,10 @@ class AppState extends ChangeNotifier {
                     country: member.country,
                     bio: '',
                     muted: member.muted,
+                    equippedFrameId: member.equippedFrameId,
+                    equippedSeatFrameId: member.equippedSeatFrameId,
+                    equippedMicWaveId: member.equippedMicWaveId,
+                    equippedVehicleId: member.equippedVehicleId,
                   );
                 }
                 if (member.uid == authUid) {
@@ -809,52 +885,44 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool sendGift(int targetId) {
-    if (selectedGiftIndex == null) return false;
+  Future<void> sendGiftTo({
+    required String recipientUid,
+    required String recipientName,
+  }) async {
+    if (selectedGiftIndex == null) {
+      throw const EconomyException('Choose a gift first.');
+    }
+    if (myProfile == null || currentRoom == null) {
+      throw const EconomyException('Join a room to send a gift.');
+    }
     final gift = gifts[selectedGiftIndex!];
     final total = gift.price * giftQuantity;
-    if (total > coins) return false;
-    coins -= total;
-    xp += total;
-    while (xp >= me.level * 100) {
-      xp -= me.level * 100;
-      me = AppUser(
-        id: me.id,
-        name: me.name,
-        level: me.level + 1,
-        country: me.country,
-        bio: me.bio,
-      );
-    }
-    addTransaction('Gift: ${gift.name} x$giftQuantity', -total);
-    roomContributors[0] = (roomContributors[0] ?? 0) + total;
+    final key =
+        '${authUid}_${DateTime.now().microsecondsSinceEpoch}_${_random.nextInt(1 << 30)}';
+    await economyService.sendGift(
+      sender: myProfile!,
+      recipientUid: recipientUid,
+      recipientName: recipientName,
+      room: currentRoom!,
+      gift: gift,
+      quantity: giftQuantity,
+      idempotencyKey: key,
+    );
+    roomContributors[authUid!] = (roomContributors[authUid!] ?? 0) + total;
     final mi = missions.indexWhere((m) => m.title == 'Send a gift');
     if (mi >= 0) missions[mi] = missions[mi].copyWith(progress: 1);
-    if (currentRoom != null) {
-      roomChat.add(
-        ChatMessage(
-          sender: me.name,
-          text:
-              'sent ${gift.name} x$giftQuantity to ${userById(targetId).name}',
-          isGift: true,
-        ),
-      );
-    }
     giftFlyText = '${gift.name} x$giftQuantity';
     notifyListeners();
     Future.delayed(const Duration(seconds: 2), () {
       giftFlyText = null;
       notifyListeners();
     });
-    return true;
   }
 
   void claimTreasureBox() {
     if (boxSeconds > 0 || currentRoom == null) return;
     boxSeconds = 60;
-    coins += 50;
-    addTransaction('Treasure box', 50);
-    giftFlyText = '+50 coins';
+    giftFlyText = 'Treasure opened';
     notifyListeners();
     Future.delayed(const Duration(seconds: 2), () {
       giftFlyText = null;
@@ -862,55 +930,24 @@ class AppState extends ChangeNotifier {
     });
   }
 
-  void recharge(int packIndex) {
-    final pack = MockData.packs()[packIndex];
-    coins += pack.coins;
-    addTransaction('Recharge', pack.coins);
-    notifyListeners();
-  }
+  void recharge(int packIndex) {}
 
-  void checkIn() {
-    if (checkedInToday) return;
+  Future<void> claimDailyReward() async {
+    if (myProfile == null) {
+      throw const EconomyException('Sign in to claim the daily reward.');
+    }
+    await economyService.claimDailyReward(myProfile!);
     checkedInToday = true;
-    checkInDays = checkInDays < 7 ? checkInDays + 1 : 7;
-    final reward = 10 + checkInDays * 5;
-    coins += reward;
-    addTransaction('Check-in reward', reward);
     notifyListeners();
   }
 
-  void claimMission(int index) {
-    final m = missions[index];
-    if (m.claimed || m.progress < m.target) return;
-    missions[index] = m.copyWith(claimed: true);
-    coins += m.reward;
-    addTransaction('Mission reward', m.reward);
-    notifyListeners();
-  }
+  void checkIn() {}
 
-  void withdraw(int amount, String method) {
-    if (amount <= 0 || amount > beans) return;
-    beans -= amount;
-    withdrawals.insert(0, {
-      'amount': amount,
-      'method': method,
-      'status': 'Pending',
-      'date': 'Today',
-    });
-    notifyListeners();
-  }
+  void claimMission(int index) {}
 
-  void buyVip(int tier) {
-    const costs = [3000, 8000, 20000];
-    if (vip == tier || coins < costs[tier - 1]) return;
-    coins -= costs[tier - 1];
-    vip = tier;
-    addTransaction(
-      'VIP ${['Bronze', 'Silver', 'Gold'][tier - 1]}',
-      -costs[tier - 1],
-    );
-    notifyListeners();
-  }
+  void withdraw(int amount, String method) {}
+
+  void buyVip(int tier) {}
 
   void updateProfile(String name, String bio) {
     me = AppUser(
@@ -953,8 +990,6 @@ class AppState extends ChangeNotifier {
   bool claimLuckyBag() {
     if (luckyBagClaimed) return false;
     luckyBagClaimed = true;
-    coins += 20;
-    addTransaction('Lucky Bag', 20);
     return true;
   }
 
@@ -975,15 +1010,67 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool buyStoreItem(String name, int price, bool perDay) {
-    if (price > coins) return false;
-    coins -= price;
-    ownedStoreItems.add(name);
-    addTransaction(perDay ? '$name rented' : '$name bought', -price);
-    return true;
+  Future<void> buyStoreItem(StoreItem item) async {
+    if (myProfile == null) {
+      throw const EconomyException('Sign in to use the store.');
+    }
+    final key =
+        '${authUid}_store_${DateTime.now().microsecondsSinceEpoch}_${_random.nextInt(1 << 30)}';
+    await economyService.buyStoreItem(
+      profile: myProfile!,
+      item: item,
+      idempotencyKey: key,
+    );
+    notifyListeners();
   }
 
-  List<MapEntry<int, int>> get topContributors {
+  Future<void> equipStoreItem(StoreItem item) async {
+    if (myProfile == null) {
+      throw const EconomyException('Sign in to equip items.');
+    }
+    await economyService.equipItem(myProfile!, item);
+    final profile = myProfile!;
+    myProfile = UserProfile(
+      uid: profile.uid,
+      email: profile.email,
+      nickname: profile.nickname,
+      gender: profile.gender,
+      country: profile.country,
+      level: profile.level,
+      bio: profile.bio,
+      isAnonymous: profile.isAnonymous,
+      avatarUrl: profile.avatarUrl,
+      familyId: profile.familyId,
+      equippedFrameId: item.equipField == 'equippedFrameId'
+          ? item.id
+          : profile.equippedFrameId,
+      equippedSeatFrameId: item.equipField == 'equippedSeatFrameId'
+          ? item.id
+          : profile.equippedSeatFrameId,
+      equippedMicWaveId: item.equipField == 'equippedMicWaveId'
+          ? item.id
+          : profile.equippedMicWaveId,
+      equippedVehicleId: item.equipField == 'equippedVehicleId'
+          ? item.id
+          : profile.equippedVehicleId,
+    );
+    me = AppUser(
+      id: me.id,
+      uid: me.uid,
+      name: me.name,
+      level: me.level,
+      country: me.country,
+      bio: me.bio,
+      muted: me.muted,
+      equippedFrameId: myProfile!.equippedFrameId,
+      equippedSeatFrameId: myProfile!.equippedSeatFrameId,
+      equippedMicWaveId: myProfile!.equippedMicWaveId,
+      equippedVehicleId: myProfile!.equippedVehicleId,
+    );
+    notifyListeners();
+  }
+
+  List<MapEntry<String, int>> get topContributors {
     final entries = roomContributors.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
     return entries;
@@ -1025,23 +1112,9 @@ class AppState extends ChangeNotifier {
     return true;
   }
 
-  bool claimGoldBeanCoupon(String id, int amount) {
-    if (claimedCoupons.contains(id)) return false;
-    claimedCoupons.add(id);
-    beans += amount;
-    addTransaction('Gold Bean coupon', amount);
-    notifyListeners();
-    return true;
-  }
+  bool claimGoldBeanCoupon(String id, int amount) => false;
 
-  bool claimWeeklyRankingReward() {
-    if (weeklyRankingRewardClaimed) return false;
-    weeklyRankingRewardClaimed = true;
-    coins += 500;
-    addTransaction('Weekly ranking reward', 500);
-    notifyListeners();
-    return true;
-  }
+  bool claimWeeklyRankingReward() => false;
 
   void setOffline(bool v) {
     offline = v;
@@ -1088,6 +1161,10 @@ class AppState extends ChangeNotifier {
       level: me.level,
       country: me.country,
       bio: me.bio,
+      equippedFrameId: profile.equippedFrameId,
+      equippedSeatFrameId: profile.equippedSeatFrameId,
+      equippedMicWaveId: profile.equippedMicWaveId,
+      equippedVehicleId: profile.equippedVehicleId,
     );
     startBackendSync();
     notifyListeners();
@@ -1097,6 +1174,9 @@ class AppState extends ChangeNotifier {
     leaveRoom(silent: true);
     stopBackendSync();
     myProfile = null;
+    wallet = null;
+    ledgerEntries = [];
+    inventoryItems = [];
     liveRooms = [];
     followingUids.clear();
     followerUids.clear();

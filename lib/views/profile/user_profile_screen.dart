@@ -9,7 +9,6 @@ import '../../widgets/avatar_widget.dart';
 import '../../widgets/gold_button.dart';
 import '../messages/chat_screen.dart';
 import '../family/family_screen.dart';
-import '../room/gift_sheet.dart';
 
 class UserProfileScreen extends StatelessWidget {
   final int userId;
@@ -316,12 +315,12 @@ class UserProfileScreen extends StatelessWidget {
                     child: GoldButton(
                       label: 'Send a gift',
                       ghost: true,
-                      onPressed: () => showModalBottomSheet(
-                        context: context,
-                        isScrollControlled: true,
-                        backgroundColor: Colors.transparent,
-                        builder: (_) => GiftSheet(targetId: userId),
-                      ),
+                      onPressed: () =>
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Join their room to send a gift.'),
+                            ),
+                          ),
                     ),
                   ),
                 ],

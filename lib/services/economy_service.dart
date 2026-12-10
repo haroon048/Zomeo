@@ -1,0 +1,463 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
+
+import '../data/economy_catalog.dart';
+import '../models/gift_model.dart';
+import '../models/room_model.dart';
+import '../models/store_item.dart';
+import '../models/user_profile.dart';
+import '../models/wallet_model.dart';
+
+class EconomyException implements Exception {
+  final String message;
+  const EconomyException(this.message);
+
+  @override
+  String toString() => message;
+}
+
+class EconomyService {
+  EconomyService({FirebaseFirestore? firestore}) : _firestore = firestore;
+
+  final FirebaseFirestore? _firestore;
+
+  FirebaseFirestore get firestore => _firestore ?? FirebaseFirestore.instance;
+
+  bool get isReady => Firebase.apps.isNotEmpty;
+
+  DocumentReference<Map<String, dynamic>> _walletRef(String uid) =>
+      firestore.collection('wallets').doc(uid);
+
+  Map<String, dynamic> _walletData(
+    UserProfile profile, {
+    required int coins,
+    required int beans,
+    required int totalGiftSent,
+    required int totalGiftReceived,
+    required String lastTransactionId,
+  }) {
+    return {
+      'uid': profile.uid,
+      'nickname': profile.nickname,
+      'country': profile.country,
+      'level': profile.level,
+      'coins': coins,
+      'beans': beans,
+      'totalGiftSent': totalGiftSent,
+      'totalGiftReceived': totalGiftReceived,
+      'lastDailyCheckInDate': '',
+      'lastTransactionId': lastTransactionId,
+      'createdAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+  }
+
+  Future<void> ensureWallet(UserProfile profile) async {
+    if (!isReady || profile.uid.isEmpty || profile.needsSetup) return;
+    final walletRef = _walletRef(profile.uid);
+    final ledgerId = '${profile.uid}_welcome';
+    final ledgerRef = firestore.collection('walletLedger').doc(ledgerId);
+    await firestore.runTransaction((transaction) async {
+      final wallet = await transaction.get(walletRef);
+      if (wallet.exists) return;
+      transaction.set(
+        walletRef,
+        _walletData(
+          profile,
+          coins: EconomyCatalog.welcomeCoins,
+          beans: 0,
+          totalGiftSent: 0,
+          totalGiftReceived: 0,
+          lastTransactionId: ledgerId,
+        ),
+      );
+      transaction.set(ledgerRef, {
+        'uid': profile.uid,
+        'type': 'welcome',
+        'label': 'Welcome coins',
+        'amountCoins': EconomyCatalog.welcomeCoins,
+        'amountBeans': 0,
+        'relatedId': 'welcome',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    });
+  }
+
+  Stream<WalletModel?> walletStream(String uid) {
+    if (!isReady || uid.isEmpty) return Stream.value(null);
+    return _walletRef(uid).snapshots().map((snapshot) {
+      final data = snapshot.data();
+      return data == null ? null : WalletModel.fromMap(uid, data);
+    });
+  }
+
+  Stream<List<LedgerEntry>> ledgerStream(String uid) {
+    if (!isReady || uid.isEmpty) return Stream.value([]);
+    return firestore
+        .collection('walletLedger')
+        .where('uid', isEqualTo: uid)
+        .snapshots()
+        .map((snapshot) {
+          final entries = snapshot.docs.map((doc) {
+            final data = Map<String, dynamic>.from(doc.data());
+            final created = data['createdAt'];
+            if (created is Timestamp) data['createdAt'] = created.toDate();
+            return LedgerEntry.fromMap(doc.id, data);
+          }).toList();
+          entries.sort((a, b) {
+            final aTime = a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+            final bTime = b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+            return bTime.compareTo(aTime);
+          });
+          return entries.take(100).toList();
+        });
+  }
+
+  Stream<List<InventoryItem>> inventoryStream(String uid) {
+    if (!isReady || uid.isEmpty) return Stream.value([]);
+    return firestore
+        .collection('users')
+        .doc(uid)
+        .collection('inventory')
+        .snapshots()
+        .map((snapshot) {
+          return snapshot.docs.map((doc) {
+            final data = Map<String, dynamic>.from(doc.data());
+            for (final key in ['expiresAt', 'acquiredAt']) {
+              final value = data[key];
+              if (value is Timestamp) data[key] = value.toDate();
+            }
+            return InventoryItem.fromMap(doc.id, data);
+          }).toList();
+        });
+  }
+
+  Stream<List<WalletModel>> rankingStream(String field) {
+    if (!isReady) return Stream.value([]);
+    return firestore
+        .collection('wallets')
+        .orderBy(field, descending: true)
+        .limit(50)
+        .snapshots()
+        .map(
+          (snapshot) => snapshot.docs
+              .map((doc) => WalletModel.fromMap(doc.id, doc.data()))
+              .where(
+                (wallet) => field == 'totalGiftSent'
+                    ? wallet.totalGiftSent > 0
+                    : wallet.totalGiftReceived > 0,
+              )
+              .toList(),
+        );
+  }
+
+  Stream<List<RoomModel>> roomRankingStream() {
+    if (!isReady) return Stream.value([]);
+    return firestore
+        .collection('rooms')
+        .orderBy('giftCoinsTotal', descending: true)
+        .limit(50)
+        .snapshots()
+        .map(
+          (snapshot) => snapshot.docs
+              .map((doc) {
+                final data = Map<String, dynamic>.from(doc.data());
+                final created = data['createdAt'];
+                if (created is Timestamp) data['createdAt'] = created.toDate();
+                return RoomModel.fromMap(doc.id, data);
+              })
+              .where((room) => room.coins > 0)
+              .toList(),
+        );
+  }
+
+  Future<void> claimDailyReward(UserProfile profile) async {
+    if (!isReady) throw const EconomyException('Wallet is not ready yet.');
+    await ensureWallet(profile);
+    final dateKey = EconomyCatalog.pktDateKey(DateTime.now().toUtc());
+    final ledgerId = '${profile.uid}_daily_$dateKey';
+    final walletRef = _walletRef(profile.uid);
+    final ledgerRef = firestore.collection('walletLedger').doc(ledgerId);
+    await firestore.runTransaction((transaction) async {
+      final wallet = await transaction.get(walletRef);
+      final ledger = await transaction.get(ledgerRef);
+      if (!wallet.exists) {
+        throw const EconomyException('Wallet is not ready yet.');
+      }
+      if (ledger.exists || wallet.data()?['lastDailyCheckInDate'] == dateKey) {
+        throw const EconomyException('Daily reward already claimed today.');
+      }
+      final coins = (wallet.data()?['coins'] as num?)?.toInt() ?? 0;
+      transaction.update(walletRef, {
+        'coins': coins + EconomyCatalog.dailyRewardCoins,
+        'lastDailyCheckInDate': dateKey,
+        'lastTransactionId': ledgerId,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      transaction.set(ledgerRef, {
+        'uid': profile.uid,
+        'type': 'daily',
+        'label': 'Daily check-in reward',
+        'amountCoins': EconomyCatalog.dailyRewardCoins,
+        'amountBeans': 0,
+        'relatedId': dateKey,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    });
+  }
+
+  Future<void> sendGift({
+    required UserProfile sender,
+    required String recipientUid,
+    required String recipientName,
+    required RoomModel room,
+    required GiftModel gift,
+    required int quantity,
+    required String idempotencyKey,
+  }) async {
+    if (!isReady) throw const EconomyException('Wallet is not ready yet.');
+    if (recipientUid.isEmpty || recipientUid == sender.uid) {
+      throw const EconomyException('You cannot send a gift to yourself.');
+    }
+    if (quantity < 1 || quantity > 99) {
+      throw const EconomyException('Choose a valid gift quantity.');
+    }
+    await ensureWallet(sender);
+    final total = gift.price * quantity;
+    final beans = EconomyCatalog.beansForGift(total);
+    final giftId = idempotencyKey;
+    final giftRef = firestore.collection('giftTransactions').doc(giftId);
+    final senderWalletRef = _walletRef(sender.uid);
+    final recipientWalletRef = _walletRef(recipientUid);
+    final recipientProfileRef = firestore.collection('users').doc(recipientUid);
+    final roomRef = firestore.collection('rooms').doc(room.id);
+    final messageRef = roomRef.collection('messages').doc(giftId);
+    final senderLedgerRef = firestore
+        .collection('walletLedger')
+        .doc('${giftId}_sender');
+    final recipientLedgerRef = firestore
+        .collection('walletLedger')
+        .doc('${giftId}_recipient');
+    final notificationRef = firestore
+        .collection('notifications')
+        .doc(recipientUid)
+        .collection('items')
+        .doc(giftId);
+    await firestore.runTransaction((transaction) async {
+      final existingGift = await transaction.get(giftRef);
+      if (existingGift.exists) return;
+      final senderWallet = await transaction.get(senderWalletRef);
+      final recipientWallet = await transaction.get(recipientWalletRef);
+      final recipientProfile = await transaction.get(recipientProfileRef);
+      final roomSnapshot = await transaction.get(roomRef);
+      if (!senderWallet.exists) {
+        throw const EconomyException('Your wallet is not ready yet.');
+      }
+      if (!recipientProfile.exists) {
+        throw const EconomyException('Gift recipient was not found.');
+      }
+      if (!roomSnapshot.exists) {
+        throw const EconomyException('This room is no longer available.');
+      }
+      final senderCoins = (senderWallet.data()?['coins'] as num?)?.toInt() ?? 0;
+      if (senderCoins < total) {
+        throw EconomyException(
+          'Not enough coins. You need ${total - senderCoins} more.',
+        );
+      }
+      final recipientData = recipientProfile.data() ?? {};
+      final safeRecipientName =
+          (recipientData['nickname'] as String? ?? recipientName).trim();
+      final recipientProfileModel = UserProfile.fromMap(
+        recipientUid,
+        recipientData,
+      );
+      transaction.set(giftRef, {
+        'senderUid': sender.uid,
+        'senderName': sender.nickname,
+        'recipientUid': recipientUid,
+        'recipientName': safeRecipientName,
+        'roomId': room.id,
+        'giftId': gift.id,
+        'giftName': gift.name,
+        'unitPrice': gift.price,
+        'quantity': quantity,
+        'totalCoins': total,
+        'beansEarned': beans,
+        'status': 'completed',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      transaction.update(senderWalletRef, {
+        'coins': senderCoins - total,
+        'totalGiftSent':
+            ((senderWallet.data()?['totalGiftSent'] as num?)?.toInt() ?? 0) +
+            total,
+        'lastTransactionId': giftId,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      if (recipientWallet.exists) {
+        transaction.update(recipientWalletRef, {
+          'beans':
+              ((recipientWallet.data()?['beans'] as num?)?.toInt() ?? 0) +
+              beans,
+          'totalGiftReceived':
+              ((recipientWallet.data()?['totalGiftReceived'] as num?)
+                      ?.toInt() ??
+                  0) +
+              total,
+          'lastTransactionId': giftId,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      } else {
+        transaction.set(
+          recipientWalletRef,
+          _walletData(
+            recipientProfileModel,
+            coins: EconomyCatalog.welcomeCoins,
+            beans: beans,
+            totalGiftSent: 0,
+            totalGiftReceived: total,
+            lastTransactionId: giftId,
+          ),
+        );
+      }
+      final roomGiftTotal =
+          (roomSnapshot.data()?['giftCoinsTotal'] as num?)?.toInt() ?? 0;
+      transaction.update(roomRef, {
+        'giftCoinsTotal': roomGiftTotal + total,
+        'lastGiftTransactionId': giftId,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      transaction.set(senderLedgerRef, {
+        'uid': sender.uid,
+        'type': 'gift_sent',
+        'label': 'Gift: ${gift.name} x$quantity to $safeRecipientName',
+        'amountCoins': -total,
+        'amountBeans': 0,
+        'relatedId': giftId,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      transaction.set(recipientLedgerRef, {
+        'uid': recipientUid,
+        'type': 'gift_received',
+        'label': 'Gift: ${gift.name} x$quantity from ${sender.nickname}',
+        'amountCoins': 0,
+        'amountBeans': beans,
+        'relatedId': giftId,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      transaction.set(messageRef, {
+        'senderUid': sender.uid,
+        'senderName': sender.nickname,
+        'senderCountry': sender.country,
+        'senderLevel': sender.level,
+        'text':
+            'sent ${gift.name} x$quantity to $safeRecipientName (${total} coins)',
+        'type': 'gift',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      transaction.set(notificationRef, {
+        'recipientUid': recipientUid,
+        'actorUid': sender.uid,
+        'actorName': sender.nickname,
+        'type': 'gift_received',
+        'title': 'Gift received',
+        'body': '${sender.nickname} sent you ${gift.name} x$quantity.',
+        'relatedId': giftId,
+        'read': false,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    });
+  }
+
+  Future<void> buyStoreItem({
+    required UserProfile profile,
+    required StoreItem item,
+    required String idempotencyKey,
+  }) async {
+    if (!isReady) throw const EconomyException('Wallet is not ready yet.');
+    await ensureWallet(profile);
+    final ledgerId = idempotencyKey;
+    final walletRef = _walletRef(profile.uid);
+    final inventoryRef = firestore
+        .collection('users')
+        .doc(profile.uid)
+        .collection('inventory')
+        .doc(item.id);
+    final ledgerRef = firestore.collection('walletLedger').doc(ledgerId);
+    await firestore.runTransaction((transaction) async {
+      final existingLedger = await transaction.get(ledgerRef);
+      if (existingLedger.exists) return;
+      final wallet = await transaction.get(walletRef);
+      final inventory = await transaction.get(inventoryRef);
+      if (!wallet.exists) {
+        throw const EconomyException('Your wallet is not ready yet.');
+      }
+      if (inventory.exists) {
+        final expires = inventory.data()?['expiresAt'];
+        final active =
+            expires == null ||
+            (expires is Timestamp && expires.toDate().isAfter(DateTime.now()));
+        if (active) {
+          throw const EconomyException('You already own this item.');
+        }
+      }
+      final coins = (wallet.data()?['coins'] as num?)?.toInt() ?? 0;
+      if (coins < item.price) {
+        throw EconomyException(
+          'Not enough coins. You need ${item.price - coins} more.',
+        );
+      }
+      transaction.update(walletRef, {
+        'coins': coins - item.price,
+        'lastTransactionId': ledgerId,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      transaction.set(inventoryRef, {
+        'itemId': item.id,
+        'name': item.name,
+        'category': item.category,
+        'price': item.price,
+        'perDay': item.perDay,
+        'lastTransactionId': ledgerId,
+        'acquiredAt': FieldValue.serverTimestamp(),
+        'expiresAt': item.perDay
+            ? Timestamp.fromDate(
+                DateTime.now().add(
+                  const Duration(days: EconomyCatalog.rentalDays),
+                ),
+              )
+            : null,
+      });
+      transaction.set(ledgerRef, {
+        'uid': profile.uid,
+        'type': 'store',
+        'label': item.perDay
+            ? '${item.name} rented for ${EconomyCatalog.rentalDays} days'
+            : '${item.name} bought',
+        'amountCoins': -item.price,
+        'amountBeans': 0,
+        'relatedId': item.id,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    });
+  }
+
+  Future<void> equipItem(UserProfile profile, StoreItem item) async {
+    if (!isReady || item.equipField.isEmpty) {
+      throw const EconomyException('This item cannot be equipped.');
+    }
+    await firestore.collection('users').doc(profile.uid).update({
+      item.equipField: item.id,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Future<void> unequipField(UserProfile profile, String field) async {
+    if (!isReady) return;
+    await firestore.collection('users').doc(profile.uid).update({
+      field: '',
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+}

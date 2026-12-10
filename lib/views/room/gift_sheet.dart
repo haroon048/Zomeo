@@ -6,8 +6,13 @@ import '../../widgets/gold_button.dart';
 import '../wallet/recharge_screen.dart';
 
 class GiftSheet extends StatefulWidget {
-  final int targetId;
-  const GiftSheet({super.key, required this.targetId});
+  final String targetUid;
+  final String targetName;
+  const GiftSheet({
+    super.key,
+    required this.targetUid,
+    required this.targetName,
+  });
   @override
   State<GiftSheet> createState() => _GiftSheetState();
 }
@@ -16,6 +21,7 @@ class _GiftSheetState extends State<GiftSheet> {
   String _category = 'Popular';
   String _target = 'Host';
   String? _error;
+  bool _sending = false;
 
   IconData _iconFor(String icon) {
     switch (icon) {
@@ -46,13 +52,20 @@ class _GiftSheetState extends State<GiftSheet> {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final gifts = state.gifts.where((g) => g.category == _category).toList();
-    final selected = state.selectedGiftIndex != null ? state.gifts[state.selectedGiftIndex!] : null;
+    final selected = state.selectedGiftIndex != null
+        ? state.gifts[state.selectedGiftIndex!]
+        : null;
     final total = selected == null ? 0 : selected.price * state.giftQuantity;
-    final targetId = _target == 'Whole room'
-        ? (state.currentRoom?.hostId ?? widget.targetId)
-        : widget.targetId;
+    final targetUid = _target == 'Whole room'
+        ? (state.currentRoom?.hostUid ?? widget.targetUid)
+        : widget.targetUid;
+    final targetName = _target == 'Whole room'
+        ? (state.currentRoom?.hostName ?? widget.targetName)
+        : widget.targetName;
     return Container(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
@@ -68,18 +81,22 @@ class _GiftSheetState extends State<GiftSheet> {
               child: Container(
                 width: 38,
                 height: 4,
-                decoration: BoxDecoration(color: AppTheme.line, borderRadius: BorderRadius.circular(2)),
+                decoration: BoxDecoration(
+                  color: AppTheme.line,
+                  borderRadius: BorderRadius.circular(2),
+                ),
               ),
             ),
             const SizedBox(height: 12),
-            Text(
-              'Send a gift to ${state.userById(widget.targetId).name}',
-              style: AppTheme.display(18),
-            ),
+            Text('Send a gift to $targetName', style: AppTheme.display(18)),
             const SizedBox(height: 12),
             Row(
               children: [
-                const Icon(Icons.monetization_on, size: 18, color: AppTheme.gold),
+                const Icon(
+                  Icons.monetization_on,
+                  size: 18,
+                  color: AppTheme.gold,
+                ),
                 const SizedBox(width: 6),
                 Text(
                   state.formatNumber(state.coins),
@@ -98,7 +115,14 @@ class _GiftSheetState extends State<GiftSheet> {
               ],
             ),
             const SizedBox(height: 12),
-            Text('Send to', style: AppTheme.body(12, weight: FontWeight.w700, color: AppTheme.muted)),
+            Text(
+              'Send to',
+              style: AppTheme.body(
+                12,
+                weight: FontWeight.w700,
+                color: AppTheme.muted,
+              ),
+            ),
             const SizedBox(height: 6),
             Row(
               children: ['Host', 'Whole room'].map((t) {
@@ -106,11 +130,21 @@ class _GiftSheetState extends State<GiftSheet> {
                 return Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: ChoiceChip(
-                    label: Text(t, style: AppTheme.body(13, color: selectedTarget ? AppTheme.darkText : AppTheme.muted)),
+                    label: Text(
+                      t,
+                      style: AppTheme.body(
+                        13,
+                        color: selectedTarget
+                            ? AppTheme.darkText
+                            : AppTheme.muted,
+                      ),
+                    ),
                     selected: selectedTarget,
                     selectedColor: AppTheme.gold2,
                     backgroundColor: AppTheme.card2,
-                    side: BorderSide(color: selectedTarget ? AppTheme.gold : AppTheme.line),
+                    side: BorderSide(
+                      color: selectedTarget ? AppTheme.gold : AppTheme.line,
+                    ),
                     onSelected: (_) => setState(() => _target = t),
                   ),
                 );
@@ -123,11 +157,19 @@ class _GiftSheetState extends State<GiftSheet> {
                 return Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: ChoiceChip(
-                    label: Text(c, style: AppTheme.body(13, color: selectedCat ? AppTheme.darkText : AppTheme.muted)),
+                    label: Text(
+                      c,
+                      style: AppTheme.body(
+                        13,
+                        color: selectedCat ? AppTheme.darkText : AppTheme.muted,
+                      ),
+                    ),
                     selected: selectedCat,
                     selectedColor: AppTheme.gold2,
                     backgroundColor: AppTheme.card2,
-                    side: BorderSide(color: selectedCat ? AppTheme.gold : AppTheme.line),
+                    side: BorderSide(
+                      color: selectedCat ? AppTheme.gold : AppTheme.line,
+                    ),
                     onSelected: (_) => setState(() {
                       _category = c;
                       state.selectedGiftIndex = null;
@@ -157,18 +199,32 @@ class _GiftSheetState extends State<GiftSheet> {
                   child: Container(
                     decoration: BoxDecoration(
                       color: on ? AppTheme.champagne : AppTheme.card2,
-                      border: Border.all(color: on ? AppTheme.gold : AppTheme.line, width: on ? 1.5 : 1),
+                      border: Border.all(
+                        color: on ? AppTheme.gold : AppTheme.line,
+                        width: on ? 1.5 : 1,
+                      ),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 10,
+                      horizontal: 4,
+                    ),
                     child: Column(
                       children: [
                         Icon(_iconFor(g.icon), size: 26, color: AppTheme.gold),
                         const SizedBox(height: 3),
-                        Text(g.name, style: AppTheme.body(11, weight: FontWeight.w600), textAlign: TextAlign.center),
+                        Text(
+                          g.name,
+                          style: AppTheme.body(11, weight: FontWeight.w600),
+                          textAlign: TextAlign.center,
+                        ),
                         Text(
                           state.formatNumber(g.price),
-                          style: AppTheme.body(11, weight: FontWeight.w800, color: AppTheme.darkGold),
+                          style: AppTheme.body(
+                            11,
+                            weight: FontWeight.w800,
+                            color: AppTheme.darkGold,
+                          ),
                         ),
                       ],
                     ),
@@ -179,18 +235,35 @@ class _GiftSheetState extends State<GiftSheet> {
             const SizedBox(height: 14),
             Row(
               children: [
-                Text('Quantity', style: AppTheme.body(12, weight: FontWeight.w700, color: AppTheme.muted)),
+                Text(
+                  'Quantity',
+                  style: AppTheme.body(
+                    12,
+                    weight: FontWeight.w700,
+                    color: AppTheme.muted,
+                  ),
+                ),
                 const SizedBox(width: 8),
                 ...[1, 7, 10, 99].map((q) {
                   final selectedQty = state.giftQuantity == q;
                   return Padding(
                     padding: const EdgeInsets.only(right: 6),
                     child: ChoiceChip(
-                      label: Text('x$q', style: AppTheme.body(12, color: selectedQty ? AppTheme.darkText : AppTheme.muted)),
+                      label: Text(
+                        'x$q',
+                        style: AppTheme.body(
+                          12,
+                          color: selectedQty
+                              ? AppTheme.darkText
+                              : AppTheme.muted,
+                        ),
+                      ),
                       selected: selectedQty,
                       selectedColor: AppTheme.gold2,
                       backgroundColor: AppTheme.card2,
-                      side: BorderSide(color: selectedQty ? AppTheme.gold : AppTheme.line),
+                      side: BorderSide(
+                        color: selectedQty ? AppTheme.gold : AppTheme.line,
+                      ),
                       onSelected: (_) => setState(() => state.giftQuantity = q),
                     ),
                   );
@@ -200,7 +273,10 @@ class _GiftSheetState extends State<GiftSheet> {
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
-                child: Text(_error!, style: AppTheme.body(12, color: AppTheme.err)),
+                child: Text(
+                  _error!,
+                  style: AppTheme.body(12, color: AppTheme.err),
+                ),
               ),
             const SizedBox(height: 14),
             SizedBox(
@@ -209,29 +285,56 @@ class _GiftSheetState extends State<GiftSheet> {
                 label: selected == null
                     ? 'Choose a gift'
                     : 'Send for ${state.formatNumber(total)} coins',
-                onPressed: () {
-                  if (selected == null) {
-                    setState(() => _error = 'Choose a gift first.');
-                    return;
-                  }
-                  if (total > state.coins) {
-                    setState(() => _error = 'Not enough coins. You need ${state.formatNumber(total - state.coins)} more.');
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Not enough coins. Recharge to send this gift.')),
-                    );
-                    return;
-                  }
-                  state.giftTargetId = targetId;
-                  final ok = state.sendGift(targetId);
-                  Navigator.of(context).pop();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        ok ? 'Sent ${selected.name} x${state.giftQuantity}' : 'Not enough coins',
-                      ),
-                    ),
-                  );
-                },
+                onPressed: _sending
+                    ? null
+                    : () async {
+                        if (selected == null) {
+                          setState(() => _error = 'Choose a gift first.');
+                          return;
+                        }
+                        if (targetUid.isEmpty || targetUid == state.authUid) {
+                          setState(
+                            () =>
+                                _error = 'You cannot send a gift to yourself.',
+                          );
+                          return;
+                        }
+                        if (total > state.coins) {
+                          setState(
+                            () => _error =
+                                'Not enough coins. You need ${state.formatNumber(total - state.coins)} more.',
+                          );
+                          return;
+                        }
+                        setState(() {
+                          _sending = true;
+                          _error = null;
+                        });
+                        try {
+                          await state.sendGiftTo(
+                            recipientUid: targetUid,
+                            recipientName: targetName,
+                          );
+                          if (!context.mounted) return;
+                          Navigator.of(context).pop();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'Sent ${selected.name} x${state.giftQuantity}',
+                              ),
+                            ),
+                          );
+                        } catch (error) {
+                          if (!mounted) return;
+                          setState(() {
+                            _sending = false;
+                            _error = error.toString().replaceFirst(
+                              'EconomyException: ',
+                              '',
+                            );
+                          });
+                        }
+                      },
               ),
             ),
             const SizedBox(height: 8),

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../data/mock_data.dart';
+import '../../data/economy_catalog.dart';
+import '../../models/store_item.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
+import '../store/store_screen.dart';
 
 class MyDressScreen extends StatefulWidget {
   const MyDressScreen({super.key});
@@ -11,26 +13,43 @@ class MyDressScreen extends StatefulWidget {
 }
 
 class _MyDressScreenState extends State<MyDressScreen> {
-  String _using = 'Golden SUV';
   String _tab = 'Cars';
   static const _tabs = ['Cars', 'Frames', 'Seat Frames', 'Mic Waves'];
 
-  List<Map<String, dynamic>> _itemsFor(String tab) {
+  String _category(String tab) {
     switch (tab) {
       case 'Frames':
-        return MockData.storeItems('Frame').take(3).map((i) => {'name': i.name, 'price': i.price, 'icon': i.icon, 'colors': i.colors}).toList();
+        return 'Frame';
       case 'Seat Frames':
-        return MockData.storeItems('Seat Frame').take(2).map((i) => {'name': i.name, 'price': i.price, 'icon': i.icon, 'colors': i.colors}).toList();
+        return 'Seat Frame';
       case 'Mic Waves':
-        return MockData.storeItems('Mic Wave').take(2).map((i) => {'name': i.name, 'price': i.price, 'icon': i.icon, 'colors': i.colors}).toList();
+        return 'Mic Wave';
       default:
-        return MockData.storeItems('Car').take(4).map((i) => {'name': i.name, 'price': i.price, 'icon': i.icon, 'colors': i.colors}).toList();
+        return 'Car';
+    }
+  }
+
+  bool _isEquipped(AppState state, StoreItem item) {
+    final profile = state.myProfile;
+    if (profile == null) return false;
+    switch (item.equipField) {
+      case 'equippedFrameId':
+        return profile.equippedFrameId == item.id;
+      case 'equippedSeatFrameId':
+        return profile.equippedSeatFrameId == item.id;
+      case 'equippedMicWaveId':
+        return profile.equippedMicWaveId == item.id;
+      case 'equippedVehicleId':
+        return profile.equippedVehicleId == item.id;
+      default:
+        return false;
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final items = _itemsFor(_tab);
+    final state = context.watch<AppState>();
+    final items = EconomyCatalog.storeItemsFor(_category(_tab));
     return Scaffold(
       appBar: AppBar(title: const Text('My dress')),
       body: Column(
@@ -47,14 +66,26 @@ class _MyDressScreenState extends State<MyDressScreen> {
                     onTap: () => setState(() => _tab = t),
                     borderRadius: BorderRadius.circular(999),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 9,
+                      ),
                       decoration: BoxDecoration(
                         gradient: selected ? AppTheme.goldGradient : null,
                         color: selected ? null : AppTheme.card,
-                        border: Border.all(color: selected ? Colors.transparent : AppTheme.line),
+                        border: Border.all(
+                          color: selected ? Colors.transparent : AppTheme.line,
+                        ),
                         borderRadius: BorderRadius.circular(999),
                       ),
-                      child: Text(t, style: AppTheme.body(13, weight: selected ? FontWeight.w800 : FontWeight.w600, color: selected ? AppTheme.darkText : AppTheme.muted)),
+                      child: Text(
+                        t,
+                        style: AppTheme.body(
+                          13,
+                          weight: selected ? FontWeight.w800 : FontWeight.w600,
+                          color: selected ? AppTheme.darkText : AppTheme.muted,
+                        ),
+                      ),
                     ),
                   ),
                 );
@@ -68,17 +99,43 @@ class _MyDressScreenState extends State<MyDressScreen> {
                 crossAxisCount: 3,
                 crossAxisSpacing: 12,
                 mainAxisSpacing: 14,
-                childAspectRatio: 0.78,
+                childAspectRatio: 0.72,
               ),
               itemCount: items.length,
               itemBuilder: (_, i) {
                 final item = items[i];
-                final name = item['name'] as String;
-                final using = _using == name;
+                final owned = state.ownedStoreItems.contains(item.id);
+                final using = _isEquipped(state, item);
+                final inventory = state.inventoryItems
+                    .where((entry) => entry.itemId == item.id)
+                    .firstOrNull;
                 return InkWell(
-                  onTap: () {
-                    setState(() => _using = name);
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Now using $name')));
+                  onTap: () async {
+                    if (!owned) {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const StoreScreen()),
+                      );
+                      return;
+                    }
+                    try {
+                      await state.equipStoreItem(item);
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Now using ${item.name}')),
+                      );
+                    } catch (error) {
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            error.toString().replaceFirst(
+                              'EconomyException: ',
+                              '',
+                            ),
+                          ),
+                        ),
+                      );
+                    }
                   },
                   borderRadius: BorderRadius.circular(16),
                   child: Column(
@@ -91,32 +148,72 @@ class _MyDressScreenState extends State<MyDressScreen> {
                                 gradient: LinearGradient(
                                   begin: Alignment.topLeft,
                                   end: Alignment.bottomRight,
-                                  colors: [((item['colors'] as List).first as Color).withValues(alpha: 0.55), ((item['colors'] as List).last as Color).withValues(alpha: 0.75)],
+                                  colors: [
+                                    item.colors.first.withValues(
+                                      alpha: owned ? 0.55 : 0.25,
+                                    ),
+                                    item.colors.last.withValues(
+                                      alpha: owned ? 0.75 : 0.35,
+                                    ),
+                                  ],
                                 ),
-                                border: Border.all(color: using ? AppTheme.gold : Colors.transparent, width: 2),
+                                border: Border.all(
+                                  color: using
+                                      ? AppTheme.gold
+                                      : Colors.transparent,
+                                  width: 2,
+                                ),
                                 borderRadius: BorderRadius.circular(16),
                                 boxShadow: AppTheme.cardShadow,
                               ),
-                              child: Center(child: Icon(item['icon'] as IconData, size: 44, color: Colors.white)),
+                              child: Center(
+                                child: Icon(
+                                  owned ? item.icon : Icons.lock,
+                                  size: 44,
+                                  color: Colors.white,
+                                ),
+                              ),
                             ),
-                            if (using)
+                            if (using || owned)
                               Positioned(
                                 top: 8,
                                 right: 8,
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                  decoration: BoxDecoration(color: AppTheme.gold, borderRadius: BorderRadius.circular(999)),
-                                  child: Text('Using', style: AppTheme.body(10, weight: FontWeight.w800, color: AppTheme.darkText)),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.gold,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    using ? 'Using' : 'Owned',
+                                    style: AppTheme.body(
+                                      10,
+                                      weight: FontWeight.w800,
+                                      color: AppTheme.darkText,
+                                    ),
+                                  ),
                                 ),
                               ),
                           ],
                         ),
                       ),
                       const SizedBox(height: 6),
-                      Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTheme.body(12, weight: FontWeight.w600)),
+                      Text(
+                        item.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTheme.body(12, weight: FontWeight.w600),
+                      ),
                       const SizedBox(height: 2),
                       Text(
-                        '${context.read<AppState>().formatNumber(item['price'] as int)}/day',
+                        owned
+                            ? (inventory?.expiresAt == null
+                                  ? 'Permanent'
+                                  : 'Expires ${inventory!.expiresAt!.day}/${inventory.expiresAt!.month}')
+                            : '${state.formatNumber(item.price)}/7 days',
                         style: AppTheme.body(11, color: AppTheme.muted),
                       ),
                     ],

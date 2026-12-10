@@ -32,7 +32,7 @@ class _StoreScreenState extends State<StoreScreen> {
     final items = MockData.storeItems(_tab);
     final ownedItems = _tabs
         .expand(MockData.storeItems)
-        .where((item) => state.ownedStoreItems.contains(item.name))
+        .where((item) => state.ownedStoreItems.contains(item.id))
         .toList();
     return Scaffold(
       backgroundColor: Colors.white,
@@ -292,7 +292,7 @@ class _StoreScreenState extends State<StoreScreen> {
                 ),
                 const SizedBox(width: 3),
                 Text(
-                  '${context.read<AppState>().formatNumber(item.price)}${item.perDay ? '/day' : ''}',
+                  '${context.read<AppState>().formatNumber(item.price)}${item.perDay ? '/7 days' : ''}',
                   style: AppTheme.body(
                     12,
                     weight: FontWeight.w800,
@@ -347,7 +347,7 @@ class _StoreScreenState extends State<StoreScreen> {
                 ),
                 const SizedBox(width: 4),
                 Text(
-                  '${state.formatNumber(item.price)} coins${item.perDay ? ' / day' : ''}',
+                  '${state.formatNumber(item.price)} coins${item.perDay ? ' / 7 days' : ''}',
                   style: AppTheme.body(
                     14,
                     weight: FontWeight.w800,
@@ -365,37 +365,50 @@ class _StoreScreenState extends State<StoreScreen> {
             SizedBox(
               width: double.infinity,
               child: GoldButton(
-                label: state.ownedStoreItems.contains(item.name)
-                    ? 'Owned'
+                label: state.ownedStoreItems.contains(item.id)
+                    ? (item.equipField.isEmpty ? 'Owned' : 'Equip now')
                     : item.perDay
-                    ? 'Rent for 1 day'
+                    ? 'Rent for 7 days'
                     : 'Buy now',
-                onPressed: () {
-                  if (state.ownedStoreItems.contains(item.name)) {
+                onPressed: () async {
+                  try {
+                    if (state.ownedStoreItems.contains(item.id)) {
+                      if (item.equipField.isNotEmpty) {
+                        await state.equipStoreItem(item);
+                      }
+                      if (!context.mounted) return;
+                      Navigator.of(context).pop();
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('${item.name} equipped')),
+                      );
+                      return;
+                    }
+                    await state.buyStoreItem(item);
+                    if (item.equipField.isNotEmpty) {
+                      await state.equipStoreItem(item);
+                    }
+                    if (!context.mounted) return;
                     Navigator.of(context).pop();
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Already in your exhibits')),
+                      SnackBar(
+                        content: Text(
+                          '${item.name} ${item.perDay ? 'rented for 7 days and equipped' : 'bought'}',
+                        ),
+                      ),
                     );
-                    return;
-                  }
-                  if (item.price > state.coins) {
-                    Navigator.of(context).pop();
+                  } catch (error) {
+                    if (!context.mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Not enough coins. Recharge first.'),
+                      SnackBar(
+                        content: Text(
+                          error.toString().replaceFirst(
+                            'EconomyException: ',
+                            '',
+                          ),
+                        ),
                       ),
                     );
-                    return;
                   }
-                  state.buyStoreItem(item.name, item.price, item.perDay);
-                  Navigator.of(context).pop();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        '${item.name} ${item.perDay ? 'rented for 1 day' : 'bought'}',
-                      ),
-                    ),
-                  );
                 },
               ),
             ),

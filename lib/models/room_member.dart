@@ -7,6 +7,10 @@ class RoomMember {
   final int seatIndex;
   final bool muted;
   final bool online;
+  final String equippedFrameId;
+  final String equippedSeatFrameId;
+  final String equippedMicWaveId;
+  final String equippedVehicleId;
 
   const RoomMember({
     required this.uid,
@@ -17,6 +21,10 @@ class RoomMember {
     required this.seatIndex,
     required this.muted,
     required this.online,
+    this.equippedFrameId = '',
+    this.equippedSeatFrameId = '',
+    this.equippedMicWaveId = '',
+    this.equippedVehicleId = '',
   });
 
   factory RoomMember.fromMap(String uid, Map<String, dynamic> data) {
@@ -29,6 +37,10 @@ class RoomMember {
       seatIndex: (data['seatIndex'] as num?)?.toInt() ?? -1,
       muted: data['muted'] as bool? ?? true,
       online: data['online'] as bool? ?? false,
+      equippedFrameId: data['equippedFrameId'] as String? ?? '',
+      equippedSeatFrameId: data['equippedSeatFrameId'] as String? ?? '',
+      equippedMicWaveId: data['equippedMicWaveId'] as String? ?? '',
+      equippedVehicleId: data['equippedVehicleId'] as String? ?? '',
     );
   }
 }
