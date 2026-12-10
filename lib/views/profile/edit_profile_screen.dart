@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../providers/app_state.dart';
 import '../../services/cloudinary_service.dart';
+import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../widgets/gold_button.dart';
@@ -216,10 +217,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         maxHeight: 1024,
         imageQuality: 82,
       );
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Photo picker could not open.')),
+          SnackBar(
+            content: Text(
+              friendlyErrorText('Photo picker could not open', error),
+            ),
+          ),
         );
       }
       return;

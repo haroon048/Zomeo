@@ -372,13 +372,22 @@ class MomentsScreen extends StatelessWidget {
                 onPressed: busy
                     ? null
                     : () async {
-                        final picked = await ImagePicker().pickImage(
-                          source: ImageSource.gallery,
-                          maxWidth: 1280,
-                          imageQuality: 78,
-                        );
-                        if (picked != null) {
-                          setSheetState(() => pickedImage = picked);
+                        try {
+                          final picked = await ImagePicker().pickImage(
+                            source: ImageSource.gallery,
+                            maxWidth: 1280,
+                            imageQuality: 78,
+                          );
+                          if (picked != null) {
+                            setSheetState(() => pickedImage = picked);
+                          }
+                        } catch (pickerError) {
+                          setSheetState(
+                            () => error = friendlyErrorText(
+                              'Photo picker could not open',
+                              pickerError,
+                            ),
+                          );
                         }
                       },
                 icon: const Icon(Icons.image_outlined),

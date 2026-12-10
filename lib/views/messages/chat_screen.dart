@@ -329,11 +329,25 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _sendImage(AppState state, UserProfile me) async {
-    final picked = await ImagePicker().pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 1280,
-      imageQuality: 78,
-    );
+    XFile? picked;
+    try {
+      picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1280,
+        imageQuality: 78,
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              friendlyErrorText('Photo picker could not open', error),
+            ),
+          ),
+        );
+      }
+      return;
+    }
     if (picked == null || !mounted) return;
     setState(() => _sendingImage = true);
     try {

@@ -8,6 +8,7 @@ import '../../models/group_member.dart';
 import '../../models/user_profile.dart';
 import '../../providers/app_state.dart';
 import '../../services/cloudinary_service.dart';
+import '../../services/error_text.dart';
 import '../../services/phase2_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
@@ -388,15 +389,33 @@ class _FamilyScreenState extends State<FamilyScreen> {
             onPressed: _busy
                 ? null
                 : () async {
-                    final picked = await ImagePicker().pickImage(
-                      source: ImageSource.gallery,
-                      maxWidth: 1280,
-                      imageQuality: 78,
-                    );
+                    XFile? picked;
+                    try {
+                      picked = await ImagePicker().pickImage(
+                        source: ImageSource.gallery,
+                        maxWidth: 1280,
+                        imageQuality: 78,
+                      );
+                    } catch (error) {
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              friendlyErrorText(
+                                'Photo picker could not open',
+                                error,
+                              ),
+                            ),
+                          ),
+                        );
+                      }
+                      return;
+                    }
                     if (picked == null) return;
+                    final file = picked;
                     await _run(() async {
                       final url = await CloudinaryService().uploadImage(
-                        picked,
+                        file,
                         'zomeo/family/${profile.uid}',
                       );
                       await state.phase2Service.updateFamilySettings(

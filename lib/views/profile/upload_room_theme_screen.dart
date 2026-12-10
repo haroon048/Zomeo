@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../data/app_catalog.dart';
 import '../../providers/app_state.dart';
 import '../../services/cloudinary_service.dart';
+import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/gold_button.dart';
 
@@ -173,11 +174,25 @@ class _UploadRoomThemeScreenState extends State<UploadRoomThemeScreen> {
       );
       return;
     }
-    final picked = await ImagePicker().pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 1280,
-      imageQuality: 78,
-    );
+    XFile? picked;
+    try {
+      picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1280,
+        imageQuality: 78,
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              friendlyErrorText('Photo picker could not open', error),
+            ),
+          ),
+        );
+      }
+      return;
+    }
     if (picked == null || !mounted) return;
     setState(() => _busy = true);
     try {
@@ -191,11 +206,11 @@ class _UploadRoomThemeScreenState extends State<UploadRoomThemeScreen> {
         const SnackBar(content: Text('Custom room theme applied')),
       );
       Navigator.of(context).pop();
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Theme upload failed. Only the host can change it.'),
+          SnackBar(
+            content: Text(friendlyErrorText('Theme upload failed', error)),
           ),
         );
       }

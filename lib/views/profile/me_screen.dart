@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../../services/cloudinary_service.dart';
+import '../../services/error_text.dart';
 import '../../providers/app_state.dart';
 import '../../data/economy_catalog.dart';
 import '../../theme/app_theme.dart';
@@ -616,10 +617,14 @@ class MeScreen extends StatelessWidget {
         maxHeight: 1024,
         imageQuality: 82,
       );
-    } catch (_) {
+    } catch (error) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Photo picker could not open.')),
+          SnackBar(
+            content: Text(
+              friendlyErrorText('Photo picker could not open', error),
+            ),
+          ),
         );
       }
       return;
