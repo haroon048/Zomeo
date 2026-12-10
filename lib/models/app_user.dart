@@ -11,6 +11,7 @@ class AppUser {
   final String equippedMicWaveId;
   final String equippedVehicleId;
   final String avatarPreset;
+  final String avatarUrl;
 
   AppUser({
     required this.id,
@@ -25,6 +26,7 @@ class AppUser {
     this.equippedMicWaveId = '',
     this.equippedVehicleId = '',
     this.avatarPreset = '',
+    this.avatarUrl = '',
   });
 
   AppUser copy() => AppUser(
@@ -40,6 +42,29 @@ class AppUser {
     equippedMicWaveId: equippedMicWaveId,
     equippedVehicleId: equippedVehicleId,
     avatarPreset: avatarPreset,
+    avatarUrl: avatarUrl,
+  );
+
+  AppUser copyWith({
+    String? name,
+    String? bio,
+    bool? muted,
+    String? avatarPreset,
+    String? avatarUrl,
+  }) => AppUser(
+    id: id,
+    uid: uid,
+    name: name ?? this.name,
+    level: level,
+    country: country,
+    bio: bio ?? this.bio,
+    muted: muted ?? this.muted,
+    equippedFrameId: equippedFrameId,
+    equippedSeatFrameId: equippedSeatFrameId,
+    equippedMicWaveId: equippedMicWaveId,
+    equippedVehicleId: equippedVehicleId,
+    avatarPreset: avatarPreset ?? this.avatarPreset,
+    avatarUrl: avatarUrl ?? this.avatarUrl,
   );
 
   String get initials => name.length >= 2

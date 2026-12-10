@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../models/app_user.dart';
 import '../../models/chat_message.dart';
 import '../../models/user_profile.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/avatar_widget.dart';
 import '../profile/user_profile_screen.dart';
 
 class ChatScreen extends StatefulWidget {
@@ -40,10 +42,30 @@ class _ChatScreenState extends State<ChatScreen> {
           icon: const Icon(Icons.arrow_back),
           onPressed: () => Navigator.of(context).pop(),
         ),
-        title: Text(
-          widget.profile.nickname,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+        title: Row(
+          children: [
+            AvatarWidget(
+              user: AppUser(
+                id: 0,
+                uid: widget.profile.uid,
+                name: widget.profile.nickname,
+                level: widget.profile.level,
+                country: widget.profile.country,
+                bio: widget.profile.bio,
+                avatarUrl: widget.profile.avatarUrl,
+                avatarPreset: widget.profile.avatarPreset,
+              ),
+              size: 34,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                widget.profile.nickname,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
         ),
         actions: [
           IconButton(

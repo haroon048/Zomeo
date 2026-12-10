@@ -83,6 +83,21 @@ service cloud.firestore {
       return field in data ? data[field] : '';
     }
 
+    function validAvatarUrlValue(value) {
+      return value is string
+        && (
+          value == ''
+          || (
+            value.size() <= 500
+            && value.matches('https://res\\.cloudinary\\.com/jevhaphy/.*')
+          )
+        );
+    }
+
+    function validAvatarField(data, field) {
+      return validAvatarUrlValue(equippedValue(data, field));
+    }
+
     function validEquipped(uid, field, category) {
       return equippedValue(request.resource.data, field) == ''
         || (
@@ -141,6 +156,7 @@ service cloud.firestore {
         && equippedValue(request.resource.data, 'equippedSeatFrameId') == ''
         && equippedValue(request.resource.data, 'equippedMicWaveId') == ''
         && equippedValue(request.resource.data, 'equippedVehicleId') == ''
+        && validAvatarField(request.resource.data, 'avatarUrl')
         && (!('avatarPreset' in request.resource.data)
           || request.resource.data.avatarPreset in ['', 'preset-1', 'preset-2', 'preset-3', 'preset-4', 'preset-5', 'preset-6', 'preset-7', 'preset-8']);
 
@@ -155,6 +171,7 @@ service cloud.firestore {
         && request.resource.data.nickname is string
         && request.resource.data.nickname.size() <= 40
         && request.resource.data.nicknameLower == request.resource.data.nickname.lower()
+        && validAvatarField(request.resource.data, 'avatarUrl')
         && (!('avatarPreset' in request.resource.data)
           || request.resource.data.avatarPreset in ['', 'preset-1', 'preset-2', 'preset-3', 'preset-4', 'preset-5', 'preset-6', 'preset-7', 'preset-8'])
         && validAllEquipped(uid);
@@ -313,8 +330,11 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly([
             'nickname', 'country', 'level', 'role', 'seatIndex', 'muted',
             'online', 'joinedAt', 'lastSeenAt', 'equippedFrameId',
-            'equippedSeatFrameId', 'equippedMicWaveId', 'equippedVehicleId'
+            'equippedSeatFrameId', 'equippedMicWaveId', 'equippedVehicleId',
+            'avatarUrl', 'avatarPreset'
           ])
+          && equippedValue(request.resource.data, 'avatarUrl') == equippedValue(profileData(uid), 'avatarUrl')
+          && equippedValue(request.resource.data, 'avatarPreset') == equippedValue(profileData(uid), 'avatarPreset')
           && equippedValue(request.resource.data, 'equippedFrameId') == equippedValue(profileData(uid), 'equippedFrameId')
           && equippedValue(request.resource.data, 'equippedSeatFrameId') == equippedValue(profileData(uid), 'equippedSeatFrameId')
           && equippedValue(request.resource.data, 'equippedMicWaveId') == equippedValue(profileData(uid), 'equippedMicWaveId')
@@ -332,9 +352,12 @@ service cloud.firestore {
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
               'nickname', 'country', 'level', 'seatIndex', 'muted', 'online',
               'joinedAt', 'lastSeenAt', 'equippedFrameId',
-              'equippedSeatFrameId', 'equippedMicWaveId', 'equippedVehicleId'
+              'equippedSeatFrameId', 'equippedMicWaveId', 'equippedVehicleId',
+              'avatarUrl', 'avatarPreset'
             ])
             && request.resource.data.role == resource.data.role
+            && equippedValue(request.resource.data, 'avatarUrl') == equippedValue(profileData(uid), 'avatarUrl')
+            && equippedValue(request.resource.data, 'avatarPreset') == equippedValue(profileData(uid), 'avatarPreset')
             && equippedValue(request.resource.data, 'equippedFrameId') == equippedValue(profileData(uid), 'equippedFrameId')
             && equippedValue(request.resource.data, 'equippedSeatFrameId') == equippedValue(profileData(uid), 'equippedSeatFrameId')
             && equippedValue(request.resource.data, 'equippedMicWaveId') == equippedValue(profileData(uid), 'equippedMicWaveId')
@@ -562,9 +585,10 @@ service cloud.firestore {
       allow create: if notSuspended()
         && request.resource.data.keys().hasOnly([
           'authorUid', 'authorName', 'authorCountry', 'authorLevel', 'text',
-          'createdAt', 'updatedAt'
+          'authorAvatarUrl', 'createdAt', 'updatedAt'
         ])
         && request.resource.data.authorUid == request.auth.uid
+        && equippedValue(request.resource.data, 'authorAvatarUrl') == equippedValue(profileData(request.auth.uid), 'avatarUrl')
         && request.resource.data.authorName is string
         && request.resource.data.authorName.size() >= 1
         && request.resource.data.authorName.size() <= 40
@@ -636,6 +660,7 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly([
           'participants', 'participantA', 'participantB', 'nameA', 'nameB',
+          'avatarA', 'avatarB',
           'lastMessage', 'lastSenderUid', 'lastMessageAt', 'lastReadAtA',
           'lastReadAtB', 'createdAt', 'updatedAt'
         ])
@@ -655,6 +680,8 @@ service cloud.firestore {
         && request.resource.data.nameB is string
         && request.resource.data.nameB.size() >= 1
         && request.resource.data.nameB.size() <= 40
+        && validAvatarField(request.resource.data, 'avatarA')
+        && validAvatarField(request.resource.data, 'avatarB')
         && request.resource.data.lastMessage is string
         && request.resource.data.lastMessage.size() >= 1
         && request.resource.data.lastMessage.size() <= 500;
@@ -665,13 +692,16 @@ service cloud.firestore {
         && request.resource.data.participantB == resource.data.participantB
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'nameA', 'nameB', 'lastMessage', 'lastSenderUid', 'lastMessageAt',
+          'nameA', 'nameB', 'avatarA', 'avatarB', 'lastMessage',
+          'lastSenderUid', 'lastMessageAt',
           'lastReadAtA', 'lastReadAtB', 'updatedAt'
         ])
         && request.resource.data.nameA is string
         && request.resource.data.nameA.size() <= 40
         && request.resource.data.nameB is string
         && request.resource.data.nameB.size() <= 40
+        && validAvatarField(request.resource.data, 'avatarA')
+        && validAvatarField(request.resource.data, 'avatarB')
         && request.resource.data.lastMessage is string
         && request.resource.data.lastMessage.size() >= 1
         && request.resource.data.lastMessage.size() <= 500
@@ -744,8 +774,9 @@ service cloud.firestore {
           && existsAfter(/databases/$(database)/documents/families/sweet-family)
           && request.resource.data.keys().hasOnly([
             'uid', 'nickname', 'country', 'level', 'role',
-            'lastCheckInDate', 'checkInCount', 'joinedAt'
+            'lastCheckInDate', 'checkInCount', 'joinedAt', 'avatarUrl'
           ])
+          && equippedValue(request.resource.data, 'avatarUrl') == equippedValue(profileData(uid), 'avatarUrl')
           && request.resource.data.uid == uid
           && request.resource.data.nickname is string
           && request.resource.data.nickname.size() >= 1
@@ -809,8 +840,10 @@ service cloud.firestore {
         allow create: if isSelf(uid)
           && existsAfter(/databases/$(database)/documents/communities/$(communityId))
           && request.resource.data.keys().hasOnly([
-            'uid', 'nickname', 'country', 'level', 'role', 'joinedAt'
+            'uid', 'nickname', 'country', 'level', 'role', 'joinedAt',
+            'avatarUrl'
           ])
+          && equippedValue(request.resource.data, 'avatarUrl') == equippedValue(profileData(uid), 'avatarUrl')
           && request.resource.data.uid == uid
           && request.resource.data.nickname is string
           && request.resource.data.nickname.size() >= 1

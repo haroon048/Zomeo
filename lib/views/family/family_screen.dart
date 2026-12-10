@@ -425,6 +425,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
               level: member.level,
               country: member.country,
               bio: '',
+              avatarUrl: member.avatarUrl,
             );
             return Container(
               margin: const EdgeInsets.only(bottom: 8),

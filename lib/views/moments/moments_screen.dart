@@ -129,6 +129,7 @@ class MomentsScreen extends StatelessWidget {
       level: moment.authorLevel,
       country: moment.authorCountry,
       bio: '',
+      avatarUrl: moment.authorAvatarUrl,
     );
     return Container(
       margin: const EdgeInsets.only(bottom: 12),

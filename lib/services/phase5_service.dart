@@ -300,6 +300,13 @@ class Phase5Service {
     });
   }
 
+  Future<void> saveAvatarUrl(String uid, String avatarUrl) {
+    return firestore.collection('users').doc(uid).update({
+      'avatarUrl': avatarUrl,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
   Future<void> saveAvatarPreset(String uid, String presetId) {
     return firestore.collection('users').doc(uid).update({
       'avatarPreset': presetId,

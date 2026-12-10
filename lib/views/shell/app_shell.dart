@@ -8,6 +8,7 @@ import '../../widgets/bottom_nav.dart';
 import '../games/game_center_screen.dart';
 import '../home/home_screen.dart';
 import '../messages/messages_screen.dart';
+import '../messages/notifications_screen.dart';
 import '../profile/me_screen.dart';
 import '../room/create_room_screen.dart';
 import '../room/room_screen.dart';
@@ -20,7 +21,7 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int _index = 0;
-  StreamSubscription<String>? _pushSub;
+  StreamSubscription<void>? _pushSub;
 
   @override
   void initState() {
@@ -28,11 +29,11 @@ class _AppShellState extends State<AppShell> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final state = context.read<AppState>();
-      _pushSub = state.pushService.foregroundMessages.listen((text) {
+      _pushSub = state.pushService.notificationTaps.listen((_) {
         if (!mounted) return;
-        ScaffoldMessenger.of(
+        Navigator.of(
           context,
-        ).showSnackBar(SnackBar(content: Text(text)));
+        ).push(MaterialPageRoute(builder: (_) => const NotificationsScreen()));
       });
     });
   }

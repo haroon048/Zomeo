@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import '../../services/cloudinary_service.dart';
 import '../../providers/app_state.dart';
 import '../../data/economy_catalog.dart';
 import '../../theme/app_theme.dart';
@@ -76,19 +78,58 @@ class MeScreen extends StatelessWidget {
                     children: [
                       Row(
                         children: [
-                          Container(
-                            padding: const EdgeInsets.all(3),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: LinearGradient(
-                                colors:
-                                    EconomyCatalog.storeItemById(
-                                      me.equippedFrameId,
-                                    )?.colors ??
-                                    [Colors.white, Colors.white],
-                              ),
+                          InkWell(
+                            onTap: state.avatarUploading
+                                ? null
+                                : () => _photoSheet(context, state),
+                            customBorder: const CircleBorder(),
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(3),
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    gradient: LinearGradient(
+                                      colors:
+                                          EconomyCatalog.storeItemById(
+                                            me.equippedFrameId,
+                                          )?.colors ??
+                                          [Colors.white, Colors.white],
+                                    ),
+                                  ),
+                                  child: AvatarWidget(
+                                    user: me,
+                                    size: 64,
+                                    ring: true,
+                                  ),
+                                ),
+                                Positioned(
+                                  right: -2,
+                                  bottom: -2,
+                                  child: Container(
+                                    width: 24,
+                                    height: 24,
+                                    decoration: const BoxDecoration(
+                                      color: Colors.white,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: state.avatarUploading
+                                        ? const Padding(
+                                            padding: EdgeInsets.all(5),
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                            ),
+                                          )
+                                        : const Icon(
+                                            Icons.camera_alt,
+                                            size: 14,
+                                            color: AppTheme.darkGold,
+                                          ),
+                                  ),
+                                ),
+                              ],
                             ),
-                            child: AvatarWidget(user: me, size: 64, ring: true),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -513,6 +554,129 @@ class MeScreen extends StatelessWidget {
     );
   }
 
+  void _photoSheet(BuildContext context, AppState state) {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library),
+              title: const Text('Choose profile photo'),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                _pickPhoto(context, state);
+              },
+            ),
+            if (state.me.avatarUrl.isNotEmpty)
+              ListTile(
+                leading: const Icon(Icons.delete_outline),
+                title: const Text('Remove profile photo'),
+                onTap: () async {
+                  Navigator.of(sheetContext).pop();
+                  try {
+                    await state.removeProfilePhoto();
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Profile photo removed')),
+                      );
+                    }
+                  } catch (_) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Photo could not be removed.'),
+                        ),
+                      );
+                    }
+                  }
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickPhoto(BuildContext context, AppState state) async {
+    XFile? picked;
+    try {
+      picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1024,
+        maxHeight: 1024,
+        imageQuality: 82,
+      );
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Photo picker could not open.')),
+        );
+      }
+      return;
+    }
+    if (picked == null || !context.mounted) return;
+    final file = picked;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Use this profile photo?'),
+        content: FutureBuilder(
+          future: file.readAsBytes(),
+          builder: (_, snapshot) => snapshot.hasData
+              ? ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: Image.memory(
+                    snapshot.data!,
+                    width: 220,
+                    height: 220,
+                    fit: BoxFit.cover,
+                  ),
+                )
+              : const SizedBox(
+                  width: 220,
+                  height: 220,
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Upload'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    try {
+      await state.uploadProfilePhoto(file);
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Profile photo updated')));
+      }
+    } on CloudinaryException catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Profile photo could not save. Try again.'),
+          ),
+        );
+      }
+    }
+  }
+
   void _avatarPresetSheet(BuildContext context, AppState state) {
     showModalBottomSheet<void>(
       context: context,
@@ -526,7 +690,7 @@ class MeScreen extends StatelessWidget {
               Text('Choose avatar preset', style: AppTheme.display(17)),
               const SizedBox(height: 6),
               Text(
-                'Photo upload needs storage setup later. Presets are saved to your profile.',
+                'Tap your profile photo to upload a picture, or choose a preset below.',
                 style: AppTheme.body(13, color: AppTheme.muted),
               ),
               const SizedBox(height: 14),

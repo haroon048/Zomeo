@@ -33,6 +33,30 @@ class UserProfile {
     this.avatarPreset = '',
   });
 
+  UserProfile copyWith({
+    String? nickname,
+    String? bio,
+    String? avatarUrl,
+    String? avatarPreset,
+    String? familyId,
+  }) => UserProfile(
+    uid: uid,
+    email: email,
+    nickname: nickname ?? this.nickname,
+    gender: gender,
+    country: country,
+    level: level,
+    bio: bio ?? this.bio,
+    isAnonymous: isAnonymous,
+    avatarUrl: avatarUrl ?? this.avatarUrl,
+    familyId: familyId ?? this.familyId,
+    equippedFrameId: equippedFrameId,
+    equippedSeatFrameId: equippedSeatFrameId,
+    equippedMicWaveId: equippedMicWaveId,
+    equippedVehicleId: equippedVehicleId,
+    avatarPreset: avatarPreset ?? this.avatarPreset,
+  );
+
   bool get needsSetup => nickname.trim().length < 2 || gender.trim().isEmpty;
 
   factory UserProfile.fromMap(String uid, Map<String, dynamic> data) {

@@ -11,6 +11,8 @@ class RoomMember {
   final String equippedSeatFrameId;
   final String equippedMicWaveId;
   final String equippedVehicleId;
+  final String avatarUrl;
+  final String avatarPreset;
 
   const RoomMember({
     required this.uid,
@@ -25,6 +27,8 @@ class RoomMember {
     this.equippedSeatFrameId = '',
     this.equippedMicWaveId = '',
     this.equippedVehicleId = '',
+    this.avatarUrl = '',
+    this.avatarPreset = '',
   });
 
   factory RoomMember.fromMap(String uid, Map<String, dynamic> data) {
@@ -41,6 +45,8 @@ class RoomMember {
       equippedSeatFrameId: data['equippedSeatFrameId'] as String? ?? '',
       equippedMicWaveId: data['equippedMicWaveId'] as String? ?? '',
       equippedVehicleId: data['equippedVehicleId'] as String? ?? '',
+      avatarUrl: data['avatarUrl'] as String? ?? '',
+      avatarPreset: data['avatarPreset'] as String? ?? '',
     );
   }
 }

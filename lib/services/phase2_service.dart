@@ -170,6 +170,7 @@ class Phase2Service {
       'authorName': author.nickname,
       'authorCountry': author.country,
       'authorLevel': author.level,
+      'authorAvatarUrl': author.avatarUrl,
       'text': clean.length > 280 ? clean.substring(0, 280) : clean,
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
@@ -287,6 +288,9 @@ class Phase2Service {
             final otherName = isA
                 ? data['nameB'] as String? ?? 'Zomeo user'
                 : data['nameA'] as String? ?? 'Zomeo user';
+            final otherAvatarUrl = isA
+                ? data['avatarB'] as String? ?? ''
+                : data['avatarA'] as String? ?? '';
             final lastAt = data['lastMessageAt'];
             final lastRead = isA ? data['lastReadAtA'] : data['lastReadAtB'];
             var unread = 0;
@@ -309,6 +313,7 @@ class Phase2Service {
                 id: doc.id,
                 otherUid: otherUid,
                 otherName: otherName,
+                otherAvatarUrl: otherAvatarUrl,
                 lastMessage: data['lastMessage'] as String? ?? '',
                 lastSenderUid: data['lastSenderUid'] as String? ?? '',
                 lastMessageAt: lastAt is Timestamp ? lastAt.toDate() : null,
@@ -380,6 +385,8 @@ class Phase2Service {
           'participantB': ids[1],
           'nameA': senderIsA ? sender.nickname : recipient.nickname,
           'nameB': senderIsA ? recipient.nickname : sender.nickname,
+          'avatarA': senderIsA ? sender.avatarUrl : recipient.avatarUrl,
+          'avatarB': senderIsA ? recipient.avatarUrl : sender.avatarUrl,
           'lastMessage': shortText,
           'lastSenderUid': sender.uid,
           'lastMessageAt': FieldValue.serverTimestamp(),
@@ -396,6 +403,8 @@ class Phase2Service {
         transaction.update(chatRef, {
           senderIsA ? 'nameA' : 'nameB': sender.nickname,
           senderIsA ? 'nameB' : 'nameA': recipient.nickname,
+          senderIsA ? 'avatarA' : 'avatarB': sender.avatarUrl,
+          senderIsA ? 'avatarB' : 'avatarA': recipient.avatarUrl,
           'lastMessage': shortText,
           'lastSenderUid': sender.uid,
           'lastMessageAt': FieldValue.serverTimestamp(),
@@ -555,6 +564,7 @@ class Phase2Service {
         'country': profile.country,
         'level': profile.level,
         'role': family.ownerUid == profile.uid ? 'owner' : 'member',
+        'avatarUrl': profile.avatarUrl,
         'lastCheckInDate': '',
         'checkInCount': 0,
         'joinedAt': FieldValue.serverTimestamp(),
@@ -708,6 +718,7 @@ class Phase2Service {
         'country': profile.country,
         'level': profile.level,
         'role': 'member',
+        'avatarUrl': profile.avatarUrl,
         'joinedAt': FieldValue.serverTimestamp(),
       });
     });

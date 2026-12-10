@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../data/avatar_presets.dart';
 import '../models/app_user.dart';
+import '../services/cloudinary_service.dart';
 import '../theme/app_theme.dart';
 
 class AvatarWidget extends StatelessWidget {
@@ -13,12 +14,13 @@ class AvatarWidget extends StatelessWidget {
     this.size = 48,
     this.ring = false,
   });
+
   @override
   Widget build(BuildContext context) {
     final index = AvatarPresets.indexFor(user.avatarPreset, user.id);
     final gradient = AvatarPresets.gradients[index];
     final hasPreset = user.avatarPreset.isNotEmpty;
-    final circle = Container(
+    final fallback = Container(
       width: size,
       height: size,
       alignment: Alignment.center,
@@ -45,6 +47,19 @@ class AvatarWidget extends StatelessWidget {
               ),
             ),
     );
+    final circle = CloudinaryService.isValidAvatarUrl(user.avatarUrl)
+        ? ClipOval(
+            child: Image.network(
+              user.avatarUrl,
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => fallback,
+              loadingBuilder: (_, child, progress) =>
+                  progress == null ? child : fallback,
+            ),
+          )
+        : fallback;
     if (!ring) return circle;
     return Container(
       width: size + 4,

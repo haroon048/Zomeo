@@ -1,0 +1,106 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
+
+class CloudinaryException implements Exception {
+  final String message;
+  const CloudinaryException(this.message);
+
+  @override
+  String toString() => message;
+}
+
+class CloudinaryService {
+  CloudinaryService({http.Client? client}) : _client = client;
+
+  static const String cloudName = 'jevhaphy';
+  static const String uploadPreset = 'luxora_upload';
+  static const Duration uploadTimeout = Duration(seconds: 60);
+  static const int maxAvatarBytes = 8 * 1024 * 1024;
+
+  final http.Client? _client;
+
+  static Uri get uploadUri =>
+      Uri.https('api.cloudinary.com', '/v1_1/$cloudName/image/upload');
+
+  static String folderFor(String uid) => 'zomeo/profiles/$uid';
+
+  static bool isValidAvatarUrl(String url) {
+    if (url.isEmpty || url.length > 500) return false;
+    final uri = Uri.tryParse(url);
+    return uri != null &&
+        uri.scheme == 'https' &&
+        uri.host == 'res.cloudinary.com' &&
+        uri.path.startsWith('/$cloudName/');
+  }
+
+  Future<String> uploadProfileImage(XFile file, String uid) async {
+    final bytes = await file.readAsBytes();
+    if (bytes.isEmpty) {
+      throw const CloudinaryException('Selected photo is empty.');
+    }
+    if (bytes.length > maxAvatarBytes) {
+      throw const CloudinaryException(
+        'Photo is too large. Choose a photo under 8 MB.',
+      );
+    }
+    try {
+      return await _upload(bytes, file.name, folderFor(uid));
+    } on CloudinaryException catch (error) {
+      if (!error.message.toLowerCase().contains('folder')) rethrow;
+      return _upload(bytes, file.name, null);
+    }
+  }
+
+  Future<String> _upload(
+    List<int> bytes,
+    String filename,
+    String? folder,
+  ) async {
+    final request = http.MultipartRequest('POST', uploadUri)
+      ..fields['upload_preset'] = uploadPreset
+      ..files.add(
+        http.MultipartFile.fromBytes(
+          'file',
+          bytes,
+          filename: filename.isEmpty ? 'profile.jpg' : filename,
+        ),
+      );
+    if (folder != null) request.fields['folder'] = folder;
+    final http.StreamedResponse streamed;
+    try {
+      streamed = await (_client?.send(request) ?? request.send()).timeout(
+        uploadTimeout,
+      );
+    } on TimeoutException {
+      throw const CloudinaryException(
+        'Photo upload timed out. Check internet and try again.',
+      );
+    } catch (_) {
+      throw const CloudinaryException(
+        'Photo upload failed. Check internet and try again.',
+      );
+    }
+    final body = await streamed.stream.bytesToString().timeout(uploadTimeout);
+    Map<String, dynamic> decoded = {};
+    try {
+      final value = jsonDecode(body);
+      if (value is Map<String, dynamic>) decoded = value;
+    } catch (_) {}
+    if (streamed.statusCode != 200) {
+      final detail = (decoded['error'] as Map?)?['message'] as String? ?? '';
+      throw CloudinaryException(
+        detail.isEmpty
+            ? 'Photo upload failed (${streamed.statusCode}). Try again.'
+            : 'Photo upload failed: $detail',
+      );
+    }
+    final url = decoded['secure_url'];
+    if (url is String && isValidAvatarUrl(url)) return url;
+    throw const CloudinaryException(
+      'Photo upload did not return a valid image URL.',
+    );
+  }
+}

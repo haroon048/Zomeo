@@ -152,12 +152,14 @@ Withdrawals and payments:
 
 Push notifications:
 
-- `firebase_messaging` is integrated: notification permission is requested after sign-in, the FCM registration ID is saved owner-only at `users/{uid}/devices/{tokenHash}`, refresh updates it, logout deletes the device record, and foreground pushes show as an in-app banner.
-- Actual push sending still requires a trusted server/Cloud Functions with FCM credentials, which needs Blaze/billing approval. Until then in-app notifications remain the source of truth and no push delivery is claimed.
+- `firebase_messaging` is integrated: notification permission is requested after sign-in, the FCM registration ID is saved owner-only at `users/{uid}/devices/{tokenHash}`, refresh updates it, and logout deletes the device record.
+- Foreground pushes now display as a real Android/iOS notification through `flutter_local_notifications` on channel `zomeo_notifications` (also set as the FCM default channel/icon in AndroidManifest). Tapping a foreground, background (`onMessageOpenedApp`), terminated (`getInitialMessage`) or local notification opens the in-app Notifications screen.
+- Actual push sending still requires a trusted server: a Cloud Function or small backend holding the Firebase service-account credential, reading `users/{uid}/devices` tokens and calling the FCM HTTP v1 API when a `notifications/{uid}/items` document is created. That needs Blaze/billing approval (or an external server Haroon approves). The service-account/FCM server key must never be placed in the Flutter app. Until then in-app notifications remain the source of truth and no push delivery is claimed.
 
 Profile/media and safety:
 
-- Built-in avatar presets (8 gradient/icon presets) can be chosen from Me > Avatar preset and persist as `users/{uid}.avatarPreset`. No photos are uploaded to Firestore as base64. Real avatar/room-theme/moment uploads need a Firebase Storage decision (bucket, rules, image moderation, cost) with Haroon approval.
+- Built-in avatar presets (8 gradient/icon presets) can be chosen from Me > Avatar preset and persist as `users/{uid}.avatarPreset`.
+- Profile photo upload is live through Haroon's existing Cloudinary account (cloud `jevhaphy`, unsigned preset `luxora_upload`, no API secret in the app): Me avatar tap > gallery picker (max 1024px, quality 82) > preview > upload to folder `zomeo/profiles/{uid}` (falls back to no folder if the preset rejects the folder field) > returned `secure_url` saved to `users/{uid}.avatarUrl`. Remove photo clears `avatarUrl`; unsigned uploads cannot delete the Cloudinary asset, so removal only unlinks it in Zomeo. Rules only accept empty or `https://res.cloudinary.com/jevhaphy/...` avatar URLs (max 500 chars), owner-only. The photo shows on Me, search, follows, user profile, room seats/members, moments, chat list/header and family members, with preset/initials fallback. Room-theme/moment media uploads still need a later decision.
 - Settings now opens Community guidelines, Privacy policy and Terms of use covering voice rooms, gifts, reporting/blocking, suspension appeals, withdrawal-request data and account deletion. Block/report flows remain.
 - Phase 5 rules also fix a Phase 4 rules nesting bug: `inventory` is now correctly nested under `users/{uid}` (it was outside the users match with an undefined `uid`), so publish the Phase 5 rules file as a whole rather than the Phase 4 file.
 
@@ -173,6 +175,18 @@ Two-account Phase 5 test after rules publish, first-admin step and `git pull`:
 8. Allow notifications on login; check `users/{uid}/devices` has one device document, log out and confirm it is deleted. No push should be expected until server sending exists.
 9. Me > Avatar preset: choose a preset, reopen app, preset persists on Me.
 10. Settings: Community guidelines, Privacy policy and Terms of use open with the new text.
+
+### Voice, profile photo and push update (Dec 10, 2026)
+
+- Room voice audit fixes: peer churn (seat take/leave, host kick/mute, signature change) no longer deletes the shared signaling document, which could wipe a just-written offer and leave both sides stuck connecting; remote ICE candidates arriving before the remote description are queued and flushed instead of being dropped; queued member updates are serialized with a room-generation guard so leave/rejoin cannot apply stale updates to a new room and seat-take permission results are accurate; failed peer creation is cleaned up so it can retry; the signal listener is registered before the offer is written; remote tracks force speakerphone (Bluetooth-preferred) and full volume; mic capture uses plain audio constraints so flutter_webrtc's default echo cancellation/noise suppression apply; a seated user alone shows Voice connected/muted instead of idle. Still small-room WebRTC mesh (max 8 publishers), public STUN only, no TURN; not phone-verified yet.
+- Profile photo upload via Cloudinary and push-notification client improvements are described under Phase 5A above. Publish the updated `firestore.rules` before testing avatar upload/threading.
+
+Test steps for this update:
+
+1. Publish updated rules, `git pull`, full rebuild/run (new native plugins: image_picker, flutter_local_notifications).
+2. Me > tap avatar camera badge > choose photo > preview > Upload: photo appears on Me immediately, survives app reopen, and Account B sees it in Search, profile, room seat, moments and chat. Remove photo: preset/initials return everywhere after refresh/rejoin.
+3. Voice: A and B join one room, both take seats and allow mic: each hears the other like a voice call, status shows Voice connected. A mutes/unmutes, B leaves and retakes seat, host mutes/kicks B: voice follows each change without stuck connecting. Test same Wi-Fi first, then mobile data (failure there is the known no-TURN limit).
+4. Push: allow notifications after sign-in and confirm one `users/{uid}/devices` document. No server push is expected yet; when server sending exists, foreground push must appear as a system notification and tapping any push state must open Notifications.
 
 ### Phase 6: Playable games
 

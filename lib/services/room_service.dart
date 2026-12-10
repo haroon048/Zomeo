@@ -112,6 +112,8 @@ class RoomService {
         'equippedSeatFrameId': profile.equippedSeatFrameId,
         'equippedMicWaveId': profile.equippedMicWaveId,
         'equippedVehicleId': profile.equippedVehicleId,
+        'avatarUrl': profile.avatarUrl,
+        'avatarPreset': profile.avatarPreset,
       }, SetOptions(merge: true));
       if (!wasOnline) {
         final current =

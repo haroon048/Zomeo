@@ -293,6 +293,8 @@ class _SearchScreenState extends State<SearchScreen> {
       level: profile.level,
       country: profile.country,
       bio: profile.bio,
+      avatarUrl: profile.avatarUrl,
+      avatarPreset: profile.avatarPreset,
     );
     return Container(
       margin: const EdgeInsets.only(bottom: 8),

@@ -6,6 +6,7 @@ class GroupMember {
   final String role;
   final String lastCheckInDate;
   final int checkInCount;
+  final String avatarUrl;
 
   const GroupMember({
     required this.uid,
@@ -15,6 +16,7 @@ class GroupMember {
     required this.role,
     this.lastCheckInDate = '',
     this.checkInCount = 0,
+    this.avatarUrl = '',
   });
 
   factory GroupMember.fromMap(String uid, Map<String, dynamic> data) {
@@ -26,6 +28,7 @@ class GroupMember {
       role: data['role'] as String? ?? 'member',
       lastCheckInDate: data['lastCheckInDate'] as String? ?? '',
       checkInCount: (data['checkInCount'] as num?)?.toInt() ?? 0,
+      avatarUrl: data['avatarUrl'] as String? ?? '',
     );
   }
 }

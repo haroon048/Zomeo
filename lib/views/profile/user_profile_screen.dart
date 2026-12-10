@@ -26,6 +26,8 @@ class UserProfileScreen extends StatelessWidget {
             level: profile!.level,
             country: profile!.country,
             bio: profile!.bio,
+            avatarUrl: profile!.avatarUrl,
+            avatarPreset: profile!.avatarPreset,
           );
     final following = profile == null
         ? state.following.contains(userId)

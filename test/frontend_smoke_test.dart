@@ -15,6 +15,9 @@ import 'package:zomeo/models/admin_user.dart';
 import 'package:zomeo/models/moderation_status.dart';
 import 'package:zomeo/models/withdrawal_request.dart';
 import 'package:zomeo/services/push_service.dart';
+import 'package:zomeo/services/cloudinary_service.dart';
+import 'package:zomeo/models/app_user.dart';
+import 'package:zomeo/widgets/avatar_widget.dart';
 import 'package:zomeo/views/admin/admin_panel_screen.dart';
 import 'package:zomeo/views/settings/safety_screen.dart';
 import 'package:zomeo/models/room_model.dart';
@@ -793,5 +796,61 @@ void main() {
     expect(find.text('Request withdrawal'), findsOneWidget);
     expect(find.textContaining('payout is not live'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  test('cloudinary avatar config and url validation', () {
+    expect(CloudinaryService.cloudName, 'jevhaphy');
+    expect(CloudinaryService.uploadPreset, 'luxora_upload');
+    expect(CloudinaryService.folderFor('uid123'), 'zomeo/profiles/uid123');
+    expect(
+      CloudinaryService.isValidAvatarUrl(
+        'https://res.cloudinary.com/jevhaphy/image/upload/v1/zomeo/profiles/uid123/a.jpg',
+      ),
+      isTrue,
+    );
+    expect(CloudinaryService.isValidAvatarUrl(''), isFalse);
+    expect(
+      CloudinaryService.isValidAvatarUrl(
+        'http://res.cloudinary.com/jevhaphy/image/upload/a.jpg',
+      ),
+      isFalse,
+    );
+    expect(
+      CloudinaryService.isValidAvatarUrl(
+        'https://res.cloudinary.com/othercloud/image/upload/a.jpg',
+      ),
+      isFalse,
+    );
+    expect(
+      CloudinaryService.isValidAvatarUrl('https://example.com/a.jpg'),
+      isFalse,
+    );
+    expect(VoiceService.statusLabel(VoiceStatus.connected), 'Voice connected');
+    expect(
+      VoiceService.statusLabel(VoiceStatus.muted),
+      'Voice connected, muted',
+    );
+  });
+
+  testWidgets('avatar widget falls back without a valid photo url', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AvatarWidget(
+          user: AppUser(
+            id: 1,
+            name: 'Haroon',
+            level: 1,
+            country: 'PK',
+            bio: '',
+            avatarUrl: 'https://example.com/not-allowed.jpg',
+          ),
+          size: 48,
+        ),
+      ),
+    );
+    expect(find.text('HA'), findsOneWidget);
+    expect(find.byType(Image), findsNothing);
   });
 }

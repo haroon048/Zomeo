@@ -23,6 +23,8 @@ import '../services/voice_service.dart';
 import '../services/economy_service.dart';
 import '../services/phase5_service.dart';
 import '../services/push_service.dart';
+import '../services/cloudinary_service.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:firebase_core/firebase_core.dart';
 
 class AppState extends ChangeNotifier {
@@ -72,6 +74,8 @@ class AppState extends ChangeNotifier {
   final EconomyService economyService = EconomyService();
   final Phase5Service phase5Service = Phase5Service();
   final PushService pushService = PushService();
+  final CloudinaryService cloudinaryService = CloudinaryService();
+  bool avatarUploading = false;
   AdminUser? adminUser;
   ModerationStatus? moderationStatus;
   bool get isAdmin => adminUser?.isAdmin ?? false;
@@ -624,6 +628,8 @@ class AppState extends ChangeNotifier {
                     equippedSeatFrameId: member.equippedSeatFrameId,
                     equippedMicWaveId: member.equippedMicWaveId,
                     equippedVehicleId: member.equippedVehicleId,
+                    avatarUrl: member.avatarUrl,
+                    avatarPreset: member.avatarPreset,
                   );
                 }
                 if (member.uid == authUid) {
@@ -1113,6 +1119,7 @@ class AppState extends ChangeNotifier {
       equippedMicWaveId: myProfile!.equippedMicWaveId,
       equippedVehicleId: myProfile!.equippedVehicleId,
       avatarPreset: myProfile!.avatarPreset,
+      avatarUrl: myProfile!.avatarUrl,
     );
     notifyListeners();
   }
@@ -1151,8 +1158,43 @@ class AppState extends ChangeNotifier {
       equippedMicWaveId: me.equippedMicWaveId,
       equippedVehicleId: me.equippedVehicleId,
       avatarPreset: presetId,
+      avatarUrl: me.avatarUrl,
     );
     notifyListeners();
+  }
+
+  Future<void> uploadProfilePhoto(XFile file) async {
+    final profile = myProfile;
+    if (profile == null) {
+      throw const CloudinaryException('Sign in to upload a profile photo.');
+    }
+    if (avatarUploading) return;
+    avatarUploading = true;
+    notifyListeners();
+    try {
+      final url = await cloudinaryService.uploadProfileImage(file, profile.uid);
+      await phase5Service.saveAvatarUrl(profile.uid, url);
+      myProfile = profile.copyWith(avatarUrl: url);
+      me = me.copyWith(avatarUrl: url);
+    } finally {
+      avatarUploading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> removeProfilePhoto() async {
+    final profile = myProfile;
+    if (profile == null || avatarUploading) return;
+    avatarUploading = true;
+    notifyListeners();
+    try {
+      await phase5Service.saveAvatarUrl(profile.uid, '');
+      myProfile = profile.copyWith(avatarUrl: '');
+      me = me.copyWith(avatarUrl: '');
+    } finally {
+      avatarUploading = false;
+      notifyListeners();
+    }
   }
 
   List<MapEntry<String, int>> get topContributors {
@@ -1251,6 +1293,7 @@ class AppState extends ChangeNotifier {
       equippedMicWaveId: profile.equippedMicWaveId,
       equippedVehicleId: profile.equippedVehicleId,
       avatarPreset: profile.avatarPreset,
+      avatarUrl: profile.avatarUrl,
     );
     startBackendSync();
     notifyListeners();

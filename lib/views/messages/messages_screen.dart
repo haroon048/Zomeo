@@ -248,6 +248,7 @@ class MessagesScreen extends StatelessWidget {
       level: 1,
       country: 'PK',
       bio: '',
+      avatarUrl: chat.otherAvatarUrl,
     );
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
@@ -315,6 +316,7 @@ class MessagesScreen extends StatelessWidget {
                   level: 1,
                   bio: '',
                   isAnonymous: false,
+                  avatarUrl: chat.otherAvatarUrl,
                 ),
               ),
             ),
