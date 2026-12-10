@@ -8,6 +8,7 @@ import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/gold_button.dart';
 import '../../widgets/week_chart.dart';
+import '../agency/agency_screen.dart';
 import '../room/create_room_screen.dart';
 
 class HostCenterScreen extends StatefulWidget {
@@ -110,8 +111,7 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
                   Expanded(
                     child: _infoCol(
                       'Agent\'s Zomeo ID',
-                      '43498277',
-                      copy: true,
+                      '-',
                       align: TextAlign.end,
                     ),
                   ),
@@ -119,9 +119,9 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
               ),
               const SizedBox(height: 12),
               OutlinedButton(
-                onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Agency request sent')),
-                ),
+                onPressed: () => Navigator.of(
+                  context,
+                ).push(MaterialPageRoute(builder: (_) => const AgencyScreen())),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppTheme.linkBlue,
                   side: const BorderSide(color: AppTheme.linkBlue),
@@ -199,9 +199,13 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Text(
-                          'Message Content',
-                          style: AppTheme.body(14, weight: FontWeight.w700),
+                        Flexible(
+                          child: Text(
+                            'Message Content',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTheme.body(14, weight: FontWeight.w700),
+                          ),
                         ),
                       ],
                     ),
@@ -614,9 +618,13 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
                 ),
               ),
               const SizedBox(width: 8),
-              Text(
-                live ? 'Live now: Yes' : 'Live now: No',
-                style: AppTheme.display(16).copyWith(color: Colors.white),
+              Flexible(
+                child: Text(
+                  live ? 'Live now: Yes' : 'Live now: No',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.display(16).copyWith(color: Colors.white),
+                ),
               ),
             ],
           ),
@@ -657,7 +665,12 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: AppTheme.body(11, color: Colors.white70)),
+        Text(
+          label,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: AppTheme.body(11, color: Colors.white70),
+        ),
         const SizedBox(height: 2),
         FittedBox(
           fit: BoxFit.scaleDown,
@@ -745,7 +758,12 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
           ? CrossAxisAlignment.end
           : CrossAxisAlignment.start,
       children: [
-        Text(label, style: AppTheme.body(12, color: AppTheme.muted)),
+        Text(
+          label,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: AppTheme.body(12, color: AppTheme.muted),
+        ),
         const SizedBox(height: 2),
         Row(
           mainAxisSize: MainAxisSize.min,
@@ -792,14 +810,20 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
           children: [
             Text(
               r[0],
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: AppTheme.body(12, color: AppTheme.muted),
             ),
             const SizedBox(height: 2),
-            Text(
-              r[1],
-              textAlign: TextAlign.center,
-              style: AppTheme.body(15, weight: FontWeight.w800),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                r[1],
+                maxLines: 1,
+                textAlign: TextAlign.center,
+                style: AppTheme.body(15, weight: FontWeight.w800),
+              ),
             ),
           ],
         ),

@@ -247,3 +247,9 @@ Phase 2 limitations:
 ### Mock removal + voice pass (Dec 11)
 - All mock users/rooms/rankings/game rooms/medals/missions/win banners/broadcasts removed; catalogs live in `app_catalog.dart`/`economy_catalog.dart`, other surfaces use real Firestore data or honest empty states.
 - Voice mesh: listener-first hearing, seat/mute renegotiation, permission/limit recv-only fallback, ICE restart, speaker/earpiece toggle, seat request/invite, real gift-score PK battle. Still STUN-only/no TURN and no SFU; OS-background audio not guaranteed without a foreground service.
+
+### Advance audit + Ayome room pass (Dec 11)
+- Public Ayome research rechecked (Play listing/release notes, BitTopup, MWM, YouTube salary/agency titles): multi-guest voice rooms, animated gifts/PK score, entrance/vehicle/frame cosmetics, VIP, numeric-ID recharge, moments/Memoji, Wealth/Charm rankings, Community, Team contacts, exit-room recommendations, clan summon/background. Zomeo matches feasible flows with original art; payment/payout/push-server/phone-OTP/playable games/SFU remain not live.
+- Android build config: app compileSdk raised to 37 and core-library desugaring enabled with desugar_jdk_libs 2.1.4 because flutter_local_notifications 23 requires compileSdk 37 + desugaring; AGP raised to 9.1.1 per plugin guidance. VM has no Android SDK, so APK build remains phone/laptop-verified only.
+- Room: real unread inbox badge (fake 9 removed), short room ID display, Ayome-style grid tools button; fake agent ID and fake agency-request snackbar removed; Tasks invite code now derives from signed-in uid.
+- Responsive widget audit at 320x640, 360x800, 412x915 with 1.3 text scale and room keyboard inset; fixed Home ranking-card and Host Center/WeekChart large-text overflows.

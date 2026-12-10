@@ -10,21 +10,38 @@ class WeekChart extends StatelessWidget {
   final double yMax;
   final String peakLast;
   final String peakThis;
-  const WeekChart({super.key, required this.title, required this.lastWeek, required this.thisWeek, required this.labels, required this.yLabels, required this.yMax, required this.peakLast, required this.peakThis});
+  const WeekChart({
+    super.key,
+    required this.title,
+    required this.lastWeek,
+    required this.thisWeek,
+    required this.labels,
+    required this.yLabels,
+    required this.yMax,
+    required this.peakLast,
+    required this.peakThis,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: AppTheme.card, border: Border.all(color: AppTheme.line), borderRadius: BorderRadius.circular(16), boxShadow: AppTheme.cardShadow),
+      decoration: BoxDecoration(
+        color: AppTheme.card,
+        border: Border.all(color: AppTheme.line),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: AppTheme.cardShadow,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            spacing: 10,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Expanded(child: Text(title, style: AppTheme.body(14, weight: FontWeight.w700))),
+              Text(title, style: AppTheme.body(14, weight: FontWeight.w700)),
               _legend(const Color(0xFF50C9C3), 'Last week'),
-              const SizedBox(width: 10),
               _legend(const Color(0xFF4A3FD4), 'This week'),
             ],
           ),
@@ -33,7 +50,14 @@ class WeekChart extends StatelessWidget {
             height: 140,
             child: CustomPaint(
               size: Size.infinite,
-              painter: _LineChartPainter(lastWeek: lastWeek, thisWeek: thisWeek, yLabels: yLabels, yMax: yMax, peakLast: peakLast, peakThis: peakThis),
+              painter: _LineChartPainter(
+                lastWeek: lastWeek,
+                thisWeek: thisWeek,
+                yLabels: yLabels,
+                yMax: yMax,
+                peakLast: peakLast,
+                peakThis: peakThis,
+              ),
             ),
           ),
           const SizedBox(height: 4),
@@ -41,7 +65,19 @@ class WeekChart extends StatelessWidget {
             padding: const EdgeInsets.only(left: 44),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: labels.map((l) => Expanded(child: Text(l, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: AppTheme.body(11, color: AppTheme.muted)))).toList(),
+              children: labels
+                  .map(
+                    (l) => Expanded(
+                      child: Text(
+                        l,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: AppTheme.body(11, color: AppTheme.muted),
+                      ),
+                    ),
+                  )
+                  .toList(),
             ),
           ),
         ],
@@ -53,7 +89,11 @@ class WeekChart extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
         const SizedBox(width: 4),
         Text(label, style: AppTheme.body(11, color: AppTheme.muted)),
       ],
@@ -68,7 +108,14 @@ class _LineChartPainter extends CustomPainter {
   final double yMax;
   final String peakLast;
   final String peakThis;
-  _LineChartPainter({required this.lastWeek, required this.thisWeek, required this.yLabels, required this.yMax, required this.peakLast, required this.peakThis});
+  _LineChartPainter({
+    required this.lastWeek,
+    required this.thisWeek,
+    required this.yLabels,
+    required this.yMax,
+    required this.peakLast,
+    required this.peakThis,
+  });
 
   static const double _left = 44;
 
@@ -79,10 +126,14 @@ class _LineChartPainter extends CustomPainter {
       ..color = AppTheme.line
       ..strokeWidth = 1;
     for (int i = 0; i < yLabels.length; i++) {
-      final y = size.height - 14 - (i / (yLabels.length - 1)) * (size.height - 28);
+      final y =
+          size.height - 14 - (i / (yLabels.length - 1)) * (size.height - 28);
       canvas.drawLine(Offset(_left, y), Offset(size.width, y), gridPaint);
       final textPainter = TextPainter(
-        text: TextSpan(text: yLabels[i], style: const TextStyle(fontSize: 10, color: AppTheme.muted)),
+        text: TextSpan(
+          text: yLabels[i],
+          style: const TextStyle(fontSize: 10, color: AppTheme.muted),
+        ),
         textDirection: TextDirection.ltr,
       )..layout();
       textPainter.paint(canvas, Offset(0, y - 6));
@@ -122,12 +173,25 @@ class _LineChartPainter extends CustomPainter {
       }
       final peakPoint = point(values, peakIndex);
       canvas.drawCircle(peakPoint, 4, Paint()..color = color);
-      canvas.drawCircle(peakPoint, 7, Paint()..color = color.withValues(alpha: 0.25));
+      canvas.drawCircle(
+        peakPoint,
+        7,
+        Paint()..color = color.withValues(alpha: 0.25),
+      );
       final textPainter = TextPainter(
-        text: TextSpan(text: peak, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.text)),
+        text: TextSpan(
+          text: peak,
+          style: const TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            color: AppTheme.text,
+          ),
+        ),
         textDirection: TextDirection.ltr,
       )..layout();
-      final tx = (peakPoint.dx - textPainter.width / 2).clamp(_left, size.width - textPainter.width).toDouble();
+      final tx = (peakPoint.dx - textPainter.width / 2)
+          .clamp(_left, size.width - textPainter.width)
+          .toDouble();
       final ty = (peakPoint.dy - 20).clamp(0.0, size.height - 14).toDouble();
       textPainter.paint(canvas, Offset(tx, ty));
     }

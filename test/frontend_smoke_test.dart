@@ -696,7 +696,7 @@ void main() {
     state.enterRoom('room1');
     await pumpScreen(tester, state, const RoomScreen());
     expect(find.text('Chai Room'), findsWidgets);
-    await tester.tap(find.byIcon(Icons.add).last);
+    await tester.tap(find.byIcon(Icons.grid_view_rounded).last);
     await tester.pumpAndSettle();
     expect(find.text('Tools'), findsOneWidget);
     await tester.tap(find.text('Dice'));
@@ -784,7 +784,7 @@ void main() {
     ];
     state.enterRoom('room1');
     await pumpScreen(tester, state, const RoomScreen());
-    await tester.tap(find.byIcon(Icons.add).last);
+    await tester.tap(find.byIcon(Icons.grid_view_rounded).last);
     await tester.pumpAndSettle();
     final toolOrder = [
       'Lucky bag',
@@ -1107,5 +1107,56 @@ void main() {
     expect(find.text('Bio'), findsOneWidget);
     expect(find.text('Save profile'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('responsive audit sizes and room keyboard do not overflow', (
+    tester,
+  ) async {
+    final state = AppState();
+    addTearDown(() {
+      state.leaveRoom();
+      state.dispose();
+    });
+    state.liveRooms = [
+      RoomModel(
+        id: 'room-long-firestore-id-123456',
+        title: 'A very long Ayome style voice room title for overflow',
+        hostId: 0,
+        hostUid: 'host1',
+        hostName: 'Haroon',
+        category: 'Chat',
+        online: 12,
+      ),
+    ];
+    state.enterRoom('room-long-firestore-id-123456');
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final screens = <String, Widget>{
+      'home': const HomeScreen(),
+      'room': const RoomScreen(),
+      'me': const MeScreen(),
+      'store': const StoreScreen(),
+      'host': const HostCenterScreen(),
+      'messages': const MessagesScreen(),
+      'wallet': const WalletScreen(),
+      'games': const GameCenterScreen(),
+      'settings': const SettingsScreen(),
+      'edit profile': const EditProfileScreen(),
+    };
+    for (final size in const [Size(320, 640), Size(360, 800), Size(412, 915)]) {
+      for (final entry in screens.entries) {
+        await pumpScreen(tester, state, entry.value, size: size);
+        expect(tester.takeException(), isNull, reason: '${entry.key} at $size');
+      }
+      await pumpScreen(tester, state, const RoomScreen(), size: size);
+      await tester.tap(find.byIcon(Icons.chat_bubble_outline));
+      await tester.pump();
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.pump();
+      expect(tester.takeException(), isNull, reason: 'room keyboard $size');
+      tester.view.resetViewInsets();
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+    state.leaveRoom();
   });
 }

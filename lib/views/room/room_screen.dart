@@ -284,7 +284,7 @@ class _RoomScreenState extends State<RoomScreen> {
                                 child: Row(
                                   children: [
                                     Text(
-                                      'Room:${room.id}',
+                                      'Room:${room.id.length > 8 ? room.id.substring(0, 8) : room.id}',
                                       style: AppTheme.body(
                                         11,
                                         weight: FontWeight.w600,
@@ -685,7 +685,7 @@ class _RoomScreenState extends State<RoomScreen> {
                           ),
                           const SizedBox(height: 16),
                           Text(
-                            'Room ID:${room.id}',
+                            'Room ID:${room.id.length > 8 ? room.id.substring(0, 8) : room.id}',
                             style: AppTheme.display(
                               16,
                             ).copyWith(color: Colors.white),
@@ -988,7 +988,7 @@ class _RoomScreenState extends State<RoomScreen> {
                           _bottomAction(
                             Icons.mail_outline,
                             'Inbox',
-                            9,
+                            state.unreadNotifications,
                             () => _inboxSheet(context, state),
                           ),
                           InkWell(
@@ -1003,8 +1003,8 @@ class _RoomScreenState extends State<RoomScreen> {
                                 shape: BoxShape.circle,
                               ),
                               child: const Icon(
-                                Icons.add,
-                                size: 26,
+                                Icons.grid_view_rounded,
+                                size: 24,
                                 color: Colors.white,
                               ),
                             ),

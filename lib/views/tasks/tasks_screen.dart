@@ -12,6 +12,9 @@ class TasksScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    final inviteCode = (state.authUid == null || state.authUid!.isEmpty)
+        ? 'Sign in for your code'
+        : 'ZOMEO-${state.authUid!.substring(0, state.authUid!.length < 8 ? state.authUid!.length : 8).toUpperCase()}';
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
@@ -249,8 +252,8 @@ class TasksScreen extends StatelessWidget {
                             border: Border.all(color: AppTheme.line),
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: const Text(
-                            'ZOMEO-80412',
+                          child: Text(
+                            inviteCode,
                             style: TextStyle(
                               fontWeight: FontWeight.w700,
                               letterSpacing: 2,
@@ -264,7 +267,7 @@ class TasksScreen extends StatelessWidget {
                         small: true,
                         onPressed: () async {
                           await Clipboard.setData(
-                            const ClipboardData(text: 'ZOMEO-80412'),
+                            ClipboardData(text: inviteCode),
                           );
                           if (!context.mounted) return;
                           ScaffoldMessenger.of(context).showSnackBar(

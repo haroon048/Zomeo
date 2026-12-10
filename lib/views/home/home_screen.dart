@@ -319,7 +319,7 @@ class _HomeScreenState extends State<HomeScreen> {
         bottom: Radius.circular(22),
       ),
       child: Container(
-        height: 104,
+        height: 104 * MediaQuery.textScalerOf(context).scale(1).clamp(1, 1.35),
         padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
         decoration: BoxDecoration(
           gradient: _cardGradient(kind),
