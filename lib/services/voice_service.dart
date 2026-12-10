@@ -48,6 +48,13 @@ class VoiceService {
   final Set<String> _appliedAnswers = {};
   final Set<String> _appliedOffers = {};
   final Set<String> _connectedPeers = {};
+  final Map<String, Timer> _restartTimers = {};
+  final Map<String, int> _restartAttempts = {};
+  final Map<String, Future<void>> _signalChains = {};
+  bool _speakerOn = true;
+  bool _permissionDenied = false;
+  bool _limitReached = false;
+  String? _statusError;
   final Set<String> _remoteDescriptionReady = {};
   final Map<String, List<RTCIceCandidate>> _queuedRemoteCandidates = {};
   Future<void> _updateChain = Future.value();
@@ -55,6 +62,8 @@ class VoiceService {
   List<RoomMember> _lastMembers = [];
 
   VoiceStatus get status => _status;
+  String? get roomId => _roomId;
+  bool get speakerOn => _speakerOn;
   bool get isPublishing =>
       _localSeated && _localAllowed && !_localMuted && _localStream != null;
 
@@ -69,12 +78,31 @@ class VoiceService {
   static Set<String> allowedPublishers(List<RoomMember> members) {
     final seated =
         members
-            .where((member) => member.online && member.seatIndex >= 0)
+            .where(
+              (member) =>
+                  member.online && member.seatIndex >= 0 && !member.muted,
+            )
             .map((member) => member.uid)
             .toList()
           ..sort();
     return seated.take(maxPublishers).toSet();
   }
+
+  static bool isPublishingMember(RoomMember member, Set<String> allowed) =>
+      member.online &&
+      member.seatIndex >= 0 &&
+      !member.muted &&
+      allowed.contains(member.uid);
+
+  static bool wantsPeer({
+    required bool localPublishing,
+    required bool remotePublishing,
+  }) => localPublishing || remotePublishing;
+
+  static String signatureFor({
+    required bool localPublishing,
+    required bool remotePublishing,
+  }) => '${localPublishing}_$remotePublishing';
 
   static String statusLabel(VoiceStatus status) {
     switch (status) {
@@ -97,7 +125,19 @@ class VoiceService {
 
   void _setStatus(VoiceStatus status, [String? error]) {
     _status = status;
+    _statusError = error;
     onStatus?.call(status, error);
+  }
+
+  Future<void> setSpeakerphone(bool on) async {
+    _speakerOn = on;
+    try {
+      if (on) {
+        await Helper.setSpeakerphoneOnButPreferBluetooth();
+      } else {
+        await Helper.setSpeakerphoneOn(false);
+      }
+    } catch (_) {}
   }
 
   Future<void> start(String roomId, String myUid) async {
@@ -107,62 +147,75 @@ class VoiceService {
     _generation++;
     _roomId = roomId;
     _myUid = myUid;
+    _permissionDenied = false;
+    _limitReached = false;
     _setStatus(VoiceStatus.idle);
     _statsTimer = Timer.periodic(
       const Duration(seconds: 1),
       (_) => _pollSpeaking(),
     );
-    try {
-      await Helper.setSpeakerphoneOn(true);
-    } catch (_) {}
+    await setSpeakerphone(_speakerOn);
   }
 
   Future<bool> updateMembers(
     List<RoomMember> members, {
     required bool localSeated,
     required bool localMuted,
+    bool requestPermission = false,
   }) async {
     _lastMembers = members;
     _localSeated = localSeated;
     _localMuted = localMuted;
     final generation = _generation;
+    final snapshot = List<RoomMember>.from(members);
     final run = _updateChain.then(
       (_) => generation == _generation
-          ? _updateMembersNow(_lastMembers)
+          ? _updateMembersNow(
+              snapshot,
+              localSeated: localSeated,
+              localMuted: localMuted,
+              requestPermission: requestPermission,
+            )
           : Future.value(false),
     );
     _updateChain = run.then((_) {}, onError: (Object _) {});
     return run;
   }
 
-  Future<bool> _updateMembersNow(List<RoomMember> members) async {
+  Future<bool> _updateMembersNow(
+    List<RoomMember> members, {
+    required bool localSeated,
+    required bool localMuted,
+    required bool requestPermission,
+  }) async {
     final roomId = _roomId;
     final myUid = _myUid;
     if (!isReady || roomId == null || myUid == null) return false;
+    _localSeated = localSeated;
+    _localMuted = localMuted;
     final allowed = allowedPublishers(members);
     _localAllowed = allowed.contains(myUid);
-    if (_localSeated && !_localAllowed) {
+    final wantsPublish = localSeated && !localMuted;
+    _limitReached = wantsPublish && !_localAllowed;
+    var streamOk = true;
+    if (wantsPublish && !_limitReached) {
+      streamOk = await _ensureLocalStream(requestPermission: requestPermission);
+      if (streamOk) _setLocalTrackEnabled(true);
+    } else if (!localSeated) {
       await _disposeLocalStream();
-      await _closeAllPeers(deleteSignals: false);
-      _setStatus(
-        VoiceStatus.limit,
-        'Only $maxPublishers seated speakers can publish voice in this mesh room.',
-      );
-      return false;
-    }
-    if (_localSeated) {
-      final ok = await _ensureLocalStream();
-      if (!ok) return false;
-      _setLocalTrackEnabled(!_localMuted);
     } else {
-      await _disposeLocalStream();
+      _setLocalTrackEnabled(false);
     }
+    if (!wantsPublish || streamOk) _permissionDenied = false;
+    final localPublishing = wantsPublish && _localAllowed && streamOk;
     final desired = <String, RoomMember>{};
     for (final member in members) {
       if (!member.online || member.uid == myUid) continue;
-      final remotePublishing =
-          member.seatIndex >= 0 && allowed.contains(member.uid);
-      if (_localSeated || remotePublishing) {
+      final remotePublishing = isPublishingMember(member, allowed);
+      if (wantsPeer(
+        localPublishing: localPublishing,
+        remotePublishing: remotePublishing,
+      )) {
         desired[member.uid] = member;
       }
     }
@@ -170,12 +223,14 @@ class VoiceService {
         .where((uid) => !desired.containsKey(uid))
         .toList();
     for (final uid in stale) {
-      await _closePeer(uid, deleteSignal: false);
+      await _closePeer(uid, deleteSignal: true);
     }
     for (final entry in desired.entries) {
-      final remotePublishing =
-          entry.value.seatIndex >= 0 && allowed.contains(entry.key);
-      final signature = '${_localSeated}_$remotePublishing';
+      final remotePublishing = isPublishingMember(entry.value, allowed);
+      final signature = signatureFor(
+        localPublishing: localPublishing,
+        remotePublishing: remotePublishing,
+      );
       if (_peers.containsKey(entry.key) &&
           _peerSignatures[entry.key] == signature) {
         continue;
@@ -183,17 +238,22 @@ class VoiceService {
       if (_peers.containsKey(entry.key)) {
         await _closePeer(entry.key, deleteSignal: false);
       }
-      await _createPeer(entry.key, signature);
+      _restartAttempts.remove(entry.key);
+      await _createPeer(entry.key, signature, localPublishing: localPublishing);
     }
     _refreshStatus();
-    return true;
+    return !wantsPublish || (_localAllowed && streamOk);
   }
 
-  Future<bool> _ensureLocalStream() async {
+  Future<bool> _ensureLocalStream({required bool requestPermission}) async {
     if (_localStream != null) return true;
     try {
-      final permission = await Permission.microphone.request();
+      var permission = await Permission.microphone.status;
+      if (!permission.isGranted && requestPermission) {
+        permission = await Permission.microphone.request();
+      }
       if (!permission.isGranted) {
+        _permissionDenied = true;
         _setStatus(
           VoiceStatus.permissionDenied,
           'Microphone permission denied. Allow microphone access to speak.',
@@ -204,12 +264,11 @@ class VoiceService {
         'audio': true,
         'video': false,
       });
-      try {
-        await Helper.setSpeakerphoneOnButPreferBluetooth();
-      } catch (_) {}
+      await setSpeakerphone(_speakerOn);
       _setLocalTrackEnabled(!_localMuted);
       return true;
     } catch (_) {
+      _permissionDenied = true;
       _setStatus(
         VoiceStatus.error,
         'Microphone could not start. Check permission and try again.',
@@ -240,8 +299,13 @@ class VoiceService {
         .doc(pairIdFor(_myUid!, otherUid));
   }
 
-  Future<void> _createPeer(String otherUid, String signature) async {
+  Future<void> _createPeer(
+    String otherUid,
+    String signature, {
+    required bool localPublishing,
+  }) async {
     final myUid = _myUid!;
+    final generation = _generation;
     final offerer = isOfferer(myUid, otherUid);
     _setStatus(VoiceStatus.connecting);
     try {
@@ -252,45 +316,69 @@ class VoiceService {
         ],
         'sdpSemantics': 'unified-plan',
       });
+      if (generation != _generation || _myUid != myUid) {
+        try {
+          await pc.close();
+        } catch (_) {}
+        try {
+          await pc.dispose();
+        } catch (_) {}
+        return;
+      }
       _peers[otherUid] = pc;
       _peerSignatures[otherUid] = signature;
       _pendingCandidates[otherUid] = [];
       pc.onTrack = (event) {
         event.track.enabled = true;
-        Helper.setSpeakerphoneOnButPreferBluetooth().catchError((Object _) {});
+        setSpeakerphone(_speakerOn);
         Helper.setVolume(1.0, event.track).catchError((Object _) {});
       };
       pc.onIceCandidate = (candidate) {
         _sendCandidate(otherUid, candidate);
       };
       pc.onConnectionState = (state) {
+        if (_peers[otherUid] != pc) return;
         if (state == RTCPeerConnectionState.RTCPeerConnectionStateConnected) {
           _connectedPeers.add(otherUid);
+          _restartTimers.remove(otherUid)?.cancel();
+          _restartAttempts.remove(otherUid);
         } else if (state ==
                 RTCPeerConnectionState.RTCPeerConnectionStateDisconnected ||
             state == RTCPeerConnectionState.RTCPeerConnectionStateFailed ||
             state == RTCPeerConnectionState.RTCPeerConnectionStateClosed) {
           _connectedPeers.remove(otherUid);
           if (state == RTCPeerConnectionState.RTCPeerConnectionStateFailed) {
-            _restartPeer(otherUid);
+            _scheduleRestart(otherUid, const Duration(seconds: 1));
+          } else if (state ==
+              RTCPeerConnectionState.RTCPeerConnectionStateDisconnected) {
+            _scheduleRestart(otherUid, const Duration(seconds: 8));
           }
         }
         _refreshStatus();
       };
       pc.onIceConnectionState = (state) {
+        if (_peers[otherUid] != pc) return;
         if (state == RTCIceConnectionState.RTCIceConnectionStateConnected ||
             state == RTCIceConnectionState.RTCIceConnectionStateCompleted) {
           _connectedPeers.add(otherUid);
+          _restartTimers.remove(otherUid)?.cancel();
+          _restartAttempts.remove(otherUid);
         } else if (state ==
                 RTCIceConnectionState.RTCIceConnectionStateDisconnected ||
             state == RTCIceConnectionState.RTCIceConnectionStateFailed ||
             state == RTCIceConnectionState.RTCIceConnectionStateClosed) {
           _connectedPeers.remove(otherUid);
+          if (state == RTCIceConnectionState.RTCIceConnectionStateFailed) {
+            _scheduleRestart(otherUid, const Duration(seconds: 1));
+          } else if (state ==
+              RTCIceConnectionState.RTCIceConnectionStateDisconnected) {
+            _scheduleRestart(otherUid, const Duration(seconds: 8));
+          }
         }
         _refreshStatus();
       };
       final localStream = _localStream;
-      if (_localSeated && localStream != null) {
+      if (localPublishing && localStream != null) {
         for (final track in localStream.getAudioTracks()) {
           await pc.addTrack(track, localStream);
         }
@@ -301,7 +389,7 @@ class VoiceService {
         );
       }
       _signalSubs[otherUid] = _signalRef(otherUid).snapshots().listen(
-        (snapshot) => _handleSignal(otherUid, snapshot.data()),
+        (snapshot) => _queueSignal(otherUid, snapshot.data()),
         onError: (Object error) {
           _setStatus(VoiceStatus.error, 'Voice signaling could not load.');
         },
@@ -315,6 +403,7 @@ class VoiceService {
           'offerToReceiveVideo': false,
         });
         await pc.setLocalDescription(offer);
+        if (_peers[otherUid] != pc || generation != _generation) return;
         final ids = [myUid, otherUid]..sort();
         await _signalRef(otherUid).set({
           'participants': ids,
@@ -336,11 +425,42 @@ class VoiceService {
     }
   }
 
-  Future<void> _handleSignal(
+  void _queueSignal(String otherUid, Map<String, dynamic>? data) {
+    final previous = _signalChains[otherUid] ?? Future.value();
+    final next = previous.then((_) => _handleSignalNow(otherUid, data));
+    _signalChains[otherUid] = next.then((_) {}, onError: (Object _) {});
+  }
+
+  bool _peerStillDesired(String otherUid) {
+    final myUid = _myUid;
+    if (myUid == null) return false;
+    final allowed = allowedPublishers(_lastMembers);
+    final localPublishing =
+        _localSeated && !_localMuted && allowed.contains(myUid);
+    for (final member in _lastMembers) {
+      if (member.uid != otherUid) continue;
+      return member.online &&
+          wantsPeer(
+            localPublishing: localPublishing,
+            remotePublishing: isPublishingMember(member, allowed),
+          );
+    }
+    return false;
+  }
+
+  Future<void> _handleSignalNow(
     String otherUid,
     Map<String, dynamic>? data,
   ) async {
-    if (data == null || _myUid == null) return;
+    if (_myUid == null) return;
+    if (data == null) {
+      if (isOfferer(_myUid!, otherUid) &&
+          _peers.containsKey(otherUid) &&
+          _peerStillDesired(otherUid)) {
+        _scheduleRestart(otherUid, const Duration(milliseconds: 300));
+      }
+      return;
+    }
     final pc = _peers[otherUid];
     if (pc == null) return;
     final sessionId = data['sessionId'] as String? ?? '';
@@ -365,13 +485,23 @@ class VoiceService {
       final offerSdp = data['offerSdp'] as String? ?? '';
       final offerFrom = data['offerFrom'] as String? ?? '';
       if (offerSdp.isEmpty || offerFrom != otherUid) return;
+      final updatedAt = data['updatedAt'];
+      if (updatedAt is Timestamp &&
+          DateTime.now().difference(updatedAt.toDate()) >
+              const Duration(minutes: 10)) {
+        return;
+      }
       if (_appliedOffers.contains(sessionId)) return;
       if (_peerSessions[otherUid] != null &&
           _peerSessions[otherUid] != sessionId) {
         final signature = _peerSignatures[otherUid] ?? 'false_true';
         await _closePeer(otherUid, deleteSignal: false);
-        await _createPeer(otherUid, signature);
-        await _handleSignal(otherUid, data);
+        await _createPeer(
+          otherUid,
+          signature,
+          localPublishing: signature.startsWith('true'),
+        );
+        await _handleSignalNow(otherUid, data);
         return;
       }
       _peerSessions[otherUid] = sessionId;
@@ -408,10 +538,14 @@ class VoiceService {
             if (change.type != DocumentChangeType.added) continue;
             final data = change.doc.data();
             if (data == null || data['senderUid'] == _myUid) continue;
+            final candidateText = data['candidate'] as String? ?? '';
+            if (candidateText.isEmpty) continue;
+            final mid = data['sdpMid'] as String?;
+            final lineIndex = (data['sdpMLineIndex'] as num?)?.toInt();
             final candidate = RTCIceCandidate(
-              data['candidate'] as String? ?? '',
-              data['sdpMid'] as String?,
-              (data['sdpMLineIndex'] as num?)?.toInt(),
+              candidateText,
+              mid == null || mid.isEmpty ? null : mid,
+              lineIndex == null || lineIndex < 0 ? null : lineIndex,
             );
             if (!_remoteDescriptionReady.contains(otherUid)) {
               _queuedRemoteCandidates
@@ -445,6 +579,7 @@ class VoiceService {
     String otherUid,
     RTCIceCandidate candidate,
   ) async {
+    if ((candidate.candidate ?? '').isEmpty) return;
     final sessionId = _peerSessions[otherUid];
     if (sessionId == null) {
       _pendingCandidates.putIfAbsent(otherUid, () => []).add(candidate);
@@ -472,16 +607,57 @@ class VoiceService {
     }
   }
 
-  Future<void> _restartPeer(String otherUid) async {
-    final signature = _peerSignatures[otherUid];
-    if (signature == null || !_peers.containsKey(otherUid)) return;
-    await _closePeer(otherUid, deleteSignal: false);
-    await _createPeer(otherUid, signature);
+  void _scheduleRestart(String otherUid, Duration delay) {
+    if (_restartTimers.containsKey(otherUid)) return;
+    final attempts = (_restartAttempts[otherUid] ?? 0) + 1;
+    if (attempts > 6) {
+      _setStatus(
+        VoiceStatus.error,
+        'Voice reconnect failed. Check internet, then leave and rejoin.',
+      );
+      return;
+    }
+    _restartAttempts[otherUid] = attempts;
+    final generation = _generation;
+    _restartTimers[otherUid] = Timer(delay * attempts, () {
+      _restartTimers.remove(otherUid);
+      if (generation != _generation) return;
+      final run = _updateChain.then((_) async {
+        if (generation != _generation) return;
+        final signature = _peerSignatures[otherUid];
+        if (signature == null ||
+            !_peers.containsKey(otherUid) ||
+            !_peerStillDesired(otherUid)) {
+          return;
+        }
+        final offerer = _myUid != null && isOfferer(_myUid!, otherUid);
+        await _closePeer(otherUid, deleteSignal: !offerer);
+        if (generation != _generation || !_peerStillDesired(otherUid)) return;
+        await _createPeer(
+          otherUid,
+          signature,
+          localPublishing: signature.startsWith('true'),
+        );
+        _refreshStatus();
+      });
+      _updateChain = run.then((_) {}, onError: (Object _) {});
+    });
   }
 
   void _refreshStatus() {
-    if (_status == VoiceStatus.permissionDenied ||
-        _status == VoiceStatus.limit) {
+    if (_permissionDenied && _localSeated && !_localMuted) {
+      _setStatus(
+        VoiceStatus.permissionDenied,
+        _statusError ??
+            'Microphone permission denied. Allow microphone access to speak.',
+      );
+      return;
+    }
+    if (_limitReached && _localSeated && !_localMuted) {
+      _setStatus(
+        VoiceStatus.limit,
+        'Only $maxPublishers speakers can publish voice at once. You can still listen.',
+      );
       return;
     }
     if (_peers.isEmpty) {
@@ -513,10 +689,16 @@ class VoiceService {
           final numeric = level is num
               ? level.toDouble()
               : double.tryParse('$level') ?? 0;
-          if (numeric <= 0.05) continue;
+          if (numeric <= 0.02) continue;
+          final kind = report.values['kind'] ?? report.values['mediaType'];
+          if (kind != null && kind != 'audio') continue;
           if (report.type == 'inbound-rtp') {
             speaking.add(entry.key);
-          } else if (report.type == 'outbound-rtp' && _myUid != null) {
+          } else if ((report.type == 'outbound-rtp' ||
+                  report.type == 'media-source') &&
+              _myUid != null &&
+              _localSeated &&
+              !_localMuted) {
             speaking.add(_myUid!);
           }
         }
@@ -526,6 +708,7 @@ class VoiceService {
   }
 
   Future<void> _closePeer(String otherUid, {required bool deleteSignal}) async {
+    _restartTimers.remove(otherUid)?.cancel();
     await _signalSubs.remove(otherUid)?.cancel();
     await _candidateSubs.remove(otherUid)?.cancel();
     final pc = _peers.remove(otherUid);
@@ -590,6 +773,15 @@ class VoiceService {
     _localAllowed = false;
     _appliedAnswers.clear();
     _appliedOffers.clear();
+    for (final timer in _restartTimers.values) {
+      timer.cancel();
+    }
+    _restartTimers.clear();
+    _restartAttempts.clear();
+    _signalChains.clear();
+    _permissionDenied = false;
+    _limitReached = false;
+    _lastMembers = [];
     onSpeaking?.call({});
     _setStatus(VoiceStatus.idle);
   }

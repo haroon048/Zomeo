@@ -3,7 +3,6 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import '../../data/mock_data.dart';
 import '../../data/economy_catalog.dart';
 import '../../models/app_user.dart';
 import '../../models/private_chat.dart';
@@ -39,10 +38,8 @@ class _RoomScreenState extends State<RoomScreen> {
   String _chatTab = 'All';
   String? _entranceName;
   String? _entranceVehicleId;
-  int _winIndex = 0;
-  bool _roomMuted = false;
   int _lastChatLength = -1;
-  Timer? _winTimer;
+  int _seenEntranceCounter = 0;
   Timer? _entranceTimer;
 
   static const List<List<Color>> _bgGradients = [
@@ -58,13 +55,10 @@ class _RoomScreenState extends State<RoomScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final state = context.read<AppState>();
-      _showEntrance(state.me.name, vehicleId: state.me.equippedVehicleId);
-    });
-    _winTimer = Timer.periodic(const Duration(seconds: 7), (_) {
-      if (mounted)
-        setState(
-          () => _winIndex = (_winIndex + 1) % MockData.winBanners.length,
-        );
+      _seenEntranceCounter = state.entranceCounter;
+      if (state.entryEffectOn) {
+        _showEntrance(state.me.name, vehicleId: state.me.equippedVehicleId);
+      }
     });
   }
 
@@ -89,7 +83,6 @@ class _RoomScreenState extends State<RoomScreen> {
     _chatCtrl.dispose();
     _scrollCtrl.dispose();
     _inputFocus.dispose();
-    _winTimer?.cancel();
     _entranceTimer?.cancel();
     super.dispose();
   }
@@ -122,7 +115,27 @@ class _RoomScreenState extends State<RoomScreen> {
         : room.hostId == 0;
     final occupied = state.seats.where((s) => s != null).length;
     final isEmptyRoom = isHost && occupied == 0 && state.micIndex < 0;
-    final win = MockData.winBanners[_winIndex];
+    if (state.entranceCounter != _seenEntranceCounter) {
+      _seenEntranceCounter = state.entranceCounter;
+      final entranceName = state.lastEntranceName;
+      final entranceVehicle = state.lastEntranceVehicleId;
+      if (entranceName != null && state.entryEffectOn) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            _showEntrance(entranceName, vehicleId: entranceVehicle);
+          }
+        });
+      }
+    }
+    final latestGift = state.giftEffectOn ? state.latestGiftMessage : null;
+    final latestGiftParsed = latestGift == null
+        ? null
+        : AppState.parseGiftText(latestGift.text);
+    final broadcastText = state.announcement.trim().isNotEmpty
+        ? state.announcement.trim()
+        : latestGift == null
+        ? null
+        : '${latestGift.sender} ${latestGift.text}';
     if (state.roomChat.length != _lastChatLength) {
       final firstLoad = _lastChatLength < 0;
       _lastChatLength = state.roomChat.length;
@@ -430,12 +443,34 @@ class _RoomScreenState extends State<RoomScreen> {
                                 ),
                               ),
                             ),
+                            IconButton(
+                              tooltip: state.voiceSpeakerOn
+                                  ? 'Speaker on. Tap for earpiece'
+                                  : 'Earpiece. Tap for speaker',
+                              visualDensity: VisualDensity.compact,
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(
+                                minWidth: 28,
+                                minHeight: 28,
+                              ),
+                              icon: Icon(
+                                state.voiceSpeakerOn
+                                    ? Icons.volume_up
+                                    : Icons.headphones,
+                                size: 16,
+                                color: Colors.white,
+                              ),
+                              onPressed: () => state.toggleSpeaker(),
+                            ),
                           ],
                         ),
                       ),
                     ),
                   ),
-                  if (!isEmptyRoom) ...[
+                  _pkBar(state, isHost),
+                  _seatInviteBanner(state),
+                  if (isHost) _seatRequestsBanner(context, state),
+                  if (state.backendError != null)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                       child: Container(
@@ -444,57 +479,109 @@ class _RoomScreenState extends State<RoomScreen> {
                           vertical: 8,
                         ),
                         decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [
-                              Color(0xFF3D2503),
-                              Color(0xFF8A5A00),
-                              Color(0xFF3D2503),
-                            ],
-                          ),
+                          color: Colors.black.withValues(alpha: 0.45),
                           borderRadius: BorderRadius.circular(999),
-                          border: Border.all(
-                            color: const Color(0xFFFFD54F),
-                            width: 2,
-                          ),
-                          boxShadow: AppTheme.cardShadow,
+                          border: Border.all(color: AppTheme.err),
                         ),
                         child: Row(
                           children: [
-                            const Icon(
-                              Icons.emoji_events,
-                              size: 16,
-                              color: Colors.white,
-                            ),
-                            const SizedBox(width: 6),
-                            Flexible(
+                            Expanded(
                               child: Text(
-                                'WIN  ${win['name']}  Got ',
-                                maxLines: 1,
+                                state.backendError!,
+                                maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
+                                style: AppTheme.body(
+                                  12,
+                                  weight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Dismiss',
+                              visualDensity: VisualDensity.compact,
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(
+                                minWidth: 28,
+                                minHeight: 28,
+                              ),
+                              icon: const Icon(
+                                Icons.close,
+                                size: 16,
+                                color: Colors.white,
+                              ),
+                              onPressed: () =>
+                                  setState(() => state.backendError = null),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  if (!isEmptyRoom) ...[
+                    if (latestGift != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [
+                                Color(0xFF3D2503),
+                                Color(0xFF8A5A00),
+                                Color(0xFF3D2503),
+                              ],
+                            ),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: const Color(0xFFFFD54F),
+                              width: 2,
+                            ),
+                            boxShadow: AppTheme.cardShadow,
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.emoji_events,
+                                size: 16,
+                                color: Colors.white,
+                              ),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  latestGiftParsed == null
+                                      ? '${latestGift.sender} ${latestGift.text}'
+                                      : '${latestGift.sender} sent a gift to ${latestGiftParsed.$1}  ',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTheme.body(
+                                    12,
+                                    weight: FontWeight.w800,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                              const Icon(
+                                Icons.monetization_on,
+                                size: 14,
+                                color: Colors.white,
+                              ),
+                              Text(
+                                latestGiftParsed == null
+                                    ? ''
+                                    : ' ${latestGiftParsed.$2}',
                                 style: AppTheme.body(
                                   12,
                                   weight: FontWeight.w800,
                                   color: Colors.white,
                                 ),
                               ),
-                            ),
-                            const Icon(
-                              Icons.monetization_on,
-                              size: 14,
-                              color: Colors.white,
-                            ),
-                            Text(
-                              ' ${win['amount']}',
-                              style: AppTheme.body(
-                                12,
-                                weight: FontWeight.w800,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
-                    ),
                     if (_entranceName != null)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -617,7 +704,9 @@ class _RoomScreenState extends State<RoomScreen> {
                               state.takeSeat(0);
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
-                                  content: Text('You are on the mic'),
+                                  content: Text(
+                                    'Taking the mic - allow microphone if asked',
+                                  ),
                                 ),
                               );
                             },
@@ -711,9 +800,10 @@ class _RoomScreenState extends State<RoomScreen> {
                       child: ListView.builder(
                         controller: _scrollCtrl,
                         padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-                        itemCount: chat.length + 1,
+                        itemCount:
+                            chat.length + (broadcastText == null ? 0 : 1),
                         itemBuilder: (_, i) {
-                          if (i == 0) {
+                          if (broadcastText != null && i == 0) {
                             return Container(
                               margin: const EdgeInsets.only(bottom: 8),
                               padding: const EdgeInsets.all(10),
@@ -742,7 +832,7 @@ class _RoomScreenState extends State<RoomScreen> {
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
-                                      MockData.broadcastMessage,
+                                      broadcastText,
                                       style: AppTheme.body(
                                         12,
                                         color: Colors.white.withValues(
@@ -755,7 +845,7 @@ class _RoomScreenState extends State<RoomScreen> {
                               ),
                             );
                           }
-                          final m = chat[i - 1];
+                          final m = chat[broadcastText == null ? i : i - 1];
                           if (m.isSystem) {
                             return Padding(
                               padding: const EdgeInsets.symmetric(vertical: 3),
@@ -987,6 +1077,293 @@ class _RoomScreenState extends State<RoomScreen> {
     );
   }
 
+  Widget _pkBar(AppState state, bool isHost) {
+    if (state.pkAuid.isEmpty || state.pkBuid.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final remaining = state.pkEndsAt?.difference(DateTime.now());
+    final countdown = state.pkEnded
+        ? 'PK ended'
+        : remaining == null
+        ? ''
+        : '${remaining.inMinutes}:${(remaining.inSeconds % 60).toString().padLeft(2, '0')}';
+    final total = state.pkScoreA + state.pkScoreB;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.4),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppTheme.pink),
+        ),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${state.pkAName}  ${state.pkScoreA}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.body(
+                      13,
+                      weight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+                Text(
+                  state.pkWinnerName == null
+                      ? 'PK  $countdown'
+                      : state.pkWinnerName == 'Draw'
+                      ? 'PK Draw'
+                      : '${state.pkWinnerName} wins PK',
+                  style: AppTheme.body(
+                    12,
+                    weight: FontWeight.w800,
+                    color: AppTheme.gold2,
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    '${state.pkScoreB}  ${state.pkBName}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.right,
+                    style: AppTheme.body(
+                      13,
+                      weight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+                if (isHost)
+                  IconButton(
+                    tooltip: state.pkEnded ? 'Clear PK' : 'End PK',
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minWidth: 28,
+                      minHeight: 28,
+                    ),
+                    icon: const Icon(
+                      Icons.close,
+                      size: 16,
+                      color: Colors.white,
+                    ),
+                    onPressed: () => state.endPk(clear: state.pkEnded),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            LinearProgressIndicator(
+              value: total == 0 ? 0.5 : state.pkScoreA / total,
+              minHeight: 6,
+              backgroundColor: AppTheme.pink.withValues(alpha: 0.5),
+              valueColor: const AlwaysStoppedAnimation<Color>(AppTheme.gold2),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Gift coins sent to each PK user count as score.',
+              style: AppTheme.body(
+                10,
+                color: Colors.white.withValues(alpha: 0.7),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _seatInviteBanner(AppState state) {
+    final index = state.mySeatInviteIndex;
+    if (index < 0 || state.micIndex >= 0) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.4),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: AppTheme.gold2),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Host invited you to seat ${index + 1}',
+                style: AppTheme.body(
+                  12,
+                  weight: FontWeight.w800,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: () => state.acceptSeatInvite(),
+              child: const Text('Accept'),
+            ),
+            TextButton(
+              onPressed: () => state.declineSeatInvite(),
+              child: const Text('Decline'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _seatRequestsBanner(BuildContext context, AppState state) {
+    final requests = state.seatRequests;
+    if (requests.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: InkWell(
+        onTap: () => _seatRequestsSheet(context, state),
+        borderRadius: BorderRadius.circular(999),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.4),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: AppTheme.gold2),
+          ),
+          child: Text(
+            '${requests.length} seat request${requests.length == 1 ? '' : 's'} - tap to review',
+            style: AppTheme.body(
+              12,
+              weight: FontWeight.w800,
+              color: Colors.white,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _seatRequestsSheet(BuildContext context, AppState state) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Seat requests', style: AppTheme.display(16)),
+              const SizedBox(height: 8),
+              if (state.seatRequests.isEmpty)
+                Text(
+                  'No seat requests right now.',
+                  style: AppTheme.body(13, color: AppTheme.muted),
+                )
+              else
+                ...state.seatRequests.map(
+                  (member) => ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(member.nickname, style: AppTheme.body(14)),
+                    subtitle: Text(
+                      'Seat ${(state.seatRequestByUid[member.uid] ?? -1) + 1}',
+                      style: AppTheme.body(12, color: AppTheme.muted),
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        TextButton(
+                          onPressed: () async {
+                            await state.approveSeatRequest(member);
+                            if (context.mounted) {
+                              Navigator.of(context).pop();
+                            }
+                          },
+                          child: const Text('Approve'),
+                        ),
+                        TextButton(
+                          onPressed: () async {
+                            await state.declineSeatRequest(member);
+                            if (context.mounted) {
+                              Navigator.of(context).pop();
+                            }
+                          },
+                          child: const Text('Decline'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _inviteSheet(BuildContext context, AppState state, int seatIndex) {
+    final listeners = state.roomMembers
+        .where((member) => member.seatIndex < 0 && member.uid != state.authUid)
+        .toList();
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Invite to seat ${seatIndex + 1}',
+                style: AppTheme.display(16),
+              ),
+              const SizedBox(height: 8),
+              if (listeners.isEmpty)
+                Text(
+                  'No listeners in the room to invite yet.',
+                  style: AppTheme.body(13, color: AppTheme.muted),
+                )
+              else
+                ...listeners.map(
+                  (member) => ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(member.nickname, style: AppTheme.body(14)),
+                    trailing: TextButton(
+                      onPressed: () async {
+                        await state.inviteToSeat(member, seatIndex);
+                        if (context.mounted) {
+                          Navigator.of(context).pop();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'Invite sent to ${member.nickname}',
+                              ),
+                            ),
+                          );
+                        }
+                      },
+                      child: const Text('Invite'),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _chatTabBtn(String label) {
     final selected = _chatTab == label;
     return InkWell(
@@ -1096,7 +1473,7 @@ class _RoomScreenState extends State<RoomScreen> {
     final topSeat = i < 5;
     final speaking = user != null && state.speakingUids.contains(user.uid);
     final hasMicWave = user != null && user.equippedMicWaveId.isNotEmpty;
-    final showWave = hasMicWave && (speaking || !user.muted);
+    final showWave = hasMicWave && speaking;
     Widget avatarCore;
     if (locked) {
       avatarCore = Container(
@@ -1129,7 +1506,7 @@ class _RoomScreenState extends State<RoomScreen> {
       );
     } else {
       avatarCore = AvatarWidget(user: user, size: 36, framed: true);
-      if (user.equippedFrameId.isEmpty) {
+      if (user.equippedFrameId.isEmpty || speaking) {
         avatarCore = Container(
           width: 42,
           height: 42,
@@ -1166,12 +1543,7 @@ class _RoomScreenState extends State<RoomScreen> {
           )
         : SizedBox(width: 56, height: 52, child: Center(child: avatarCore));
     return GestureDetector(
-      onTap: () {
-        if (user != null) {
-          _showEntrance(user.name, vehicleId: user.equippedVehicleId);
-        }
-        _seatSheet(context, state, i);
-      },
+      onTap: () => _seatSheet(context, state, i),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1468,7 +1840,7 @@ class _RoomScreenState extends State<RoomScreen> {
       {'icon': Icons.bar_chart, 'label': 'Host data'},
       {'icon': Icons.video_call, 'label': 'Share Video'},
       {'icon': Icons.cleaning_services, 'label': 'Clear Chat'},
-      {'icon': Icons.volume_off, 'label': 'Mute'},
+      {'icon': Icons.volume_up, 'label': 'Speaker'},
       {'icon': Icons.auto_awesome, 'label': 'Gift effect'},
       {'icon': Icons.login, 'label': 'Entry effect'},
     ];
@@ -1570,10 +1942,12 @@ class _RoomScreenState extends State<RoomScreen> {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text('Chat cleared')));
-      case 'Mute':
-        setState(() => _roomMuted = !_roomMuted);
+      case 'Speaker':
+        state.toggleSpeaker();
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_roomMuted ? 'Room muted' : 'Room unmuted')),
+          SnackBar(
+            content: Text(state.voiceSpeakerOn ? 'Speaker on' : 'Earpiece on'),
+          ),
         );
       case 'Gift record':
         _giftRecordSheet(context, state);
@@ -1855,10 +2229,12 @@ class _RoomScreenState extends State<RoomScreen> {
   void _pkSheet(BuildContext context, AppState state) {
     final room = state.currentRoom;
     if (room == null) return;
-    final rival = state.users.firstWhere(
-      (u) => u.id != room.hostId,
-      orElse: () => state.users.first,
-    );
+    final isHost = room.isReal && room.hostUid == state.authUid;
+    final seated = state.roomMembers
+        .where((member) => member.seatIndex >= 0)
+        .toList();
+    final selected = <String>{};
+    var durationSeconds = 180;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -1866,100 +2242,145 @@ class _RoomScreenState extends State<RoomScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('PK Battle', style: AppTheme.display(18)),
-              const SizedBox(height: 6),
-              Text(
-                'Challenge another room to a gift battle.',
-                style: AppTheme.body(13, color: AppTheme.muted),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) {
+          final chosen = seated
+              .where((member) => selected.contains(member.uid))
+              .toList();
+          return SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Column(
-                    children: [
-                      AvatarWidget(
-                        user: state.userById(room.hostId),
-                        size: 56,
-                        ring: true,
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        state.userById(room.hostId).name,
-                        style: AppTheme.body(13, weight: FontWeight.w700),
-                      ),
-                    ],
+                  Text('PK Battle', style: AppTheme.display(18)),
+                  const SizedBox(height: 6),
+                  Text(
+                    state.pkActive
+                        ? 'PK is live: ${state.pkAName} ${state.pkScoreA} vs ${state.pkScoreB} ${state.pkBName}. Gift coins to a PK user add to their score.'
+                        : !isHost
+                        ? 'Only the host can start a PK battle between two seated users.'
+                        : seated.length < 2
+                        ? 'PK needs two seated users. Invite listeners to seats first.'
+                        : 'Pick two seated users. Gift coins sent to each during PK count as their score.',
+                    style: AppTheme.body(13, color: AppTheme.muted),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
+                  const SizedBox(height: 14),
+                  if (isHost && !state.pkActive) ...[
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: seated.map((member) {
+                        final isSelected = selected.contains(member.uid);
+                        return ChoiceChip(
+                          label: Text(
+                            '${member.nickname} (seat ${member.seatIndex + 1})',
+                          ),
+                          selected: isSelected,
+                          onSelected: (_) {
+                            setSheetState(() {
+                              if (isSelected) {
+                                selected.remove(member.uid);
+                              } else if (selected.length < 2) {
+                                selected.add(member.uid);
+                              }
+                            });
+                          },
+                        );
+                      }).toList(),
                     ),
-                    decoration: BoxDecoration(
-                      gradient: AppTheme.goldGradient,
-                      borderRadius: BorderRadius.circular(999),
+                    const SizedBox(height: 14),
+                    Wrap(
+                      spacing: 8,
+                      children: [60, 180, 300].map((seconds) {
+                        return ChoiceChip(
+                          label: Text('${seconds ~/ 60} min'),
+                          selected: durationSeconds == seconds,
+                          onSelected: (_) {
+                            setSheetState(() => durationSeconds = seconds);
+                          },
+                        );
+                      }).toList(),
                     ),
-                    child: Text(
-                      'VS',
-                      style: AppTheme.display(
-                        14,
-                      ).copyWith(color: AppTheme.darkText),
-                    ),
-                  ),
-                  Column(
-                    children: [
-                      AvatarWidget(user: rival, size: 56),
-                      const SizedBox(height: 6),
-                      Text(
-                        rival.name,
-                        style: AppTheme.body(13, weight: FontWeight.w700),
+                    const SizedBox(height: 18),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: chosen.length == 2
+                            ? () async {
+                                final ok = await state.startPk(
+                                  chosen[0],
+                                  chosen[1],
+                                  durationSeconds: durationSeconds,
+                                );
+                                if (sheetContext.mounted) {
+                                  Navigator.of(sheetContext).pop();
+                                }
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        ok
+                                            ? 'PK started'
+                                            : state.backendError ??
+                                                  'PK could not start',
+                                      ),
+                                    ),
+                                  );
+                                }
+                              }
+                            : null,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.pink,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: Text(
+                          chosen.length == 2
+                              ? 'Start PK'
+                              : 'Pick two seated users',
+                          style: AppTheme.body(
+                            14,
+                            weight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
+                  if (isHost && state.pkActive)
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: () async {
+                          await state.endPk();
+                          if (sheetContext.mounted) {
+                            Navigator.of(sheetContext).pop();
+                          }
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.pink,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: const Text('End PK now'),
+                      ),
+                    ),
+                  const SizedBox(height: 8),
                 ],
               ),
-              const SizedBox(height: 18),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('PK challenge sent to ${rival.name}'),
-                      ),
-                    );
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.pink,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    padding: const EdgeInsets.symmetric(vertical: 13),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  child: Text(
-                    'Start PK',
-                    style: AppTheme.body(
-                      14,
-                      weight: FontWeight.w800,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -1993,7 +2414,7 @@ class _RoomScreenState extends State<RoomScreen> {
                 style: AppTheme.display(16),
               ),
               const SizedBox(height: 12),
-              if (locked)
+              if (locked && isHost)
                 ListTile(
                   leading: const Icon(Icons.lock, color: AppTheme.gold),
                   title: Text('Unlock seat', style: AppTheme.body(14)),
@@ -2002,6 +2423,33 @@ class _RoomScreenState extends State<RoomScreen> {
                     Navigator.of(context).pop();
                   },
                 ),
+              if (locked && !isHost) ...[
+                ListTile(
+                  leading: const Icon(Icons.lock, color: AppTheme.gold),
+                  title: Text(
+                    'Locked by host',
+                    style: AppTheme.body(14, color: AppTheme.muted),
+                  ),
+                ),
+                if (state.micIndex < 0)
+                  ListTile(
+                    leading: const Icon(Icons.front_hand, color: AppTheme.gold),
+                    title: Text(
+                      state.mySeatRequestIndex == i
+                          ? 'Cancel seat request'
+                          : 'Request this seat',
+                      style: AppTheme.body(14),
+                    ),
+                    onTap: () async {
+                      if (state.mySeatRequestIndex == i) {
+                        await state.cancelSeatRequest();
+                      } else {
+                        await state.requestSeat(i);
+                      }
+                      if (context.mounted) Navigator.of(context).pop();
+                    },
+                  ),
+              ],
               if (!locked && user == null) ...[
                 ListTile(
                   leading: const Icon(Icons.mic, color: AppTheme.gold),
@@ -2013,7 +2461,11 @@ class _RoomScreenState extends State<RoomScreen> {
                     state.takeSeat(i);
                     Navigator.of(context).pop();
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('You are on the mic')),
+                      const SnackBar(
+                        content: Text(
+                          'Taking the mic - allow microphone if asked',
+                        ),
+                      ),
                     );
                   },
                 ),
@@ -2026,16 +2478,36 @@ class _RoomScreenState extends State<RoomScreen> {
                       Navigator.of(context).pop();
                     },
                   ),
-                ListTile(
-                  leading: const Icon(Icons.people, color: AppTheme.gold),
-                  title: Text('Invite a friend', style: AppTheme.body(14)),
-                  onTap: () {
-                    Navigator.of(context).pop();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Invite sent')),
-                    );
-                  },
-                ),
+                if (isHost)
+                  ListTile(
+                    leading: const Icon(Icons.people, color: AppTheme.gold),
+                    title: Text(
+                      'Invite a listener to this seat',
+                      style: AppTheme.body(14),
+                    ),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      _inviteSheet(context, state, i);
+                    },
+                  ),
+                if (!isHost && state.micIndex < 0)
+                  ListTile(
+                    leading: const Icon(Icons.front_hand, color: AppTheme.gold),
+                    title: Text(
+                      state.mySeatRequestIndex == i
+                          ? 'Cancel seat request'
+                          : 'Request this seat',
+                      style: AppTheme.body(14),
+                    ),
+                    onTap: () async {
+                      if (state.mySeatRequestIndex == i) {
+                        await state.cancelSeatRequest();
+                      } else {
+                        await state.requestSeat(i);
+                      }
+                      if (context.mounted) Navigator.of(context).pop();
+                    },
+                  ),
               ],
               if (user != null &&
                   (user.uid.isNotEmpty
@@ -2162,6 +2634,34 @@ class _RoomScreenState extends State<RoomScreen> {
                   _pkSheet(context, state);
                 },
               ),
+              if (isHost && state.seatRequests.isNotEmpty)
+                ListTile(
+                  leading: const Icon(Icons.front_hand, color: AppTheme.gold),
+                  title: Text(
+                    'Seat requests (${state.seatRequests.length})',
+                    style: AppTheme.body(14),
+                  ),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    _seatRequestsSheet(context, state);
+                  },
+                ),
+              ListTile(
+                leading: Icon(
+                  state.voiceSpeakerOn ? Icons.volume_up : Icons.headphones,
+                  color: AppTheme.gold,
+                ),
+                title: Text(
+                  state.voiceSpeakerOn
+                      ? 'Speaker on - tap for earpiece'
+                      : 'Earpiece - tap for speaker',
+                  style: AppTheme.body(14),
+                ),
+                onTap: () {
+                  state.toggleSpeaker();
+                  Navigator.of(context).pop();
+                },
+              ),
               ListTile(
                 leading: const Icon(Icons.emoji_events, color: AppTheme.gold),
                 title: Text('Top contributors', style: AppTheme.body(14)),
@@ -2222,21 +2722,11 @@ class _RoomScreenState extends State<RoomScreen> {
                 ListTile(
                   leading: const Icon(Icons.lock, color: AppTheme.gold),
                   title: Text(
-                    (state.currentRoom?.locked ?? state.roomLocked)
-                        ? 'Unlock room'
-                        : 'Lock room',
+                    state.roomLocked ? 'Unlock room' : 'Lock room',
                     style: AppTheme.body(14),
                   ),
                   onTap: () {
-                    state.roomLocked =
-                        !(state.currentRoom?.locked ?? state.roomLocked);
-                    final room = state.currentRoom;
-                    if (room != null && room.isReal) {
-                      state.roomService.updateRoomSettings(
-                        room.id,
-                        isLocked: state.roomLocked,
-                      );
-                    }
+                    state.toggleRoomLock();
                     Navigator.of(context).pop();
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
@@ -2359,6 +2849,8 @@ class _RoomScreenState extends State<RoomScreen> {
                           ? 'Host'
                           : member.seatIndex >= 0
                           ? 'On mic'
+                          : (state.seatRequestByUid[member.uid] ?? -1) >= 0
+                          ? 'Requested seat ${(state.seatRequestByUid[member.uid] ?? -1) + 1}'
                           : 'Listening',
                       style: AppTheme.body(
                         12,
@@ -2400,9 +2892,14 @@ class _RoomScreenState extends State<RoomScreen> {
               const SizedBox(height: 12),
               TextField(
                 controller: ctrl,
+                enabled: isHost,
                 maxLength: 120,
                 maxLines: 3,
-                decoration: const InputDecoration(hintText: 'Announcement'),
+                decoration: InputDecoration(
+                  hintText: isHost
+                      ? 'Announcement'
+                      : 'No announcement from the host yet.',
+                ),
               ),
               const SizedBox(height: 12),
               SizedBox(

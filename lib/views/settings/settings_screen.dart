@@ -604,8 +604,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context,
       StatefulBuilder(
         builder: (sheetContext, setSheetState) {
-          final candidates = state.users
-              .where((user) => !state.roomAdmins.contains(user.name))
+          final candidates = state.roomMembers
+              .where((member) => !state.roomAdmins.contains(member.nickname))
               .take(6)
               .toList();
           return Column(
@@ -667,18 +667,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     child: Icon(Icons.person_outline, color: AppTheme.muted),
                   ),
                   title: Text(
-                    user.name,
+                    user.nickname,
                     style: AppTheme.body(15, weight: FontWeight.w600),
                   ),
                   subtitle: Text(
-                    'ID ${user.id}',
+                    'Level ${user.level}',
                     style: AppTheme.body(12, color: AppTheme.muted),
                   ),
                   trailing: GoldButton(
                     label: 'Add',
                     small: true,
                     onPressed: () {
-                      state.addRoomAdmin(user.name);
+                      state.addRoomAdmin(user.nickname);
                       setSheetState(() {});
                     },
                   ),

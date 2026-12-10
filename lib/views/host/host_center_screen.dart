@@ -95,7 +95,7 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
                   Expanded(
                     child: _infoCol(
                       'Host Zomeo ID',
-                      '62933717',
+                      state.authUid == null ? '-' : '${state.me.id}',
                       align: TextAlign.end,
                     ),
                   ),
@@ -105,8 +105,8 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(child: _infoCol('Agency ID', '52975')),
-                  Expanded(child: _infoCol('Agency name', 'Sweet world ...')),
+                  Expanded(child: _infoCol('Agency ID', '-')),
+                  Expanded(child: _infoCol('Agency name', 'Not assigned')),
                   Expanded(
                     child: _infoCol(
                       'Agent\'s Zomeo ID',

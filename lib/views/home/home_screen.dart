@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../data/mock_data.dart';
+import '../../data/app_catalog.dart';
+import '../../models/family_model.dart';
+import '../../models/group_member.dart';
+import '../../models/wallet_model.dart';
 import '../../models/room_model.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
-import '../../widgets/avatar_widget.dart';
 import '../../widgets/room_card.dart';
 import '../rankings/family_ranking_screen.dart';
 import '../rankings/rankings_screen.dart';
@@ -53,8 +55,8 @@ class _HomeScreenState extends State<HomeScreen> {
     return all;
   }
 
-  void _onBannerGo(BuildContext context, AppState state) {
-    if (state.bannerIndex == 0) {
+  void _onBannerGo(BuildContext context, PromoBanner banner) {
+    if (banner.target == 'rankings') {
       Navigator.of(
         context,
       ).push(MaterialPageRoute(builder: (_) => const RankingsScreen()));
@@ -67,7 +69,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   LinearGradient _cardGradient(String kind) {
     switch (kind) {
-      case 'gift':
+      case 'wealth':
         return const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -78,18 +80,6 @@ class _HomeScreenState extends State<HomeScreen> {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [Color(0xFFD42B2B), Color(0xFFFF8A3D)],
-        );
-      case 'game':
-        return const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF4A90E2), Color(0xFF7B5CFF)],
-        );
-      case 'cp':
-        return const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFE84393), Color(0xFFFF6B9D)],
         );
       default:
         return const LinearGradient(
@@ -104,13 +94,13 @@ class _HomeScreenState extends State<HomeScreen> {
     final selected = await showMenu<String>(
       context: context,
       position: const RelativeRect.fromLTRB(200, 220, 16, 100),
-      items: MockData.countries.map((c) {
-        final name = c['name'] as String;
+      items: AppCatalog.countries.map((c) {
+        final name = c.name;
         return PopupMenuItem<String>(
           value: name,
           child: Row(
             children: [
-              if (c['flame'] == true)
+              if (c.isHot)
                 const Icon(
                   Icons.local_fire_department,
                   size: 16,
@@ -122,7 +112,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   height: 8,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: Color(c['dot'] as int),
+                    color: c.dotColor,
                   ),
                 ),
               const SizedBox(width: 8),
@@ -215,11 +205,187 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget _rankingCards(BuildContext context, AppState state) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 2),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: StreamBuilder<List<WalletModel>>(
+              stream: state.economyService.rankingStream('totalGiftSent'),
+              builder: (context, snapshot) {
+                final top = snapshot.data?.firstOrNull;
+                return _rankingCard(
+                  kind: 'wealth',
+                  title: 'Wealth',
+                  badge: top == null ? 'RANKINGS' : 'TOP 1',
+                  subtitle: snapshot.hasError
+                      ? 'Could not load'
+                      : !snapshot.hasData
+                      ? 'Loading...'
+                      : top == null
+                      ? 'No gifts yet'
+                      : '${top.nickname}\n${state.formatNumber(top.totalGiftSent)} coins sent',
+                  icon: Icons.emoji_events,
+                  onTap: () {
+                    state.setRankTab('Wealth');
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const RankingsScreen()),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: StreamBuilder<List<WalletModel>>(
+              stream: state.economyService.rankingStream('totalGiftReceived'),
+              builder: (context, snapshot) {
+                final top = snapshot.data?.firstOrNull;
+                return _rankingCard(
+                  kind: 'charm',
+                  title: 'Charm',
+                  badge: top == null ? 'RANKINGS' : 'TOP 1',
+                  subtitle: snapshot.hasError
+                      ? 'Could not load'
+                      : !snapshot.hasData
+                      ? 'Loading...'
+                      : top == null
+                      ? 'No gifts yet'
+                      : '${top.nickname}\n${state.formatNumber(top.totalGiftReceived)} coins received',
+                  icon: Icons.favorite,
+                  onTap: () {
+                    state.setRankTab('Charm');
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const RankingsScreen()),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: StreamBuilder<FamilyModel?>(
+              stream: state.phase2Service.familyStream(),
+              builder: (context, familySnapshot) {
+                final family = familySnapshot.data;
+                return StreamBuilder<List<GroupMember>>(
+                  stream: state.phase2Service.familyMembersStream(),
+                  builder: (context, memberSnapshot) {
+                    final members = memberSnapshot.data;
+                    return _rankingCard(
+                      kind: 'family',
+                      title: 'Family',
+                      badge: 'FAMILY',
+                      subtitle: familySnapshot.hasError
+                          ? 'Could not load'
+                          : !familySnapshot.hasData
+                          ? 'Loading...'
+                          : family == null
+                          ? 'No family yet'
+                          : '${family.name}\n${members?.length ?? 0} members',
+                      icon: Icons.family_restroom,
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const FamilyRankingScreen(),
+                        ),
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _rankingCard({
+    required String kind,
+    required String title,
+    required String badge,
+    required String subtitle,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: const BorderRadius.vertical(
+        top: Radius.circular(12),
+        bottom: Radius.circular(22),
+      ),
+      child: Container(
+        height: 104,
+        padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+        decoration: BoxDecoration(
+          gradient: _cardGradient(kind),
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(12),
+            bottom: Radius.circular(22),
+          ),
+          border: Border.all(color: const Color(0xFFFFD54F), width: 2),
+          boxShadow: AppTheme.cardShadow,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon, size: 18, color: AppTheme.gold2),
+                const Spacer(),
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppTheme.gold2,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      badge,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTheme.body(
+                        9,
+                        weight: FontWeight.w800,
+                        color: AppTheme.darkText,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const Spacer(),
+            Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTheme.display(16).copyWith(color: Colors.white),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              subtitle,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppTheme.body(11, color: Colors.white70),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    final banner =
-        MockData.promoBanners[state.bannerIndex % MockData.promoBanners.length];
+    final banner = AppCatalog
+        .promoBanners[state.bannerIndex % AppCatalog.promoBanners.length];
     final rooms = _roomsForTab(state);
     return Scaffold(
       backgroundColor: AppTheme.bg,
@@ -308,7 +474,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: ListView(
                       children: [
                         InkWell(
-                          onTap: () => _onBannerGo(context, state),
+                          onTap: () => _onBannerGo(context, banner),
                           child: Container(
                             margin: const EdgeInsets.fromLTRB(12, 8, 12, 6),
                             height: 104,
@@ -360,19 +526,29 @@ class _HomeScreenState extends State<HomeScreen> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      Text(
-                                        banner['line1'] ?? '',
-                                        style: AppTheme.display(19).copyWith(
-                                          color: const Color(0xFFFFE6A3),
-                                          fontStyle: FontStyle.italic,
+                                      FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        alignment: Alignment.centerLeft,
+                                        child: Text(
+                                          banner.line1,
+                                          maxLines: 1,
+                                          style: AppTheme.display(19).copyWith(
+                                            color: const Color(0xFFFFE6A3),
+                                            fontStyle: FontStyle.italic,
+                                          ),
                                         ),
                                       ),
                                       const SizedBox(height: 2),
-                                      Text(
-                                        banner['line2'] ?? '',
-                                        style: AppTheme.display(30).copyWith(
-                                          color: const Color(0xFFFFD54F),
-                                          fontStyle: FontStyle.italic,
+                                      FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        alignment: Alignment.centerLeft,
+                                        child: Text(
+                                          banner.line2,
+                                          maxLines: 1,
+                                          style: AppTheme.display(30).copyWith(
+                                            color: const Color(0xFFFFD54F),
+                                            fontStyle: FontStyle.italic,
+                                          ),
                                         ),
                                       ),
                                     ],
@@ -424,7 +600,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                         boxShadow: AppTheme.cardShadow,
                                       ),
                                       child: Text(
-                                        banner['go'] ?? 'GO',
+                                        banner.goLabel,
                                         style: AppTheme.display(15).copyWith(
                                           color: const Color(0xFFFFD54F),
                                         ),
@@ -437,7 +613,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   bottom: 8,
                                   child: Row(
                                     children: List.generate(
-                                      MockData.promoBanners.length,
+                                      AppCatalog.promoBanners.length,
                                       (i) => Container(
                                         width: i == state.bannerIndex ? 16 : 6,
                                         height: 6,
@@ -460,142 +636,16 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ),
                         ),
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          padding: const EdgeInsets.fromLTRB(12, 6, 4, 2),
-                          child: Row(
-                            children:
-                                [
-                                  MockData.rankingCards[state.bannerIndex % 3],
-                                  MockData.rankingCards[3],
-                                  MockData.rankingCards[4],
-                                ].map((c) {
-                                  final kind = c['kind'] ?? '';
-                                  return InkWell(
-                                    onTap: () {
-                                      if (kind == 'charm')
-                                        state.setRankTab('Charm');
-                                      if (kind == 'cp') state.setRankTab('CP');
-                                      if (kind == 'gift' || kind == 'game')
-                                        state.setRankTab('Wealth');
-                                      Navigator.of(context).push(
-                                        MaterialPageRoute(
-                                          builder: (_) => kind == 'family'
-                                              ? const FamilyRankingScreen()
-                                              : const RankingsScreen(),
-                                        ),
-                                      );
-                                    },
-                                    child: Container(
-                                      width:
-                                          (MediaQuery.sizeOf(context).width -
-                                              40) /
-                                          3,
-                                      margin: const EdgeInsets.only(right: 8),
-                                      padding: const EdgeInsets.fromLTRB(
-                                        6,
-                                        8,
-                                        6,
-                                        8,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        gradient: _cardGradient(kind),
-                                        borderRadius:
-                                            const BorderRadius.vertical(
-                                              top: Radius.circular(12),
-                                              bottom: Radius.circular(22),
-                                            ),
-                                        border: Border.all(
-                                          color: const Color(0xFFFFD54F),
-                                          width: 2,
-                                        ),
-                                        boxShadow: AppTheme.cardShadow,
-                                      ),
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Row(
-                                            children: [
-                                              const Icon(
-                                                Icons.emoji_events,
-                                                size: 18,
-                                                color: AppTheme.gold2,
-                                              ),
-                                              const Spacer(),
-                                              Flexible(
-                                                child: Container(
-                                                  padding:
-                                                      const EdgeInsets.symmetric(
-                                                        horizontal: 7,
-                                                        vertical: 2,
-                                                      ),
-                                                  decoration: BoxDecoration(
-                                                    color: AppTheme.gold2,
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                          999,
-                                                        ),
-                                                  ),
-                                                  child: Text(
-                                                    c['badge'] ?? '',
-                                                    maxLines: 1,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                    style: AppTheme.body(
-                                                      9,
-                                                      weight: FontWeight.w800,
-                                                      color: AppTheme.darkText,
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                          const SizedBox(height: 8),
-                                          SizedBox(
-                                            height: 24,
-                                            width: 58,
-                                            child: Stack(
-                                              children: [
-                                                for (int i = 0; i < 3; i++)
-                                                  Positioned(
-                                                    left: i * 17.0,
-                                                    child: AvatarWidget(
-                                                      user:
-                                                          state.users[(i + 1) %
-                                                              state
-                                                                  .users
-                                                                  .length],
-                                                      size: 24,
-                                                    ),
-                                                  ),
-                                              ],
-                                            ),
-                                          ),
-                                          const SizedBox(height: 6),
-                                          Text(
-                                            c['title'] ?? '',
-                                            style: AppTheme.display(
-                                              16,
-                                            ).copyWith(color: Colors.white),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  );
-                                }).toList(),
-                          ),
-                        ),
+                        _rankingCards(context, state),
                         SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
                           padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
                           child: Row(
                             children: [
-                              ...MockData.countries.map((c) {
-                                final name = c['name'] as String;
+                              ...AppCatalog.countries.map((c) {
+                                final name = c.name;
                                 final selected = state.homeCountry == name;
-                                final isHot = c['flame'] == true;
+                                final isHot = c.isHot;
                                 return Padding(
                                   padding: const EdgeInsets.only(right: 8),
                                   child: InkWell(
@@ -633,13 +683,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                             )
                                           else
                                             Text(
-                                              const {
-                                                    'Pakistan': '🇵🇰',
-                                                    'UAE': '🇦🇪',
-                                                    'Saudi Arabia': '🇸🇦',
-                                                    'Afghanistan': '🇦🇫',
-                                                  }[name] ??
-                                                  '🌍',
+                                              c.flag.isEmpty ? '🌍' : c.flag,
                                               style: const TextStyle(
                                                 fontSize: 14,
                                               ),

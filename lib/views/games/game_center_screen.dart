@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../data/mock_data.dart';
+import '../../data/app_catalog.dart';
 import '../../models/game_model.dart';
-import '../../models/game_room_model.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
 
@@ -13,8 +12,6 @@ class GameCenterScreen extends StatefulWidget {
 }
 
 class _GameCenterScreenState extends State<GameCenterScreen> {
-  final Set<int> _joined = {};
-
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
@@ -55,17 +52,21 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
                 children: [
                   _balancePill(
                     Icons.monetization_on,
-                    '14',
+                    state.formatNumber(state.coins),
                     const Color(0xFFD9A514),
                   ),
                   const SizedBox(width: 8),
-                  _balancePill(Icons.diamond, '200', const Color(0xFFD42B2B)),
+                  _balancePill(
+                    Icons.diamond,
+                    state.formatNumber(state.beans),
+                    const Color(0xFFD42B2B),
+                  ),
                   const Spacer(),
                   InkWell(
                     onTap: () => ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
                         content: Text(
-                          'Roz khelo, Win Golds jama karo aur inaam lo',
+                          'Games are being prepared. Game rewards are not live yet.',
                         ),
                       ),
                     ),
@@ -94,7 +95,7 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Play daily, claim rich rewards',
+                      'Games are coming soon',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTheme.display(17),
@@ -102,22 +103,15 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
                   ),
                   const SizedBox(width: 8),
                   ElevatedButton.icon(
-                    onPressed: state.gameChestClaimed
-                        ? null
-                        : () {
-                            state.claimGameChest();
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Game chest opened: +100 Win Golds',
-                                ),
-                              ),
-                            );
-                          },
+                    onPressed: () {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Game rewards are not live yet.'),
+                        ),
+                      );
+                    },
                     icon: const Icon(Icons.inventory_2, size: 16),
-                    label: Text(
-                      state.gameChestClaimed ? 'Chest claimed' : 'Game chest',
-                    ),
+                    label: const Text('Game chest'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.white.withValues(alpha: 0.88),
                       foregroundColor: AppTheme.deepRed,
@@ -154,7 +148,7 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
                           ),
                         ),
                         child: Text(
-                          '${state.winGolds}',
+                          state.formatNumber(state.beans),
                           style: AppTheme.display(
                             18,
                           ).copyWith(color: Colors.white),
@@ -171,7 +165,7 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
-                          'Win Golds',
+                          'Beans',
                           style: AppTheme.body(9, weight: FontWeight.w800),
                         ),
                       ),
@@ -205,30 +199,9 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
                           ],
                         ),
                         const SizedBox(height: 4),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: ['500', '50K', '1M', '10M']
-                              .map(
-                                (v) => Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(
-                                      Icons.monetization_on,
-                                      size: 13,
-                                      color: Color(0xFFD9A514),
-                                    ),
-                                    const SizedBox(width: 2),
-                                    Text(
-                                      v,
-                                      style: AppTheme.body(
-                                        11,
-                                        weight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              )
-                              .toList(),
+                        Text(
+                          'Reward tiers coming soon',
+                          style: AppTheme.body(11, weight: FontWeight.w700),
                         ),
                       ],
                     ),
@@ -321,7 +294,7 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
   }
 
   Widget _gameCenter(BuildContext context, AppState state) {
-    final games = MockData.games();
+    final games = AppCatalog.games;
     return ListView(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
       children: [
@@ -504,6 +477,12 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
               style: AppTheme.display(20),
               textAlign: TextAlign.center,
             ),
+            const SizedBox(height: 6),
+            Text(
+              'This game is not live yet.',
+              style: AppTheme.body(13, color: AppTheme.muted),
+              textAlign: TextAlign.center,
+            ),
             const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
@@ -522,7 +501,7 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
                   ),
                 ),
                 child: Text(
-                  'Match',
+                  'See game rooms',
                   style: AppTheme.body(15, weight: FontWeight.w800),
                 ),
               ),
@@ -534,218 +513,27 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
   }
 
   Widget _gameRooms(BuildContext context, AppState state) {
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
-      itemCount: state.gameRooms.length,
-      itemBuilder: (context, i) => _roomCard(context, state.gameRooms[i], i),
-    );
-  }
-
-  Widget _roomCard(BuildContext context, GameRoomModel room, int index) {
-    final joined = _joined.contains(index);
-    final filled = room.players + (joined && room.players < 4 ? 1 : 0);
-    return Container(
-      height: 108,
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFE3F2FD), Color(0xFFF7F8FA)],
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.sports_esports, size: 56, color: AppTheme.gold),
+            const SizedBox(height: 12),
+            Text(
+              'No game rooms yet',
+              textAlign: TextAlign.center,
+              style: AppTheme.display(16),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Game rooms will appear here when games go live.',
+              textAlign: TextAlign.center,
+              style: AppTheme.body(13, color: AppTheme.muted),
+            ),
+          ],
         ),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: AppTheme.cardShadow,
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 96,
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFFD7DBE0), Color(0xFFB9C0C8)],
-              ),
-              borderRadius: BorderRadius.horizontal(left: Radius.circular(16)),
-            ),
-            child: Stack(
-              children: [
-                Center(
-                  child: Icon(
-                    Icons.person,
-                    size: 58,
-                    color: Colors.white.withValues(alpha: 0.75),
-                  ),
-                ),
-                Positioned(
-                  left: 6,
-                  top: 6,
-                  child: Text(
-                    'LUDO',
-                    style: AppTheme.display(
-                      12,
-                    ).copyWith(color: const Color(0xFFD42B2B)),
-                  ),
-                ),
-                Positioned(
-                  right: 6,
-                  top: 6,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: room.status == 'Waiting'
-                          ? const Color(0xFFC8E6C9)
-                          : const Color(0xFFFFE0B2),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 6,
-                          height: 6,
-                          decoration: BoxDecoration(
-                            color: room.status == 'Waiting'
-                                ? AppTheme.ok
-                                : AppTheme.orange,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 3),
-                        Text(
-                          room.status,
-                          style: AppTheme.body(9, weight: FontWeight.w800),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Text('🇵🇰', style: TextStyle(fontSize: 15)),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          room.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTheme.body(15, weight: FontWeight.w800),
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.08),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.local_fire_department,
-                              size: 14,
-                              color: Color(0xFFFF6B35),
-                            ),
-                            const SizedBox(width: 3),
-                            Text(
-                              '${room.heat}',
-                              style: AppTheme.body(
-                                11,
-                                weight: FontWeight.w700,
-                                color: AppTheme.muted,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const Spacer(),
-                  Row(
-                    children: [
-                      ...List.generate(4, (i) {
-                        final isFilled = i < filled;
-                        return Container(
-                          width: 32,
-                          height: 32,
-                          margin: const EdgeInsets.only(right: 6),
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: isFilled
-                                ? const Color(0xFFCFD8DC)
-                                : Colors.white.withValues(alpha: 0.7),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            isFilled ? Icons.person : Icons.add,
-                            size: 18,
-                            color: AppTheme.muted,
-                          ),
-                        );
-                      }),
-                      const Spacer(),
-                      ElevatedButton(
-                        onPressed: joined
-                            ? null
-                            : () {
-                                if (room.status == 'Playing') {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text(
-                                        'Ye game chal raha hai, khatam honay par join kar saktay ho',
-                                      ),
-                                    ),
-                                  );
-                                  return;
-                                }
-                                setState(() => _joined.add(index));
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      '${room.title} join kar liya',
-                                    ),
-                                  ),
-                                );
-                              },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFFFD54F),
-                          foregroundColor: AppTheme.darkText,
-                          disabledBackgroundColor: const Color(0xFFC8E6C9),
-                          disabledForegroundColor: AppTheme.ok,
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 30,
-                            vertical: 10,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        child: Text(
-                          joined ? 'Joined' : 'Join',
-                          style: AppTheme.body(15, weight: FontWeight.w800),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

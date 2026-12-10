@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:zomeo/models/app_notification.dart';
+import 'package:zomeo/models/chat_message.dart';
 import 'package:zomeo/models/family_model.dart';
 import 'package:zomeo/models/group_member.dart';
 import 'package:zomeo/models/moment_model.dart';
@@ -222,6 +223,81 @@ void main() {
       VoiceService.statusLabel(VoiceStatus.permissionDenied),
       'Microphone permission denied',
     );
+    final mutedSeated = RoomMember(
+      uid: 'muted-user',
+      nickname: 'Muted',
+      country: 'PK',
+      level: 1,
+      role: 'member',
+      seatIndex: 0,
+      muted: true,
+      online: true,
+    );
+    expect(VoiceService.allowedPublishers([mutedSeated]), isEmpty);
+    expect(
+      VoiceService.isPublishingMember(mutedSeated, {'muted-user'}),
+      isFalse,
+    );
+    expect(
+      VoiceService.wantsPeer(localPublishing: false, remotePublishing: true),
+      isTrue,
+    );
+    expect(
+      VoiceService.wantsPeer(localPublishing: false, remotePublishing: false),
+      isFalse,
+    );
+    expect(
+      VoiceService.signatureFor(localPublishing: true, remotePublishing: false),
+      'true_false',
+    );
+  });
+
+  test('pk score counts only trusted gift messages in the pk window', () {
+    expect(AppState.parseGiftText('sent Rose x2 to Ayesha (20 coins)'), (
+      'Ayesha',
+      20,
+    ));
+    expect(AppState.parseGiftText('hello (20 coins)'), isNull);
+    final state = AppState();
+    addTearDown(state.dispose);
+    final start = DateTime(2026, 12, 11, 0, 0);
+    state.pkStatus = 'ended';
+    state.pkAuid = 'a';
+    state.pkAName = 'Ayesha';
+    state.pkBuid = 'b';
+    state.pkBName = 'Bilal';
+    state.pkStartedAt = start;
+    state.pkEndsAt = start.add(const Duration(minutes: 3));
+    state.roomChat = [
+      ChatMessage(
+        sender: 'Fan',
+        text: 'sent Rose x2 to Ayesha (20 coins)',
+        isGift: true,
+        createdAt: start.add(const Duration(seconds: 10)),
+      ),
+      ChatMessage(
+        sender: 'Fan',
+        text: 'sent Crown x1 to Bilal (999 coins)',
+        isGift: false,
+        createdAt: start.add(const Duration(seconds: 20)),
+      ),
+      ChatMessage(
+        sender: 'Fan',
+        text: 'sent Star x1 to Bilal (50 coins)',
+        isGift: true,
+        createdAt: start.add(const Duration(minutes: 4)),
+      ),
+      ChatMessage(
+        sender: 'Fan',
+        text: 'sent Star x1 to Bilal (50 coins)',
+        isGift: true,
+        createdAt: start.add(const Duration(seconds: 30)),
+      ),
+    ];
+    expect(state.pkScoreA, 20);
+    expect(state.pkScoreB, 50);
+    expect(state.pkWinnerName, 'Bilal');
+    expect(state.latestGiftMessage?.sender, 'Fan');
   });
 
   test('phase 4 economy catalog pricing and dates are stable', () {
@@ -296,12 +372,12 @@ void main() {
 
     state.setPrivacyToggle('online', false);
     state.setToggle('autoplay', false);
-    state.addRoomAdmin('Maya');
+    state.addRoomAdmin('Room Admin');
     expect(state.showOnline, isFalse);
     expect(state.autoPlayVideo, isFalse);
-    expect(state.roomAdmins, contains('Maya'));
-    state.removeRoomAdmin('Maya');
-    expect(state.roomAdmins, isNot(contains('Maya')));
+    expect(state.roomAdmins, contains('Room Admin'));
+    state.removeRoomAdmin('Room Admin');
+    expect(state.roomAdmins, isNot(contains('Room Admin')));
   });
 
   testWidgets('main screens render on a small phone without overflow', (
@@ -464,15 +540,11 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('family search finds a family', (tester) async {
+  testWidgets('family ranking honest empty without sign in', (tester) async {
     final state = AppState();
     addTearDown(state.dispose);
     await pumpScreen(tester, state, const FamilyRankingScreen());
-    await tester.tap(find.byIcon(Icons.search));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'Sweet');
-    await tester.pump();
-    expect(find.text('Sweet Family'), findsWidgets);
+    expect(find.text('Family Ranking'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -565,15 +637,13 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('game chest can be claimed once', (tester) async {
+  testWidgets('game center has no fake game rooms', (tester) async {
     final state = AppState();
     addTearDown(state.dispose);
     await pumpScreen(tester, state, const GameCenterScreen());
-    await tester.tap(find.text('Game chest'));
+    await tester.tap(find.text('Game room'));
     await tester.pump();
-    expect(state.gameChestClaimed, isTrue);
-    expect(state.winGolds, 100);
-    expect(find.text('Chest claimed'), findsOneWidget);
+    expect(find.text('No game rooms yet'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -725,7 +795,7 @@ void main() {
       'Host data',
       'Share Video',
       'Clear Chat',
-      'Mute',
+      'Speaker',
       'Gift effect',
       'Entry effect',
     ];

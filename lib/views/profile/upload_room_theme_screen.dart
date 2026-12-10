@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
-import '../../data/mock_data.dart';
+import '../../data/app_catalog.dart';
 import '../../providers/app_state.dart';
 import '../../services/cloudinary_service.dart';
 import '../../theme/app_theme.dart';
@@ -18,8 +18,15 @@ class _UploadRoomThemeScreenState extends State<UploadRoomThemeScreen> {
   bool _busy = false;
 
   @override
+  void initState() {
+    super.initState();
+    final roomBg = context.read<AppState>().roomBg;
+    _selected = roomBg.clamp(0, AppCatalog.roomThemes.length - 1);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final themes = MockData.roomThemes;
+    final themes = AppCatalog.roomThemes;
     return Scaffold(
       appBar: AppBar(title: const Text('Upload room theme')),
       body: Column(
@@ -38,9 +45,7 @@ class _UploadRoomThemeScreenState extends State<UploadRoomThemeScreen> {
               itemBuilder: (_, i) {
                 final t = themes[i];
                 final selected = _selected == i;
-                final colors = (t['colors'] as List)
-                    .map((c) => Color(c as int))
-                    .toList();
+                final colors = t.colors;
                 return InkWell(
                   onTap: () => setState(() => _selected = i),
                   borderRadius: BorderRadius.circular(16),
@@ -66,7 +71,7 @@ class _UploadRoomThemeScreenState extends State<UploadRoomThemeScreen> {
                           left: 16,
                           bottom: 14,
                           child: Text(
-                            t['name'] as String,
+                            t.name,
                             style: AppTheme.display(
                               18,
                             ).copyWith(color: Colors.white),
@@ -143,7 +148,7 @@ class _UploadRoomThemeScreenState extends State<UploadRoomThemeScreen> {
                   if (!context.mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text('${themes[_selected]['name']} theme saved'),
+                      content: Text('${themes[_selected].name} theme saved'),
                     ),
                   );
                   Navigator.of(context).pop();

@@ -243,3 +243,7 @@ Phase 2 limitations:
 - Agency/BD/host applications persist to `applications/{uid}_{type}` with admin review tab; room theme/announcement/lock persist to the room doc; custom room theme and clan background photos upload via Cloudinary; moment and private-chat photos upload via Cloudinary. Updated `firestore.rules` must be published before testing these.
 - Performance: room timer no longer rebuilds every second, chat auto-scroll only when near bottom, avatar thumbnails use Cloudinary resize transforms, decorations are repaint-isolated.
 - Still honestly not live: real-money recharge/payout, push sending server, phone OTP, playable coin games/Ludo, agency salary payout, secure room password (needs trusted server), VIP coin purchase.
+
+### Mock removal + voice pass (Dec 11)
+- All mock users/rooms/rankings/game rooms/medals/missions/win banners/broadcasts removed; catalogs live in `app_catalog.dart`/`economy_catalog.dart`, other surfaces use real Firestore data or honest empty states.
+- Voice mesh: listener-first hearing, seat/mute renegotiation, permission/limit recv-only fallback, ICE restart, speaker/earpiece toggle, seat request/invite, real gift-score PK battle. Still STUN-only/no TURN and no SFU; OS-background audio not guaranteed without a foreground service.

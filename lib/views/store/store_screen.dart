@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../data/mock_data.dart';
+import '../../data/economy_catalog.dart';
 import '../../models/store_item.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
@@ -31,9 +31,8 @@ class _StoreScreenState extends State<StoreScreen> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    final items = MockData.storeItems(_tab);
-    final ownedItems = _tabs
-        .expand(MockData.storeItems)
+    final items = EconomyCatalog.storeItemsFor(_tab);
+    final ownedItems = EconomyCatalog.storeItems
         .where((item) => state.ownedStoreItems.contains(item.id))
         .toList();
     return Scaffold(

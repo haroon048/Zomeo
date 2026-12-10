@@ -87,11 +87,15 @@ class UserProfileScreen extends StatelessWidget {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            user.name,
-                            style: AppTheme.display(
-                              24,
-                            ).copyWith(color: Colors.white),
+                          Flexible(
+                            child: Text(
+                              user.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTheme.display(
+                                24,
+                              ).copyWith(color: Colors.white),
+                            ),
                           ),
                           const SizedBox(width: 8),
                           Container(
@@ -117,7 +121,7 @@ class UserProfileScreen extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         profile == null
-                            ? 'ID ${70000 + user.id * 137} - ${user.country}'
+                            ? user.country
                             : '${user.country} - Lv ${user.level}',
                         style: AppTheme.body(
                           12,
@@ -145,21 +149,9 @@ class UserProfileScreen extends StatelessWidget {
                   if (profile == null)
                     Row(
                       children: [
-                        Expanded(
-                          child: _stat(
-                            state.formatNumber(1200 + user.id * 311),
-                            'Followers',
-                          ),
-                        ),
-                        Expanded(
-                          child: _stat('${80 + user.id * 7}', 'Following'),
-                        ),
-                        Expanded(
-                          child: _stat(
-                            state.formatNumber(3000 + user.level * 140),
-                            'Gifts',
-                          ),
-                        ),
+                        Expanded(child: _stat('0', 'Followers')),
+                        Expanded(child: _stat('0', 'Following')),
+                        Expanded(child: _stat('0', 'Gifts')),
                       ],
                     )
                   else

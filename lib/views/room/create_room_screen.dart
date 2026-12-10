@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../data/mock_data.dart';
+import '../../data/app_catalog.dart';
 import '../../providers/app_state.dart';
 import '../../services/room_service.dart';
 import '../../theme/app_theme.dart';
@@ -90,7 +90,7 @@ class _CreateRoomSheetState extends State<CreateRoomSheet> {
             Wrap(
               spacing: 8,
               runSpacing: 8,
-              children: MockData.categories.skip(1).map((c) {
+              children: AppCatalog.createRoomCategories.map((c) {
                 final selected = _category == c;
                 return ChoiceChip(
                   label: Text(

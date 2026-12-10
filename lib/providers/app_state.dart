@@ -1,14 +1,14 @@
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
-import '../data/mock_data.dart';
+import '../data/app_catalog.dart';
+import '../data/economy_catalog.dart';
 import '../models/app_user.dart';
 import '../models/room_model.dart';
 import '../models/gift_model.dart';
 import '../models/chat_message.dart';
 import '../models/transaction_model.dart';
 import '../models/mission_model.dart';
-import '../models/game_room_model.dart';
 import '../models/user_profile.dart';
 import '../models/room_member.dart';
 import '../models/blocked_user.dart';
@@ -29,6 +29,7 @@ import '../widgets/decoration_frame.dart';
 import '../services/cloudinary_service.dart';
 import '../services/error_text.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 
 class AppState extends ChangeNotifier {
@@ -49,9 +50,9 @@ class AppState extends ChangeNotifier {
   bool _disposed = false;
 
   AppUser me = AppUser(
-    id: 62933717,
-    name: 'Haroon',
-    level: 6,
+    id: 0,
+    name: 'Zomeo user',
+    level: 1,
     country: 'PK',
     bio: 'New to Zomeo.',
   );
@@ -155,13 +156,92 @@ class AppState extends ChangeNotifier {
   VoiceStatus voiceStatus = VoiceStatus.idle;
   String? voiceError;
   Set<String> speakingUids = {};
+  bool voiceSpeakerOn = true;
+  Map<String, int> seatRequestByUid = {};
+  Map<String, int> seatInviteByUid = {};
+  Map<String, String> seatInviteFromByUid = {};
+  String? lastEntranceName;
+  String lastEntranceVehicleId = '';
+  int entranceCounter = 0;
+  Set<String> _knownMemberUids = {};
+  bool _membersBaselineDone = false;
+  DateTime? _seatIntentAt;
+  int _seatIntentIndex = -1;
+  bool _seatIntentMuted = true;
+  Timer? _seatIntentTimer;
+  List<RoomMember> _lastRawMembers = [];
+  Map<String, DateTime?> _memberSeatSince = {};
+  int _roomSession = 0;
+  String pkStatus = 'idle';
+  String pkAuid = '';
+  String pkAName = '';
+  String pkBuid = '';
+  String pkBName = '';
+  DateTime? pkStartedAt;
+  DateTime? pkEndsAt;
+  bool _pkEndWritten = false;
+
+  int get mySeatRequestIndex => seatRequestByUid[authUid] ?? -1;
+  int get mySeatInviteIndex => seatInviteByUid[authUid] ?? -1;
+  List<RoomMember> get seatRequests => roomMembers
+      .where(
+        (member) =>
+            (seatRequestByUid[member.uid] ?? -1) >= 0 && member.seatIndex < 0,
+      )
+      .toList();
+  List<ChatMessage> get giftMessages =>
+      roomChat.where((message) => message.isGift).toList();
+  ChatMessage? get latestGiftMessage =>
+      giftMessages.isEmpty ? null : giftMessages.last;
+  bool get pkActive =>
+      pkStatus == 'active' &&
+      pkEndsAt != null &&
+      DateTime.now().isBefore(pkEndsAt!);
+  bool get pkEnded =>
+      pkStatus == 'ended' ||
+      (pkStatus == 'active' &&
+          pkEndsAt != null &&
+          !DateTime.now().isBefore(pkEndsAt!));
+
+  static (String, int)? parseGiftText(String text) {
+    final match = RegExp(
+      r'^sent .+ x\d+ to (.+) \((\d+) coins\)$',
+    ).firstMatch(text.trim());
+    if (match == null) return null;
+    return (match.group(1)!.trim(), int.parse(match.group(2)!));
+  }
+
+  int _pkScoreFor(String name) {
+    var total = 0;
+    for (final message in giftMessages) {
+      final parsed = parseGiftText(message.text);
+      if (parsed == null || parsed.$1 != name) continue;
+      final at = message.createdAt;
+      if (at != null && pkStartedAt != null && at.isBefore(pkStartedAt!)) {
+        continue;
+      }
+      if (at != null && pkEndsAt != null && at.isAfter(pkEndsAt!)) continue;
+      total += parsed.$2;
+    }
+    return total;
+  }
+
+  int get pkScoreA => _pkScoreFor(pkAName);
+  int get pkScoreB => _pkScoreFor(pkBName);
+  String? get pkWinnerName {
+    if (!pkEnded || pkAuid.isEmpty || pkBuid.isEmpty) return null;
+    if (pkScoreA == pkScoreB) return 'Draw';
+    return pkScoreA > pkScoreB ? pkAName : pkBName;
+  }
+
   StreamSubscription<List<RoomModel>>? _roomsSub;
   StreamSubscription<Set<String>>? _followingSub;
   StreamSubscription<Set<String>>? _followersSub;
   StreamSubscription<int>? _notificationsSub;
   StreamSubscription<List<BlockedUser>>? _blockedSub;
-  StreamSubscription<List<RoomMember>>? _membersSub;
-  StreamSubscription<List<ChatMessage>>? _messagesSub;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _membersSub;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _messagesSub;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _roomDocSub;
   StreamSubscription<WalletModel?>? _walletSub;
   StreamSubscription<List<LedgerEntry>>? _ledgerSub;
   StreamSubscription<List<InventoryItem>>? _inventorySub;
@@ -172,14 +252,16 @@ class AppState extends ChangeNotifier {
   String homeCountry = 'Hot';
   int bannerIndex = 0;
   String gameTab = 'Game center';
-  int winGolds = 0;
-  final List<GameRoomModel> gameRooms = MockData.gameRooms();
   int get coins => wallet?.coins ?? 0;
   int get beans => wallet?.beans ?? 0;
-  int xp = 420;
+  int get xp => (wallet?.totalGiftSent ?? 0) + (wallet?.totalGiftReceived ?? 0);
   int vip = 0;
   String hostStatus = 'active';
-  int checkInDays = 2;
+  int get checkInDays =>
+      wallet?.lastDailyCheckInDate ==
+          EconomyCatalog.pktDateKey(DateTime.now().toUtc())
+      ? 1
+      : 0;
   bool checkedInToday = false;
   bool offline = false;
   bool notificationsOn = true;
@@ -196,11 +278,10 @@ class AppState extends ChangeNotifier {
       .where((item) => item.isActive)
       .map((item) => item.itemId)
       .toSet();
-  final List<String> roomAdmins = ['Hira', 'Zayn'];
+  final List<String> roomAdmins = [];
   final Set<int> cpInvites = {};
   String? lastExitedRoomId;
   Map<String, int> roomContributors = {};
-  bool gameChestClaimed = false;
   final Set<String> claimedCoupons = {};
   bool weeklyRankingRewardClaimed = false;
   String language = 'English';
@@ -220,11 +301,9 @@ class AppState extends ChangeNotifier {
   int? selectedGiftIndex;
   int giftQuantity = 1;
   int? giftTargetId;
-  int agencyBeans = 50000;
-  final List<AppUser> users = MockData.users();
-  final List<RoomModel> baseRooms = MockData.rooms();
+  int agencyBeans = 10000;
   final List<RoomModel> myRooms = [];
-  final List<GiftModel> gifts = MockData.gifts();
+  final List<GiftModel> gifts = EconomyCatalog.gifts;
   List<TransactionModel> get transactions => ledgerEntries
       .map(
         (entry) => TransactionModel(
@@ -239,11 +318,33 @@ class AppState extends ChangeNotifier {
         ),
       )
       .toList();
-  final List<Map<String, dynamic>> withdrawals = [
-    {'amount': 2000, 'method': 'JazzCash', 'status': 'Paid', 'date': '05 Nov'},
+  List<MissionModel> get missions => [
+    MissionModel(
+      title: 'Send gifts',
+      progress: wallet?.totalGiftSent ?? 0,
+      target: 100,
+      reward: 0,
+    ),
+    MissionModel(
+      title: 'Receive gifts',
+      progress: wallet?.totalGiftReceived ?? 0,
+      target: 100,
+      reward: 0,
+    ),
+    MissionModel(
+      title: 'Live time (minutes)',
+      progress: hostDays.fold<int>(0, (sum, d) => sum + d.liveSeconds) ~/ 60,
+      target: 60,
+      reward: 0,
+    ),
+    MissionModel(
+      title: 'Follow people',
+      progress: followCount,
+      target: 5,
+      reward: 0,
+    ),
   ];
-  List<MissionModel> missions = MockData.missions();
-  final Set<int> following = {2, 5};
+  final Set<int> following = {};
   final Set<String> blockedUids = {};
   int unreadNotifications = 0;
   final Set<String> unlockedRooms = {};
@@ -266,7 +367,13 @@ class AppState extends ChangeNotifier {
   final Random _random = Random();
   AppUser userById(int id) {
     if (id == 0) return me;
-    return users.firstWhere((u) => u.id == id, orElse: () => users.first);
+    return AppUser(
+      id: id,
+      name: 'Zomeo user',
+      level: 1,
+      country: 'PK',
+      bio: '',
+    );
   }
 
   List<RoomModel> get allRooms => liveRooms;
@@ -317,7 +424,7 @@ class AppState extends ChangeNotifier {
   }
 
   void nextBanner() {
-    bannerIndex = (bannerIndex + 1) % MockData.promoBanners.length;
+    bannerIndex = (bannerIndex + 1) % AppCatalog.promoBanners.length;
     notifyListeners();
   }
 
@@ -577,6 +684,9 @@ class AppState extends ChangeNotifier {
     _receivedGiftsSub?.cancel();
     _membersSub?.cancel();
     _messagesSub?.cancel();
+    _roomDocSub?.cancel();
+    _seatIntentTimer?.cancel();
+    if (inRoom) leaveRoom(silent: true);
     _roomsSub = null;
     _followingSub = null;
     _followersSub = null;
@@ -591,6 +701,7 @@ class AppState extends ChangeNotifier {
     _receivedGiftsSub = null;
     _membersSub = null;
     _messagesSub = null;
+    _roomDocSub = null;
   }
 
   Future<void> toggleFollowUid(String targetUid) async {
@@ -651,6 +762,7 @@ class AppState extends ChangeNotifier {
       return;
     }
     leaveRoom(silent: true);
+    _roomSession++;
     currentRoom = room;
     seats = List.filled(12, null);
     seatLocked = List<bool>.generate(
@@ -666,11 +778,22 @@ class AppState extends ChangeNotifier {
     extraOnline = 0;
     _tick = 0;
     roomMembers = [];
-    announcement = room.announcement.isNotEmpty
-        ? room.announcement
-        : room.hostUid == authUid
-        ? 'Welcome! Tell people what your room is about.'
-        : 'Be kind. No spam. Enjoy the voice.';
+    seatRequestByUid = {};
+    seatInviteByUid = {};
+    seatInviteFromByUid = {};
+    _knownMemberUids = {};
+    _membersBaselineDone = false;
+    _lastRawMembers = [];
+    _memberSeatSince = {};
+    pkStatus = 'idle';
+    pkAuid = '';
+    pkAName = '';
+    pkBuid = '';
+    pkBName = '';
+    pkStartedAt = null;
+    pkEndsAt = null;
+    _pkEndWritten = false;
+    announcement = room.announcement;
     roomChat = [
       ChatMessage(
         sender: '',
@@ -693,88 +816,146 @@ class AppState extends ChangeNotifier {
 
   Future<void> _joinRealRoom(RoomModel room) async {
     if (!room.isReal || myProfile == null || Firebase.apps.isEmpty) return;
+    final session = _roomSession;
     try {
+      try {
+        await roomService.updateSeat(
+          roomId: room.id,
+          uid: authUid!,
+          seatIndex: -1,
+          muted: true,
+        );
+      } catch (_) {}
       await roomService.joinRoom(room, myProfile!);
-      if (currentRoom?.id != room.id) {
+      if (currentRoom?.id != room.id || session != _roomSession) {
         await roomService.leaveRoom(room.id, authUid!);
         return;
       }
       await voiceService.start(room.id, authUid!);
+      if (currentRoom?.id != room.id || session != _roomSession) {
+        if (voiceService.roomId == room.id) await voiceService.stop();
+        await roomService.leaveRoom(room.id, authUid!);
+        return;
+      }
+      final roomRef = FirebaseFirestore.instance
+          .collection('rooms')
+          .doc(room.id);
+      _roomDocSub?.cancel();
+      _roomDocSub = roomRef.snapshots().listen(
+        (snapshot) {
+          if (currentRoom?.id != room.id || session != _roomSession) return;
+          final data = snapshot.data();
+          if (data == null) return;
+          announcement = data['announcement'] as String? ?? '';
+          roomLocked = data['isLocked'] as bool? ?? roomLocked;
+          final locks = data['seatLocks'];
+          if (locks is List) {
+            seatLocked = List<bool>.generate(
+              12,
+              (index) => index < locks.length && locks[index] == true,
+            );
+          }
+          final started = data['pkStartedAt'];
+          final newStarted = started is Timestamp ? started.toDate() : null;
+          if (newStarted != pkStartedAt) _pkEndWritten = false;
+          pkStatus = data['pkStatus'] as String? ?? 'idle';
+          pkAuid = data['pkAuid'] as String? ?? '';
+          pkAName = data['pkAName'] as String? ?? '';
+          pkBuid = data['pkBuid'] as String? ?? '';
+          pkBName = data['pkBName'] as String? ?? '';
+          pkStartedAt = newStarted;
+          final ends = data['pkEndsAt'];
+          pkEndsAt = ends is Timestamp ? ends.toDate() : null;
+          if (micIndex >= 0 &&
+              micIndex < seatLocked.length &&
+              seatLocked[micIndex]) {
+            _forceLeaveSeat('That seat was locked by the host.');
+          }
+          notifyListeners();
+        },
+        onError: (Object error) {
+          backendError = 'Room details could not load.';
+          notifyListeners();
+        },
+      );
       _membersSub?.cancel();
       _messagesSub?.cancel();
-      _membersSub = roomService
-          .membersStream(room.id)
+      _membersSub = roomRef
+          .collection('members')
+          .where('online', isEqualTo: true)
+          .snapshots()
           .listen(
-            (members) {
-              if (currentRoom?.id != room.id) return;
-              if (authUid != null &&
-                  members.isNotEmpty &&
-                  !members.any((member) => member.uid == authUid)) {
-                backendError = 'You were removed from this room.';
-                leaveRoom();
+            (snapshot) {
+              if (currentRoom?.id != room.id || session != _roomSession) {
                 return;
               }
-              roomMembers = members;
-              final nextSeats = List<AppUser?>.filled(12, null);
-              for (final member in members) {
-                if (member.seatIndex >= 0 && member.seatIndex < 12) {
-                  nextSeats[member.seatIndex] = AppUser(
-                    id: member.uid.hashCode.abs() % 100000,
-                    uid: member.uid,
-                    name: member.nickname,
-                    level: member.level,
-                    country: member.country,
-                    bio: '',
-                    muted: member.muted,
-                    equippedFrameId: member.equippedFrameId,
-                    equippedSeatFrameId: member.equippedSeatFrameId,
-                    equippedMicWaveId: member.equippedMicWaveId,
-                    equippedVehicleId: member.equippedVehicleId,
-                    avatarUrl: member.avatarUrl,
-                    avatarPreset: member.avatarPreset,
-                  );
-                }
-                if (member.uid == authUid) {
-                  micIndex = member.seatIndex;
-                  muted = member.muted;
-                  me.muted = member.muted;
-                }
+              final members = <RoomMember>[];
+              seatRequestByUid = {};
+              seatInviteByUid = {};
+              seatInviteFromByUid = {};
+              _memberSeatSince = {};
+              for (final doc in snapshot.docs) {
+                final data = doc.data();
+                members.add(RoomMember.fromMap(doc.id, data));
+                seatRequestByUid[doc.id] =
+                    (data['seatRequestIndex'] as num?)?.toInt() ?? -1;
+                seatInviteByUid[doc.id] =
+                    (data['seatInviteIndex'] as num?)?.toInt() ?? -1;
+                seatInviteFromByUid[doc.id] =
+                    data['seatInviteFromUid'] as String? ?? '';
+                final seen = data['lastSeenAt'];
+                _memberSeatSince[doc.id] = seen is Timestamp
+                    ? seen.toDate()
+                    : null;
               }
-              seats = nextSeats;
-              voiceService.updateMembers(
-                members,
-                localSeated: micIndex >= 0,
-                localMuted: muted,
-              );
-              final latest = roomById(room.id);
-              if (latest != null) {
-                seatLocked = List<bool>.generate(
-                  12,
-                  (index) =>
-                      index < latest.seatLocks.length &&
-                      latest.seatLocks[index],
-                );
-              }
-              notifyListeners();
+              _applyRoomMembers(room, members);
             },
             onError: (Object error) {
               backendError = 'Room members could not load.';
               notifyListeners();
             },
           );
-      _messagesSub = roomService
-          .messagesStream(room.id, authUid ?? '')
+      _messagesSub = roomRef
+          .collection('messages')
+          .orderBy('createdAt', descending: true)
+          .limit(100)
+          .snapshots()
           .listen(
-            (messages) {
-              if (currentRoom?.id != room.id) return;
+            (snapshot) {
+              if (currentRoom?.id != room.id || session != _roomSession) {
+                return;
+              }
+              final messages = snapshot.docs.map((doc) {
+                final data = doc.data();
+                final created = data['createdAt'];
+                return ChatMessage(
+                  id: doc.id,
+                  senderUid: data['senderUid'] as String? ?? '',
+                  sender: data['senderName'] as String? ?? 'Zomeo user',
+                  text: data['text'] as String? ?? '',
+                  isSystem: data['type'] == 'system',
+                  isGift: data['type'] == 'gift',
+                  isMe: data['senderUid'] == authUid,
+                  createdAt: created is Timestamp ? created.toDate() : null,
+                );
+              }).toList();
+              final ordered = messages.reversed.toList();
               roomChat = [
                 ChatMessage(
                   sender: '',
                   text: 'Welcome to ${room.title}. Be kind and keep it clean.',
                   isSystem: true,
                 ),
-                ...messages,
+                ...ordered,
               ];
+              final contributors = <String, int>{};
+              for (final message in ordered.where((m) => m.isGift)) {
+                final parsed = parseGiftText(message.text);
+                if (parsed == null || message.senderUid.isEmpty) continue;
+                contributors[message.senderUid] =
+                    (contributors[message.senderUid] ?? 0) + parsed.$2;
+              }
+              roomContributors = contributors;
               notifyListeners();
             },
             onError: (Object error) {
@@ -790,8 +971,181 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  RoomMember _copyMember(RoomMember member, {int? seatIndex, bool? muted}) {
+    return RoomMember(
+      uid: member.uid,
+      nickname: member.nickname,
+      country: member.country,
+      level: member.level,
+      role: member.role,
+      seatIndex: seatIndex ?? member.seatIndex,
+      muted: muted ?? member.muted,
+      online: member.online,
+      equippedFrameId: member.equippedFrameId,
+      equippedSeatFrameId: member.equippedSeatFrameId,
+      equippedMicWaveId: member.equippedMicWaveId,
+      equippedVehicleId: member.equippedVehicleId,
+      avatarUrl: member.avatarUrl,
+      avatarPreset: member.avatarPreset,
+    );
+  }
+
+  void _applyRoomMembers(
+    RoomModel room,
+    List<RoomMember> rawMembers, {
+    bool force = false,
+  }) {
+    if (currentRoom?.id != room.id) return;
+    _lastRawMembers = rawMembers;
+    if (authUid != null &&
+        rawMembers.isNotEmpty &&
+        !rawMembers.any((member) => member.uid == authUid)) {
+      backendError = 'You were removed from this room.';
+      leaveRoom();
+      return;
+    }
+    final currentUids = rawMembers.map((member) => member.uid).toSet();
+    if (!_membersBaselineDone) {
+      _membersBaselineDone = true;
+      _knownMemberUids = currentUids;
+    } else {
+      for (final member in rawMembers) {
+        if (member.uid != authUid && !_knownMemberUids.contains(member.uid)) {
+          lastEntranceName = member.nickname;
+          lastEntranceVehicleId = member.equippedVehicleId;
+          entranceCounter++;
+        }
+      }
+      _knownMemberUids = currentUids;
+    }
+    final bySeat = <int, List<RoomMember>>{};
+    for (final member in rawMembers) {
+      if (member.seatIndex >= 0 && member.seatIndex < 12) {
+        bySeat.putIfAbsent(member.seatIndex, () => []).add(member);
+      }
+    }
+    final loserUids = <String>{};
+    for (final group in bySeat.values) {
+      if (group.length < 2) continue;
+      group.sort((a, b) {
+        final aAt = _memberSeatSince[a.uid] ?? DateTime.now();
+        final bAt = _memberSeatSince[b.uid] ?? DateTime.now();
+        final byTime = aAt.compareTo(bAt);
+        return byTime != 0 ? byTime : a.uid.compareTo(b.uid);
+      });
+      loserUids.addAll(group.skip(1).map((member) => member.uid));
+    }
+    var members = rawMembers
+        .map(
+          (member) => loserUids.contains(member.uid)
+              ? _copyMember(member, seatIndex: -1, muted: true)
+              : member,
+        )
+        .toList();
+    final self = members.where((member) => member.uid == authUid).firstOrNull;
+    if (self != null && loserUids.contains(self.uid)) {
+      _seatIntentAt = null;
+      micIndex = -1;
+      muted = true;
+      me.muted = true;
+      backendError = 'That seat was just taken.';
+      _syncSeat(-1, true);
+    } else if (self != null) {
+      final intentAt = _seatIntentAt;
+      final intentFresh =
+          !force &&
+          intentAt != null &&
+          DateTime.now().difference(intentAt) < const Duration(seconds: 2) &&
+          (self.seatIndex != _seatIntentIndex ||
+              self.muted != _seatIntentMuted);
+      if (intentFresh) {
+        members = members
+            .map(
+              (member) => member.uid == authUid
+                  ? _copyMember(
+                      member,
+                      seatIndex: _seatIntentIndex,
+                      muted: _seatIntentMuted,
+                    )
+                  : member,
+            )
+            .toList();
+        _seatIntentTimer?.cancel();
+        _seatIntentTimer = Timer(const Duration(milliseconds: 2100), () {
+          if (currentRoom?.id == room.id) {
+            _applyRoomMembers(room, _lastRawMembers, force: true);
+          }
+        });
+      } else {
+        micIndex = self.seatIndex;
+        muted = self.muted;
+        me.muted = self.muted;
+        if (self.seatIndex == _seatIntentIndex &&
+            self.muted == _seatIntentMuted) {
+          _seatIntentAt = null;
+        }
+      }
+    }
+    roomMembers = members;
+    final nextSeats = List<AppUser?>.filled(12, null);
+    for (final member in members) {
+      if (member.seatIndex >= 0 && member.seatIndex < 12) {
+        nextSeats[member.seatIndex] = AppUser(
+          id: member.uid.hashCode.abs() % 100000,
+          uid: member.uid,
+          name: member.nickname,
+          level: member.level,
+          country: member.country,
+          bio: '',
+          muted: member.muted,
+          equippedFrameId: member.equippedFrameId,
+          equippedSeatFrameId: member.equippedSeatFrameId,
+          equippedMicWaveId: member.equippedMicWaveId,
+          equippedVehicleId: member.equippedVehicleId,
+          avatarUrl: member.avatarUrl,
+          avatarPreset: member.avatarPreset,
+        );
+      }
+    }
+    seats = nextSeats;
+    if (micIndex >= 0 && micIndex < seatLocked.length && seatLocked[micIndex]) {
+      _forceLeaveSeat('That seat was locked by the host.');
+      return;
+    }
+    voiceService.updateMembers(
+      members,
+      localSeated: micIndex >= 0,
+      localMuted: muted,
+    );
+    notifyListeners();
+  }
+
+  void _forceLeaveSeat(String message) {
+    if (micIndex < 0) return;
+    seats[micIndex] = null;
+    micIndex = -1;
+    muted = true;
+    me.muted = true;
+    _seatIntentAt = DateTime.now();
+    _seatIntentIndex = -1;
+    _seatIntentMuted = true;
+    backendError = message;
+    _syncSeat(-1, true);
+    _updateVoice(localSeated: false, localMuted: true);
+    notifyListeners();
+  }
+
   void _roomTick() {
     if (currentRoom == null) return;
+    if (pkActive) {
+      notifyListeners();
+    } else if (pkStatus == 'active' && pkEnded && !_pkEndWritten) {
+      _pkEndWritten = true;
+      notifyListeners();
+      if (currentRoom!.isReal && currentRoom!.hostUid == authUid) {
+        endPk();
+      }
+    }
     _syncLiveSession();
     _tick++;
     if (boxSeconds > 0) boxSeconds--;
@@ -810,25 +1164,41 @@ class AppState extends ChangeNotifier {
 
   Future<void> leaveRoom({bool silent = false}) async {
     final leaving = currentRoom;
+    final session = _roomSession;
     if (leaving != null) lastExitedRoomId = leaving.id;
     _roomTimer?.cancel();
     _roomTimer = null;
     _membersSub?.cancel();
     _messagesSub?.cancel();
+    _roomDocSub?.cancel();
     _membersSub = null;
     _messagesSub = null;
+    _roomDocSub = null;
+    _seatIntentTimer?.cancel();
+    _seatIntentAt = null;
     voiceStatus = VoiceStatus.idle;
     voiceError = null;
     speakingUids = {};
-    if (currentRoom?.id == leaving?.id) {
+    seatRequestByUid = {};
+    seatInviteByUid = {};
+    seatInviteFromByUid = {};
+    pkStatus = 'idle';
+    pkAuid = '';
+    pkBuid = '';
+    pkStartedAt = null;
+    pkEndsAt = null;
+    if (currentRoom?.id == leaving?.id && session == _roomSession) {
       currentRoom = null;
       roomMembers = [];
       inRoom = false;
       roomMinimised = false;
       micIndex = -1;
+      muted = true;
     }
     await _stopLiveSession();
-    await voiceService.stop();
+    if (session == _roomSession) {
+      await voiceService.stop();
+    }
     if (leaving != null &&
         leaving.isReal &&
         authUid != null &&
@@ -836,7 +1206,9 @@ class AppState extends ChangeNotifier {
       try {
         await roomService.leaveRoom(leaving.id, authUid!);
       } catch (_) {
-        backendError = 'Leave room update failed.';
+        if (session == _roomSession) {
+          backendError = 'Leave room update failed.';
+        }
       }
     }
     if (!silent && !_disposed) notifyListeners();
@@ -923,6 +1295,7 @@ class AppState extends ChangeNotifier {
   Future<bool> _updateVoice({
     required bool localSeated,
     required bool localMuted,
+    bool requestPermission = false,
   }) {
     final uid = authUid;
     if (uid == null || currentRoom == null || !currentRoom!.isReal) {
@@ -931,15 +1304,10 @@ class AppState extends ChangeNotifier {
     final members = roomMembers
         .map(
           (member) => member.uid == uid
-              ? RoomMember(
-                  uid: member.uid,
-                  nickname: member.nickname,
-                  country: member.country,
-                  level: member.level,
-                  role: member.role,
+              ? _copyMember(
+                  member,
                   seatIndex: localSeated ? micIndex : -1,
                   muted: localMuted,
-                  online: true,
                 )
               : member,
         )
@@ -962,29 +1330,57 @@ class AppState extends ChangeNotifier {
       members,
       localSeated: localSeated,
       localMuted: localMuted,
+      requestPermission: requestPermission,
     );
   }
 
+  bool get _isRoomHost =>
+      currentRoom != null &&
+      currentRoom!.isReal &&
+      currentRoom!.hostUid == authUid;
+
+  void _markSeatIntent(int index, bool isMuted) {
+    _seatIntentAt = DateTime.now();
+    _seatIntentIndex = index;
+    _seatIntentMuted = isMuted;
+  }
+
   void takeSeat(int index) {
-    if (currentRoom == null || seats[index] != null || seatLocked[index])
+    if (currentRoom == null ||
+        index < 0 ||
+        index >= seats.length ||
+        seats[index] != null ||
+        seatLocked[index] ||
+        micIndex == index) {
       return;
+    }
+    final previousIndex = micIndex;
     if (micIndex >= 0) seats[micIndex] = null;
     seats[index] = me;
     micIndex = index;
     muted = false;
     me.muted = false;
-    _syncSeat(index, false);
-    _updateVoice(localSeated: true, localMuted: false).then((ok) {
-      if (!ok && micIndex == index) {
+    _markSeatIntent(index, false);
+    notifyListeners();
+    _updateVoice(
+      localSeated: true,
+      localMuted: false,
+      requestPermission: true,
+    ).then((ok) {
+      if (micIndex != index) return;
+      if (ok) {
+        _syncSeat(index, false);
+      } else {
         seats[index] = null;
         micIndex = -1;
         muted = true;
         me.muted = true;
-        _syncSeat(-1, true);
+        _markSeatIntent(-1, true);
+        if (previousIndex >= 0) _syncSeat(-1, true);
+        _updateVoice(localSeated: false, localMuted: true);
         notifyListeners();
       }
     });
-    notifyListeners();
   }
 
   void leaveMic() {
@@ -993,6 +1389,7 @@ class AppState extends ChangeNotifier {
     micIndex = -1;
     muted = true;
     me.muted = true;
+    _markSeatIntent(-1, true);
     _syncSeat(-1, true);
     _updateVoice(localSeated: false, localMuted: true);
     notifyListeners();
@@ -1010,23 +1407,51 @@ class AppState extends ChangeNotifier {
       takeSeat(free.first);
       return;
     }
-    muted = !muted;
-    me.muted = muted;
-    _syncSeat(micIndex, muted);
-    voiceService.setMuted(muted);
+    final seat = micIndex;
     if (!muted) {
-      _updateVoice(localSeated: true, localMuted: false);
+      muted = true;
+      me.muted = true;
+      _markSeatIntent(seat, true);
+      _syncSeat(seat, true);
+      voiceService.setMuted(true);
+      _updateVoice(localSeated: true, localMuted: true);
+      notifyListeners();
+      return;
     }
+    muted = false;
+    me.muted = false;
+    _markSeatIntent(seat, false);
     notifyListeners();
+    _updateVoice(
+      localSeated: true,
+      localMuted: false,
+      requestPermission: true,
+    ).then((ok) {
+      if (micIndex != seat) return;
+      if (ok) {
+        _syncSeat(seat, false);
+      } else {
+        muted = true;
+        me.muted = true;
+        _markSeatIntent(seat, true);
+        voiceService.setMuted(true);
+        _updateVoice(localSeated: true, localMuted: true);
+        notifyListeners();
+      }
+    });
   }
 
   void toggleSeatLock(int index) {
+    if (currentRoom?.isReal == true && !_isRoomHost) return;
     final occupant = seats[index];
     seatLocked[index] = !seatLocked[index];
     if (seatLocked[index]) {
       if (micIndex == index) {
         micIndex = -1;
         muted = true;
+        me.muted = true;
+        _markSeatIntent(-1, true);
+        _updateVoice(localSeated: false, localMuted: true);
       }
       seats[index] = null;
       if (occupant != null && occupant.uid.isNotEmpty) {
@@ -1049,6 +1474,7 @@ class AppState extends ChangeNotifier {
   }
 
   void toggleMuteUser(int index) {
+    if (currentRoom?.isReal == true && !_isRoomHost) return;
     final u = seats[index];
     if (u == null) return;
     u.muted = !u.muted;
@@ -1058,15 +1484,195 @@ class AppState extends ChangeNotifier {
 
   void kickFromSeat(int index) {
     final occupant = seats[index];
+    if (occupant == null) return;
+    if (currentRoom?.isReal == true &&
+        !_isRoomHost &&
+        occupant.uid != authUid) {
+      return;
+    }
     if (micIndex == index) {
       micIndex = -1;
       muted = true;
+      me.muted = true;
+      _markSeatIntent(-1, true);
+      _updateVoice(localSeated: false, localMuted: true);
     }
     seats[index] = null;
-    if (occupant != null && occupant.uid.isNotEmpty) {
+    if (occupant.uid.isNotEmpty) {
       _syncSeat(-1, true, uid: occupant.uid);
     }
     notifyListeners();
+  }
+
+  Future<void> toggleSpeaker() async {
+    voiceSpeakerOn = !voiceSpeakerOn;
+    notifyListeners();
+    await voiceService.setSpeakerphone(voiceSpeakerOn);
+  }
+
+  void toggleRoomLock() {
+    final room = currentRoom;
+    if (room == null || (room.isReal && !_isRoomHost)) return;
+    roomLocked = !roomLocked;
+    notifyListeners();
+    if (room.isReal && Firebase.apps.isNotEmpty) {
+      roomService.updateRoomSettings(room.id, isLocked: roomLocked).catchError((
+        Object error,
+      ) {
+        roomLocked = !roomLocked;
+        backendError = 'Room lock update failed.';
+        notifyListeners();
+      });
+    }
+  }
+
+  Future<bool> _updateMemberFields(
+    String uid,
+    Map<String, dynamic> fields,
+  ) async {
+    final room = currentRoom;
+    if (room == null || !room.isReal || Firebase.apps.isEmpty) return false;
+    try {
+      await FirebaseFirestore.instance
+          .collection('rooms')
+          .doc(room.id)
+          .collection('members')
+          .doc(uid)
+          .update({...fields, 'lastSeenAt': FieldValue.serverTimestamp()});
+      return true;
+    } catch (_) {
+      backendError = 'Seat update failed.';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<void> requestSeat(int index) async {
+    if (authUid == null || micIndex >= 0 || index < 0 || index > 11) return;
+    await _updateMemberFields(authUid!, {'seatRequestIndex': index});
+  }
+
+  Future<void> cancelSeatRequest() async {
+    if (authUid == null) return;
+    await _updateMemberFields(authUid!, {'seatRequestIndex': -1});
+  }
+
+  Future<void> approveSeatRequest(RoomMember member) async {
+    if (!_isRoomHost) return;
+    final index = seatRequestByUid[member.uid] ?? -1;
+    if (index < 0 || index > 11) return;
+    if (seats[index] != null || seatLocked[index]) {
+      backendError = seatLocked[index]
+          ? 'Unlock that seat before approving.'
+          : 'That seat is already taken.';
+      notifyListeners();
+      return;
+    }
+    await _updateMemberFields(member.uid, {
+      'seatIndex': index,
+      'muted': true,
+      'seatRequestIndex': -1,
+    });
+  }
+
+  Future<void> declineSeatRequest(RoomMember member) async {
+    if (!_isRoomHost) return;
+    await _updateMemberFields(member.uid, {'seatRequestIndex': -1});
+  }
+
+  Future<void> inviteToSeat(RoomMember member, int index) async {
+    if (!_isRoomHost || member.seatIndex >= 0) return;
+    if (index < 0 || index > 11 || seats[index] != null || seatLocked[index]) {
+      return;
+    }
+    await _updateMemberFields(member.uid, {
+      'seatInviteIndex': index,
+      'seatInviteFromUid': authUid,
+    });
+  }
+
+  Future<void> acceptSeatInvite() async {
+    final index = mySeatInviteIndex;
+    if (authUid == null || index < 0) return;
+    await _updateMemberFields(authUid!, {
+      'seatInviteIndex': -1,
+      'seatInviteFromUid': '',
+    });
+    if (index > 11 || seats[index] != null || seatLocked[index]) {
+      backendError = 'That invited seat is no longer free.';
+      notifyListeners();
+      return;
+    }
+    takeSeat(index);
+  }
+
+  Future<void> declineSeatInvite() async {
+    if (authUid == null) return;
+    await _updateMemberFields(authUid!, {
+      'seatInviteIndex': -1,
+      'seatInviteFromUid': '',
+    });
+  }
+
+  Future<bool> startPk(
+    RoomMember a,
+    RoomMember b, {
+    int durationSeconds = 180,
+  }) async {
+    final room = currentRoom;
+    if (room == null || !_isRoomHost || Firebase.apps.isEmpty) return false;
+    if (a.uid == b.uid || a.seatIndex < 0 || b.seatIndex < 0) {
+      backendError = 'PK needs two different seated users.';
+      notifyListeners();
+      return false;
+    }
+    final names = roomMembers.map((member) => member.nickname).toList();
+    if (a.nickname == b.nickname ||
+        names.where((name) => name == a.nickname).length != 1 ||
+        names.where((name) => name == b.nickname).length != 1) {
+      backendError =
+          'PK cannot start while a participant name is shared in this room.';
+      notifyListeners();
+      return false;
+    }
+    final duration = durationSeconds.clamp(60, 600);
+    try {
+      await FirebaseFirestore.instance.collection('rooms').doc(room.id).update({
+        'pkStatus': 'active',
+        'pkAuid': a.uid,
+        'pkAName': a.nickname,
+        'pkBuid': b.uid,
+        'pkBName': b.nickname,
+        'pkStartedAt': FieldValue.serverTimestamp(),
+        'pkEndsAt': Timestamp.fromDate(
+          DateTime.now().add(Duration(seconds: duration)),
+        ),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      return true;
+    } catch (_) {
+      backendError = 'PK could not start.';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<void> endPk({bool clear = false}) async {
+    final room = currentRoom;
+    if (room == null || !_isRoomHost || Firebase.apps.isEmpty) return;
+    try {
+      await FirebaseFirestore.instance.collection('rooms').doc(room.id).update({
+        'pkStatus': clear ? 'idle' : 'ended',
+        if (clear) 'pkAuid': '',
+        if (clear) 'pkAName': '',
+        if (clear) 'pkBuid': '',
+        if (clear) 'pkBName': '',
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } catch (_) {
+      backendError = 'PK update failed.';
+      notifyListeners();
+    }
   }
 
   void sendRoomChat(String text) {
@@ -1106,7 +1712,6 @@ class AppState extends ChangeNotifier {
       throw const EconomyException('Join a room to send a gift.');
     }
     final gift = gifts[selectedGiftIndex!];
-    final total = gift.price * giftQuantity;
     final key =
         '${authUid}_${DateTime.now().microsecondsSinceEpoch}_${_random.nextInt(1 << 30)}';
     await economyService.sendGift(
@@ -1118,7 +1723,6 @@ class AppState extends ChangeNotifier {
       quantity: giftQuantity,
       idempotencyKey: key,
     );
-    roomContributors[authUid!] = (roomContributors[authUid!] ?? 0) + total;
     final mi = missions.indexWhere((m) => m.title == 'Send a gift');
     if (mi >= 0) missions[mi] = missions[mi].copyWith(progress: 1);
     giftFlyText = '${gift.name} x$giftQuantity';
@@ -1397,14 +2001,6 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool claimGameChest() {
-    if (gameChestClaimed) return false;
-    gameChestClaimed = true;
-    winGolds += 100;
-    notifyListeners();
-    return true;
-  }
-
   bool claimGoldBeanCoupon(String id, int amount) => false;
 
   bool claimWeeklyRankingReward() => false;
@@ -1429,9 +2025,9 @@ class AppState extends ChangeNotifier {
 
   void login(String name) {
     me = AppUser(
-      id: 62933717,
+      id: 0,
       name: name,
-      level: 6,
+      level: 1,
       country: 'PK',
       bio: 'New to Zomeo.',
     );
@@ -1444,7 +2040,7 @@ class AppState extends ChangeNotifier {
     authEmail = profile.email;
     isGuest = profile.isAnonymous;
     me = AppUser(
-      id: 62933717,
+      id: profile.uid.hashCode.abs() % 100000000,
       name: profile.nickname.isEmpty ? 'Zomeo user' : profile.nickname,
       level: profile.level,
       country: profile.country,
