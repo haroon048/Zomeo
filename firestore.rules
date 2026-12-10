@@ -96,7 +96,7 @@ service cloud.firestore {
           value == ''
           || (
             value.size() <= 500
-            && value.matches('https://res\\.cloudinary\\.com/jevhaphy/.*')
+            && value.matches('https://res\\.cloudinary\\.com/(lvjjcyef|jevhaphy)/.*')
           )
         );
     }

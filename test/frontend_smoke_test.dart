@@ -809,9 +809,15 @@ void main() {
   });
 
   test('cloudinary avatar config and url validation', () {
-    expect(CloudinaryService.cloudName, 'jevhaphy');
-    expect(CloudinaryService.uploadPreset, 'luxora_upload');
+    expect(CloudinaryService.cloudName, 'lvjjcyef');
+    expect(CloudinaryService.uploadPreset, 'shopnest_unsigned');
     expect(CloudinaryService.folderFor('uid123'), 'zomeo/profiles/uid123');
+    expect(
+      CloudinaryService.isValidAvatarUrl(
+        'https://res.cloudinary.com/lvjjcyef/image/upload/v1/zomeo/profiles/uid123/a.jpg',
+      ),
+      isTrue,
+    );
     expect(
       CloudinaryService.isValidAvatarUrl(
         'https://res.cloudinary.com/jevhaphy/image/upload/v1/zomeo/profiles/uid123/a.jpg',
@@ -821,7 +827,7 @@ void main() {
     expect(CloudinaryService.isValidAvatarUrl(''), isFalse);
     expect(
       CloudinaryService.isValidAvatarUrl(
-        'http://res.cloudinary.com/jevhaphy/image/upload/a.jpg',
+        'http://res.cloudinary.com/lvjjcyef/image/upload/a.jpg',
       ),
       isFalse,
     );

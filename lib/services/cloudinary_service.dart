@@ -15,8 +15,9 @@ class CloudinaryException implements Exception {
 class CloudinaryService {
   CloudinaryService({http.Client? client}) : _client = client;
 
-  static const String cloudName = 'jevhaphy';
-  static const String uploadPreset = 'luxora_upload';
+  static const String cloudName = 'lvjjcyef';
+  static const String uploadPreset = 'shopnest_unsigned';
+  static const String legacyCloudName = 'jevhaphy';
   static const Duration uploadTimeout = Duration(seconds: 60);
   static const int maxAvatarBytes = 8 * 1024 * 1024;
 
@@ -33,7 +34,8 @@ class CloudinaryService {
     return uri != null &&
         uri.scheme == 'https' &&
         uri.host == 'res.cloudinary.com' &&
-        uri.path.startsWith('/$cloudName/');
+        (uri.path.startsWith('/$cloudName/') ||
+            uri.path.startsWith('/$legacyCloudName/'));
   }
 
   Future<String> uploadProfileImage(XFile file, String uid) =>
