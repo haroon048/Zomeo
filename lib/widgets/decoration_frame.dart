@@ -282,13 +282,13 @@ class DecorationPreview extends StatelessWidget {
       case 'Frame':
         return AnimatedDecorationFrame(
           frameId: item.id,
-          size: 46,
+          size: 54,
           animate: animate,
           child: sampleAvatar,
         );
       case 'Seat Frame':
         return Transform.scale(
-          scale: 1.18,
+          scale: 1.32,
           child: SeatDecoration(
             seatFrameId: item.id,
             speaking: true,
@@ -298,8 +298,8 @@ class DecorationPreview extends StatelessWidget {
         );
       case 'Mic Wave':
         return SizedBox(
-          width: 76,
-          height: 72,
+          width: 88,
+          height: 82,
           child: Stack(
             alignment: Alignment.center,
             children: [
@@ -318,8 +318,8 @@ class DecorationPreview extends StatelessWidget {
                     micWaveId: item.id,
                     speaking: true,
                     animate: animate,
-                    width: 58,
-                    height: 16,
+                    width: 66,
+                    height: 18,
                   ),
                 ],
               ),
@@ -327,7 +327,7 @@ class DecorationPreview extends StatelessWidget {
           ),
         );
       default:
-        return Icon(item.icon, size: 46, color: Colors.white);
+        return Icon(item.icon, size: 54, color: Colors.white);
     }
   }
 }
@@ -373,8 +373,9 @@ class _FramePainter extends CustomPainter {
       ..color = Colors.white.withValues(alpha: 0.85);
     canvas.drawCircle(center, radius - size.shortestSide * 0.035, inner);
 
-    for (var i = 0; i < 12; i++) {
-      final angle = i * math.pi / 6 + t * math.pi * 0.35;
+    _richScene(canvas, size, center, radius);
+    for (var i = 0; i < 16; i++) {
+      final angle = i * math.pi / 8 + t * math.pi * 0.35;
       final p = center + Offset(math.cos(angle), math.sin(angle)) * radius;
       final gem = Paint()
         ..color = i.isEven ? Colors.white : colors.first
@@ -382,6 +383,85 @@ class _FramePainter extends CustomPainter {
       canvas.drawCircle(p, i % 3 == 0 ? 2.2 : 1.35, gem);
     }
     _motif(canvas, size, center, radius);
+  }
+
+  void _richScene(Canvas canvas, Size size, Offset center, double radius) {
+    final colors = style.colors;
+    // Moving glow comet around the ring.
+    for (var trail = 0; trail < 3; trail++) {
+      final start = (t * 2 - trail * 0.07) * math.pi * 2;
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: radius + 2),
+        start,
+        1.15 - trail * 0.22,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = 5.5 - trail * 1.4
+          ..color = (trail == 0 ? Colors.white : colors.first).withValues(
+            alpha: 0.75 - trail * 0.2,
+          )
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+      );
+    }
+    // Orbiting sparkles.
+    for (var i = 0; i < 10; i++) {
+      final angle = t * math.pi * 2 + i * math.pi / 5;
+      final rr = radius + 5 + math.sin(t * math.pi * 4 + i * 1.7) * 2.5;
+      final pos = center + Offset(math.cos(angle), math.sin(angle)) * rr;
+      final tw = 0.55 + 0.45 * math.sin(t * math.pi * 6 + i * 2.1);
+      _star(
+        canvas,
+        pos,
+        2.2 + tw * 2.4,
+        (i.isEven ? Colors.white : colors.first).withValues(
+          alpha: 0.45 + tw * 0.55,
+        ),
+      );
+    }
+    final floral =
+        style.motif == DecorationMotif.rose ||
+        style.motif == DecorationMotif.cherry;
+    if (floral) {
+      _fallingPetals(canvas, Offset.zero & size, t, colors);
+      for (var i = 0; i < 6; i++) {
+        final angle = i * math.pi / 3 + math.sin(t * math.pi * 2 + i) * 0.08;
+        final pos =
+            center + Offset(math.cos(angle), math.sin(angle)) * (radius + 4);
+        _flower(
+          canvas,
+          pos,
+          size.shortestSide * 0.075,
+          colors,
+          t * math.pi * 0.6 + i,
+        );
+      }
+    }
+    // Two fluttering butterflies on elliptical flight paths.
+    for (var b = 0; b < 2; b++) {
+      final phase = (t + b * 0.5) % 1;
+      final angle = phase * math.pi * 2;
+      final pos =
+          center +
+          Offset(
+            math.cos(angle) * (radius + 7),
+            math.sin(angle) * (radius * 0.92 + 5) - 3,
+          );
+      final heading = math.atan2(
+        math.cos(angle) * (radius * 0.92 + 5),
+        -math.sin(angle) * (radius + 7),
+      );
+      _butterfly(
+        canvas,
+        pos,
+        size.shortestSide * (b == 0 ? 0.16 : 0.12),
+        colors,
+        t,
+        b * 0.37,
+        heading + math.pi / 2,
+      );
+    }
   }
 
   void _motif(Canvas canvas, Size size, Offset center, double radius) {
@@ -471,7 +551,8 @@ class _FramePainter extends CustomPainter {
   void _wings(Canvas canvas, Offset center, double radius, List<Color> colors) {
     for (final side in [-1.0, 1.0]) {
       for (var i = 0; i < 3; i++) {
-        final y = center.dy - radius * 0.18 + i * radius * 0.24;
+        final flap = math.sin(t * math.pi * 4) * radius * 0.07;
+        final y = center.dy - radius * 0.18 + i * radius * 0.24 + flap;
         final path = Path()
           ..moveTo(center.dx + side * radius * 0.82, y)
           ..quadraticBezierTo(
@@ -635,9 +716,10 @@ class _SeatPainter extends CustomPainter {
       default:
         _rays(canvas, center, size, colors);
     }
-    for (var i = 0; i < 7; i++) {
-      final phase = (t + i / 7) % 1;
-      final x = size.width * (0.12 + i * 0.125);
+    _seatScene(canvas, size, colors);
+    for (var i = 0; i < 9; i++) {
+      final phase = (t + i / 9) % 1;
+      final x = size.width * (0.08 + i * 0.105);
       final y = size.height * (0.82 - phase * 0.62);
       _star(
         canvas,
@@ -645,6 +727,67 @@ class _SeatPainter extends CustomPainter {
         2.6 + phase * 1.6,
         Colors.white.withValues(alpha: (1 - phase) * 0.9),
       );
+    }
+  }
+
+  void _seatScene(Canvas canvas, Size size, List<Color> colors) {
+    // Moving glow arc around platform.
+    final platform = Rect.fromCenter(
+      center: Offset(size.width / 2, size.height * 0.88),
+      width: size.width * 0.98,
+      height: size.height * 0.26,
+    );
+    canvas.drawArc(
+      platform,
+      t * math.pi * 2,
+      2.2,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 3.4
+        ..color = Colors.white.withValues(alpha: 0.85)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5),
+    );
+    if (style.motif == DecorationMotif.flower) {
+      _fallingPetals(canvas, Offset.zero & size, t, colors);
+    }
+    // Butterflies circling the seat.
+    for (var b = 0; b < 2; b++) {
+      final phase = (t * 0.9 + b * 0.5) % 1;
+      final angle = phase * math.pi * 2;
+      final pos = Offset(
+        size.width / 2 + math.cos(angle) * size.width * 0.44,
+        size.height * 0.42 + math.sin(angle) * size.height * 0.34,
+      );
+      _butterfly(
+        canvas,
+        pos,
+        11 - b * 2.5,
+        colors,
+        t,
+        b * 0.41,
+        angle + math.pi / 2,
+      );
+    }
+    // Arch flowers / gems along top.
+    for (var i = 0; i < 7; i++) {
+      final angle = math.pi * (0.08 + i * 0.14);
+      final pos = Offset(
+        size.width / 2 + math.cos(angle) * size.width * 0.46,
+        size.height * 0.55 - math.sin(angle) * size.height * 0.48,
+      );
+      if (style.motif == DecorationMotif.flower ||
+          style.motif == DecorationMotif.throne) {
+        _flower(canvas, pos, 5.2, colors, t * math.pi + i);
+      } else {
+        _star(
+          canvas,
+          pos,
+          3.4,
+          (i.isEven ? Colors.white : colors.first).withValues(alpha: 0.9),
+        );
+      }
     }
   }
 
@@ -814,6 +957,52 @@ class _MicWavePainter extends CustomPainter {
         _star(canvas, Offset(x, size.height - 3), 3.2, const Color(0xFFFFE082));
       }
     }
+    // Floating beauty above the equalizer.
+    if (speaking) {
+      for (var i = 0; i < 5; i++) {
+        final phase = (t + i / 5) % 1;
+        final pos = Offset(
+          size.width * (0.12 + i * 0.19),
+          size.height * (0.9 - phase * 0.85),
+        );
+        final alpha = (1 - phase) * 0.95;
+        switch (style.motif) {
+          case DecorationMotif.rainbow:
+            if (i == 2) {
+              _butterfly(canvas, pos, 10, style.colors, t, 0.2, -0.4);
+            } else {
+              _flower(canvas, pos, 4.2, style.colors, t * math.pi * 2 + i);
+            }
+            break;
+          case DecorationMotif.goldWave:
+            _musicNote(
+              canvas,
+              pos,
+              5.5,
+              const Color(0xFFFFD54F).withValues(alpha: alpha),
+            );
+            break;
+          case DecorationMotif.ice:
+            _star(canvas, pos, 3.6, Colors.white.withValues(alpha: alpha));
+            break;
+          case DecorationMotif.fire:
+            _star(
+              canvas,
+              pos,
+              3.2,
+              const Color(0xFFFFB74D).withValues(alpha: alpha),
+            );
+            break;
+          default:
+            _star(
+              canvas,
+              pos,
+              3.2,
+              style.colors.first.withValues(alpha: alpha),
+            );
+        }
+      }
+    }
   }
 
   void _flame(Canvas canvas, Offset tip, double width) {
@@ -873,6 +1062,30 @@ class _RingPainter extends CustomPainter {
           ),
       );
     }
+    if (speaking) {
+      for (var i = 0; i < 8; i++) {
+        final angle = t * math.pi * 2 + i * math.pi / 4;
+        final pos =
+            center +
+            Offset(math.cos(angle), math.sin(angle)) * maxRadius * 0.92;
+        _star(
+          canvas,
+          pos,
+          3,
+          (i.isEven ? Colors.white : style.colors.first).withValues(alpha: 0.9),
+        );
+      }
+      final bAngle = (t * 1.4) * math.pi * 2;
+      _butterfly(
+        canvas,
+        center + Offset(math.cos(bAngle), math.sin(bAngle)) * maxRadius * 0.82,
+        9,
+        style.colors,
+        t,
+        0.15,
+        bAngle + math.pi / 2,
+      );
+    }
   }
 
   @override
@@ -880,6 +1093,183 @@ class _RingPainter extends CustomPainter {
       oldDelegate.t != t ||
       oldDelegate.style != style ||
       oldDelegate.speaking != speaking;
+}
+
+void _butterfly(
+  Canvas canvas,
+  Offset center,
+  double size,
+  List<Color> colors,
+  double t,
+  double phase,
+  double heading,
+) {
+  final flap = 0.25 + 0.75 * math.sin((t * 3 + phase) * math.pi * 2).abs();
+  canvas.save();
+  canvas.translate(center.dx, center.dy);
+  canvas.rotate(heading);
+  // Glow
+  canvas.drawCircle(
+    Offset.zero,
+    size * 0.72,
+    Paint()
+      ..color = colors.first.withValues(alpha: 0.28)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+  );
+  for (final side in [-1.0, 1.0]) {
+    // Upper wing
+    canvas.save();
+    canvas.scale(side * flap, 1);
+    final upper = Path()
+      ..moveTo(0, -size * 0.08)
+      ..quadraticBezierTo(size * 0.95, -size * 0.95, size * 1.05, -size * 0.18)
+      ..quadraticBezierTo(size * 0.62, size * 0.22, 0, size * 0.12)
+      ..close();
+    canvas.drawPath(
+      upper,
+      Paint()
+        ..shader = LinearGradient(
+          colors: colors,
+        ).createShader(Rect.fromLTWH(0, -size, size * 1.1, size * 1.2)),
+    );
+    // Lower wing
+    final lower = Path()
+      ..moveTo(0, size * 0.1)
+      ..quadraticBezierTo(size * 0.78, size * 0.18, size * 0.72, size * 0.78)
+      ..quadraticBezierTo(size * 0.3, size * 0.92, 0, size * 0.42)
+      ..close();
+    canvas.drawPath(
+      lower,
+      Paint()..color = colors.last.withValues(alpha: 0.92),
+    );
+    canvas.drawCircle(
+      Offset(size * 0.58, -size * 0.38),
+      size * 0.13,
+      Paint()..color = Colors.white.withValues(alpha: 0.9),
+    );
+    canvas.restore();
+  }
+  // Body + antennae
+  canvas.drawOval(
+    Rect.fromCenter(
+      center: Offset.zero,
+      width: size * 0.22,
+      height: size * 0.95,
+    ),
+    Paint()..color = const Color(0xFF3A2A4A),
+  );
+  final antenna = Paint()
+    ..color = const Color(0xFF3A2A4A)
+    ..strokeWidth = math.max(0.8, size * 0.07)
+    ..style = PaintingStyle.stroke
+    ..strokeCap = StrokeCap.round;
+  canvas.drawLine(
+    Offset(0, -size * 0.42),
+    Offset(-size * 0.34, -size * 0.78),
+    antenna,
+  );
+  canvas.drawLine(
+    Offset(0, -size * 0.42),
+    Offset(size * 0.34, -size * 0.78),
+    antenna,
+  );
+  canvas.drawCircle(
+    Offset(-size * 0.36, -size * 0.8),
+    size * 0.09,
+    Paint()..color = colors.first,
+  );
+  canvas.drawCircle(
+    Offset(size * 0.36, -size * 0.8),
+    size * 0.09,
+    Paint()..color = colors.first,
+  );
+  canvas.restore();
+}
+
+void _flower(
+  Canvas canvas,
+  Offset center,
+  double r,
+  List<Color> colors,
+  double rotation,
+) {
+  for (var i = 0; i < 6; i++) {
+    final angle = rotation + i * math.pi / 3;
+    final pos = center + Offset(math.cos(angle), math.sin(angle)) * r * 0.72;
+    canvas.save();
+    canvas.translate(pos.dx, pos.dy);
+    canvas.rotate(angle + math.pi / 2);
+    final petal = Path()
+      ..moveTo(0, -r * 0.72)
+      ..quadraticBezierTo(r * 0.55, -r * 0.15, 0, r * 0.72)
+      ..quadraticBezierTo(-r * 0.55, -r * 0.15, 0, -r * 0.72)
+      ..close();
+    canvas.drawPath(
+      petal,
+      Paint()
+        ..shader = LinearGradient(colors: colors).createShader(
+          Rect.fromCenter(center: Offset.zero, width: r, height: r * 1.5),
+        ),
+    );
+    canvas.restore();
+  }
+  canvas.drawCircle(center, r * 0.34, Paint()..color = const Color(0xFFFFE082));
+  canvas.drawCircle(center, r * 0.16, Paint()..color = const Color(0xFFFFB300));
+}
+
+void _fallingPetals(Canvas canvas, Rect bounds, double t, List<Color> colors) {
+  for (var i = 0; i < 9; i++) {
+    final phase = (t * 0.55 + i / 9) % 1;
+    final x =
+        bounds.left +
+        bounds.width * (0.08 + (i * 0.37) % 0.84) +
+        math.sin((t * 2 + i) * math.pi * 2) * 4;
+    final y = bounds.top + bounds.height * phase;
+    canvas.save();
+    canvas.translate(x, y);
+    canvas.rotate(t * math.pi * 2 + i * 1.3);
+    final r = 3.2 + (i % 3);
+    final petal = Path()
+      ..moveTo(0, -r)
+      ..quadraticBezierTo(r * 0.8, 0, 0, r)
+      ..quadraticBezierTo(-r * 0.8, 0, 0, -r)
+      ..close();
+    canvas.drawPath(
+      petal,
+      Paint()
+        ..color = colors[i % colors.length].withValues(
+          alpha: 0.35 + 0.45 * math.sin(phase * math.pi),
+        ),
+    );
+    canvas.restore();
+  }
+}
+
+void _musicNote(Canvas canvas, Offset pos, double size, Color color) {
+  canvas.drawCircle(
+    pos + Offset(-size * 0.3, size * 0.55),
+    size * 0.42,
+    Paint()..color = color,
+  );
+  canvas.drawRect(
+    Rect.fromLTWH(
+      pos.dx + size * 0.02,
+      pos.dy - size * 0.85,
+      size * 0.18,
+      size * 1.4,
+    ),
+    Paint()..color = color,
+  );
+  final flag = Path()
+    ..moveTo(pos.dx + size * 0.2, pos.dy - size * 0.85)
+    ..quadraticBezierTo(
+      pos.dx + size * 0.95,
+      pos.dy - size * 0.55,
+      pos.dx + size * 0.2,
+      pos.dy - size * 0.05,
+    )
+    ..close();
+  canvas.drawPath(flag, Paint()..color = color);
 }
 
 void _star(Canvas canvas, Offset center, double radius, Color color) {
