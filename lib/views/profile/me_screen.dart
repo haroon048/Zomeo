@@ -34,9 +34,9 @@ class MeScreen extends StatelessWidget {
           children: [
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(16, 48, 16, 20),
+              padding: const EdgeInsets.fromLTRB(16, 42, 16, 14),
               decoration: const BoxDecoration(
-                gradient: AppTheme.headerGradient,
+                gradient: AppTheme.festiveGradient,
                 borderRadius: BorderRadius.only(
                   bottomLeft: Radius.circular(24),
                   bottomRight: Radius.circular(24),
@@ -185,38 +185,45 @@ class MeScreen extends StatelessWidget {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 16),
-                      Row(
-                        children: [
-                          _headerStat(
-                            context,
-                            state,
-                            state.followCount,
-                            'Follow',
-                            'Following',
-                          ),
-                          _headerStat(
-                            context,
-                            state,
-                            state.fansCount,
-                            'Fans',
-                            'Followers',
-                          ),
-                          _headerStat(
-                            context,
-                            state,
-                            state.friendsCount,
-                            'Friends',
-                            'Following',
-                          ),
-                          _headerStatWithBadge(
-                            context,
-                            state,
-                            state.visitorsCount,
-                            'Visitors',
-                            state.visitorsBadge,
-                          ),
-                        ],
+                      const SizedBox(height: 14),
+                      Container(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.88),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Row(
+                          children: [
+                            _headerStat(
+                              context,
+                              state,
+                              state.followCount,
+                              'Follow',
+                              'Following',
+                            ),
+                            _headerStat(
+                              context,
+                              state,
+                              state.fansCount,
+                              'Fans',
+                              'Followers',
+                            ),
+                            _headerStat(
+                              context,
+                              state,
+                              state.friendsCount,
+                              'Friends',
+                              'Following',
+                            ),
+                            _headerStatWithBadge(
+                              context,
+                              state,
+                              state.visitorsCount,
+                              'Visitors',
+                              state.visitorsBadge,
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -258,58 +265,6 @@ class MeScreen extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  InkWell(
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const MyDressScreen()),
-                    ),
-                    borderRadius: BorderRadius.circular(16),
-                    child: Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        gradient: AppTheme.headerGradient,
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Row(
-                        children: [
-                          TweenAnimationBuilder<double>(
-                            tween: Tween(begin: 0, end: 10),
-                            duration: const Duration(milliseconds: 900),
-                            curve: Curves.easeInOut,
-                            builder: (_, value, child) => Transform.translate(
-                              offset: Offset(value, 0),
-                              child: child,
-                            ),
-                            child: const Icon(
-                              Icons.directions_car,
-                              size: 42,
-                              color: Colors.white,
-                            ),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Animated vehicle',
-                                  style: AppTheme.display(
-                                    16,
-                                  ).copyWith(color: Colors.white),
-                                ),
-                                Text(
-                                  'Golden SUV entrance effect',
-                                  style: AppTheme.body(12, color: Colors.white),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const Icon(Icons.chevron_right, color: Colors.white),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
                   _menuRow(
                     context,
                     Icons.headset,
@@ -365,7 +320,7 @@ class MeScreen extends StatelessWidget {
                     context,
                     Icons.family_restroom,
                     AppTheme.ok,
-                    'Family / Clan',
+                    'Family',
                     () => Navigator.of(context).push(
                       MaterialPageRoute(builder: (_) => const FamilyScreen()),
                     ),
@@ -393,6 +348,77 @@ class MeScreen extends StatelessWidget {
                       ],
                     ),
                   ),
+                  _menuRow(
+                    context,
+                    Icons.help_outline,
+                    AppTheme.purple,
+                    'Feedback & Help',
+                    () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const HelpScreen()),
+                    ),
+                  ),
+                  _menuRow(
+                    context,
+                    Icons.settings,
+                    AppTheme.muted,
+                    'Settings',
+                    () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const SettingsScreen()),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
+                  InkWell(
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const MyDressScreen()),
+                    ),
+                    borderRadius: BorderRadius.circular(16),
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        gradient: AppTheme.headerGradient,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Row(
+                        children: [
+                          TweenAnimationBuilder<double>(
+                            tween: Tween(begin: 0, end: 10),
+                            duration: const Duration(milliseconds: 900),
+                            curve: Curves.easeInOut,
+                            builder: (_, value, child) => Transform.translate(
+                              offset: Offset(value, 0),
+                              child: child,
+                            ),
+                            child: const Icon(
+                              Icons.directions_car,
+                              size: 42,
+                              color: Colors.white,
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Animated vehicle',
+                                  style: AppTheme.display(
+                                    16,
+                                  ).copyWith(color: Colors.white),
+                                ),
+                                Text(
+                                  'Golden SUV entrance effect',
+                                  style: AppTheme.body(12, color: Colors.white),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(Icons.chevron_right, color: Colors.white),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                   _menuRow(
                     context,
                     Icons.diversity_3,
@@ -429,24 +455,6 @@ class MeScreen extends StatelessWidget {
                     'Agency',
                     () => Navigator.of(context).push(
                       MaterialPageRoute(builder: (_) => const AgencyScreen()),
-                    ),
-                  ),
-                  _menuRow(
-                    context,
-                    Icons.help_outline,
-                    AppTheme.purple,
-                    'Feedback & Help',
-                    () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const HelpScreen()),
-                    ),
-                  ),
-                  _menuRow(
-                    context,
-                    Icons.settings,
-                    AppTheme.muted,
-                    'Setting',
-                    () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const SettingsScreen()),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -494,17 +502,8 @@ class MeScreen extends StatelessWidget {
         },
         child: Column(
           children: [
-            Text(
-              '$value',
-              style: AppTheme.display(17).copyWith(color: Colors.white),
-            ),
-            Text(
-              label,
-              style: AppTheme.body(
-                11,
-                color: Colors.white.withValues(alpha: 0.85),
-              ),
-            ),
+            Text('$value', style: AppTheme.display(17)),
+            Text(label, style: AppTheme.body(11, color: AppTheme.muted)),
           ],
         ),
       ),
@@ -532,17 +531,8 @@ class MeScreen extends StatelessWidget {
           children: [
             Column(
               children: [
-                Text(
-                  '$value',
-                  style: AppTheme.display(17).copyWith(color: Colors.white),
-                ),
-                Text(
-                  label,
-                  style: AppTheme.body(
-                    11,
-                    color: Colors.white.withValues(alpha: 0.85),
-                  ),
-                ),
+                Text('$value', style: AppTheme.display(17)),
+                Text(label, style: AppTheme.body(11, color: AppTheme.muted)),
               ],
             ),
             Positioned(
@@ -628,10 +618,9 @@ class MeScreen extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: AppTheme.body(
-                      13,
-                      weight: FontWeight.w700,
-                      color: AppTheme.gold2,
+                    style: AppTheme.display(17).copyWith(
+                      color: const Color(0xFFFFD54F),
+                      fontStyle: FontStyle.italic,
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -660,23 +649,18 @@ class MeScreen extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(14),
       child: Container(
-        margin: const EdgeInsets.only(bottom: 6),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        decoration: BoxDecoration(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+        decoration: const BoxDecoration(
           color: AppTheme.card,
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: AppTheme.cardShadow,
+          border: Border(bottom: BorderSide(color: Color(0xFFF1F2F5))),
         ),
         child: Row(
           children: [
             Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: tint.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(icon, color: tint, size: 20),
+              width: 34,
+              height: 34,
+              alignment: Alignment.center,
+              child: Icon(icon, color: const Color(0xFF159A8C), size: 24),
             ),
             const SizedBox(width: 12),
             Expanded(

@@ -35,7 +35,11 @@ class _StoreScreenState extends State<StoreScreen> {
         .where((item) => state.ownedStoreItems.contains(item.name))
         .toList();
     return Scaffold(
+      backgroundColor: Colors.white,
       appBar: AppBar(
+        backgroundColor: AppTheme.mintPale,
+        foregroundColor: AppTheme.text,
+        elevation: 0,
         title: const Text('Store'),
         actions: [
           IconButton(
@@ -63,11 +67,9 @@ class _StoreScreenState extends State<StoreScreen> {
                         vertical: 9,
                       ),
                       decoration: BoxDecoration(
-                        gradient: selected ? AppTheme.goldGradient : null,
-                        color: selected ? null : AppTheme.card,
-                        border: Border.all(
-                          color: selected ? Colors.transparent : AppTheme.line,
-                        ),
+                        color: selected
+                            ? AppTheme.mint
+                            : const Color(0xFFF0F4F1),
                         borderRadius: BorderRadius.circular(999),
                         boxShadow: selected ? AppTheme.cardShadow : null,
                       ),
@@ -76,7 +78,7 @@ class _StoreScreenState extends State<StoreScreen> {
                         style: AppTheme.body(
                           13,
                           weight: selected ? FontWeight.w800 : FontWeight.w600,
-                          color: selected ? AppTheme.darkText : AppTheme.muted,
+                          color: selected ? Colors.white : AppTheme.muted,
                         ),
                       ),
                     ),
@@ -102,10 +104,9 @@ class _StoreScreenState extends State<StoreScreen> {
                         vertical: 7,
                       ),
                       decoration: BoxDecoration(
-                        color: selected ? AppTheme.champagne : AppTheme.card,
-                        border: Border.all(
-                          color: selected ? AppTheme.gold : AppTheme.line,
-                        ),
+                        color: selected
+                            ? const Color(0xFFDFF8FF)
+                            : const Color(0xFFF3F5F9),
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
@@ -113,7 +114,9 @@ class _StoreScreenState extends State<StoreScreen> {
                         style: AppTheme.body(
                           13,
                           weight: selected ? FontWeight.w800 : FontWeight.w600,
-                          color: selected ? AppTheme.darkGold : AppTheme.muted,
+                          color: selected
+                              ? const Color(0xFF159A8C)
+                              : AppTheme.muted,
                         ),
                       ),
                     ),
@@ -209,29 +212,34 @@ class _StoreScreenState extends State<StoreScreen> {
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: [
-                    item.colors[0].withValues(alpha: 0.55),
-                    item.colors[1].withValues(alpha: 0.75),
+                    item.colors[0].withValues(alpha: 0.16),
+                    item.colors[1].withValues(alpha: 0.24),
                   ],
                 ),
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: AppTheme.cardShadow,
+                borderRadius: BorderRadius.circular(12),
               ),
               child: Stack(
                 children: [
-                  Center(child: Icon(item.icon, size: 44, color: Colors.white)),
+                  Center(
+                    child: Icon(
+                      item.icon,
+                      size: 42,
+                      color: item.colors.last.withValues(alpha: 0.75),
+                    ),
+                  ),
                   Positioned(
                     top: 8,
                     right: 8,
                     child: Container(
                       padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.85),
+                        color: const Color(0xFF9AA0A6),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: const Icon(
                         Icons.open_in_full,
                         size: 12,
-                        color: AppTheme.muted,
+                        color: Colors.white,
                       ),
                     ),
                   ),

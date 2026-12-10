@@ -196,6 +196,11 @@ void main() {
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
 
+    await tester.scrollUntilVisible(
+      find.text('Apply to be agency'),
+      160,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('Apply to be agency'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(1), '03001234567');
@@ -415,6 +420,93 @@ void main() {
     await tester.tap(find.text('Roll dice'));
     await tester.pump();
     expect(find.textContaining('You rolled'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    state.leaveRoom();
+  });
+  testWidgets('video order for profile settings home and room tools', (
+    tester,
+  ) async {
+    final state = AppState();
+    addTearDown(() {
+      state.leaveRoom();
+      state.dispose();
+    });
+    await pumpScreen(
+      tester,
+      state,
+      const MeScreen(),
+      size: const Size(320, 1600),
+    );
+    final profileOrder = [
+      'Host center',
+      'Upload room theme',
+      'Medal gallery',
+      'Store',
+      'My dress',
+      'Family',
+      'Level',
+      'Feedback & Help',
+      'Settings',
+      'Community',
+    ];
+    for (var i = 1; i < profileOrder.length; i++) {
+      expect(
+        tester.getTopLeft(find.text(profileOrder[i])).dy,
+        greaterThan(tester.getTopLeft(find.text(profileOrder[i - 1])).dy),
+        reason: profileOrder[i],
+      );
+    }
+    await pumpScreen(
+      tester,
+      state,
+      const SettingsScreen(),
+      size: const Size(320, 1200),
+    );
+    final settingsOrder = [
+      'Language',
+      'Privacy Settings',
+      'Media & Playback',
+      'Admin of room',
+      'Block List',
+      'About',
+      'Upload sounds logs',
+      'Apply to be agency',
+      'Apply to be BD',
+      'Clean cache',
+      'Logout',
+    ];
+    for (var i = 1; i < settingsOrder.length; i++) {
+      expect(
+        tester.getTopLeft(find.text(settingsOrder[i])).dy,
+        greaterThan(tester.getTopLeft(find.text(settingsOrder[i - 1])).dy),
+        reason: settingsOrder[i],
+      );
+    }
+    await pumpScreen(tester, state, const HomeScreen());
+    expect(find.text('Popular'), findsOneWidget);
+    expect(find.text('Hot'), findsOneWidget);
+    expect(find.text('Pakistan'), findsOneWidget);
+    state.enterRoom(MockData.homeRooms().first.id);
+    await pumpScreen(tester, state, const RoomScreen());
+    await tester.tap(find.byIcon(Icons.add).last);
+    await tester.pumpAndSettle();
+    final toolOrder = [
+      'Lucky bag',
+      '777',
+      'Dice',
+      'Mora',
+      'Gift record',
+      'Host data',
+      'Share Video',
+      'Clear Chat',
+      'Mute',
+      'Gift effect',
+      'Entry effect',
+    ];
+    for (final label in toolOrder) {
+      expect(find.text(label), findsOneWidget, reason: label);
+    }
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     state.leaveRoom();

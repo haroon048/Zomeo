@@ -36,7 +36,7 @@ class _RoomScreenState extends State<RoomScreen> {
   Timer? _entranceTimer;
 
   static const List<List<Color>> _bgGradients = [
-    [Color(0xFF1B0B3B), Color(0xFF3D1E6B), Color(0xFF12082A)],
+    [Color(0xFF4A0E2E), Color(0xFF8E1B46), Color(0xFF2A0A3D)],
     [Color(0xFF0F1B3D), Color(0xFF1E3A7A), Color(0xFF0A1230)],
     [Color(0xFF3D0F24), Color(0xFF7A1E46), Color(0xFF240A18)],
     [Color(0xFF0A2E22), Color(0xFF1F6B4A), Color(0xFF06231A)],
@@ -174,16 +174,7 @@ class _RoomScreenState extends State<RoomScreen> {
                     padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
                     child: Row(
                       children: [
-                        IconButton(
-                          icon: const Icon(
-                            Icons.keyboard_arrow_down,
-                            color: Colors.white,
-                          ),
-                          onPressed: () {
-                            state.minimiseRoom();
-                            Navigator.of(context).pop();
-                          },
-                        ),
+                        const SizedBox(width: 8),
                         Container(
                           width: 44,
                           height: 44,
@@ -305,78 +296,35 @@ class _RoomScreenState extends State<RoomScreen> {
                           ),
                         ),
                         IconButton(
-                          icon: const Icon(Icons.share, color: Colors.white),
+                          icon: const Icon(
+                            Icons.share_outlined,
+                            color: Colors.white,
+                          ),
                           onPressed: () => _shareRoom(context, room.id),
                         ),
                         IconButton(
-                          icon: const Icon(Icons.upload, color: Colors.white),
-                          onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => const UploadRoomThemeScreen(),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-                    child: Row(
-                      children: [
-                        Container(
-                          height: 30,
-                          child: ElevatedButton(
-                            onPressed: () => _pkSheet(context, state),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppTheme.pink,
-                              foregroundColor: Colors.white,
-                              elevation: 0,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                            ),
-                            child: Text(
-                              'PK',
-                              style: AppTheme.body(
-                                13,
-                                weight: FontWeight.w800,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Container(
-                          height: 30,
-                          child: ElevatedButton.icon(
-                            onPressed: () => _contributorsSheet(context, state),
-                            icon: const Icon(Icons.emoji_events, size: 15),
-                            label: const Text('Top'),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.white.withValues(
-                                alpha: 0.18,
-                              ),
-                              foregroundColor: Colors.white,
-                              elevation: 0,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const Spacer(),
-                        IconButton(
+                          tooltip: 'Room menu',
+                          visualDensity: VisualDensity.compact,
                           icon: const Icon(
                             Icons.more_vert,
                             color: Colors.white,
                           ),
                           onPressed: () => _roomMenu(context, state, isHost),
+                        ),
+                        IconButton(
+                          tooltip: 'Leave room',
+                          icon: const Icon(
+                            Icons.power_settings_new,
+                            color: Colors.white,
+                          ),
+                          onPressed: () {
+                            state.leaveRoom();
+                            Navigator.of(context).pushReplacement(
+                              MaterialPageRoute(
+                                builder: (_) => const ExitRoomScreen(),
+                              ),
+                            );
+                          },
                         ),
                       ],
                     ),
@@ -392,13 +340,16 @@ class _RoomScreenState extends State<RoomScreen> {
                         decoration: BoxDecoration(
                           gradient: const LinearGradient(
                             colors: [
+                              Color(0xFF3D2503),
                               Color(0xFF8A5A00),
-                              Color(0xFFD9A514),
-                              Color(0xFF8A5A00),
+                              Color(0xFF3D2503),
                             ],
                           ),
                           borderRadius: BorderRadius.circular(999),
-                          border: Border.all(color: AppTheme.gold2),
+                          border: Border.all(
+                            color: const Color(0xFFFFD54F),
+                            width: 2,
+                          ),
                           boxShadow: AppTheme.cardShadow,
                         ),
                         child: Row(
@@ -483,10 +434,10 @@ class _RoomScreenState extends State<RoomScreen> {
                         physics: const NeverScrollableScrollPhysics(),
                         gridDelegate:
                             const SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 4,
-                              mainAxisSpacing: 12,
-                              crossAxisSpacing: 4,
-                              childAspectRatio: 0.82,
+                              crossAxisCount: 5,
+                              mainAxisSpacing: 10,
+                              crossAxisSpacing: 2,
+                              childAspectRatio: 0.72,
                             ),
                         itemCount: 12,
                         itemBuilder: (_, i) => _seat(context, state, i),
@@ -804,14 +755,7 @@ class _RoomScreenState extends State<RoomScreen> {
                     ),
                   Container(
                     padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.25),
-                      border: Border(
-                        top: BorderSide(
-                          color: Colors.white.withValues(alpha: 0.12),
-                        ),
-                      ),
-                    ),
+                    decoration: BoxDecoration(color: Colors.transparent),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
                       children: [
@@ -829,18 +773,17 @@ class _RoomScreenState extends State<RoomScreen> {
                           onTap: () => _toolsSheet(context, state),
                           borderRadius: BorderRadius.circular(28),
                           child: Container(
-                            width: 52,
-                            height: 52,
+                            width: 46,
+                            height: 46,
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
-                              gradient: AppTheme.goldGradient,
+                              color: Colors.black.withValues(alpha: 0.35),
                               shape: BoxShape.circle,
-                              boxShadow: AppTheme.cardShadow,
                             ),
                             child: const Icon(
                               Icons.add,
-                              size: 28,
-                              color: AppTheme.darkText,
+                              size: 26,
+                              color: Colors.white,
                             ),
                           ),
                         ),
@@ -954,7 +897,23 @@ class _RoomScreenState extends State<RoomScreen> {
           Stack(
             clipBehavior: Clip.none,
             children: [
-              Icon(icon, size: 24, color: Colors.white),
+              Container(
+                width: 46,
+                height: 46,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  gradient: label == 'Gift'
+                      ? const LinearGradient(
+                          colors: [Color(0xFFB388FF), Color(0xFF7B5CFF)],
+                        )
+                      : null,
+                  color: label == 'Gift'
+                      ? null
+                      : Colors.black.withValues(alpha: 0.35),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, size: 24, color: Colors.white),
+              ),
               if (badge > 0)
                 Positioned(
                   right: -8,
@@ -980,14 +939,17 @@ class _RoomScreenState extends State<RoomScreen> {
                 ),
             ],
           ),
-          const SizedBox(height: 3),
-          Text(
-            label,
-            style: AppTheme.body(
-              10,
-              color: Colors.white.withValues(alpha: 0.8),
+          if (label == 'Games') ...[
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: AppTheme.body(
+                10,
+                weight: FontWeight.w800,
+                color: const Color(0xFFFFD54F),
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );
@@ -996,7 +958,7 @@ class _RoomScreenState extends State<RoomScreen> {
   Widget _seat(BuildContext context, AppState state, int i) {
     final user = state.seats[i];
     final locked = state.seatLocked[i];
-    final topSeat = i < 3;
+    final topSeat = i < 5;
     return GestureDetector(
       onTap: () {
         if (user != null) _showEntrance(user.name);
@@ -1007,8 +969,8 @@ class _RoomScreenState extends State<RoomScreen> {
           Stack(
             children: [
               Container(
-                width: 54,
-                height: 54,
+                width: 48,
+                height: 48,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
@@ -1885,6 +1847,46 @@ class _RoomScreenState extends State<RoomScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            ListTile(
+              leading: const Icon(Icons.sports_mma, color: AppTheme.pink),
+              title: Text('PK battle', style: AppTheme.body(14)),
+              onTap: () {
+                Navigator.of(context).pop();
+                _pkSheet(context, state);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.emoji_events, color: AppTheme.gold),
+              title: Text('Top contributors', style: AppTheme.body(14)),
+              onTap: () {
+                Navigator.of(context).pop();
+                _contributorsSheet(context, state);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.image, color: AppTheme.gold),
+              title: Text('Upload room theme', style: AppTheme.body(14)),
+              onTap: () {
+                Navigator.of(context).pop();
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const UploadRoomThemeScreen(),
+                  ),
+                );
+              },
+            ),
+            ListTile(
+              leading: const Icon(
+                Icons.keyboard_arrow_down,
+                color: AppTheme.gold,
+              ),
+              title: Text('Minimise room', style: AppTheme.body(14)),
+              onTap: () {
+                Navigator.of(context).pop();
+                state.minimiseRoom();
+                Navigator.of(context).pop();
+              },
+            ),
             ListTile(
               leading: const Icon(Icons.people, color: AppTheme.gold),
               title: Text('Members', style: AppTheme.body(14)),

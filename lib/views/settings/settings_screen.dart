@@ -34,23 +34,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
           icon: const Icon(Icons.arrow_back),
           onPressed: () => Navigator.of(context).pop(),
         ),
-        title: const Text('Setting'),
+        title: const Text('Settings'),
         centerTitle: true,
       ),
       body: ListView(
         children: [
-          _row(
-            context,
-            'Apply to be agency',
-            trailing: _agencyApplied ? _statusText('Applied') : null,
-            onTap: () => _applySheet(context, state, agency: true),
-          ),
-          _row(
-            context,
-            'Apply to be BD',
-            trailing: _bdApplied ? _statusText('Applied') : null,
-            onTap: () => _applySheet(context, state, agency: false),
-          ),
           _row(
             context,
             'Language',
@@ -82,9 +70,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
               context,
             ).push(MaterialPageRoute(builder: (_) => const BlockedScreen())),
           ),
+          _row(context, 'About', onTap: () => _about(context)),
           _row(
             context,
-            'Clean Cache',
+            'Upload sounds logs',
+            onTap: () => _uploadLogs(context),
+          ),
+          _row(
+            context,
+            'Apply to be agency',
+            trailing: _agencyApplied ? _statusText('Applied') : null,
+            onTap: () => _applySheet(context, state, agency: true),
+          ),
+          _row(
+            context,
+            'Apply to be BD',
+            trailing: _bdApplied ? _statusText('Applied') : null,
+            onTap: () => _applySheet(context, state, agency: false),
+          ),
+          _row(
+            context,
+            'Clean cache',
             trailing: Text(
               _cacheCleaned ? '0.00 M' : '57.60 M',
               style: AppTheme.body(13, color: AppTheme.muted),
@@ -98,6 +104,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _message('Cache cleaned');
             },
           ),
+          const SizedBox(height: 10),
+          Container(
+            color: Colors.white,
+            child: TextButton(
+              onPressed: () => _confirm(
+                context,
+                'Log out?',
+                'You can log back in with your email.',
+                'Log out',
+                () async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  final navigator = Navigator.of(context);
+                  try {
+                    await AuthService().signOut();
+                    state.logout();
+                    navigator.pushAndRemoveUntil(
+                      MaterialPageRoute(builder: (_) => const LoginScreen()),
+                      (_) => false,
+                    );
+                  } catch (error) {
+                    messenger.showSnackBar(
+                      SnackBar(content: Text(AuthService.messageFor(error))),
+                    );
+                  }
+                },
+              ),
+              child: Text(
+                'Logout',
+                style: AppTheme.body(
+                  15,
+                  weight: FontWeight.w600,
+                  color: AppTheme.err,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+          _row(context, 'Privacy policy', onTap: () => _privacyPolicy(context)),
           _row(
             context,
             'Destroy account',
@@ -127,41 +171,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               },
             ),
           ),
-          _row(context, 'Privacy policy', onTap: () => _privacyPolicy(context)),
-          _row(
-            context,
-            'Upload sounds logs',
-            onTap: () => _uploadLogs(context),
-          ),
-          _row(context, 'About us', onTap: () => _about(context)),
-          _row(
-            context,
-            'Log out',
-            red: true,
-            onTap: () => _confirm(
-              context,
-              'Log out?',
-              'You can log back in with your email.',
-              'Log out',
-              () async {
-                final messenger = ScaffoldMessenger.of(context);
-                final navigator = Navigator.of(context);
-                try {
-                  await AuthService().signOut();
-                  state.logout();
-                  navigator.pushAndRemoveUntil(
-                    MaterialPageRoute(builder: (_) => const LoginScreen()),
-                    (_) => false,
-                  );
-                } catch (error) {
-                  messenger.showSnackBar(
-                    SnackBar(content: Text(AuthService.messageFor(error))),
-                  );
-                }
-              },
-            ),
-          ),
-          const SizedBox(height: 16),
           Center(
             child: TextButton(
               onPressed: () => Navigator.of(

@@ -41,7 +41,7 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFFFFD29D), Color(0xFFFF9A5A), Color(0xFFFF6B6B)],
+          colors: [Color(0xFFFFC46B), Color(0xFFFF7A2F), Color(0xFFE51B23)],
         ),
       ),
       child: SafeArea(
@@ -119,8 +119,8 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
                       state.gameChestClaimed ? 'Chest claimed' : 'Game chest',
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: AppTheme.darkText,
+                      backgroundColor: Colors.white.withValues(alpha: 0.88),
+                      foregroundColor: AppTheme.deepRed,
                       elevation: 0,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 10,
