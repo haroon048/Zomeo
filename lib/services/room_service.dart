@@ -1,0 +1,232 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
+
+import '../models/chat_message.dart';
+import '../models/room_member.dart';
+import '../models/room_model.dart';
+import '../models/user_profile.dart';
+
+class RoomService {
+  RoomService({FirebaseFirestore? firestore}) : _firestore = firestore;
+
+  final FirebaseFirestore? _firestore;
+
+  FirebaseFirestore get firestore => _firestore ?? FirebaseFirestore.instance;
+
+  bool get isReady => Firebase.apps.isNotEmpty;
+
+  CollectionReference<Map<String, dynamic>> get _rooms =>
+      firestore.collection('rooms');
+
+  Stream<List<RoomModel>> roomsStream() {
+    return _rooms
+        .orderBy('createdAt', descending: true)
+        .limit(100)
+        .snapshots()
+        .map(
+          (snapshot) => snapshot.docs.map((doc) {
+            final data = Map<String, dynamic>.from(doc.data());
+            final created = data['createdAt'];
+            if (created is Timestamp) data['createdAt'] = created.toDate();
+            return RoomModel.fromMap(doc.id, data);
+          }).toList(),
+        );
+  }
+
+  Future<List<RoomModel>> searchRooms(String query) async {
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty) return [];
+    final snapshot = await _rooms
+        .where('titleLower', isGreaterThanOrEqualTo: q)
+        .where('titleLower', isLessThan: '$q\uf8ff')
+        .limit(30)
+        .get();
+    return snapshot.docs.map((doc) {
+      final data = Map<String, dynamic>.from(doc.data());
+      final created = data['createdAt'];
+      if (created is Timestamp) data['createdAt'] = created.toDate();
+      return RoomModel.fromMap(doc.id, data);
+    }).toList();
+  }
+
+  Future<RoomModel> createRoom({
+    required UserProfile host,
+    required String title,
+    required String category,
+    required bool isLocked,
+    required bool isVideo,
+    required int themeIndex,
+  }) async {
+    final ref = _rooms.doc();
+    final cleanTitle = title.trim();
+    await ref.set({
+      'title': cleanTitle,
+      'titleLower': cleanTitle.toLowerCase(),
+      'hostUid': host.uid,
+      'hostName': host.nickname,
+      'hostCountry': host.country,
+      'hostLevel': host.level,
+      'hostLine': '${host.nickname} - $category',
+      'category': category,
+      'country': host.country,
+      'themeIndex': themeIndex,
+      'isVideo': isVideo,
+      'isLocked': isLocked,
+      'onlineCount': 0,
+      'heat': 0,
+      'seatLocks': List<bool>.filled(12, false),
+      'announcement': 'Welcome! Tell people what your room is about.',
+      'createdAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+    final snapshot = await ref.get();
+    final data = Map<String, dynamic>.from(snapshot.data() ?? {});
+    final created = data['createdAt'];
+    if (created is Timestamp) data['createdAt'] = created.toDate();
+    return RoomModel.fromMap(ref.id, data);
+  }
+
+  Future<void> joinRoom(RoomModel room, UserProfile profile) async {
+    final roomRef = _rooms.doc(room.id);
+    final memberRef = roomRef.collection('members').doc(profile.uid);
+    await firestore.runTransaction((transaction) async {
+      final member = await transaction.get(memberRef);
+      final roomSnapshot = await transaction.get(roomRef);
+      if (!roomSnapshot.exists) {
+        throw StateError('This room no longer exists.');
+      }
+      final wasOnline = member.exists && member.data()?['online'] == true;
+      transaction.set(memberRef, {
+        'nickname': profile.nickname,
+        'country': profile.country,
+        'level': profile.level,
+        'role': room.hostUid == profile.uid ? 'host' : 'member',
+        'seatIndex': member.data()?['seatIndex'] ?? -1,
+        'muted': member.data()?['muted'] ?? true,
+        'online': true,
+        'joinedAt': member.data()?['joinedAt'] ?? FieldValue.serverTimestamp(),
+        'lastSeenAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      if (!wasOnline) {
+        final current =
+            (roomSnapshot.data()?['onlineCount'] as num?)?.toInt() ?? 0;
+        transaction.update(roomRef, {
+          'onlineCount': current + 1,
+          'heat': current + 1,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+    });
+  }
+
+  Future<void> leaveRoom(String roomId, String uid) async {
+    if (roomId.isEmpty || uid.isEmpty) return;
+    final roomRef = _rooms.doc(roomId);
+    final memberRef = roomRef.collection('members').doc(uid);
+    await firestore.runTransaction((transaction) async {
+      final member = await transaction.get(memberRef);
+      final roomSnapshot = await transaction.get(roomRef);
+      if (!member.exists || member.data()?['online'] != true) return;
+      transaction.update(memberRef, {
+        'online': false,
+        'seatIndex': -1,
+        'muted': true,
+        'lastSeenAt': FieldValue.serverTimestamp(),
+      });
+      if (roomSnapshot.exists) {
+        final current =
+            (roomSnapshot.data()?['onlineCount'] as num?)?.toInt() ?? 0;
+        final next = current > 0 ? current - 1 : 0;
+        transaction.update(roomRef, {
+          'onlineCount': next,
+          'heat': next,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+    });
+  }
+
+  Stream<List<RoomMember>> membersStream(String roomId) {
+    return _rooms
+        .doc(roomId)
+        .collection('members')
+        .where('online', isEqualTo: true)
+        .snapshots()
+        .map(
+          (snapshot) => snapshot.docs
+              .map((doc) => RoomMember.fromMap(doc.id, doc.data()))
+              .toList(),
+        );
+  }
+
+  Future<void> updateSeat({
+    required String roomId,
+    required String uid,
+    required int seatIndex,
+    required bool muted,
+  }) {
+    return _rooms.doc(roomId).collection('members').doc(uid).update({
+      'seatIndex': seatIndex,
+      'muted': muted,
+      'lastSeenAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Future<void> updateMemberSeat({
+    required String roomId,
+    required String uid,
+    required int seatIndex,
+    required bool muted,
+  }) =>
+      updateSeat(roomId: roomId, uid: uid, seatIndex: seatIndex, muted: muted);
+
+  Future<void> updateSeatLocks(String roomId, List<bool> locks) {
+    return _rooms.doc(roomId).update({
+      'seatLocks': locks,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Stream<List<ChatMessage>> messagesStream(String roomId, String myUid) {
+    return _rooms
+        .doc(roomId)
+        .collection('messages')
+        .orderBy('createdAt', descending: true)
+        .limit(100)
+        .snapshots()
+        .map((snapshot) {
+          final messages = snapshot.docs.map((doc) {
+            final data = doc.data();
+            final created = data['createdAt'];
+            return ChatMessage(
+              id: doc.id,
+              senderUid: data['senderUid'] as String? ?? '',
+              sender: data['senderName'] as String? ?? 'Zomeo user',
+              text: data['text'] as String? ?? '',
+              isSystem: data['type'] == 'system',
+              isMe: data['senderUid'] == myUid,
+              createdAt: created is Timestamp ? created.toDate() : null,
+            );
+          }).toList();
+          return messages.reversed.toList();
+        });
+  }
+
+  Future<void> sendMessage({
+    required String roomId,
+    required UserProfile sender,
+    required String text,
+  }) {
+    final clean = text.trim();
+    if (clean.isEmpty) return Future.value();
+    return _rooms.doc(roomId).collection('messages').add({
+      'senderUid': sender.uid,
+      'senderName': sender.nickname,
+      'senderCountry': sender.country,
+      'senderLevel': sender.level,
+      'text': clean.length > 500 ? clean.substring(0, 500) : clean,
+      'type': 'text',
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+  }
+}

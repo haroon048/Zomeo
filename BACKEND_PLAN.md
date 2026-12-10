@@ -10,11 +10,11 @@ Date: 2026-12-10
 - Cloud Firestore database active in `asia-south1`.
 - App login, signup, guest login, forgot password, profile setup, logout and delete account are connected to Firebase.
 - Firestore profile document: `users/{uid}`.
-- Current Firestore rules: a signed-in user can only read/write their own `users/{uid}` document; everything else is denied.
+- Phase 1 Firestore rules are in `firestore.rules`: signed-in users can read public profiles/rooms, edit only their own profile, follow/unfollow, join rooms, sync seats/presence, and send room chat as online members. Money/earnings fields are not client-writable and unspecified collections are denied. Rules must be published in Firebase Console before phone testing if the console still has the old owner-only rules.
 
 ## Start order
 
-### Phase 1: Core social data
+### Phase 1: Core social data — implemented in app, phone test pending
 
 Build first, because every other feature depends on real users and rooms.
 
@@ -105,13 +105,19 @@ Needed:
 
 ## Immediate next step
 
-Start Phase 1 only:
+Phase 1 app code is implemented. Before moving to Phase 2:
 
-1. Expand Firestore data model and rules for users, follows, rooms, members and room chat.
-2. Connect Home rooms and Create Room to Firestore.
-3. Connect room join/leave and room chat to Firestore.
-4. Connect follow/unfollow and user search.
-5. Test with two accounts on phone before moving to Phase 2.
+1. Publish the Phase 1 `firestore.rules` in Firebase Console project `zomeo-523c2` if not already published.
+2. Haroon pulls latest code and runs the app.
+3. Test with two accounts: create room, second account sees it on Home, joins, both chat, seat/mute sync, search and follow/unfollow, leave room.
+4. Fix any phone/Firestore rule errors found in that test.
+
+Phase 1 limitations:
+
+- Locked rooms are host-only for now; no plaintext password is stored and invite/password entry needs a trusted backend design.
+- Presence is member-document based; if the app crashes, online status/count can stay stale until the user rejoins/leaves cleanly.
+- Clear Chat only clears the local view; it does not delete other members' messages.
+- Gifts, coins, beans, rankings, moments, private chat, family/community data, games and store remain mock/local until later phases.
 
 ## Cost guardrails
 

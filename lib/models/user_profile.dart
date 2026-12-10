@@ -7,6 +7,8 @@ class UserProfile {
   final int level;
   final String bio;
   final bool isAnonymous;
+  final String avatarUrl;
+  final String familyId;
 
   const UserProfile({
     required this.uid,
@@ -17,6 +19,8 @@ class UserProfile {
     required this.level,
     required this.bio,
     required this.isAnonymous,
+    this.avatarUrl = '',
+    this.familyId = '',
   });
 
   bool get needsSetup => nickname.trim().length < 2 || gender.trim().isEmpty;
@@ -28,9 +32,11 @@ class UserProfile {
       nickname: data['nickname'] as String? ?? '',
       gender: data['gender'] as String? ?? '',
       country: data['country'] as String? ?? 'PK',
-      level: data['level'] as int? ?? 1,
+      level: (data['level'] as num?)?.toInt() ?? 1,
       bio: data['bio'] as String? ?? 'New to Zomeo.',
       isAnonymous: data['isAnonymous'] as bool? ?? false,
+      avatarUrl: data['avatarUrl'] as String? ?? '',
+      familyId: data['familyId'] as String? ?? '',
     );
   }
 }

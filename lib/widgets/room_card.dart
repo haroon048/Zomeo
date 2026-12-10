@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/room_model.dart';
+import '../models/app_user.dart';
 import '../providers/app_state.dart';
 import '../theme/app_theme.dart';
 import '../views/room/room_screen.dart';
@@ -12,7 +13,16 @@ class RoomCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = context.read<AppState>();
-    final host = state.userById(room.hostId);
+    final host = room.isReal
+        ? AppUser(
+            id: room.hostUid.hashCode.abs() % 100000,
+            uid: room.hostUid,
+            name: room.hostName,
+            level: room.hostLevel,
+            country: room.hostCountry,
+            bio: '',
+          )
+        : state.userById(room.hostId);
     final gradient =
         AppTheme.roomGradients[host.id % AppTheme.roomGradients.length];
     final hostLine = room.hostLine.isNotEmpty
@@ -32,8 +42,12 @@ class RoomCard extends StatelessWidget {
     };
     return InkWell(
       onTap: () {
-        if (room.locked && !state.unlockedRooms.contains(room.id)) {
-          _showPasswordDialog(context, room);
+        if (room.locked && room.hostUid != state.authUid) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Locked room: host invite is required.'),
+            ),
+          );
           return;
         }
         state.enterRoom(room.id);
@@ -286,82 +300,4 @@ class RoomCard extends StatelessWidget {
       ),
     );
   }
-}
-
-Future<void> _showPasswordDialog(BuildContext context, RoomModel room) async {
-  final ctrl = TextEditingController();
-  String? error;
-  await showDialog(
-    context: context,
-    builder: (dialogContext) {
-      return StatefulBuilder(
-        builder: (builderContext, setDialogState) {
-          return AlertDialog(
-            backgroundColor: AppTheme.card,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
-            ),
-            title: Text('This room is locked', style: AppTheme.display(18)),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Enter the 4-digit password. Demo password: 1234.',
-                  style: AppTheme.body(12, color: AppTheme.muted),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: ctrl,
-                  keyboardType: TextInputType.number,
-                  maxLength: 4,
-                  decoration: InputDecoration(
-                    errorText: error,
-                    hintText: '1234',
-                  ),
-                ),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(builderContext).pop(),
-                child: Text(
-                  'Cancel',
-                  style: AppTheme.body(
-                    14,
-                    weight: FontWeight.w600,
-                    color: AppTheme.muted,
-                  ),
-                ),
-              ),
-              TextButton(
-                onPressed: () {
-                  if (ctrl.text == '1234') {
-                    final state = builderContext.read<AppState>();
-                    state.unlockedRooms.add(room.id);
-                    Navigator.of(builderContext).pop();
-                    state.enterRoom(room.id);
-                    Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const RoomScreen()),
-                    );
-                  } else {
-                    setDialogState(() => error = 'Wrong password. Try 1234.');
-                  }
-                },
-                child: Text(
-                  'Enter room',
-                  style: AppTheme.body(
-                    14,
-                    weight: FontWeight.w700,
-                    color: AppTheme.gold,
-                  ),
-                ),
-              ),
-            ],
-          );
-        },
-      );
-    },
-  );
-  ctrl.dispose();
 }

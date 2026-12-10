@@ -11,6 +11,10 @@ import '../models/moment_model.dart';
 import '../models/mission_model.dart';
 import '../models/game_room_model.dart';
 import '../models/user_profile.dart';
+import '../models/room_member.dart';
+import '../services/room_service.dart';
+import '../services/social_service.dart';
+import 'package:firebase_core/firebase_core.dart';
 
 class AppState extends ChangeNotifier {
   AppUser me = AppUser(
@@ -23,11 +27,26 @@ class AppState extends ChangeNotifier {
   String? authUid;
   String authEmail = '';
   bool isGuest = false;
-  int followCount = 11;
-  int fansCount = 27;
-  int friendsCount = 2;
-  int visitorsCount = 34;
-  int visitorsBadge = 25;
+  int followCount = 0;
+  int fansCount = 0;
+  int friendsCount = 0;
+  int visitorsCount = 0;
+  int visitorsBadge = 0;
+  UserProfile? myProfile;
+  List<RoomModel> liveRooms = [];
+  bool roomsLoading = false;
+  String? roomsError;
+  String? backendError;
+  final Set<String> followingUids = {};
+  final Set<String> followerUids = {};
+  List<RoomMember> roomMembers = [];
+  final RoomService roomService = RoomService();
+  final SocialService socialService = SocialService();
+  StreamSubscription<List<RoomModel>>? _roomsSub;
+  StreamSubscription<Set<String>>? _followingSub;
+  StreamSubscription<Set<String>>? _followersSub;
+  StreamSubscription<List<RoomMember>>? _membersSub;
+  StreamSubscription<List<ChatMessage>>? _messagesSub;
   String homeCountry = 'Hot';
   int bannerIndex = 0;
   String gameTab = 'Game center';
@@ -136,14 +155,7 @@ class AppState extends ChangeNotifier {
     return users.firstWhere((u) => u.id == id, orElse: () => users.first);
   }
 
-  List<RoomModel> get allRooms {
-    final seen = <String>{};
-    return [
-      ...myRooms,
-      ...MockData.homeRooms(),
-      ...baseRooms,
-    ].where((r) => seen.add(r.id)).toList();
-  }
+  List<RoomModel> get allRooms => liveRooms;
 
   RoomModel? roomById(String id) {
     for (final r in allRooms) {
@@ -265,7 +277,7 @@ class AppState extends ChangeNotifier {
           'Afghanistan': 'AF',
         }[homeCountry] ??
         '';
-    return all.where((r) => userById(r.hostId).country == code).toList();
+    return all.where((r) => r.country == code).toList();
   }
 
   void setRankTab(String v) {
@@ -311,11 +323,101 @@ class AppState extends ChangeNotifier {
   List<RoomModel> filteredRooms() {
     return allRooms.where((r) {
       if (homeCategory != 'All' && r.category != homeCategory) return false;
-      if (homeTab == 'Following' && !following.contains(r.hostId)) return false;
+      if (homeTab == 'Following' && !followingUids.contains(r.hostUid))
+        return false;
       if (homeTab == 'New' && r.online >= 700) return false;
-      if (blocked.contains(r.hostId)) return false;
       return true;
     }).toList();
+  }
+
+  void startBackendSync() {
+    if (authUid == null || myProfile == null || Firebase.apps.isEmpty) return;
+    _roomsSub?.cancel();
+    _followingSub?.cancel();
+    _followersSub?.cancel();
+    roomsLoading = true;
+    roomsError = null;
+    _roomsSub = roomService.roomsStream().listen(
+      (rooms) {
+        liveRooms = rooms;
+        roomsLoading = false;
+        roomsError = null;
+        if (currentRoom != null) {
+          for (final room in rooms) {
+            if (room.id == currentRoom!.id) currentRoom = room;
+          }
+        }
+        notifyListeners();
+      },
+      onError: (Object error) {
+        roomsLoading = false;
+        roomsError =
+            'Rooms could not load. Check internet and Firestore rules.';
+        backendError = roomsError;
+        notifyListeners();
+      },
+    );
+    _followingSub = socialService
+        .followingIdsStream(authUid!)
+        .listen(
+          (ids) {
+            followingUids
+              ..clear()
+              ..addAll(ids);
+            followCount = ids.length;
+            friendsCount = followingUids.intersection(followerUids).length;
+            notifyListeners();
+          },
+          onError: (Object error) {
+            backendError = 'Following list could not load.';
+            notifyListeners();
+          },
+        );
+    _followersSub = socialService
+        .followerIdsStream(authUid!)
+        .listen(
+          (ids) {
+            followerUids
+              ..clear()
+              ..addAll(ids);
+            fansCount = ids.length;
+            friendsCount = followingUids.intersection(followerUids).length;
+            notifyListeners();
+          },
+          onError: (Object error) {
+            backendError = 'Followers list could not load.';
+            notifyListeners();
+          },
+        );
+  }
+
+  void stopBackendSync() {
+    _roomsSub?.cancel();
+    _followingSub?.cancel();
+    _followersSub?.cancel();
+    _membersSub?.cancel();
+    _messagesSub?.cancel();
+    _roomsSub = null;
+    _followingSub = null;
+    _followersSub = null;
+    _membersSub = null;
+    _messagesSub = null;
+  }
+
+  Future<void> toggleFollowUid(String targetUid) async {
+    if (authUid == null || targetUid.isEmpty || targetUid == authUid) return;
+    try {
+      if (followingUids.contains(targetUid)) {
+        await socialService.unfollow(authUid!, targetUid);
+      } else {
+        await socialService.follow(authUid!, targetUid);
+      }
+      backendError = null;
+    } catch (_) {
+      backendError = 'Follow update failed. Check internet and try again.';
+      notifyListeners();
+      rethrow;
+    }
   }
 
   void toggleFollow(int id) {
@@ -335,8 +437,16 @@ class AppState extends ChangeNotifier {
 
   void enterRoom(String id) {
     final room = roomById(id);
-    if (room == null) return;
-    if (currentRoom != null && currentRoom!.id == id) {
+    if (room == null) {
+      backendError = 'This room is not available.';
+      notifyListeners();
+      return;
+    }
+    enterRoomModel(room);
+  }
+
+  void enterRoomModel(RoomModel room) {
+    if (currentRoom != null && currentRoom!.id == room.id) {
       roomMinimised = false;
       notifyListeners();
       return;
@@ -344,16 +454,20 @@ class AppState extends ChangeNotifier {
     leaveRoom(silent: true);
     currentRoom = room;
     seats = List.filled(12, null);
-    seatLocked = List.filled(12, false);
+    seatLocked = List<bool>.generate(
+      12,
+      (index) => index < room.seatLocks.length && room.seatLocks[index],
+    );
     micIndex = -1;
     muted = true;
-    roomLocked = false;
-    roomBg = 0;
+    roomLocked = room.locked;
+    roomBg = room.themeIndex;
     boxSeconds = 45;
     luckyBagClaimed = false;
     extraOnline = 0;
     _tick = 0;
-    announcement = room.hostId == 0
+    roomMembers = [];
+    announcement = room.hostUid == authUid
         ? 'Welcome! Tell people what your room is about.'
         : 'Be kind. No spam. Enjoy the voice.';
     roomChat = [
@@ -363,28 +477,7 @@ class AppState extends ChangeNotifier {
         isSystem: true,
       ),
     ];
-    roomChat.add(
-      ChatMessage(
-        sender: '',
-        text: '☆${me.name}💕 enter the room',
-        isSystem: true,
-      ),
-    );
-    if (room.hostId != 0) {
-      final candidates = [
-        3,
-        4,
-        6,
-        7,
-        8,
-        13,
-        14,
-      ].where((x) => x != room.hostId).take(5).toList();
-      for (int i = 0; i < candidates.length; i++) {
-        seats[i * 2] = userById(candidates[i]).copy();
-      }
-    }
-    roomContributors = {2: 24000, 13: 18500, 7: 9200, 5: 6100, 1: 3400};
+    roomContributors = {};
     inRoom = true;
     roomMinimised = false;
     final mi = missions.indexWhere((m) => m.title == 'Join 3 rooms');
@@ -394,6 +487,84 @@ class AppState extends ChangeNotifier {
     _roomTimer?.cancel();
     _roomTimer = Timer.periodic(const Duration(seconds: 1), (_) => _roomTick());
     notifyListeners();
+    _joinRealRoom(room);
+  }
+
+  Future<void> _joinRealRoom(RoomModel room) async {
+    if (!room.isReal || myProfile == null || Firebase.apps.isEmpty) return;
+    try {
+      await roomService.joinRoom(room, myProfile!);
+      if (currentRoom?.id != room.id) return;
+      _membersSub?.cancel();
+      _messagesSub?.cancel();
+      _membersSub = roomService
+          .membersStream(room.id)
+          .listen(
+            (members) {
+              if (currentRoom?.id != room.id) return;
+              roomMembers = members;
+              final nextSeats = List<AppUser?>.filled(12, null);
+              for (final member in members) {
+                if (member.seatIndex >= 0 && member.seatIndex < 12) {
+                  nextSeats[member.seatIndex] = AppUser(
+                    id: member.uid.hashCode.abs() % 100000,
+                    uid: member.uid,
+                    name: member.nickname,
+                    level: member.level,
+                    country: member.country,
+                    bio: '',
+                    muted: member.muted,
+                  );
+                }
+                if (member.uid == authUid) {
+                  micIndex = member.seatIndex;
+                  muted = member.muted;
+                  me.muted = member.muted;
+                }
+              }
+              seats = nextSeats;
+              final latest = roomById(room.id);
+              if (latest != null) {
+                seatLocked = List<bool>.generate(
+                  12,
+                  (index) =>
+                      index < latest.seatLocks.length &&
+                      latest.seatLocks[index],
+                );
+              }
+              notifyListeners();
+            },
+            onError: (Object error) {
+              backendError = 'Room members could not load.';
+              notifyListeners();
+            },
+          );
+      _messagesSub = roomService
+          .messagesStream(room.id, authUid ?? '')
+          .listen(
+            (messages) {
+              if (currentRoom?.id != room.id) return;
+              roomChat = [
+                ChatMessage(
+                  sender: '',
+                  text: 'Welcome to ${room.title}. Be kind and keep it clean.',
+                  isSystem: true,
+                ),
+                ...messages,
+              ];
+              notifyListeners();
+            },
+            onError: (Object error) {
+              backendError = 'Room chat could not load.';
+              notifyListeners();
+            },
+          );
+      backendError = null;
+      notifyListeners();
+    } catch (_) {
+      backendError = 'Could not join room. Check internet and Firestore rules.';
+      notifyListeners();
+    }
   }
 
   void _roomTick() {
@@ -410,40 +581,31 @@ class AppState extends ChangeNotifier {
         );
       }
     }
-    if (_tick % 3 == 0) {
-      final u = users[_random.nextInt(users.length)];
-      if (!blocked.contains(u.id)) {
-        roomChat.add(
-          ChatMessage(
-            sender: u.name,
-            text:
-                MockData.chatLines[_random.nextInt(MockData.chatLines.length)],
-          ),
-        );
-        if (roomChat.length > 60) roomChat.removeAt(0);
-      }
-    }
-    if (_tick % 11 == 0) {
-      extraOnline++;
-      roomChat.add(
-        ChatMessage(
-          sender: '',
-          text: '${users[(_tick + 3) % users.length].name} joined the room',
-          isSystem: true,
-        ),
-      );
-    }
     notifyListeners();
   }
 
   void leaveRoom({bool silent = false}) {
-    if (currentRoom != null) lastExitedRoomId = currentRoom!.id;
+    final leaving = currentRoom;
+    if (leaving != null) lastExitedRoomId = leaving.id;
     _roomTimer?.cancel();
     _roomTimer = null;
+    _membersSub?.cancel();
+    _messagesSub?.cancel();
+    _membersSub = null;
+    _messagesSub = null;
     currentRoom = null;
+    roomMembers = [];
     inRoom = false;
     roomMinimised = false;
     micIndex = -1;
+    if (leaving != null &&
+        leaving.isReal &&
+        authUid != null &&
+        Firebase.apps.isNotEmpty) {
+      roomService.leaveRoom(leaving.id, authUid!).catchError((Object error) {
+        backendError = 'Leave room update failed.';
+      });
+    }
     if (!silent) notifyListeners();
   }
 
@@ -457,6 +619,28 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  void _syncSeat(int seatIndex, bool isMuted, {String? uid}) {
+    final room = currentRoom;
+    final targetUid = uid ?? authUid;
+    if (room == null ||
+        !room.isReal ||
+        targetUid == null ||
+        Firebase.apps.isEmpty) {
+      return;
+    }
+    roomService
+        .updateSeat(
+          roomId: room.id,
+          uid: targetUid,
+          seatIndex: seatIndex,
+          muted: isMuted,
+        )
+        .catchError((Object error) {
+          backendError = 'Seat update failed.';
+          notifyListeners();
+        });
+  }
+
   void takeSeat(int index) {
     if (currentRoom == null || seats[index] != null || seatLocked[index])
       return;
@@ -465,6 +649,7 @@ class AppState extends ChangeNotifier {
     micIndex = index;
     muted = false;
     me.muted = false;
+    _syncSeat(index, false);
     notifyListeners();
   }
 
@@ -473,6 +658,7 @@ class AppState extends ChangeNotifier {
     seats[micIndex] = null;
     micIndex = -1;
     muted = true;
+    _syncSeat(-1, true);
     notifyListeners();
   }
 
@@ -490,10 +676,12 @@ class AppState extends ChangeNotifier {
     }
     muted = !muted;
     me.muted = muted;
+    _syncSeat(micIndex, muted);
     notifyListeners();
   }
 
   void toggleSeatLock(int index) {
+    final occupant = seats[index];
     seatLocked[index] = !seatLocked[index];
     if (seatLocked[index]) {
       if (micIndex == index) {
@@ -501,6 +689,21 @@ class AppState extends ChangeNotifier {
         muted = true;
       }
       seats[index] = null;
+      if (occupant != null && occupant.uid.isNotEmpty) {
+        _syncSeat(-1, true, uid: occupant.uid);
+      }
+    }
+    final room = currentRoom;
+    if (room != null &&
+        room.isReal &&
+        room.hostUid == authUid &&
+        Firebase.apps.isNotEmpty) {
+      roomService.updateSeatLocks(room.id, seatLocked).catchError((
+        Object error,
+      ) {
+        backendError = 'Seat lock update failed.';
+        notifyListeners();
+      });
     }
     notifyListeners();
   }
@@ -509,20 +712,35 @@ class AppState extends ChangeNotifier {
     final u = seats[index];
     if (u == null) return;
     u.muted = !u.muted;
+    if (u.uid.isNotEmpty) _syncSeat(index, u.muted, uid: u.uid);
     notifyListeners();
   }
 
   void kickFromSeat(int index) {
+    final occupant = seats[index];
     if (micIndex == index) {
       micIndex = -1;
       muted = true;
     }
     seats[index] = null;
+    if (occupant != null && occupant.uid.isNotEmpty) {
+      _syncSeat(-1, true, uid: occupant.uid);
+    }
     notifyListeners();
   }
 
   void sendRoomChat(String text) {
     if (text.trim().isEmpty || currentRoom == null) return;
+    final room = currentRoom!;
+    if (room.isReal && myProfile != null && Firebase.apps.isNotEmpty) {
+      roomService
+          .sendMessage(roomId: room.id, sender: myProfile!, text: text)
+          .catchError((Object error) {
+            backendError = 'Message could not send.';
+            notifyListeners();
+          });
+      return;
+    }
     roomChat.add(ChatMessage(sender: me.name, text: text.trim(), isMe: true));
     notifyListeners();
   }
@@ -715,7 +933,11 @@ class AppState extends ChangeNotifier {
   }
 
   void clearRoomChat() {
-    roomChat.clear();
+    if (currentRoom?.isReal == true) {
+      roomChat = roomChat.where((message) => message.isSystem).toList();
+    } else {
+      roomChat.clear();
+    }
     notifyListeners();
   }
 
@@ -762,14 +984,12 @@ class AppState extends ChangeNotifier {
     final exited = lastExitedRoomId == null
         ? null
         : roomById(lastExitedRoomId!);
-    final rooms = allRooms
-        .where((r) => r.id != lastExitedRoomId && !blocked.contains(r.hostId))
-        .toList();
+    final rooms = allRooms.where((r) => r.id != lastExitedRoomId).toList();
     rooms.sort((a, b) {
       int score(RoomModel r) {
         var value = r.online + r.coins ~/ 100;
         if (exited != null && r.category == exited.category) value += 1000;
-        if (following.contains(r.hostId)) value += 700;
+        if (followingUids.contains(r.hostUid)) value += 700;
         if (r.isVideo) value += 150;
         return value;
       }
@@ -890,6 +1110,7 @@ class AppState extends ChangeNotifier {
   }
 
   void setAuthenticatedProfile(UserProfile profile) {
+    myProfile = profile;
     authUid = profile.uid;
     authEmail = profile.email;
     isGuest = profile.isAnonymous;
@@ -900,11 +1121,28 @@ class AppState extends ChangeNotifier {
       country: profile.country,
       bio: profile.bio,
     );
+    me = AppUser(
+      id: me.id,
+      uid: profile.uid,
+      name: me.name,
+      level: me.level,
+      country: me.country,
+      bio: me.bio,
+    );
+    startBackendSync();
     notifyListeners();
   }
 
   void logout() {
     leaveRoom(silent: true);
+    stopBackendSync();
+    myProfile = null;
+    liveRooms = [];
+    followingUids.clear();
+    followerUids.clear();
+    followCount = 0;
+    fansCount = 0;
+    friendsCount = 0;
     authUid = null;
     authEmail = '';
     isGuest = false;
@@ -921,6 +1159,7 @@ class AppState extends ChangeNotifier {
   @override
   void dispose() {
     _roomTimer?.cancel();
+    stopBackendSync();
     super.dispose();
   }
 }

@@ -5,7 +5,6 @@ import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
 import '../profile/user_profile_screen.dart';
-import '../room/room_screen.dart';
 
 class RankingsScreen extends StatelessWidget {
   const RankingsScreen({super.key});
@@ -253,11 +252,9 @@ class RankingsScreen extends StatelessWidget {
                     child: InkWell(
                       onTap: () {
                         if (state.rankTab == 'Rooms') {
-                          final r = MockData.rooms()[i];
-                          state.enterRoom(r.id);
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => const RoomScreen(),
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Room rankings come with Phase 4.'),
                             ),
                           );
                         } else {
@@ -389,10 +386,9 @@ class RankingsScreen extends StatelessWidget {
         factor,
         state.userById(room.hostId),
         () {
-          state.enterRoom(room.id);
-          Navigator.of(
-            context,
-          ).push(MaterialPageRoute(builder: (_) => const RoomScreen()));
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Room rankings come with Phase 4.')),
+          );
         },
         i + 1,
       );

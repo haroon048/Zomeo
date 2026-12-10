@@ -2,8 +2,167 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isSelf(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function roomData(roomId) {
+      return get(/databases/$(database)/documents/rooms/$(roomId)).data;
+    }
+
+    function isRoomHost(roomId) {
+      return signedIn() && roomData(roomId).hostUid == request.auth.uid;
+    }
+
+    function isRoomMember(roomId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid))
+        && get(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid)).data.online == true;
+    }
+
     match /users/{uid} {
-      allow read, create, update, delete: if request.auth != null && request.auth.uid == uid;
+      allow read: if signedIn();
+
+      allow create: if isSelf(uid)
+        && request.resource.data.keys().hasOnly([
+          'nickname', 'nicknameLower', 'gender', 'country', 'level', 'bio',
+          'isAnonymous', 'avatarUrl', 'familyId', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.nickname is string
+        && request.resource.data.nickname.size() <= 40
+        && request.resource.data.nicknameLower == request.resource.data.nickname.lower()
+        && request.resource.data.level == 1;
+
+      allow update: if isSelf(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'email', 'nickname', 'nicknameLower', 'gender', 'country', 'bio',
+          'isAnonymous', 'avatarUrl', 'familyId', 'updatedAt'
+        ])
+        && !('email' in request.resource.data)
+        && request.resource.data.nickname is string
+        && request.resource.data.nickname.size() <= 40
+        && request.resource.data.nicknameLower == request.resource.data.nickname.lower();
+
+      allow delete: if isSelf(uid);
+
+      match /following/{targetUid} {
+        allow read: if signedIn();
+        allow create: if isSelf(uid)
+          && targetUid != uid
+          && request.resource.data.keys().hasOnly(['targetUid', 'createdAt'])
+          && request.resource.data.targetUid == targetUid;
+        allow delete: if isSelf(uid);
+        allow update: if false;
+      }
+
+      match /followers/{followerUid} {
+        allow read: if signedIn();
+        allow create: if isSelf(followerUid)
+          && followerUid != uid
+          && request.resource.data.keys().hasOnly(['followerUid', 'createdAt'])
+          && request.resource.data.followerUid == followerUid;
+        allow delete: if isSelf(followerUid);
+        allow update: if false;
+      }
+    }
+
+    match /rooms/{roomId} {
+      allow read: if signedIn();
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'title', 'titleLower', 'hostUid', 'hostName', 'hostCountry',
+          'hostLevel', 'hostLine', 'category', 'country', 'themeIndex',
+          'isVideo', 'isLocked', 'onlineCount', 'heat', 'seatLocks',
+          'announcement', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.hostUid == request.auth.uid
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 3
+        && request.resource.data.title.size() <= 60
+        && request.resource.data.titleLower == request.resource.data.title.lower()
+        && request.resource.data.onlineCount == 0
+        && request.resource.data.heat == 0
+        && request.resource.data.seatLocks.size() == 12;
+
+      allow update: if signedIn() && (
+        (
+          resource.data.hostUid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'title', 'titleLower', 'category', 'country', 'themeIndex',
+            'isVideo', 'isLocked', 'seatLocks', 'announcement', 'updatedAt'
+          ])
+          && request.resource.data.titleLower == request.resource.data.title.lower()
+          && request.resource.data.seatLocks.size() == 12
+        )
+        ||
+        (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'onlineCount', 'heat', 'updatedAt'
+          ])
+          && request.resource.data.onlineCount >= 0
+          && request.resource.data.heat == request.resource.data.onlineCount
+          && (
+            request.resource.data.onlineCount == resource.data.onlineCount + 1
+            || request.resource.data.onlineCount == resource.data.onlineCount - 1
+          )
+        )
+      );
+
+      allow delete: if signedIn() && resource.data.hostUid == request.auth.uid;
+
+      match /members/{uid} {
+        allow read: if signedIn();
+
+        allow create: if isSelf(uid)
+          && request.resource.data.keys().hasOnly([
+            'nickname', 'country', 'level', 'role', 'seatIndex', 'muted',
+            'online', 'joinedAt', 'lastSeenAt'
+          ])
+          && request.resource.data.seatIndex >= -1
+          && request.resource.data.seatIndex < 12
+          && (
+            (roomData(roomId).hostUid == uid && request.resource.data.role == 'host')
+            || (roomData(roomId).hostUid != uid && request.resource.data.role == 'member')
+          );
+
+        allow update: if (
+            isSelf(uid)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'nickname', 'country', 'level', 'seatIndex', 'muted', 'online',
+              'joinedAt', 'lastSeenAt'
+            ])
+            && request.resource.data.role == resource.data.role
+          )
+          || (
+            isRoomHost(roomId)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'seatIndex', 'muted', 'online', 'lastSeenAt'
+            ])
+          );
+
+        allow delete: if isSelf(uid) || isRoomHost(roomId);
+      }
+
+      match /messages/{messageId} {
+        allow read: if isRoomMember(roomId);
+        allow create: if isRoomMember(roomId)
+          && request.resource.data.keys().hasOnly([
+            'senderUid', 'senderName', 'senderCountry', 'senderLevel',
+            'text', 'type', 'createdAt'
+          ])
+          && request.resource.data.senderUid == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() >= 1
+          && request.resource.data.text.size() <= 500
+          && request.resource.data.type == 'text';
+        allow update: if false;
+        allow delete: if isRoomHost(roomId);
+      }
     }
 
     match /{document=**} {

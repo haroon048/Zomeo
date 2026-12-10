@@ -6,7 +6,6 @@ import '../../widgets/avatar_widget.dart';
 import '../../widgets/gold_button.dart';
 import '../profile/user_profile_screen.dart';
 import '../rankings/family_ranking_screen.dart';
-import '../room/room_screen.dart';
 
 class FamilyScreen extends StatelessWidget {
   const FamilyScreen({super.key});
@@ -215,9 +214,10 @@ class FamilyScreen extends StatelessWidget {
                   label: 'Family room',
                   ghost: true,
                   onPressed: () {
-                    state.enterRoom('615626');
-                    Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const RoomScreen()),
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Family rooms come in Phase 2.'),
+                      ),
                     );
                   },
                 ),

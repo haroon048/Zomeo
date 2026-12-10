@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
-import 'package:zomeo/data/mock_data.dart';
+import 'package:zomeo/models/room_member.dart';
+import 'package:zomeo/models/room_model.dart';
+import 'package:zomeo/models/user_profile.dart';
 import 'package:zomeo/providers/app_state.dart';
 import 'package:zomeo/theme/app_theme.dart';
 import 'package:zomeo/views/agency/agency_screen.dart';
@@ -67,10 +69,59 @@ void main() {
     GoogleFonts.config.allowRuntimeFetching = false;
   });
 
+  test('phase 1 room and member models parse Firestore maps', () {
+    final room = RoomModel.fromMap('room1', {
+      'title': 'Chai Room',
+      'hostUid': 'host1',
+      'hostName': 'Haroon',
+      'hostCountry': 'PK',
+      'hostLevel': 3,
+      'category': 'Chat',
+      'country': 'PK',
+      'onlineCount': 2,
+      'isLocked': false,
+      'isVideo': true,
+      'themeIndex': 1,
+      'seatLocks': List<bool>.filled(12, false),
+    });
+    expect(room.isReal, isTrue);
+    expect(room.online, 2);
+    expect(room.isVideo, isTrue);
+    final member = RoomMember.fromMap('user1', {
+      'nickname': 'Ayesha',
+      'country': 'PK',
+      'level': 2,
+      'role': 'member',
+      'seatIndex': 4,
+      'muted': false,
+      'online': true,
+    });
+    expect(member.seatIndex, 4);
+    expect(member.online, isTrue);
+    final profile = UserProfile.fromMap('user1', {
+      'nickname': 'Ayesha',
+      'gender': 'Female',
+      'country': 'PK',
+      'level': 2,
+      'bio': 'Hello',
+      'isAnonymous': false,
+    });
+    expect(profile.needsSetup, isFalse);
+  });
+
   test('home rooms can be entered and core state guards work', () {
     final state = AppState();
     addTearDown(state.dispose);
-    final homeRoom = MockData.homeRooms().first;
+    final homeRoom = RoomModel(
+      id: 'room1',
+      title: 'Chai Room',
+      hostId: 0,
+      hostUid: 'host1',
+      hostName: 'Haroon',
+      category: 'Chat',
+      online: 1,
+    );
+    state.liveRooms = [homeRoom];
 
     state.enterRoom(homeRoom.id);
     expect(state.currentRoom?.id, homeRoom.id);
@@ -334,7 +385,27 @@ void main() {
       state.leaveRoom();
       state.dispose();
     });
-    state.enterRoom(MockData.homeRooms().first.id);
+    state.liveRooms = [
+      RoomModel(
+        id: 'room1',
+        title: 'Chai Room',
+        hostId: 0,
+        hostUid: 'host1',
+        hostName: 'Haroon',
+        category: 'Chat',
+        online: 1,
+      ),
+      RoomModel(
+        id: 'room2',
+        title: 'Poetry Room',
+        hostId: 0,
+        hostUid: 'host2',
+        hostName: 'Ayesha',
+        category: 'Poetry',
+        online: 2,
+      ),
+    ];
+    state.enterRoom('room1');
     state.leaveRoom();
     await pumpScreen(tester, state, const ExitRoomScreen());
     expect(find.text('Recommended for you'), findsOneWidget);
@@ -409,9 +480,20 @@ void main() {
       state.leaveRoom();
       state.dispose();
     });
-    state.enterRoom(MockData.homeRooms().first.id);
+    state.liveRooms = [
+      RoomModel(
+        id: 'room1',
+        title: 'Chai Room',
+        hostId: 0,
+        hostUid: 'host1',
+        hostName: 'Haroon',
+        category: 'Chat',
+        online: 1,
+      ),
+    ];
+    state.enterRoom('room1');
     await pumpScreen(tester, state, const RoomScreen());
-    expect(find.text(MockData.homeRooms().first.title), findsWidgets);
+    expect(find.text('Chai Room'), findsWidgets);
     await tester.tap(find.byIcon(Icons.add).last);
     await tester.pumpAndSettle();
     expect(find.text('Tools'), findsOneWidget);
@@ -487,7 +569,18 @@ void main() {
     expect(find.text('Popular'), findsOneWidget);
     expect(find.text('Hot'), findsOneWidget);
     expect(find.text('Pakistan'), findsOneWidget);
-    state.enterRoom(MockData.homeRooms().first.id);
+    state.liveRooms = [
+      RoomModel(
+        id: 'room1',
+        title: 'Chai Room',
+        hostId: 0,
+        hostUid: 'host1',
+        hostName: 'Haroon',
+        category: 'Chat',
+        online: 1,
+      ),
+    ];
+    state.enterRoom('room1');
     await pumpScreen(tester, state, const RoomScreen());
     await tester.tap(find.byIcon(Icons.add).last);
     await tester.pumpAndSettle();

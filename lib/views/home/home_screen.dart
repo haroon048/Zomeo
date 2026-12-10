@@ -39,10 +39,16 @@ class _HomeScreenState extends State<HomeScreen> {
   List<RoomModel> _roomsForTab(AppState state) {
     final all = state.homeRoomList();
     if (state.homeTab == 'My') {
-      return all.where((r) => state.following.contains(r.hostId)).toList();
+      return all
+          .where(
+            (r) =>
+                r.hostUid == state.authUid ||
+                state.followingUids.contains(r.hostUid),
+          )
+          .toList();
     }
     if (state.homeTab == 'New') {
-      return all.where((r) => r.online < 700).toList();
+      return all;
     }
     return all;
   }
@@ -681,7 +687,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ],
                           ),
                         ),
-                        if (state.homeLoading)
+                        if (state.homeLoading || state.roomsLoading)
                           ...List.generate(
                             3,
                             (_) => Container(
@@ -750,6 +756,32 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                             ),
                           )
+                        else if (state.roomsError != null)
+                          Padding(
+                            padding: const EdgeInsets.all(36),
+                            child: Column(
+                              children: [
+                                const Icon(
+                                  Icons.cloud_off,
+                                  size: 56,
+                                  color: AppTheme.gold,
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  'Rooms could not load',
+                                  style: AppTheme.display(16),
+                                ),
+                                Text(
+                                  state.roomsError!,
+                                  textAlign: TextAlign.center,
+                                  style: AppTheme.body(
+                                    13,
+                                    color: AppTheme.muted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
                         else if (rooms.isEmpty)
                           Padding(
                             padding: const EdgeInsets.all(36),
@@ -767,12 +799,22 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                                 Text(
                                   state.homeTab == 'My'
-                                      ? 'Follow hosts to see their rooms here.'
-                                      : 'Try another country or tab.',
+                                      ? 'Follow hosts or create your first room.'
+                                      : 'No live rooms yet. Create the first room.',
                                   style: AppTheme.body(
                                     13,
                                     color: AppTheme.muted,
                                   ),
+                                ),
+                                const SizedBox(height: 14),
+                                ElevatedButton(
+                                  onPressed: () => showModalBottomSheet(
+                                    context: context,
+                                    isScrollControlled: true,
+                                    backgroundColor: Colors.transparent,
+                                    builder: (_) => const CreateRoomSheet(),
+                                  ),
+                                  child: const Text('Create room'),
                                 ),
                               ],
                             ),

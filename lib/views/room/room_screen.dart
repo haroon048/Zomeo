@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../data/mock_data.dart';
+import '../../models/app_user.dart';
+import '../../models/user_profile.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
@@ -82,11 +84,22 @@ class _RoomScreenState extends State<RoomScreen> {
         body: Center(child: Text('No room open', style: AppTheme.display(16))),
       );
     }
-    final host = state.userById(room.hostId);
+    final host = room.isReal
+        ? AppUser(
+            id: room.hostUid.hashCode.abs() % 100000,
+            uid: room.hostUid,
+            name: room.hostName,
+            level: room.hostLevel,
+            country: room.hostCountry,
+            bio: '',
+          )
+        : state.userById(room.hostId);
     final bg = _bgGradients[state.roomBg % _bgGradients.length];
-    final isHost = room.hostId == 0;
+    final isHost = room.isReal
+        ? room.hostUid == state.authUid
+        : room.hostId == 0;
     final occupied = state.seats.where((s) => s != null).length;
-    final isEmptyRoom = room.hostId == 0 && occupied == 0 && state.micIndex < 0;
+    final isEmptyRoom = isHost && occupied == 0 && state.micIndex < 0;
     final win = MockData.winBanners[_winIndex];
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollCtrl.hasClients)
@@ -285,7 +298,7 @@ class _RoomScreenState extends State<RoomScreen> {
                               ),
                               const SizedBox(width: 2),
                               Text(
-                                '${room.online + state.extraOnline}',
+                                '${room.isReal ? (state.roomMembers.isEmpty ? room.online : state.roomMembers.length) : room.online + state.extraOnline}',
                                 style: AppTheme.body(
                                   11,
                                   weight: FontWeight.w700,
@@ -1691,7 +1704,9 @@ class _RoomScreenState extends State<RoomScreen> {
   void _seatSheet(BuildContext context, AppState state, int i) {
     final user = state.seats[i];
     final locked = state.seatLocked[i];
-    final isHost = state.currentRoom?.hostId == 0;
+    final isHost = state.currentRoom?.isReal == true
+        ? state.currentRoom!.hostUid == state.authUid
+        : state.currentRoom?.hostId == 0;
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.white,
@@ -1757,7 +1772,10 @@ class _RoomScreenState extends State<RoomScreen> {
                 },
               ),
             ],
-            if (user != null && user.id == 0) ...[
+            if (user != null &&
+                (user.uid.isNotEmpty
+                    ? user.uid == state.authUid
+                    : user.id == 0)) ...[
               ListTile(
                 leading: const Icon(Icons.mic_off, color: AppTheme.gold),
                 title: Text('Mute or unmute', style: AppTheme.body(14)),
@@ -1775,7 +1793,10 @@ class _RoomScreenState extends State<RoomScreen> {
                 },
               ),
             ],
-            if (user != null && user.id != 0) ...[
+            if (user != null &&
+                (user.uid.isNotEmpty
+                    ? user.uid != state.authUid
+                    : user.id != 0)) ...[
               ListTile(
                 leading: const Icon(Icons.person, color: AppTheme.gold),
                 title: Text('View profile', style: AppTheme.body(14)),
@@ -1783,7 +1804,21 @@ class _RoomScreenState extends State<RoomScreen> {
                   Navigator.of(context).pop();
                   Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => UserProfileScreen(userId: user.id),
+                      builder: (_) => UserProfileScreen(
+                        userId: user.id,
+                        profile: user.uid.isEmpty
+                            ? null
+                            : UserProfile(
+                                uid: user.uid,
+                                email: '',
+                                nickname: user.name,
+                                gender: '',
+                                country: user.country,
+                                level: user.level,
+                                bio: user.bio,
+                                isAnonymous: false,
+                              ),
+                      ),
                     ),
                   );
                 },
@@ -1976,10 +2011,7 @@ class _RoomScreenState extends State<RoomScreen> {
   }
 
   void _members(BuildContext context, AppState state) {
-    final ids = <int>{
-      state.currentRoom!.hostId,
-      ...state.seats.whereType().map((u) => u.id),
-    };
+    final members = state.roomMembers;
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.white,
@@ -1992,42 +2024,43 @@ class _RoomScreenState extends State<RoomScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Members (${12 + state.extraOnline})',
-              style: AppTheme.display(16),
-            ),
+            Text('Members (${members.length})', style: AppTheme.display(16)),
             const SizedBox(height: 8),
-            ...ids.map(
-              (id) => ListTile(
-                leading: AvatarWidget(user: state.userById(id), size: 36),
-                title: Text(state.userById(id).name, style: AppTheme.body(14)),
-                trailing: id == state.currentRoom!.hostId
-                    ? Text(
-                        'Host',
-                        style: AppTheme.body(
-                          12,
-                          weight: FontWeight.w700,
-                          color: AppTheme.darkGold,
-                        ),
-                      )
-                    : Text(
-                        'On mic',
-                        style: AppTheme.body(12, color: AppTheme.muted),
-                      ),
-              ),
-            ),
-            ...state.users
-                .skip(12)
-                .map(
-                  (u) => ListTile(
-                    leading: AvatarWidget(user: u, size: 36),
-                    title: Text(u.name, style: AppTheme.body(14)),
-                    trailing: Text(
-                      'Listening',
-                      style: AppTheme.body(12, color: AppTheme.muted),
+            if (members.isEmpty)
+              Text(
+                'Members are loading or nobody is online yet.',
+                style: AppTheme.body(13, color: AppTheme.muted),
+              )
+            else
+              ...members.map((member) {
+                final user = AppUser(
+                  id: member.uid.hashCode.abs() % 100000,
+                  uid: member.uid,
+                  name: member.nickname,
+                  level: member.level,
+                  country: member.country,
+                  bio: '',
+                  muted: member.muted,
+                );
+                return ListTile(
+                  leading: AvatarWidget(user: user, size: 36),
+                  title: Text(member.nickname, style: AppTheme.body(14)),
+                  trailing: Text(
+                    member.role == 'host'
+                        ? 'Host'
+                        : member.seatIndex >= 0
+                        ? 'On mic'
+                        : 'Listening',
+                    style: AppTheme.body(
+                      12,
+                      weight: FontWeight.w700,
+                      color: member.role == 'host'
+                          ? AppTheme.darkGold
+                          : AppTheme.muted,
                     ),
                   ),
-                ),
+                );
+              }),
           ],
         ),
       ),

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../models/app_user.dart';
+import '../../models/user_profile.dart';
 import '../../providers/app_state.dart';
+import '../../services/social_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../widgets/gold_button.dart';
@@ -10,12 +13,24 @@ import '../room/gift_sheet.dart';
 
 class UserProfileScreen extends StatelessWidget {
   final int userId;
-  const UserProfileScreen({super.key, required this.userId});
+  final UserProfile? profile;
+  const UserProfileScreen({super.key, required this.userId, this.profile});
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    final user = state.userById(userId);
-    final following = state.following.contains(userId);
+    final user = profile == null
+        ? state.userById(userId)
+        : AppUser(
+            id: userId,
+            uid: profile!.uid,
+            name: profile!.nickname,
+            level: profile!.level,
+            country: profile!.country,
+            bio: profile!.bio,
+          );
+    final following = profile == null
+        ? state.following.contains(userId)
+        : state.followingUids.contains(profile!.uid);
     return Scaffold(
       body: SingleChildScrollView(
         child: Column(
@@ -99,7 +114,9 @@ class UserProfileScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'ID ${70000 + user.id * 137} - ${user.country}',
+                        profile == null
+                            ? 'ID ${70000 + user.id * 137} - ${user.country}'
+                            : '${user.country} - Lv ${user.level}',
                         style: AppTheme.body(
                           12,
                           color: Colors.white.withValues(alpha: 0.85),
@@ -123,19 +140,50 @@ class UserProfileScreen extends StatelessWidget {
               padding: const EdgeInsets.all(16),
               child: Column(
                 children: [
-                  Row(
-                    children: [
-                      _stat(
-                        state.formatNumber(1200 + user.id * 311),
-                        'Followers',
-                      ),
-                      _stat('${80 + user.id * 7}', 'Following'),
-                      _stat(
-                        state.formatNumber(3000 + user.level * 140),
-                        'Gifts',
-                      ),
-                    ],
-                  ),
+                  if (profile == null)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _stat(
+                            state.formatNumber(1200 + user.id * 311),
+                            'Followers',
+                          ),
+                        ),
+                        Expanded(
+                          child: _stat('${80 + user.id * 7}', 'Following'),
+                        ),
+                        Expanded(
+                          child: _stat(
+                            state.formatNumber(3000 + user.level * 140),
+                            'Gifts',
+                          ),
+                        ),
+                      ],
+                    )
+                  else
+                    Row(
+                      children: [
+                        Expanded(
+                          child: StreamBuilder<int>(
+                            stream: SocialService().followersCountStream(
+                              profile!.uid,
+                            ),
+                            builder: (_, snapshot) =>
+                                _stat('${snapshot.data ?? 0}', 'Followers'),
+                          ),
+                        ),
+                        Expanded(
+                          child: StreamBuilder<int>(
+                            stream: SocialService().followingCountStream(
+                              profile!.uid,
+                            ),
+                            builder: (_, snapshot) =>
+                                _stat('${snapshot.data ?? 0}', 'Following'),
+                          ),
+                        ),
+                        Expanded(child: _stat('${user.level}', 'Level')),
+                      ],
+                    ),
 
                   const SizedBox(height: 14),
                   Container(
@@ -225,18 +273,43 @@ class UserProfileScreen extends StatelessWidget {
                         child: GoldButton(
                           label: following ? 'Following' : 'Follow',
                           ghost: following,
-                          onPressed: () {
-                            state.toggleFollow(userId);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  following
-                                      ? 'Unfollowed'
-                                      : 'Following ${user.name}',
-                                ),
-                              ),
-                            );
-                          },
+                          onPressed:
+                              profile != null && profile!.uid == state.authUid
+                              ? null
+                              : () async {
+                                  try {
+                                    if (profile == null) {
+                                      state.toggleFollow(userId);
+                                    } else {
+                                      await state.toggleFollowUid(profile!.uid);
+                                    }
+                                    if (context.mounted) {
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            following
+                                                ? 'Unfollowed'
+                                                : 'Following ${user.name}',
+                                          ),
+                                        ),
+                                      );
+                                    }
+                                  } catch (_) {
+                                    if (context.mounted) {
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                            'Follow update failed.',
+                                          ),
+                                        ),
+                                      );
+                                    }
+                                  }
+                                },
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -277,22 +350,20 @@ class UserProfileScreen extends StatelessWidget {
   }
 
   Widget _stat(String value, String label) {
-    return Expanded(
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 4),
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(
-          color: AppTheme.card,
-          border: Border.all(color: AppTheme.line),
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: AppTheme.cardShadow,
-        ),
-        child: Column(
-          children: [
-            Text(value, style: AppTheme.display(17)),
-            Text(label, style: AppTheme.body(12, color: AppTheme.muted)),
-          ],
-        ),
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 4),
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      decoration: BoxDecoration(
+        color: AppTheme.card,
+        border: Border.all(color: AppTheme.line),
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: AppTheme.cardShadow,
+      ),
+      child: Column(
+        children: [
+          Text(value, style: AppTheme.display(17)),
+          Text(label, style: AppTheme.body(12, color: AppTheme.muted)),
+        ],
       ),
     );
   }

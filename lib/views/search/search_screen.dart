@@ -1,6 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
+import '../../models/app_user.dart';
+import '../../models/room_model.dart';
+import '../../models/user_profile.dart';
 import '../../providers/app_state.dart';
+import '../../services/room_service.dart';
+import '../../services/social_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../widgets/room_card.dart';
@@ -8,29 +16,72 @@ import '../profile/user_profile_screen.dart';
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
+
   @override
   State<SearchScreen> createState() => _SearchScreenState();
 }
 
 class _SearchScreenState extends State<SearchScreen> {
   final _ctrl = TextEditingController();
+  Timer? _debounce;
   String _q = '';
   String _tab = 'Rooms';
+  bool _loading = false;
+  String? _error;
+  List<RoomModel> _rooms = [];
+  List<UserProfile> _users = [];
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _ctrl.dispose();
     super.dispose();
+  }
+
+  void _onChanged(String value) {
+    setState(() => _q = value);
+    _debounce?.cancel();
+    if (value.trim().isEmpty) {
+      setState(() {
+        _rooms = [];
+        _users = [];
+        _loading = false;
+        _error = null;
+      });
+      return;
+    }
+    _debounce = Timer(const Duration(milliseconds: 350), () => _search(value));
+  }
+
+  Future<void> _search(String value) async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final results = await Future.wait([
+        RoomService().searchRooms(value),
+        SocialService().searchUsers(value),
+      ]);
+      if (!mounted || _ctrl.text != value) return;
+      setState(() {
+        _rooms = results[0] as List<RoomModel>;
+        _users = results[1] as List<UserProfile>;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = 'Search failed. Check internet and Firestore rules.';
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    final q = _q.trim().toLowerCase();
-    final rooms = q.isEmpty
-        ? []
-        : state.allRooms.where((r) => ('${r.title} ${r.id} ${r.category}').toLowerCase().contains(q)).toList();
-    final users = q.isEmpty ? [] : state.users.where((u) => u.name.toLowerCase().contains(q)).toList();
+    final q = _q.trim();
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -50,15 +101,19 @@ class _SearchScreenState extends State<SearchScreen> {
             controller: _ctrl,
             autofocus: true,
             decoration: InputDecoration(
-              hintText: 'Search rooms, IDs or people',
+              hintText: 'Search rooms or people',
               hintStyle: AppTheme.body(14, color: AppTheme.muted),
-              prefixIcon: const Icon(Icons.search, color: AppTheme.muted, size: 20),
+              prefixIcon: const Icon(
+                Icons.search,
+                color: AppTheme.muted,
+                size: 20,
+              ),
               border: InputBorder.none,
               enabledBorder: InputBorder.none,
               focusedBorder: InputBorder.none,
               contentPadding: const EdgeInsets.symmetric(vertical: 10),
             ),
-            onChanged: (v) => setState(() => _q = v),
+            onChanged: _onChanged,
           ),
         ),
       ),
@@ -76,12 +131,17 @@ class _SearchScreenState extends State<SearchScreen> {
                     onTap: () => setState(() => _tab = t),
                     borderRadius: BorderRadius.circular(999),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 8,
+                      ),
                       decoration: BoxDecoration(
                         gradient: selected ? AppTheme.goldGradient : null,
                         color: selected ? null : AppTheme.card2,
                         borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: selected ? Colors.transparent : AppTheme.line),
+                        border: Border.all(
+                          color: selected ? Colors.transparent : AppTheme.line,
+                        ),
                       ),
                       child: Text(
                         t,
@@ -98,73 +158,123 @@ class _SearchScreenState extends State<SearchScreen> {
             ),
             const SizedBox(height: 14),
             if (q.isEmpty) ...[
-              Text('Recent', style: AppTheme.body(12, weight: FontWeight.w700, color: AppTheme.muted)),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                children: ['chai', '48213', 'poetry'].map((x) {
-                  return ActionChip(
-                    label: Text(x, style: AppTheme.body(13)),
-                    backgroundColor: AppTheme.card2,
-                    side: const BorderSide(color: AppTheme.line),
-                    onPressed: () {
-                      _ctrl.text = x;
-                      setState(() => _q = x);
-                    },
-                  );
-                }).toList(),
+              Text(
+                'Search by room title or nickname',
+                style: AppTheme.body(
+                  13,
+                  weight: FontWeight.w700,
+                  color: AppTheme.muted,
+                ),
               ),
-              const SizedBox(height: 14),
-              Text('Suggested hosts', style: AppTheme.body(12, weight: FontWeight.w700, color: AppTheme.muted)),
               const SizedBox(height: 8),
-              ...state.users.take(4).map((u) => _userRow(context, state, u)),
-            ] else if (rooms.isEmpty && users.isEmpty) ...[
+              Text(
+                'Results come from real Zomeo users and rooms.',
+                style: AppTheme.body(13, color: AppTheme.muted),
+              ),
+            ] else if (_loading) ...[
+              const Padding(
+                padding: EdgeInsets.all(36),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            ] else if (_error != null) ...[
+              Padding(
+                padding: const EdgeInsets.all(24),
+                child: Center(
+                  child: Text(
+                    _error!,
+                    textAlign: TextAlign.center,
+                    style: AppTheme.body(13, color: AppTheme.err),
+                  ),
+                ),
+              ),
+            ] else if (_rooms.isEmpty && _users.isEmpty) ...[
               const SizedBox(height: 36),
-              const Center(child: Icon(Icons.search, size: 56, color: AppTheme.gold)),
-              Center(child: Text('No results for "$_q"', style: AppTheme.display(16))),
+              const Center(
+                child: Icon(Icons.search, size: 56, color: AppTheme.gold),
+              ),
               Center(
                 child: Text(
-                  'Check the spelling or try a room ID.',
+                  'No results for "$_q"',
+                  style: AppTheme.display(16),
+                ),
+              ),
+              Center(
+                child: Text(
+                  'Try the start of a room title or nickname.',
                   style: AppTheme.body(13, color: AppTheme.muted),
                 ),
               ),
             ] else if (_tab == 'Rooms') ...[
-              if (rooms.isEmpty)
+              if (_rooms.isEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 24),
                   child: Center(
-                    child: Text('No rooms match "$_q"', style: AppTheme.body(14, color: AppTheme.muted)),
+                    child: Text(
+                      'No rooms match "$_q"',
+                      style: AppTheme.body(14, color: AppTheme.muted),
+                    ),
                   ),
                 )
               else ...[
-                Text('Rooms', style: AppTheme.body(12, weight: FontWeight.w700, color: AppTheme.muted)),
-                ...rooms.map((r) => RoomCard(room: r)),
+                Text(
+                  'Rooms',
+                  style: AppTheme.body(
+                    12,
+                    weight: FontWeight.w700,
+                    color: AppTheme.muted,
+                  ),
+                ),
+                ..._rooms.map((room) => RoomCard(room: room)),
               ],
-              if (users.isNotEmpty) ...[
+              if (_users.isNotEmpty) ...[
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
-                  child: Text('People', style: AppTheme.body(12, weight: FontWeight.w700, color: AppTheme.muted)),
+                  child: Text(
+                    'People',
+                    style: AppTheme.body(
+                      12,
+                      weight: FontWeight.w700,
+                      color: AppTheme.muted,
+                    ),
+                  ),
                 ),
-                ...users.map((u) => _userRow(context, state, u)),
+                ..._users.map((user) => _userRow(context, state, user)),
               ],
             ] else ...[
-              if (users.isEmpty)
+              if (_users.isEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 24),
                   child: Center(
-                    child: Text('No hosts match "$_q"', style: AppTheme.body(14, color: AppTheme.muted)),
+                    child: Text(
+                      'No hosts match "$_q"',
+                      style: AppTheme.body(14, color: AppTheme.muted),
+                    ),
                   ),
                 )
               else ...[
-                Text('Hosts', style: AppTheme.body(12, weight: FontWeight.w700, color: AppTheme.muted)),
-                ...users.map((u) => _userRow(context, state, u)),
+                Text(
+                  'Hosts',
+                  style: AppTheme.body(
+                    12,
+                    weight: FontWeight.w700,
+                    color: AppTheme.muted,
+                  ),
+                ),
+                ..._users.map((user) => _userRow(context, state, user)),
               ],
-              if (rooms.isNotEmpty) ...[
+              if (_rooms.isNotEmpty) ...[
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
-                  child: Text('Rooms', style: AppTheme.body(12, weight: FontWeight.w700, color: AppTheme.muted)),
+                  child: Text(
+                    'Rooms',
+                    style: AppTheme.body(
+                      12,
+                      weight: FontWeight.w700,
+                      color: AppTheme.muted,
+                    ),
+                  ),
                 ),
-                ...rooms.map((r) => RoomCard(room: r)),
+                ..._rooms.map((room) => RoomCard(room: room)),
               ],
             ],
           ],
@@ -173,8 +283,17 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
-  Widget _userRow(BuildContext context, AppState state, dynamic u) {
-    final isFollowing = state.following.contains(u.id);
+  Widget _userRow(BuildContext context, AppState state, UserProfile profile) {
+    final isFollowing = state.followingUids.contains(profile.uid);
+    final isMe = profile.uid == state.authUid;
+    final user = AppUser(
+      id: profile.uid.hashCode.abs() % 100000,
+      uid: profile.uid,
+      name: profile.nickname,
+      level: profile.level,
+      country: profile.country,
+      bio: profile.bio,
+    );
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
@@ -182,36 +301,69 @@ class _SearchScreenState extends State<SearchScreen> {
         border: Border.all(color: AppTheme.line),
         borderRadius: BorderRadius.circular(14),
       ),
-      child: Material(color: Colors.transparent, child: ListTile(
-        leading: AvatarWidget(user: u, size: 44),
-        title: Text(u.name, style: AppTheme.body(14, weight: FontWeight.w700)),
-        subtitle: Text(
-          u.bio,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppTheme.body(12, color: AppTheme.muted),
-        ),
-        trailing: SizedBox(
-          height: 32,
-          child: ElevatedButton(
-            onPressed: () => state.toggleFollow(u.id),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: isFollowing ? const Color(0xFFEDEAF2) : AppTheme.gold,
-              foregroundColor: isFollowing ? AppTheme.muted : AppTheme.darkText,
-              elevation: 0,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-            ),
-            child: Text(
-              isFollowing ? 'Following' : 'Follow',
-              style: AppTheme.body(12, weight: FontWeight.w800, color: isFollowing ? AppTheme.muted : AppTheme.darkText),
+      child: Material(
+        color: Colors.transparent,
+        child: ListTile(
+          leading: AvatarWidget(user: user, size: 44),
+          title: Text(
+            profile.nickname,
+            style: AppTheme.body(14, weight: FontWeight.w700),
+          ),
+          subtitle: Text(
+            profile.bio,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTheme.body(12, color: AppTheme.muted),
+          ),
+          trailing: isMe
+              ? null
+              : SizedBox(
+                  height: 32,
+                  child: ElevatedButton(
+                    onPressed: () async {
+                      try {
+                        await state.toggleFollowUid(profile.uid);
+                      } catch (_) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Follow update failed.'),
+                            ),
+                          );
+                        }
+                      }
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: isFollowing
+                          ? const Color(0xFFEDEAF2)
+                          : AppTheme.gold,
+                      foregroundColor: isFollowing
+                          ? AppTheme.muted
+                          : AppTheme.darkText,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                    child: Text(
+                      isFollowing ? 'Following' : 'Follow',
+                      style: AppTheme.body(
+                        12,
+                        weight: FontWeight.w800,
+                        color: isFollowing ? AppTheme.muted : AppTheme.darkText,
+                      ),
+                    ),
+                  ),
+                ),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) =>
+                  UserProfileScreen(userId: user.id, profile: profile),
             ),
           ),
         ),
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => UserProfileScreen(userId: u.id)),
-        ),
-      )),
+      ),
     );
   }
 }

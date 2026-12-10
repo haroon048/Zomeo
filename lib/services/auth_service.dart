@@ -55,11 +55,27 @@ class AuthService {
     final ref = firestore.collection('users').doc(user.uid);
     final snapshot = await ref.get();
     if (snapshot.exists && snapshot.data() != null) {
-      return UserProfile.fromMap(user.uid, snapshot.data()!);
+      final data = Map<String, dynamic>.from(snapshot.data()!);
+      final nickname = data['nickname'] as String? ?? user.displayName ?? '';
+      final updates = <String, dynamic>{};
+      if (data.containsKey('email')) {
+        updates['email'] = FieldValue.delete();
+        data.remove('email');
+      }
+      if (data['nicknameLower'] != nickname.trim().toLowerCase()) {
+        updates['nicknameLower'] = nickname.trim().toLowerCase();
+        data['nicknameLower'] = nickname.trim().toLowerCase();
+      }
+      if (updates.isNotEmpty) {
+        updates['updatedAt'] = FieldValue.serverTimestamp();
+        await ref.update(updates);
+      }
+      data['email'] = user.email ?? '';
+      return UserProfile.fromMap(user.uid, data);
     }
     final data = <String, dynamic>{
-      'email': user.email ?? '',
-      'nickname': user.displayName ?? '',
+      'nickname': (user.displayName ?? '').trim(),
+      'nicknameLower': (user.displayName ?? '').trim().toLowerCase(),
       'gender': '',
       'country': 'PK',
       'level': 1,
@@ -69,6 +85,7 @@ class AuthService {
       'updatedAt': FieldValue.serverTimestamp(),
     };
     await ref.set(data);
+    data['email'] = user.email ?? '';
     return UserProfile.fromMap(user.uid, data);
   }
 
@@ -86,17 +103,19 @@ class AuthService {
     await user.updateDisplayName(nickname.trim());
     final ref = firestore.collection('users').doc(user.uid);
     await ref.set({
-      'email': user.email ?? '',
+      'email': FieldValue.delete(),
       'nickname': nickname.trim(),
+      'nicknameLower': nickname.trim().toLowerCase(),
       'gender': gender,
       'country': 'PK',
-      'level': 1,
       'bio': 'New to Zomeo.',
       'isAnonymous': user.isAnonymous,
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
     final snapshot = await ref.get();
-    return UserProfile.fromMap(user.uid, snapshot.data() ?? {});
+    final data = Map<String, dynamic>.from(snapshot.data() ?? {});
+    data['email'] = user.email ?? '';
+    return UserProfile.fromMap(user.uid, data);
   }
 
   Future<void> signOut() => auth.signOut();
