@@ -4,6 +4,7 @@ import '../../data/app_catalog.dart';
 import '../../models/game_model.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
+import 'ludo_screen.dart';
 
 class GameCenterScreen extends StatefulWidget {
   const GameCenterScreen({super.key});
@@ -95,7 +96,7 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Games are coming soon',
+                      'Ludo is live — khelo!',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTheme.display(17),
@@ -345,7 +346,11 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: ElevatedButton(
-                    onPressed: () => state.setGameTab('Game room'),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => LudoScreen(humanUser: state.me),
+                      ),
+                    ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFFFFD54F),
                       foregroundColor: AppTheme.darkText,
@@ -362,7 +367,7 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          'Match',
+                          'Play',
                           style: AppTheme.body(15, weight: FontWeight.w800),
                         ),
                         const SizedBox(width: 4),
