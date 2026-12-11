@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 import '../models/chat_message.dart';
 import '../models/room_member.dart';
 import '../models/room_model.dart';
+import '../data/economy_catalog.dart';
 import '../models/user_profile.dart';
 import 'phase2_service.dart';
 
@@ -105,32 +106,49 @@ class RoomService {
     return _rooms.doc(roomId).update(data);
   }
 
+  static String safeEquippedId(String id) {
+    return EconomyCatalog.storeItemById(id) == null ? '' : id;
+  }
+
   Future<void> joinRoom(RoomModel room, UserProfile profile) async {
     final roomRef = _rooms.doc(room.id);
     final memberRef = roomRef.collection('members').doc(profile.uid);
+    var wasOnline = false;
     await firestore.runTransaction((transaction) async {
       final member = await transaction.get(memberRef);
       final roomSnapshot = await transaction.get(roomRef);
       if (!roomSnapshot.exists) {
         throw StateError('This room no longer exists.');
       }
-      final wasOnline = member.exists && member.data()?['online'] == true;
+      final existing = member.data() ?? const <String, dynamic>{};
+      wasOnline = member.exists && existing['online'] == true;
+      int seatValue(Object? value) {
+        final parsed = value is num ? value.toInt() : -1;
+        return parsed >= -1 && parsed < 12 ? parsed : -1;
+      }
+
+      final inviteFrom = existing['seatInviteFromUid'];
       transaction.set(memberRef, {
         'nickname': Phase2Service.safeName(profile.nickname),
         'country': profile.country,
         'level': profile.level,
         'role': room.hostUid == profile.uid ? 'host' : 'member',
-        'seatIndex': member.data()?['seatIndex'] ?? -1,
-        'muted': member.data()?['muted'] ?? true,
+        'seatIndex': seatValue(existing['seatIndex']),
+        'muted': existing['muted'] is bool ? existing['muted'] : true,
         'online': true,
-        'joinedAt': member.data()?['joinedAt'] ?? FieldValue.serverTimestamp(),
+        'joinedAt': existing['joinedAt'] ?? FieldValue.serverTimestamp(),
         'lastSeenAt': FieldValue.serverTimestamp(),
-        'equippedFrameId': profile.equippedFrameId,
-        'equippedSeatFrameId': profile.equippedSeatFrameId,
-        'equippedMicWaveId': profile.equippedMicWaveId,
-        'equippedVehicleId': profile.equippedVehicleId,
+        'equippedFrameId': safeEquippedId(profile.equippedFrameId),
+        'equippedSeatFrameId': safeEquippedId(profile.equippedSeatFrameId),
+        'equippedMicWaveId': safeEquippedId(profile.equippedMicWaveId),
+        'equippedVehicleId': safeEquippedId(profile.equippedVehicleId),
         'avatarUrl': Phase2Service.safeAvatarUrl(profile.avatarUrl),
         'avatarPreset': profile.avatarPreset,
+        'seatRequestIndex': seatValue(existing['seatRequestIndex']),
+        'seatInviteIndex': seatValue(existing['seatInviteIndex']),
+        'seatInviteFromUid': inviteFrom is String && inviteFrom.length <= 128
+            ? inviteFrom
+            : '',
       }, SetOptions(merge: true));
       if (!wasOnline) {
         final current =
@@ -140,8 +158,14 @@ class RoomService {
           'heat': current + 1,
           'updatedAt': FieldValue.serverTimestamp(),
         });
-        final entranceRef = roomRef.collection('messages').doc();
-        transaction.set(entranceRef, {
+      }
+    });
+    if (!wasOnline) {
+      // Entrance is written after the member doc commits as online, because
+      // message rules check committed membership; writing it in the same
+      // transaction as the join made first/re-join fail permission-denied.
+      try {
+        await roomRef.collection('messages').add({
           'senderUid': profile.uid,
           'senderName': Phase2Service.safeName(profile.nickname),
           'senderCountry': profile.country,
@@ -149,14 +173,14 @@ class RoomService {
           'text':
               '${Phase2Service.safeName(profile.nickname)} entered the room',
           'type': 'entrance',
-          'equippedFrameId': profile.equippedFrameId,
-          'equippedMicWaveId': profile.equippedMicWaveId,
-          'equippedVehicleId': profile.equippedVehicleId,
+          'equippedFrameId': safeEquippedId(profile.equippedFrameId),
+          'equippedMicWaveId': safeEquippedId(profile.equippedMicWaveId),
+          'equippedVehicleId': safeEquippedId(profile.equippedVehicleId),
           'avatarUrl': Phase2Service.safeAvatarUrl(profile.avatarUrl),
           'createdAt': FieldValue.serverTimestamp(),
         });
-      }
-    });
+      } catch (_) {}
+    }
   }
 
   Future<void> leaveRoom(String roomId, String uid) async {

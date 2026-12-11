@@ -484,7 +484,16 @@ service cloud.firestore {
 
       match /messages/{messageId} {
         allow read: if isRoomMember(roomId);
-        allow create: if isRoomMember(roomId) && notSuspended()
+        allow create: if notSuspended()
+          && (
+            isRoomMember(roomId)
+            || (
+              request.resource.data.type == 'entrance'
+              && request.resource.data.senderUid == request.auth.uid
+              && existsAfter(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid))
+              && getAfter(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid)).data.online == true
+            )
+          )
           && request.resource.data.keys().hasOnly([
             'senderUid', 'senderName', 'senderCountry', 'senderLevel',
             'text', 'type', 'createdAt', 'equippedFrameId',

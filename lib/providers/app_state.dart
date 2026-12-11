@@ -1044,8 +1044,8 @@ class AppState extends ChangeNotifier {
           );
       backendError = null;
       notifyListeners();
-    } catch (_) {
-      backendError = 'Could not join room. Check internet and Firestore rules.';
+    } catch (error) {
+      backendError = friendlyErrorText('Could not join room', error);
       notifyListeners();
     }
   }
@@ -1351,17 +1351,38 @@ class AppState extends ChangeNotifier {
         Firebase.apps.isEmpty) {
       return;
     }
-    roomService
-        .updateSeat(
+    () async {
+      try {
+        await roomService.updateSeat(
           roomId: room.id,
           uid: targetUid,
           seatIndex: seatIndex,
           muted: isMuted,
-        )
-        .catchError((Object error) {
-          backendError = 'Seat update failed.';
-          notifyListeners();
-        });
+        );
+      } catch (error) {
+        // Member doc may be missing/offline if the join write failed earlier;
+        // re-join once, then retry the seat update.
+        final profile = myProfile;
+        if (targetUid == authUid && profile != null) {
+          try {
+            await roomService.joinRoom(room, profile);
+            await roomService.updateSeat(
+              roomId: room.id,
+              uid: targetUid,
+              seatIndex: seatIndex,
+              muted: isMuted,
+            );
+            return;
+          } catch (retryError) {
+            backendError = friendlyErrorText('Seat update failed', retryError);
+            notifyListeners();
+            return;
+          }
+        }
+        backendError = friendlyErrorText('Seat update failed', error);
+        notifyListeners();
+      }
+    }();
   }
 
   Future<bool> _updateVoice({
@@ -1612,8 +1633,8 @@ class AppState extends ChangeNotifier {
           .doc(uid)
           .update({...fields, 'lastSeenAt': FieldValue.serverTimestamp()});
       return true;
-    } catch (_) {
-      backendError = 'Seat update failed.';
+    } catch (error) {
+      backendError = friendlyErrorText('Seat update failed', error);
       notifyListeners();
       return false;
     }
