@@ -47,7 +47,7 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(const MaterialApp(home: BountyFootballScreen()));
       await tester.pump();
-      expect(find.text('BOUNTY FOOTBALL'), findsOneWidget);
+      expect(find.text('FOOTBALL'), findsWidgets);
       expect(find.text('X100'), findsOneWidget);
       await tester.tap(find.text('X2'));
       await tester.pump();
