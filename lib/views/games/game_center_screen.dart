@@ -4,6 +4,7 @@ import '../../data/app_catalog.dart';
 import '../../models/game_model.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
+import 'bounty_football_screen.dart';
 import 'ludo_screen.dart';
 
 class GameCenterScreen extends StatefulWidget {
@@ -454,6 +455,12 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
   }
 
   void _openGame(BuildContext context, AppState state, GameModel game) {
+    if (game.name.toLowerCase() == 'bounty football') {
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => const BountyFootballScreen()));
+      return;
+    }
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.white,
