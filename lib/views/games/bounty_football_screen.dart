@@ -351,9 +351,13 @@ class _BountyFootballScreenState extends State<BountyFootballScreen> {
 
   // ---- Circular board: gold bulb ring, dark ring of shields, 2x5 grid ----
   Widget _board(double size) {
-    final inner = size * 0.80;
-    final cellW = inner / 2;
-    final cellH = inner / 5;
+    final inner = size * 0.90;
+    // Rounded-rectangle pitch panel sized to sit fully inside the circle,
+    // so no team box or multiplier is clipped by the round edge.
+    final gridW = size * 0.76;
+    final gridH = size * 0.62;
+    final cellW = gridW / 2;
+    final cellH = gridH / 5;
     return Stack(
       alignment: Alignment.center,
       clipBehavior: Clip.none,
@@ -409,24 +413,7 @@ class _BountyFootballScreenState extends State<BountyFootballScreen> {
               ),
             ),
           ),
-        // Mini shields around the dark outer ring.
-        for (var i = 0; i < 14; i++)
-          Positioned(
-            left:
-                size / 2 +
-                cos(i * pi / 7 - pi / 2) * size * 0.452 -
-                size * 0.032,
-            top:
-                size / 2 +
-                sin(i * pi / 7 - pi / 2) * size * 0.452 -
-                size * 0.032,
-            child: _shield(
-              BountyFootballEngine.teams[i % 10],
-              size * 0.064,
-              mini: true,
-            ),
-          ),
-        // Inner light-green pitch grid.
+        // Inner light-green pitch circle.
         Container(
           width: inner,
           height: inner,
@@ -436,7 +423,40 @@ class _BountyFootballScreenState extends State<BountyFootballScreen> {
               colors: [Color(0xFF4C9A3F), Color(0xFF357A2B)],
             ),
           ),
-          child: ClipOval(
+        ),
+        // Mini shields around the dark outer ring.
+        for (var i = 0; i < 14; i++)
+          Positioned(
+            left:
+                size / 2 +
+                cos(i * pi / 7 - pi / 2) * size * 0.468 -
+                size * 0.027,
+            top:
+                size / 2 +
+                sin(i * pi / 7 - pi / 2) * size * 0.468 -
+                size * 0.027,
+            child: _shield(
+              BountyFootballEngine.teams[i % 10],
+              size * 0.054,
+              mini: true,
+            ),
+          ),
+        // Team grid panel: fully inside the circle, nothing clipped.
+        Container(
+          width: gridW,
+          height: gridH,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(size * 0.10),
+            gradient: const RadialGradient(
+              colors: [Color(0xFF55A845), Color(0xFF3C8531)],
+            ),
+            border: Border.all(
+              color: const Color(0xFF1B4D24).withValues(alpha: 0.7),
+              width: 1.6,
+            ),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(size * 0.10),
             child: Stack(
               children: [
                 Positioned.fill(
@@ -588,12 +608,21 @@ class _BountyFootballScreenState extends State<BountyFootballScreen> {
     final bet = _bets[i] ?? 0;
     final active = _highlight == i;
     final leftSide = i % 2 == 0;
-    final shield = _shield(team, h * 0.78);
-    final mult = Text(
-      'X${team.multiplier}',
-      style: AppTheme.display(
-        h * 0.44,
-      ).copyWith(color: Colors.white.withValues(alpha: active ? 1 : 0.55)),
+    final shield = _shield(team, h * 0.76);
+    // Fixed-width slot so every multiplier sits in the same place and
+    // always fits inside its box, from X2 to X100.
+    final mult = SizedBox(
+      width: w * 0.42,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          'X${team.multiplier}',
+          maxLines: 1,
+          style: AppTheme.display(
+            h * 0.46,
+          ).copyWith(color: Colors.white.withValues(alpha: active ? 1 : 0.55)),
+        ),
+      ),
     );
     return InkWell(
       onTap: () => _place(i),
@@ -605,15 +634,12 @@ class _BountyFootballScreenState extends State<BountyFootballScreen> {
           children: [
             Center(
               child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: w * 0.07),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: leftSide
-                        ? [shield, SizedBox(width: w * 0.05), mult]
-                        : [mult, SizedBox(width: w * 0.05), shield],
-                  ),
+                padding: EdgeInsets.symmetric(horizontal: w * 0.04),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: leftSide
+                      ? [shield, SizedBox(width: w * 0.045), mult]
+                      : [mult, SizedBox(width: w * 0.045), shield],
                 ),
               ),
             ),
@@ -634,9 +660,9 @@ class _BountyFootballScreenState extends State<BountyFootballScreen> {
                 ),
               ),
             Positioned(
-              left: leftSide ? w * 0.06 : null,
-              right: leftSide ? null : w * 0.06,
-              bottom: h * 0.03,
+              left: leftSide ? w * 0.10 : null,
+              right: leftSide ? null : w * 0.10,
+              bottom: h * 0.05,
               child: Text(
                 bet > 0 ? _fmt(bet) : '0',
                 style: AppTheme.body(
