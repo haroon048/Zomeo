@@ -450,7 +450,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   int micIndex = -1;
   bool muted = true;
   bool roomLocked = false;
-  int roomBg = 0;
+  int roomBg = 6;
   String announcement = '';
   int boxSeconds = 45;
   int extraOnline = 0;

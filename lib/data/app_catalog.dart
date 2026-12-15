@@ -83,6 +83,8 @@ class AppCatalog {
     ),
   ];
 
+  static const int defaultRoomThemeIndex = 6;
+
   static const List<RoomThemeOption> roomThemes = [
     RoomThemeOption(
       name: 'Purple Stage',
@@ -101,8 +103,8 @@ class AppCatalog {
       colors: [Color(0xFF0F3D2E), Color(0xFF1F7A5C)],
     ),
     RoomThemeOption(
-      name: 'Golden Palace',
-      colors: [Color(0xFF4A2F00), Color(0xFFB8860B)],
+      name: 'Royal Amethyst',
+      colors: [Color(0xFF24033F), Color(0xFF6D28D9)],
     ),
     RoomThemeOption(
       name: 'Lavender Dream',
@@ -110,7 +112,7 @@ class AppCatalog {
     ),
     RoomThemeOption(
       name: 'Diamond Stage',
-      colors: [Color(0xFF1B0B5C), Color(0xFF2E7CF6)],
+      colors: [Color(0xFF160B4D), Color(0xFF5B21B6)],
     ),
   ];
 

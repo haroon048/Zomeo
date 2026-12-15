@@ -19,10 +19,8 @@ class _CreateRoomSheetState extends State<CreateRoomSheet> {
   bool _locked = false;
   bool _isVideo = false;
   bool _busy = false;
-  int _bg = 0;
+  int _bg = AppCatalog.defaultRoomThemeIndex;
   String? _error;
-
-  static const List<String> _bgNames = ['Lavender', 'Peach', 'Mint', 'Rose'];
 
   @override
   void dispose() {
@@ -166,11 +164,11 @@ class _CreateRoomSheetState extends State<CreateRoomSheet> {
             const SizedBox(height: 6),
             Wrap(
               spacing: 8,
-              children: _bgNames.asMap().entries.map((e) {
+              children: AppCatalog.roomThemes.asMap().entries.map((e) {
                 final selected = _bg == e.key;
                 return ChoiceChip(
                   label: Text(
-                    e.value,
+                    e.value.name,
                     style: AppTheme.body(
                       13,
                       color: selected ? AppTheme.darkText : AppTheme.muted,

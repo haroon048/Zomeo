@@ -21,6 +21,9 @@ class VoiceService {
   VoiceService({FirebaseFirestore? firestore}) : _firestore = firestore;
 
   static const int maxPublishers = 8;
+  static const double audibleLevelThreshold = 0.02;
+
+  static bool isAudibleLevel(double level) => level >= audibleLevelThreshold;
 
   final FirebaseFirestore? _firestore;
   FirebaseFirestore get firestore => _firestore ?? FirebaseFirestore.instance;
@@ -61,6 +64,8 @@ class VoiceService {
   Future<void> _updateChain = Future.value();
   int _generation = 0;
   List<RoomMember> _lastMembers = [];
+  final Map<String, DateTime> _lastAudibleAt = {};
+  final Map<String, double> _lastAudibleLevels = {};
 
   VoiceStatus get status => _status;
   String? get roomId => _roomId;
@@ -152,7 +157,7 @@ class VoiceService {
     _limitReached = false;
     _setStatus(VoiceStatus.idle);
     _statsTimer = Timer.periodic(
-      const Duration(seconds: 1),
+      const Duration(milliseconds: 250),
       (_) => _pollSpeaking(),
     );
     await setSpeakerphone(_speakerOn);
@@ -679,12 +684,9 @@ class VoiceService {
   Future<void> _pollSpeaking() async {
     final speaking = <String>{};
     final levels = <String, double>{};
-    // Self must glow even when alone in the room (no peers yet): seated +
-    // unmuted means the mic is live. Peer stats below refine the level.
-    if (_myUid != null && _localSeated && !_localMuted) {
-      speaking.add(_myUid!);
-      levels[_myUid!] = 0.55;
-    }
+    // Glow is voice-reactive only: seated/unmuted alone is not speaking.
+    // A uid is added below only when WebRTC stats report an actual
+    // audible audioLevel, so silence and mute stay still.
     for (final entry in _peers.entries) {
       try {
         final reports = await entry.value.getStats();
@@ -693,7 +695,7 @@ class VoiceService {
           final numeric = level is num
               ? level.toDouble()
               : double.tryParse('$level') ?? 0;
-          if (numeric <= 0.005) continue;
+          if (!isAudibleLevel(numeric)) continue;
           final kind = report.values['kind'] ?? report.values['mediaType'];
           if (kind != null && kind != 'audio') continue;
           if (report.type == 'inbound-rtp') {
@@ -710,6 +712,21 @@ class VoiceService {
         }
       } catch (_) {}
     }
+    final now = DateTime.now();
+    for (final entry in levels.entries) {
+      _lastAudibleAt[entry.key] = now;
+      _lastAudibleLevels[entry.key] = entry.value;
+    }
+    // Brief 300ms hold bridges gaps between stats polls during speech;
+    // after that silence removes the glow completely.
+    _lastAudibleAt.removeWhere((uid, at) {
+      final stale = now.difference(at) > const Duration(milliseconds: 300);
+      final selfSilent = uid == _myUid && (!_localSeated || _localMuted);
+      if (stale || selfSilent) _lastAudibleLevels.remove(uid);
+      return stale || selfSilent;
+    });
+    speaking.addAll(_lastAudibleAt.keys);
+    levels.addAll(_lastAudibleLevels);
     onSpeaking?.call(speaking);
     onSpeakingLevels?.call(levels);
   }
@@ -789,7 +806,10 @@ class VoiceService {
     _permissionDenied = false;
     _limitReached = false;
     _lastMembers = [];
+    _lastAudibleAt.clear();
+    _lastAudibleLevels.clear();
     onSpeaking?.call({});
+    onSpeakingLevels?.call({});
     _setStatus(VoiceStatus.idle);
   }
 

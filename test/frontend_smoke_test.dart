@@ -13,6 +13,7 @@ import 'package:zomeo/services/phase2_service.dart';
 import 'package:zomeo/services/room_service.dart';
 import 'package:zomeo/services/error_text.dart';
 import 'package:zomeo/services/voice_service.dart';
+import 'package:zomeo/data/app_catalog.dart';
 import 'package:zomeo/data/economy_catalog.dart';
 import 'package:zomeo/data/emoji_reactions.dart';
 import 'package:zomeo/models/wallet_model.dart';
@@ -1525,5 +1526,25 @@ void main() {
     expect(find.text('Sent'), findsOneWidget);
     expect(find.text('Received'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  test('speaking glow needs actual audible level and Diamond is default', () {
+    expect(VoiceService.isAudibleLevel(0), isFalse);
+    expect(VoiceService.isAudibleLevel(0.01), isFalse);
+    expect(VoiceService.isAudibleLevel(0.02), isTrue);
+    expect(VoiceService.isAudibleLevel(0.2), isTrue);
+    expect(AppCatalog.defaultRoomThemeIndex, 6);
+    expect(AppCatalog.roomThemes[6].name, 'Diamond Stage');
+    expect(AppCatalog.roomThemes[4].name, isNot('Golden Palace'));
+    expect(
+      RoomModel(
+        id: 'r',
+        title: 'Room',
+        hostId: 0,
+        category: 'Chat',
+        online: 0,
+      ).themeIndex,
+      6,
+    );
   });
 }

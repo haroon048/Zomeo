@@ -627,13 +627,13 @@ class _HomeScreenState extends State<HomeScreen>
                               angle: 0.45,
                               child: Center(
                                 child: Container(
-                                  width: 54,
+                                  width: 76,
                                   height: 260,
                                   decoration: BoxDecoration(
                                     gradient: LinearGradient(
                                       colors: [
                                         Colors.white.withValues(alpha: 0),
-                                        Colors.white.withValues(alpha: 0.34),
+                                        Colors.white.withValues(alpha: 0.55),
                                         Colors.white.withValues(alpha: 0),
                                       ],
                                     ),
@@ -1269,8 +1269,8 @@ class _BalloonPainter extends CustomPainter {
           size.width * ((seed * 7.3) % 1.0) +
           math.sin((t * 2 * math.pi) + i * 1.7) * 16;
       final y = size.height * (1.08 - drift * 1.22);
-      final r = 7.0 + (i % 4) * 2.4;
-      final color = colors[i % colors.length].withValues(alpha: 0.5);
+      final r = 10.0 + (i % 4) * 3.0;
+      final color = colors[i % colors.length].withValues(alpha: 0.88);
       if (i % 3 == 2) {
         // Confetti ribbon.
         canvas.save();
@@ -1300,7 +1300,7 @@ class _BalloonPainter extends CustomPainter {
             width: r * 0.55,
             height: r * 0.8,
           ),
-          Paint()..color = Colors.white.withValues(alpha: 0.35),
+          Paint()..color = Colors.white.withValues(alpha: 0.55),
         );
         final knot = Path()
           ..moveTo(x - 3, y + r * 1.05)
@@ -1320,7 +1320,7 @@ class _BalloonPainter extends CustomPainter {
         canvas.drawPath(
           string,
           Paint()
-            ..color = color.withValues(alpha: 0.65)
+            ..color = color.withValues(alpha: 0.8)
             ..style = PaintingStyle.stroke
             ..strokeWidth = 1.1,
         );

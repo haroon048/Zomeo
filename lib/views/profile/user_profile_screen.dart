@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../data/economy_catalog.dart';
 import '../../models/app_user.dart';
 import '../../models/moment_model.dart';
+import '../../models/room_model.dart';
 import '../../models/user_profile.dart';
 import '../../models/wallet_model.dart';
 import '../../providers/app_state.dart';
@@ -43,9 +44,28 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     setState(() => _openingRoom = true);
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
+    // Ayome-style entering transition: Diamond stage overlay while the
+    // personal room is created/opened, held briefly so it reads as a
+    // deliberate transition instead of a flicker.
+    var overlayOpen = true;
+    showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      barrierColor: Colors.transparent,
+      transitionDuration: const Duration(milliseconds: 260),
+      pageBuilder: (_, _, _) => _EnteringRoomOverlay(user: user),
+      transitionBuilder: (_, animation, _, child) =>
+          FadeTransition(opacity: animation, child: child),
+    );
     try {
-      final room = await state.roomButtonTarget(target);
+      final results = await Future.wait<Object?>([
+        state.roomButtonTarget(target),
+        Future<void>.delayed(const Duration(milliseconds: 750)),
+      ]);
+      final room = results.first as RoomModel?;
       if (!mounted) return;
+      overlayOpen = false;
+      navigator.pop(); // entering overlay
       if (room == null) {
         messenger.showSnackBar(
           SnackBar(
@@ -64,7 +84,19 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       }
       state.enterRoomModel(room);
       if (state.currentRoom?.id == room.id) {
-        navigator.push(MaterialPageRoute(builder: (_) => const RoomScreen()));
+        navigator.push(
+          PageRouteBuilder<void>(
+            transitionDuration: const Duration(milliseconds: 380),
+            pageBuilder: (_, _, _) => const RoomScreen(),
+            transitionsBuilder: (_, animation, _, child) => FadeTransition(
+              opacity: animation,
+              child: ScaleTransition(
+                scale: Tween<double>(begin: 0.97, end: 1).animate(animation),
+                child: child,
+              ),
+            ),
+          ),
+        );
       } else {
         messenger.showSnackBar(
           SnackBar(
@@ -73,6 +105,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         );
       }
     } catch (_) {
+      if (overlayOpen && mounted) navigator.pop();
       if (mounted) {
         messenger.showSnackBar(
           const SnackBar(content: Text('Room open nahi ho saka.')),
@@ -936,6 +969,107 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               },
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EnteringRoomOverlay extends StatefulWidget {
+  final AppUser user;
+  const _EnteringRoomOverlay({required this.user});
+
+  @override
+  State<_EnteringRoomOverlay> createState() => _EnteringRoomOverlayState();
+}
+
+class _EnteringRoomOverlayState extends State<_EnteringRoomOverlay>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF160B4D), Color(0xFF5B21B6), Color(0xFF0B0633)],
+          ),
+        ),
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnimatedBuilder(
+                animation: _ctrl,
+                builder: (_, child) {
+                  final t = _ctrl.value;
+                  return Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: Color.lerp(
+                          const Color(0xFF7DD3FC),
+                          const Color(0xFFFFD54F),
+                          t,
+                        )!,
+                        width: 3,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(
+                            0xFF7B5CFF,
+                          ).withValues(alpha: 0.45 + t * 0.35),
+                          blurRadius: 24 + t * 16,
+                          spreadRadius: 2 + t * 3,
+                        ),
+                      ],
+                    ),
+                    child: child,
+                  );
+                },
+                child: AvatarWidget(user: widget.user, size: 92, framed: true),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                'Entering room...',
+                style: AppTheme.display(21, color: Colors.white),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                widget.user.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTheme.body(
+                  14,
+                  weight: FontWeight.w700,
+                  color: const Color(0xFFFFE082),
+                ),
+              ),
+              const SizedBox(height: 18),
+              const SizedBox(
+                width: 26,
+                height: 26,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.6,
+                  color: Color(0xFF7DD3FC),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

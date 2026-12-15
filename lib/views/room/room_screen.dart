@@ -55,9 +55,9 @@ class _RoomScreenState extends State<RoomScreen> {
     [Color(0xFF0D1440), Color(0xFF2A1B7A), Color(0xFF070A2E)],
     [Color(0xFF33064D), Color(0xFF5E1160), Color(0xFF1A0330)],
     [Color(0xFF0F3D2E), Color(0xFF1F7A5C), Color(0xFF06231A)],
-    [Color(0xFF4A2F00), Color(0xFFB8860B), Color(0xFF2A1B00)],
+    [Color(0xFF24033F), Color(0xFF4C1D95), Color(0xFF12002B)],
     [Color(0xFF3D2A5C), Color(0xFF7B5CFF), Color(0xFF1E1238)],
-    [Color(0xFF1B0B5C), Color(0xFF27348F), Color(0xFF0B0633)],
+    [Color(0xFF160B4D), Color(0xFF5B21B6), Color(0xFF0B0633)],
   ];
   @override
   void initState() {
@@ -1040,136 +1040,171 @@ class _RoomScreenState extends State<RoomScreen> {
                           ),
                         ),
                         Expanded(
-                          child: ListView.builder(
-                            controller: _scrollCtrl,
-                            padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-                            itemCount: chat.length + 1,
-                            itemBuilder: (_, i) {
-                              if (i == 0) {
-                                return Container(
-                                  margin: const EdgeInsets.only(bottom: 7),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 11,
-                                    vertical: 9,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(
-                                      0xFF7B5CFF,
-                                    ).withValues(alpha: 0.22),
-                                    borderRadius: BorderRadius.circular(16),
-                                    border: Border.all(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.12,
+                          child: Container(
+                            margin: const EdgeInsets.fromLTRB(10, 8, 10, 4),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.26),
+                              borderRadius: BorderRadius.circular(22),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.14),
+                              ),
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(22),
+                              child: ListView.builder(
+                                controller: _scrollCtrl,
+                                padding: const EdgeInsets.fromLTRB(
+                                  12,
+                                  10,
+                                  12,
+                                  8,
+                                ),
+                                itemCount: chat.length + 1,
+                                itemBuilder: (_, i) {
+                                  if (i == 0) {
+                                    return Container(
+                                      margin: const EdgeInsets.only(bottom: 7),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 11,
+                                        vertical: 9,
                                       ),
-                                    ),
-                                  ),
-                                  child: Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Container(
-                                        width: 34,
-                                        height: 34,
-                                        alignment: Alignment.center,
-                                        decoration: const BoxDecoration(
-                                          gradient: LinearGradient(
-                                            colors: [
-                                              Color(0xFF2EE6C8),
-                                              Color(0xFF7B5CFF),
-                                            ],
-                                          ),
-                                          shape: BoxShape.circle,
-                                        ),
-                                        child: const Icon(
-                                          Icons.campaign,
-                                          size: 18,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 10),
-                                      Expanded(
-                                        child: Text(
-                                          broadcastText,
-                                          style: AppTheme.body(
-                                            12.5,
-                                            color: const Color(0xFFBFEFFF),
+                                      decoration: BoxDecoration(
+                                        color: const Color(
+                                          0xFF7B5CFF,
+                                        ).withValues(alpha: 0.22),
+                                        borderRadius: BorderRadius.circular(16),
+                                        border: Border.all(
+                                          color: Colors.white.withValues(
+                                            alpha: 0.12,
                                           ),
                                         ),
                                       ),
-                                    ],
-                                  ),
-                                );
-                              }
-                              final m = chat[i - 1];
-                              if (m.isSystem || m.isEntrance) {
-                                return Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 2.5,
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Container(
-                                        width: 21,
-                                        height: 21,
-                                        alignment: Alignment.center,
-                                        decoration: BoxDecoration(
-                                          color: const Color(
-                                            0xFFFF5CA8,
-                                          ).withValues(alpha: 0.3),
-                                          shape: BoxShape.circle,
-                                        ),
-                                        child: const Icon(
-                                          Icons.auto_awesome,
-                                          size: 12,
-                                          color: Color(0xFFFF8FC7),
-                                        ),
-                                      ),
-                                      Expanded(
-                                        child: RichText(
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          text: TextSpan(
-                                            style: AppTheme.body(
-                                              12.5,
+                                      child: Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Container(
+                                            width: 34,
+                                            height: 34,
+                                            alignment: Alignment.center,
+                                            decoration: const BoxDecoration(
+                                              gradient: LinearGradient(
+                                                colors: [
+                                                  Color(0xFF2EE6C8),
+                                                  Color(0xFF7B5CFF),
+                                                ],
+                                              ),
+                                              shape: BoxShape.circle,
+                                            ),
+                                            child: const Icon(
+                                              Icons.campaign,
+                                              size: 18,
                                               color: Colors.white,
                                             ),
-                                            children: [
-                                              TextSpan(
-                                                text: '${m.sender} ',
+                                          ),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: Text(
+                                              broadcastText,
+                                              style: AppTheme.body(
+                                                12.5,
+                                                color: const Color(0xFFBFEFFF),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  }
+                                  final m = chat[i - 1];
+                                  if (m.isSystem || m.isEntrance) {
+                                    return Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 2.5,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Container(
+                                            width: 21,
+                                            height: 21,
+                                            alignment: Alignment.center,
+                                            decoration: BoxDecoration(
+                                              color: const Color(
+                                                0xFFFF5CA8,
+                                              ).withValues(alpha: 0.3),
+                                              shape: BoxShape.circle,
+                                            ),
+                                            child: const Icon(
+                                              Icons.auto_awesome,
+                                              size: 12,
+                                              color: Color(0xFFFF8FC7),
+                                            ),
+                                          ),
+                                          Expanded(
+                                            child: RichText(
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                              text: TextSpan(
                                                 style: AppTheme.body(
                                                   12.5,
-                                                  weight: FontWeight.w800,
-                                                  color: const Color(
-                                                    0xFFFFD54F,
-                                                  ),
+                                                  color: Colors.white,
                                                 ),
+                                                children: [
+                                                  TextSpan(
+                                                    text: '${m.sender} ',
+                                                    style: AppTheme.body(
+                                                      12.5,
+                                                      weight: FontWeight.w800,
+                                                      color: const Color(
+                                                        0xFFFFD54F,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  TextSpan(
+                                                    text:
+                                                        m.text.startsWith(
+                                                          m.sender,
+                                                        )
+                                                        ? m.text
+                                                              .substring(
+                                                                m.sender.length,
+                                                              )
+                                                              .trimLeft()
+                                                        : m.text,
+                                                  ),
+                                                ],
                                               ),
-                                              TextSpan(
-                                                text:
-                                                    m.text.startsWith(m.sender)
-                                                    ? m.text
-                                                          .substring(
-                                                            m.sender.length,
-                                                          )
-                                                          .trimLeft()
-                                                    : m.text,
-                                              ),
-                                            ],
+                                            ),
                                           ),
-                                        ),
+                                        ],
                                       ),
-                                    ],
-                                  ),
-                                );
-                              }
-                              return _chatCard(state, m);
-                            },
+                                    );
+                                  }
+                                  return _chatCard(state, m);
+                                },
+                              ),
+                            ),
                           ),
                         ),
                       ],
                       if (!keyboardOpen && !_showInput)
                         Container(
-                          padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
+                          margin: const EdgeInsets.fromLTRB(10, 4, 10, 8),
+                          padding: const EdgeInsets.fromLTRB(6, 6, 6, 4),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.34),
+                            borderRadius: BorderRadius.circular(28),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.16),
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.35),
+                                blurRadius: 18,
+                                offset: const Offset(0, 6),
+                              ),
+                            ],
+                          ),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -2152,7 +2187,21 @@ class _RoomScreenState extends State<RoomScreen> {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: Colors.white.withValues(alpha: 0.45),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Colors.white.withValues(alpha: 0.28),
+              Colors.white.withValues(alpha: 0.08),
+            ],
+          ),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.38)),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF7B5CFF).withValues(alpha: 0.28),
+              blurRadius: 12,
+            ),
+          ],
         ),
         child: const Icon(Icons.lock, size: 22, color: Colors.white),
       );
@@ -2163,13 +2212,30 @@ class _RoomScreenState extends State<RoomScreen> {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: Colors.white.withValues(alpha: 0.18),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Colors.white.withValues(alpha: 0.30),
+              const Color(0xFF7B5CFF).withValues(alpha: 0.16),
+            ],
+          ),
+          border: Border.all(
+            color: Colors.white.withValues(alpha: 0.48),
+            width: 1.2,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF4FC3F7).withValues(alpha: 0.22),
+              blurRadius: 14,
+              spreadRadius: 1,
+            ),
+          ],
         ),
         child: Icon(
           Icons.mic,
           size: 24,
-          color: Colors.white.withValues(alpha: 0.75),
+          color: Colors.white.withValues(alpha: 0.92),
         ),
       );
     } else {
@@ -2205,7 +2271,7 @@ class _RoomScreenState extends State<RoomScreen> {
         : SizedBox(width: 60, height: 58, child: Center(child: avatarCore));
     if (speaking) {
       decorated = _SpeakingRing(
-        level: state.speakingLevels[user.uid] ?? 0.55,
+        level: state.speakingLevels[user.uid] ?? 0,
         child: decorated,
       );
     }
@@ -4353,7 +4419,7 @@ class _StagePainter extends CustomPainter {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              const Color(0xFF4FC3F7).withValues(alpha: 0.28),
+              const Color(0xFF7DD3FC).withValues(alpha: 0.16),
               Colors.transparent,
             ],
           ).createShader(Rect.fromLTWH(0, 70, w, h * 0.5)),
@@ -4367,7 +4433,7 @@ class _StagePainter extends CustomPainter {
         ..shader =
             RadialGradient(
               colors: [
-                const Color(0xFF9D6BFF).withValues(alpha: 0.32),
+                const Color(0xFF9D6BFF).withValues(alpha: 0.24),
                 Colors.transparent,
               ],
             ).createShader(
@@ -4376,7 +4442,7 @@ class _StagePainter extends CustomPainter {
     );
     // geometric floor lines
     final line = Paint()
-      ..color = const Color(0xFF7B5CFF).withValues(alpha: 0.35)
+      ..color = const Color(0xFFA78BFA).withValues(alpha: 0.20)
       ..strokeWidth = 1.2;
     final horizon = h * 0.46;
     for (var i = -4; i <= 4; i++) {

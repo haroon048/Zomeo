@@ -391,60 +391,63 @@ class MeScreen extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                InkWell(
-                  onTap: state.avatarUploading
-                      ? null
-                      : () => _photoSheet(context, state),
-                  customBorder: const CircleBorder(),
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Container(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 2.5),
-                          boxShadow: AppTheme.cardShadow,
-                        ),
-                        child: AvatarWidget(
-                          user: me,
-                          size: 84,
-                          ring: true,
-                          framed: true,
-                        ),
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Container(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 2.5),
+                        boxShadow: AppTheme.cardShadow,
                       ),
-                      Positioned(
-                        right: -2,
-                        bottom: -2,
-                        child: Container(
-                          width: 26,
-                          height: 26,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: AppTheme.gold2,
-                              width: 1.4,
+                      child: AvatarWidget(
+                        user: me,
+                        size: 84,
+                        ring: true,
+                        framed: true,
+                      ),
+                    ),
+                    Positioned(
+                      right: -6,
+                      bottom: -6,
+                      child: InkWell(
+                        onTap: state.avatarUploading
+                            ? null
+                            : () => _photoSheet(context, state),
+                        customBorder: const CircleBorder(),
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: Container(
+                            width: 26,
+                            height: 26,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: AppTheme.gold2,
+                                width: 1.4,
+                              ),
+                              boxShadow: AppTheme.cardShadow,
                             ),
-                            boxShadow: AppTheme.cardShadow,
-                          ),
-                          child: state.avatarUploading
-                              ? const Padding(
-                                  padding: EdgeInsets.all(5),
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: AppTheme.violet,
+                            child: state.avatarUploading
+                                ? const Padding(
+                                    padding: EdgeInsets.all(5),
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: AppTheme.violet,
+                                    ),
+                                  )
+                                : const Icon(
+                                    Icons.camera_alt,
+                                    size: 14,
+                                    color: AppTheme.darkGold,
                                   ),
-                                )
-                              : const Icon(
-                                  Icons.camera_alt,
-                                  size: 14,
-                                  color: AppTheme.darkGold,
-                                ),
+                          ),
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -530,17 +533,12 @@ class MeScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-                IconButton(
-                  tooltip: 'Edit profile',
-                  icon: const Icon(
+                const Padding(
+                  padding: EdgeInsets.all(8),
+                  child: Icon(
                     Icons.chevron_right,
                     size: 30,
                     color: Color(0xFF3A3A44),
-                  ),
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const EditProfileScreen(),
-                    ),
                   ),
                 ),
               ],
