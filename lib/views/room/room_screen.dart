@@ -2239,7 +2239,13 @@ class _RoomScreenState extends State<RoomScreen> {
         ),
       );
     } else {
-      avatarCore = AvatarWidget(user: user, size: 48, framed: true);
+      // One frame at a time on a seat: when a seat frame is equipped
+      // it IS the frame, so the avatar frame is not layered inside it.
+      avatarCore = AvatarWidget(
+        user: user,
+        size: 48,
+        framed: user.equippedSeatFrameId.isEmpty,
+      );
       if (!speaking && user.equippedFrameId.isEmpty) {
         avatarCore = Container(
           width: 54,
@@ -2269,7 +2275,8 @@ class _RoomScreenState extends State<RoomScreen> {
             child: avatarCore,
           )
         : SizedBox(width: 60, height: 58, child: Center(child: avatarCore));
-    if (speaking) {
+    // Mic wave rings replace the generic speaking ring — not both.
+    if (speaking && !showWave) {
       decorated = _SpeakingRing(
         level: state.speakingLevels[user.uid] ?? 0,
         child: decorated,

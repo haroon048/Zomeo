@@ -120,10 +120,20 @@ class _MyDressScreenState extends State<MyDressScreen> {
                       return;
                     }
                     try {
-                      await state.equipStoreItem(item);
+                      if (using) {
+                        await state.unequipStoreItem(item);
+                      } else {
+                        await state.equipStoreItem(item);
+                      }
                       if (!context.mounted) return;
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Now using ${item.name}')),
+                        SnackBar(
+                          content: Text(
+                            using
+                                ? '${item.name} removed'
+                                : 'Now using ${item.name}',
+                          ),
+                        ),
                       );
                     } catch (error) {
                       if (!context.mounted) return;
@@ -151,12 +161,13 @@ class _MyDressScreenState extends State<MyDressScreen> {
                                   begin: Alignment.topLeft,
                                   end: Alignment.bottomRight,
                                   colors: [
-                                    item.colors.first.withValues(
-                                      alpha: owned ? 0.55 : 0.25,
+                                    Color.alphaBlend(
+                                      item.colors.first.withValues(
+                                        alpha: owned ? 0.42 : 0.22,
+                                      ),
+                                      const Color(0xFF141126),
                                     ),
-                                    item.colors.last.withValues(
-                                      alpha: owned ? 0.75 : 0.35,
-                                    ),
+                                    const Color(0xFF0D0B1E),
                                   ],
                                 ),
                                 border: Border.all(
@@ -173,7 +184,7 @@ class _MyDressScreenState extends State<MyDressScreen> {
                                   item: item,
                                   sampleAvatar: AvatarWidget(
                                     user: state.me,
-                                    size: 38,
+                                    size: 50,
                                   ),
                                 ),
                               ),
@@ -209,7 +220,7 @@ class _MyDressScreenState extends State<MyDressScreen> {
                                     borderRadius: BorderRadius.circular(999),
                                   ),
                                   child: Text(
-                                    using ? 'Using' : 'Owned',
+                                    using ? 'Equipped' : 'Owned',
                                     style: AppTheme.body(
                                       10,
                                       weight: FontWeight.w800,

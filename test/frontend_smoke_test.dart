@@ -567,11 +567,11 @@ void main() {
     await tester.tap(find.text('Frame'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      find.text('Cherry Frame'),
+      find.text('Phoenix Fire'),
       180,
       scrollable: find.byType(Scrollable).last,
     );
-    await tester.tap(find.text('Cherry Frame'));
+    await tester.tap(find.text('Phoenix Fire'));
     await tester.pumpAndSettle();
     expect(find.text('Purchase'), findsOneWidget);
     await tester.tap(find.text('Purchase'));
@@ -1221,6 +1221,26 @@ void main() {
     expect(find.byType(MicWaveDecoration), findsWidgets);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  test('one equipped item per category replaces, never stacks', () {
+    const profile = UserProfile(
+      uid: 'u1',
+      email: 'a@b.c',
+      nickname: 'Haroon',
+      gender: 'Male',
+      country: 'PK',
+      level: 6,
+      bio: '',
+      isAnonymous: false,
+      equippedFrameId: 'golden-frame',
+      equippedSeatFrameId: 'gold-seat',
+    );
+    final replaced = profile.copyWith(equippedFrameId: 'royal-frame');
+    expect(replaced.equippedIdFor('equippedFrameId'), 'royal-frame');
+    expect(replaced.equippedIdFor('equippedSeatFrameId'), 'gold-seat');
+    final removed = replaced.copyWith(equippedFrameId: '');
+    expect(removed.equippedIdFor('equippedFrameId'), '');
   });
 
   testWidgets('room message box does not overflow with keyboard open', (

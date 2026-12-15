@@ -2187,36 +2187,18 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
-  Future<void> equipStoreItem(StoreItem item) async {
-    if (myProfile == null) {
-      throw const EconomyException('Sign in to equip items.');
-    }
-    await economyService.equipItem(myProfile!, item);
+  /// True when [item] is the one equipped item in its category.
+  bool isEquipped(StoreItem item) =>
+      item.equipField.isNotEmpty &&
+      (myProfile?.equippedIdFor(item.equipField) ?? '') == item.id;
+
+  void _applyEquipped(String field, String itemId) {
     final profile = myProfile!;
-    myProfile = UserProfile(
-      uid: profile.uid,
-      email: profile.email,
-      nickname: profile.nickname,
-      gender: profile.gender,
-      country: profile.country,
-      level: profile.level,
-      bio: profile.bio,
-      isAnonymous: profile.isAnonymous,
-      avatarUrl: profile.avatarUrl,
-      familyId: profile.familyId,
-      equippedFrameId: item.equipField == 'equippedFrameId'
-          ? item.id
-          : profile.equippedFrameId,
-      equippedSeatFrameId: item.equipField == 'equippedSeatFrameId'
-          ? item.id
-          : profile.equippedSeatFrameId,
-      equippedMicWaveId: item.equipField == 'equippedMicWaveId'
-          ? item.id
-          : profile.equippedMicWaveId,
-      equippedVehicleId: item.equipField == 'equippedVehicleId'
-          ? item.id
-          : profile.equippedVehicleId,
-      avatarPreset: profile.avatarPreset,
+    myProfile = profile.copyWith(
+      equippedFrameId: field == 'equippedFrameId' ? itemId : null,
+      equippedSeatFrameId: field == 'equippedSeatFrameId' ? itemId : null,
+      equippedMicWaveId: field == 'equippedMicWaveId' ? itemId : null,
+      equippedVehicleId: field == 'equippedVehicleId' ? itemId : null,
     );
     me = AppUser(
       id: me.id,
@@ -2234,6 +2216,23 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       avatarUrl: myProfile!.avatarUrl,
     );
     notifyListeners();
+  }
+
+  /// Equips [item], replacing whatever was equipped in its category.
+  /// One frame / seat / mic wave / car at a time — never stacked.
+  Future<void> equipStoreItem(StoreItem item) async {
+    if (myProfile == null) {
+      throw const EconomyException('Sign in to equip items.');
+    }
+    await economyService.equipItem(myProfile!, item);
+    _applyEquipped(item.equipField, item.id);
+  }
+
+  /// Removes the equipped item in [item]'s category.
+  Future<void> unequipStoreItem(StoreItem item) async {
+    if (myProfile == null || item.equipField.isEmpty) return;
+    await economyService.unequipField(myProfile!, item.equipField);
+    _applyEquipped(item.equipField, '');
   }
 
   Future<void> saveAvatarPreset(String presetId) async {

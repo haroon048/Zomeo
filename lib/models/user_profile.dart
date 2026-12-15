@@ -39,6 +39,10 @@ class UserProfile {
     String? avatarUrl,
     String? avatarPreset,
     String? familyId,
+    String? equippedFrameId,
+    String? equippedSeatFrameId,
+    String? equippedMicWaveId,
+    String? equippedVehicleId,
   }) => UserProfile(
     uid: uid,
     email: email,
@@ -50,12 +54,23 @@ class UserProfile {
     isAnonymous: isAnonymous,
     avatarUrl: avatarUrl ?? this.avatarUrl,
     familyId: familyId ?? this.familyId,
-    equippedFrameId: equippedFrameId,
-    equippedSeatFrameId: equippedSeatFrameId,
-    equippedMicWaveId: equippedMicWaveId,
-    equippedVehicleId: equippedVehicleId,
+    equippedFrameId: equippedFrameId ?? this.equippedFrameId,
+    equippedSeatFrameId: equippedSeatFrameId ?? this.equippedSeatFrameId,
+    equippedMicWaveId: equippedMicWaveId ?? this.equippedMicWaveId,
+    equippedVehicleId: equippedVehicleId ?? this.equippedVehicleId,
     avatarPreset: avatarPreset ?? this.avatarPreset,
   );
+
+  /// The single equipped item id for an equip field ('' = none).
+  /// Each category holds exactly one id, so equipping a new item
+  /// replaces the previous one — decorations never stack.
+  String equippedIdFor(String field) => switch (field) {
+    'equippedFrameId' => equippedFrameId,
+    'equippedSeatFrameId' => equippedSeatFrameId,
+    'equippedMicWaveId' => equippedMicWaveId,
+    'equippedVehicleId' => equippedVehicleId,
+    _ => '',
+  };
 
   bool get needsSetup => nickname.trim().length < 2 || gender.trim().isEmpty;
 

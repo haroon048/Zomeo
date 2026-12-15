@@ -424,7 +424,7 @@ class _StoreScreenState extends State<StoreScreen> {
   }) {
     final state = context.watch<AppState>();
     final owned = state.ownedStoreItems.contains(item.id);
-    final isSeat = item.category == 'Seat Frame';
+    final equipped = state.isEquipped(item);
     final radius = BorderRadius.circular(16);
 
     // Whole tile (card + name + price) selects the item; the expand icon
@@ -444,45 +444,38 @@ class _StoreScreenState extends State<StoreScreen> {
                 child: Container(
                   width: double.infinity,
                   decoration: BoxDecoration(
-                    gradient: isSeat
-                        ? LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              const Color(0xFF232946),
-                              Color.alphaBlend(
-                                item.colors.last.withValues(alpha: 0.55),
-                                const Color(0xFF171B33),
-                              ),
-                            ],
-                          )
-                        : LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              Color.alphaBlend(
-                                item.colors.first.withValues(alpha: 0.16),
-                                Colors.white,
-                              ),
-                              Color.alphaBlend(
-                                item.colors.last.withValues(alpha: 0.30),
-                                Colors.white,
-                              ),
-                            ],
-                          ),
+                    // Dark jewel card: premium frames read as luxury
+                    // cosmetics, not pastel toys.
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Color.alphaBlend(
+                          item.colors.first.withValues(alpha: 0.38),
+                          const Color(0xFF141126),
+                        ),
+                        const Color(0xFF0D0B1E),
+                        Color.alphaBlend(
+                          item.colors.last.withValues(alpha: 0.45),
+                          const Color(0xFF171233),
+                        ),
+                      ],
+                    ),
                     borderRadius: radius,
                     border: Border.all(
-                      color: selected
+                      color: equipped
+                          ? const Color(0xFFD4AF37)
+                          : selected
                           ? _teal
-                          : isSeat
-                          ? Colors.white.withValues(alpha: 0.12)
-                          : const Color(0xFFE7EFEC),
+                          : Colors.white.withValues(alpha: 0.14),
                       width: selected ? 2.4 : 1,
                     ),
-                    boxShadow: selected
+                    boxShadow: equipped || selected
                         ? [
                             BoxShadow(
-                              color: _teal.withValues(alpha: 0.30),
+                              color:
+                                  (equipped ? const Color(0xFFD4AF37) : _teal)
+                                      .withValues(alpha: 0.35),
                               blurRadius: 12,
                               offset: const Offset(0, 5),
                             ),
@@ -503,7 +496,7 @@ class _StoreScreenState extends State<StoreScreen> {
                               item: item,
                               sampleAvatar: AvatarWidget(
                                 user: state.me,
-                                size: 38,
+                                size: 54,
                               ),
                             ),
                           ),
@@ -519,18 +512,25 @@ class _StoreScreenState extends State<StoreScreen> {
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: [Color(0xFF17CBA6), _tealDark],
+                              gradient: LinearGradient(
+                                colors: equipped
+                                    ? const [
+                                        Color(0xFFF5D76E),
+                                        Color(0xFFD4AF37),
+                                      ]
+                                    : const [Color(0xFF17CBA6), _tealDark],
                               ),
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: Text(
-                              'Owned',
+                              equipped ? 'Equipped' : 'Owned',
                               maxLines: 1,
                               style: AppTheme.body(
                                 9.5,
                                 weight: FontWeight.w800,
-                                color: Colors.white,
+                                color: equipped
+                                    ? const Color(0xFF2A1A05)
+                                    : Colors.white,
                               ),
                             ),
                           ),
@@ -550,9 +550,7 @@ class _StoreScreenState extends State<StoreScreen> {
                           icon: Icon(
                             Icons.open_in_full_rounded,
                             size: 15,
-                            color: isSeat
-                                ? Colors.white.withValues(alpha: 0.75)
-                                : const Color(0xFF9AA5A0),
+                            color: Colors.white.withValues(alpha: 0.75),
                           ),
                           onPressed: () {
                             setState(() => _selectedId = item.id);
@@ -632,7 +630,10 @@ class _StoreScreenState extends State<StoreScreen> {
   Widget _purchaseBar(BuildContext context, AppState state, StoreItem item) {
     final owned = state.ownedStoreItems.contains(item.id);
     final canEquip = owned && item.equipField.isNotEmpty;
-    final label = owned ? (canEquip ? 'Equip' : 'Owned') : 'Purchase';
+    final equipped = state.isEquipped(item);
+    final label = owned
+        ? (canEquip ? (equipped ? 'Unequip' : 'Equip') : 'Owned')
+        : 'Purchase';
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -786,10 +787,20 @@ class _StoreScreenState extends State<StoreScreen> {
           );
           return;
         }
+        if (state.isEquipped(item)) {
+          await state.unequipStoreItem(item);
+          onSuccess?.call();
+          messenger.showSnackBar(
+            SnackBar(content: Text('${item.name} removed')),
+          );
+          return;
+        }
         await state.equipStoreItem(item);
         onSuccess?.call();
         messenger.showSnackBar(
-          SnackBar(content: Text('${item.name} equipped')),
+          SnackBar(
+            content: Text('${item.name} equipped — previous one replaced'),
+          ),
         );
         return;
       }
@@ -869,7 +880,7 @@ class _StoreScreenState extends State<StoreScreen> {
                       scale: 1.35,
                       child: DecorationPreview(
                         item: item,
-                        sampleAvatar: AvatarWidget(user: state.me, size: 42),
+                        sampleAvatar: AvatarWidget(user: state.me, size: 56),
                       ),
                     ),
                   ),
@@ -905,7 +916,11 @@ class _StoreScreenState extends State<StoreScreen> {
                   width: double.infinity,
                   child: GoldButton(
                     label: owned
-                        ? (item.equipField.isEmpty ? 'Owned' : 'Equip now')
+                        ? (item.equipField.isEmpty
+                              ? 'Owned'
+                              : state.isEquipped(item)
+                              ? 'Unequip'
+                              : 'Equip now')
                         : item.perDay
                         ? 'Rent for 7 days'
                         : 'Buy now',
