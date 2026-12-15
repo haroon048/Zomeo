@@ -4,6 +4,7 @@ import '../../models/room_model.dart';
 import '../../models/wallet_model.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/pro_widgets.dart';
 
 class RankingsScreen extends StatelessWidget {
   const RankingsScreen({super.key});
@@ -12,94 +13,89 @@ class RankingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     return Scaffold(
-      backgroundColor: AppTheme.bg,
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
-              child: Text('Rankings', style: AppTheme.display(22)),
-            ),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
-              child: Row(
-                children: ['Wealth', 'Charm', 'CP', 'Hosts', 'Rooms'].map((t) {
-                  final selected = state.rankTab == t;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 10),
-                    child: InkWell(
-                      onTap: () => state.setRankTab(t),
-                      borderRadius: BorderRadius.circular(999),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 18,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          gradient: selected ? AppTheme.goldGradient : null,
-                          color: selected ? null : Colors.white,
-                          border: Border.all(
-                            color: selected
-                                ? Colors.transparent
-                                : AppTheme.line,
+      backgroundColor: Colors.transparent,
+      body: ProBackground(
+        child: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const ProGradientHeader(
+                title: 'Rankings',
+                icon: Icons.emoji_events,
+              ),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                child: Row(
+                  children: ['Wealth', 'Charm', 'CP', 'Hosts', 'Rooms'].map((
+                    t,
+                  ) {
+                    final selected = state.rankTab == t;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 10),
+                      child: InkWell(
+                        onTap: () => state.setRankTab(t),
+                        borderRadius: BorderRadius.circular(999),
+                        child: Container(
+                          constraints: const BoxConstraints(minHeight: 40),
+                          alignment: Alignment.center,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 8,
                           ),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          t,
-                          style: AppTheme.body(
-                            13,
-                            weight: selected
-                                ? FontWeight.w800
-                                : FontWeight.w600,
-                            color: selected
-                                ? AppTheme.darkText
-                                : AppTheme.muted,
+                          decoration: BoxDecoration(
+                            gradient: selected ? AppTheme.brandGradient : null,
+                            color: selected ? null : Colors.white,
+                            border: Border.all(
+                              color: selected
+                                  ? Colors.transparent
+                                  : AppTheme.line,
+                            ),
+                            borderRadius: BorderRadius.circular(999),
+                            boxShadow: selected ? AppTheme.cardShadow : null,
+                          ),
+                          child: Text(
+                            t,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTheme.body(
+                              13,
+                              weight: selected
+                                  ? FontWeight.w800
+                                  : FontWeight.w600,
+                              color: selected ? Colors.white : AppTheme.muted,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  );
-                }).toList(),
+                    );
+                  }).toList(),
+                ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppTheme.champagne,
-                      border: Border.all(color: AppTheme.gold),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      'All time',
-                      style: AppTheme.body(
-                        12,
-                        weight: FontWeight.w800,
-                        color: AppTheme.darkGold,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                child: Row(
+                  children: [
+                    const ProPill(label: 'All time', icon: Icons.schedule),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Daily, weekly and monthly boards are not live yet.',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTheme.body(
+                          11.5,
+                          weight: FontWeight.w600,
+                          color: AppTheme.muted,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Daily, weekly and monthly boards are not live yet.',
-                      style: AppTheme.body(11, color: AppTheme.muted),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            Expanded(child: _body(context, state)),
-          ],
+              Expanded(child: _body(context, state)),
+            ],
+          ),
         ),
       ),
     );
@@ -118,7 +114,7 @@ class RankingsScreen extends StatelessWidget {
           final rooms = snapshot.data!;
           if (rooms.isEmpty) return _empty('No room gifts yet.');
           return ListView.builder(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
             itemCount: rooms.length,
             itemBuilder: (_, index) => _row(
               context,
@@ -142,7 +138,7 @@ class RankingsScreen extends StatelessWidget {
         final wallets = snapshot.data!;
         if (wallets.isEmpty) return _empty('No gifts yet.');
         return ListView.builder(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
           itemCount: wallets.length,
           itemBuilder: (_, index) {
             final wallet = wallets[index];
@@ -162,27 +158,10 @@ class RankingsScreen extends StatelessWidget {
     );
   }
 
-  Widget _loading() =>
-      const Center(child: CircularProgressIndicator(color: AppTheme.gold));
+  Widget _loading() => const ProLoading(label: 'Loading rankings…');
 
   Widget _empty(String text) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.emoji_events, size: 56, color: AppTheme.gold),
-            const SizedBox(height: 12),
-            Text(
-              text,
-              textAlign: TextAlign.center,
-              style: AppTheme.display(16),
-            ),
-          ],
-        ),
-      ),
-    );
+    return ProEmptyState(icon: Icons.emoji_events, title: text);
   }
 
   Widget _row(
@@ -193,44 +172,88 @@ class RankingsScreen extends StatelessWidget {
     int value,
   ) {
     final state = context.read<AppState>();
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(
-        color: AppTheme.card,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: AppTheme.cardShadow,
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: ListTile(
-          leading: CircleAvatar(
-            backgroundColor: index < 3 ? AppTheme.gold : AppTheme.card2,
-            child: Text(
-              '${index + 1}',
-              style: AppTheme.body(13, weight: FontWeight.w800),
+    final top = index < 3;
+    return ProCard(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              gradient: top ? AppTheme.goldGradient : null,
+              color: top ? null : AppTheme.card2,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: top ? Colors.white : AppTheme.line,
+                width: 1.5,
+              ),
+              boxShadow: top ? AppTheme.cardShadow : null,
+            ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Text(
+                  '${index + 1}',
+                  maxLines: 1,
+                  style: AppTheme.display(
+                    16,
+                    color: top ? AppTheme.darkText : AppTheme.muted,
+                  ),
+                ),
+              ),
             ),
           ),
-          title: Text(
-            name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTheme.body(14, weight: FontWeight.w700),
-          ),
-          subtitle: Text(
-            subtitle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTheme.body(12, color: AppTheme.muted),
-          ),
-          trailing: Text(
-            state.formatNumber(value),
-            style: AppTheme.body(
-              14,
-              weight: FontWeight.w800,
-              color: AppTheme.darkGold,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.body(15, weight: FontWeight.w800),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.body(
+                    12,
+                    weight: FontWeight.w600,
+                    color: AppTheme.muted,
+                  ),
+                ),
+              ],
             ),
           ),
-        ),
+          const SizedBox(width: 10),
+          Container(
+            constraints: const BoxConstraints(maxWidth: 104),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: AppTheme.champagne,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                state.formatNumber(value),
+                maxLines: 1,
+                style: AppTheme.body(
+                  14,
+                  weight: FontWeight.w800,
+                  color: AppTheme.darkGold,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

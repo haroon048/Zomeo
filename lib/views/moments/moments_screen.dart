@@ -13,6 +13,7 @@ import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../widgets/gold_button.dart';
+import '../../widgets/pro_widgets.dart';
 import '../community/community_screen.dart';
 import '../profile/user_profile_screen.dart';
 
@@ -25,6 +26,8 @@ class MomentsScreen extends StatelessWidget {
     final profile = state.myProfile;
     return Scaffold(
       appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
         title: const Text('Moments'),
         actions: [
           IconButton(
@@ -39,81 +42,89 @@ class MomentsScreen extends StatelessWidget {
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: AppTheme.gold,
         foregroundColor: AppTheme.darkText,
+        elevation: 6,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+        ),
         onPressed: profile == null
             ? null
             : () => _createMoment(context, state, profile),
         icon: const Icon(Icons.add),
-        label: const Text(
+        label: Text(
           'New moment',
-          style: TextStyle(fontWeight: FontWeight.w800),
+          style: AppTheme.display(15, color: AppTheme.darkText),
         ),
       ),
-      body: profile == null
-          ? _empty(
-              'Sign in to see moments',
-              'Real moments from Zomeo users will appear here.',
-            )
-          : StreamBuilder<List<MomentModel>>(
-              stream: state.phase2Service.momentsStream(),
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return _empty(
-                    'Moments could not load',
-                    'Check internet and Firestore rules, then try again.',
+      body: ProBackground(
+        child: profile == null
+            ? _empty(
+                'Sign in to see moments',
+                'Real moments from Zomeo users will appear here.',
+              )
+            : StreamBuilder<List<MomentModel>>(
+                stream: state.phase2Service.momentsStream(),
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return _empty(
+                      'Moments could not load',
+                      'Check internet and Firestore rules, then try again.',
+                    );
+                  }
+                  if (!snapshot.hasData) {
+                    return const ProLoading();
+                  }
+                  final moments = snapshot.data!
+                      .where(
+                        (moment) =>
+                            !state.blockedUids.contains(moment.authorUid),
+                      )
+                      .toList();
+                  if (moments.isEmpty) {
+                    return _empty(
+                      'No moments yet',
+                      'Share your first moment with the Zomeo community.',
+                    );
+                  }
+                  return LayoutBuilder(
+                    builder: (context, constraints) {
+                      final horizontal = constraints.maxWidth > 632
+                          ? (constraints.maxWidth - 600) / 2
+                          : AppTheme.pagePadding;
+                      return ListView.builder(
+                        padding: EdgeInsets.fromLTRB(
+                          horizontal,
+                          10,
+                          horizontal,
+                          96,
+                        ),
+                        itemCount: moments.length,
+                        itemBuilder: (context, index) => _momentCard(
+                          context,
+                          state,
+                          profile,
+                          moments[index],
+                        ),
+                      );
+                    },
                   );
-                }
-                if (!snapshot.hasData) {
-                  return const Center(
-                    child: CircularProgressIndicator(color: AppTheme.gold),
-                  );
-                }
-                final moments = snapshot.data!
-                    .where(
-                      (moment) => !state.blockedUids.contains(moment.authorUid),
-                    )
-                    .toList();
-                if (moments.isEmpty) {
-                  return _empty(
-                    'No moments yet',
-                    'Share your first moment with the Zomeo community.',
-                  );
-                }
-                return ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-                  itemCount: moments.length,
-                  itemBuilder: (context, index) =>
-                      _momentCard(context, state, profile, moments[index]),
-                );
-              },
-            ),
+                },
+              ),
+      ),
     );
   }
 
   Widget _empty(String title, String subtitle) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.photo_library_outlined,
-              size: 52,
-              color: AppTheme.gold,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              title,
-              style: AppTheme.display(18),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              subtitle,
-              textAlign: TextAlign.center,
-              style: AppTheme.body(13, color: AppTheme.muted),
-            ),
-          ],
+    // Scroll-safe so the card can never overflow on short screens at
+    // large text scales.
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+          child: ProEmptyState(
+            icon: Icons.photo_library_outlined,
+            title: title,
+            subtitle: subtitle,
+          ),
         ),
       ),
     );
@@ -134,14 +145,9 @@ class MomentsScreen extends StatelessWidget {
       bio: '',
       avatarUrl: moment.authorAvatarUrl,
     );
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppTheme.card,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: AppTheme.cardShadow,
-      ),
+    return ProCard(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -166,9 +172,9 @@ class MomentsScreen extends StatelessWidget {
                   ),
                 ),
                 borderRadius: BorderRadius.circular(999),
-                child: AvatarWidget(user: user, size: 44),
+                child: AvatarWidget(user: user, size: 46, ring: true),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -184,77 +190,134 @@ class MomentsScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 6),
-                        _pill('Lv ${moment.authorLevel}', AppTheme.ok),
+                        ProPill(
+                          label: 'Lv ${moment.authorLevel}',
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [AppTheme.mint, AppTheme.ok],
+                          ),
+                          textColor: Colors.white,
+                        ),
                       ],
                     ),
-                    Text(
-                      _timeLabel(moment.createdAt),
-                      style: AppTheme.body(12, color: AppTheme.muted),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.schedule,
+                          size: 13,
+                          color: AppTheme.muted,
+                        ),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            _timeLabel(moment.createdAt),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTheme.body(
+                              12,
+                              weight: FontWeight.w600,
+                              color: AppTheme.muted,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          if (moment.text.isNotEmpty)
-            Text(moment.text, style: AppTheme.body(14)),
+          if (moment.text.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              moment.text,
+              style: AppTheme.body(
+                14.5,
+                weight: FontWeight.w600,
+              ).copyWith(height: 1.35),
+            ),
+          ],
           if (CloudinaryService.isValidAvatarUrl(moment.imageUrl)) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             ClipRRect(
-              borderRadius: BorderRadius.circular(14),
-              child: Image.network(
-                moment.imageUrl,
-                width: double.infinity,
-                height: 210,
-                fit: BoxFit.cover,
-                cacheWidth: 720,
-                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+              child: AspectRatio(
+                aspectRatio: 16 / 10,
+                child: Image.network(
+                  moment.imageUrl,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                  cacheWidth: 720,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                ),
               ),
             ),
           ],
-          const SizedBox(height: 6),
+          const SizedBox(height: 14),
+          const Divider(height: 1),
+          const SizedBox(height: 10),
           Row(
             children: [
-              StreamBuilder<Set<String>>(
-                stream: state.phase2Service.momentLikeIdsStream(moment.id),
-                builder: (context, snapshot) {
-                  final likes = snapshot.data ?? {};
-                  final liked = likes.contains(profile.uid);
-                  return _action(
-                    liked ? Icons.favorite : Icons.favorite_border,
-                    '${likes.length}',
-                    liked ? AppTheme.err : AppTheme.muted,
-                    () async {
-                      try {
-                        await state.phase2Service.toggleMomentLike(
-                          moment,
-                          profile,
-                        );
-                      } catch (_) {
-                        if (context.mounted) {
-                          _message(context, 'Like update failed.');
+              Flexible(
+                child: StreamBuilder<Set<String>>(
+                  stream: state.phase2Service.momentLikeIdsStream(moment.id),
+                  builder: (context, snapshot) {
+                    final likes = snapshot.data ?? {};
+                    final liked = likes.contains(profile.uid);
+                    return _action(
+                      liked ? Icons.favorite : Icons.favorite_border,
+                      '${likes.length}',
+                      liked ? AppTheme.err : AppTheme.muted,
+                      () async {
+                        try {
+                          await state.phase2Service.toggleMomentLike(
+                            moment,
+                            profile,
+                          );
+                        } catch (_) {
+                          if (context.mounted) {
+                            _message(context, 'Like update failed.');
+                          }
                         }
-                      }
-                    },
-                  );
-                },
+                      },
+                    );
+                  },
+                ),
               ),
-              const SizedBox(width: 20),
-              StreamBuilder<List<MomentComment>>(
-                stream: state.phase2Service.momentCommentsStream(moment.id),
-                builder: (context, snapshot) => _action(
-                  Icons.chat_bubble_outline,
-                  '${snapshot.data?.length ?? 0}',
-                  AppTheme.muted,
-                  () => _comments(context, state, profile, moment),
+              const SizedBox(width: 10),
+              Flexible(
+                child: StreamBuilder<List<MomentComment>>(
+                  stream: state.phase2Service.momentCommentsStream(moment.id),
+                  builder: (context, snapshot) => _action(
+                    Icons.chat_bubble_outline,
+                    '${snapshot.data?.length ?? 0}',
+                    AppTheme.muted,
+                    () => _comments(context, state, profile, moment),
+                  ),
                 ),
               ),
               const Spacer(),
-              IconButton(
-                tooltip: 'Share moment',
-                icon: const Icon(Icons.share_outlined, color: AppTheme.muted),
-                onPressed: () => _share(context, moment.id),
+              Container(
+                decoration: BoxDecoration(
+                  color: AppTheme.card2,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: IconButton(
+                  tooltip: 'Share moment',
+                  constraints: const BoxConstraints.tightFor(
+                    width: 40,
+                    height: 40,
+                  ),
+                  padding: EdgeInsets.zero,
+                  icon: const Icon(
+                    Icons.share_outlined,
+                    size: 20,
+                    color: AppTheme.muted,
+                  ),
+                  onPressed: () => _share(context, moment.id),
+                ),
               ),
             ],
           ),
@@ -272,36 +335,34 @@ class MomentsScreen extends StatelessWidget {
     return '${time.day}/${time.month}/${time.year}';
   }
 
-  Widget _pill(String label, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.w700,
-          color: Colors.white,
-        ),
-      ),
-    );
-  }
-
   Widget _action(IconData icon, String count, Color color, VoidCallback onTap) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-        child: Row(
-          children: [
-            Icon(icon, size: 20, color: color),
-            const SizedBox(width: 4),
-            Text(count, style: AppTheme.body(13, color: AppTheme.muted)),
-          ],
+    return Material(
+      color: AppTheme.card2,
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 12),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 19, color: color),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  count,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.body(
+                    13,
+                    weight: FontWeight.w700,
+                    color: AppTheme.muted,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -316,20 +377,53 @@ class MomentsScreen extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.white,
+      showDragHandle: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (sheetContext) => SafeArea(
         child: Padding(
           padding: EdgeInsets.only(
             left: 20,
             right: 20,
-            top: 20,
+            top: 4,
             bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 20,
           ),
           child: SingleChildScrollView(child: child),
         ),
       ),
+    );
+  }
+
+  Widget _sheetHeader(IconData icon, String title, [String? subtitle]) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ProIconBadge(icon: icon, size: 46),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTheme.display(20),
+              ),
+              if (subtitle != null)
+                Text(
+                  subtitle,
+                  style: AppTheme.body(
+                    13,
+                    weight: FontWeight.w600,
+                    color: AppTheme.muted,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -350,20 +444,34 @@ class MomentsScreen extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('New moment', style: AppTheme.display(20)),
-              const SizedBox(height: 4),
-              Text(
+              _sheetHeader(
+                Icons.edit_outlined,
+                'New moment',
                 'Share an update with Zomeo users.',
-                style: AppTheme.body(13, color: AppTheme.muted),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 18),
               TextField(
                 minLines: 3,
                 maxLines: 6,
                 maxLength: 280,
+                style: AppTheme.body(14.5, weight: FontWeight.w600),
                 decoration: InputDecoration(
                   hintText: 'What is happening?',
                   errorText: error,
+                  filled: true,
+                  fillColor: AppTheme.card2,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                    borderSide: BorderSide.none,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                    borderSide: BorderSide.none,
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                    borderSide: const BorderSide(color: AppTheme.violet),
+                  ),
                 ),
                 onChanged: (value) => text = value,
               ),
@@ -393,6 +501,8 @@ class MomentsScreen extends StatelessWidget {
                 icon: const Icon(Icons.image_outlined),
                 label: Text(
                   pickedImage == null ? 'Add photo' : 'Photo selected',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
               const SizedBox(height: 14),
@@ -457,20 +567,25 @@ class MomentsScreen extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Comments', style: AppTheme.display(20)),
-          const SizedBox(height: 14),
+          _sheetHeader(Icons.chat_bubble_outline, 'Comments'),
+          const SizedBox(height: 16),
           StreamBuilder<List<MomentComment>>(
             stream: state.phase2Service.momentCommentsStream(moment.id),
             builder: (context, snapshot) {
               if (snapshot.hasError) {
                 return Text(
                   'Comments could not load.',
-                  style: AppTheme.body(13, color: AppTheme.muted),
+                  style: AppTheme.body(
+                    13,
+                    weight: FontWeight.w600,
+                    color: AppTheme.muted,
+                  ),
                 );
               }
               if (!snapshot.hasData) {
-                return const Center(
-                  child: CircularProgressIndicator(color: AppTheme.gold),
+                return const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: ProLoading(),
                 );
               }
               final comments = snapshot.data!
@@ -479,26 +594,39 @@ class MomentsScreen extends StatelessWidget {
                   )
                   .toList();
               if (comments.isEmpty) {
-                return Text(
-                  'No comments yet. Be the first to reply.',
-                  style: AppTheme.body(13, color: AppTheme.muted),
+                return const ProEmptyState(
+                  icon: Icons.chat_bubble_outline,
+                  title: 'No comments yet. Be the first to reply.',
+                  compact: true,
                 );
               }
               return Column(
                 children: comments
                     .map(
-                      (comment) => Padding(
-                        padding: const EdgeInsets.only(bottom: 14),
+                      (comment) => Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppTheme.card2,
+                          borderRadius: BorderRadius.circular(
+                            AppTheme.radiusMd,
+                          ),
+                        ),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const CircleAvatar(
-                              radius: 18,
-                              backgroundColor: AppTheme.champagne,
-                              child: Icon(
+                            Container(
+                              width: 36,
+                              height: 36,
+                              alignment: Alignment.center,
+                              decoration: const BoxDecoration(
+                                gradient: AppTheme.brandGradient,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
                                 Icons.person,
                                 size: 18,
-                                color: AppTheme.darkGold,
+                                color: Colors.white,
                               ),
                             ),
                             const SizedBox(width: 10),
@@ -508,17 +636,21 @@ class MomentsScreen extends StatelessWidget {
                                 children: [
                                   Text(
                                     comment.authorName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: AppTheme.body(
                                       14,
                                       weight: FontWeight.w700,
                                     ),
                                   ),
+                                  const SizedBox(height: 1),
                                   Text(
                                     comment.text,
                                     style: AppTheme.body(
                                       13,
+                                      weight: FontWeight.w600,
                                       color: AppTheme.muted,
-                                    ),
+                                    ).copyWith(height: 1.3),
                                   ),
                                 ],
                               ),
@@ -533,10 +665,27 @@ class MomentsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: TextField(
-                  decoration: const InputDecoration(hintText: 'Add a comment'),
+                  decoration: InputDecoration(
+                    hintText: 'Add a comment',
+                    filled: true,
+                    fillColor: AppTheme.card2,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(999),
+                      borderSide: BorderSide.none,
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(999),
+                      borderSide: BorderSide.none,
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(999),
+                      borderSide: const BorderSide(color: AppTheme.violet),
+                    ),
+                  ),
                   textInputAction: TextInputAction.send,
                   controller: controller,
                   maxLength: 300,
@@ -545,11 +694,14 @@ class MomentsScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              GoldButton(
-                label: 'Send',
-                small: true,
-                onPressed: () =>
-                    _sendComment(context, state, profile, moment, controller),
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: GoldButton(
+                  label: 'Send',
+                  small: true,
+                  onPressed: () =>
+                      _sendComment(context, state, profile, moment, controller),
+                ),
               ),
             ],
           ),
@@ -585,18 +737,27 @@ class MomentsScreen extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Share moment', style: AppTheme.display(20)),
-          const SizedBox(height: 12),
+          _sheetHeader(Icons.share_outlined, 'Share moment'),
+          const SizedBox(height: 16),
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
             decoration: BoxDecoration(
               color: AppTheme.card2,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+              border: Border.all(color: AppTheme.line),
             ),
-            child: Text(
-              link,
-              style: AppTheme.body(14, weight: FontWeight.w600),
+            child: Row(
+              children: [
+                const Icon(Icons.link, size: 18, color: AppTheme.violet),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: SelectableText(
+                    link,
+                    style: AppTheme.body(13.5, weight: FontWeight.w700),
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 14),

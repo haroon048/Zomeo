@@ -7,6 +7,7 @@ import '../../models/user_profile.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
+import '../../widgets/pro_widgets.dart';
 import 'chat_screen.dart';
 import 'notifications_screen.dart';
 import 'team_contacts_screen.dart';
@@ -19,193 +20,244 @@ class MessagesScreen extends StatelessWidget {
     final state = context.watch<AppState>();
     final profile = state.myProfile;
     return Scaffold(
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-          children: [
-            Row(
-              children: [
-                Expanded(child: Text('Message', style: AppTheme.display(24))),
-                IconButton(
-                  tooltip: 'Team contacts',
-                  icon: const Icon(Icons.contacts_outlined),
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const TeamContactsScreen(),
-                    ),
-                  ),
-                ),
-                Stack(
-                  clipBehavior: Clip.none,
+      body: ProBackground(
+        child: SafeArea(
+          child: Column(
+            children: [
+              ProGradientHeader(
+                title: 'Message',
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    IconButton(
+                    _headerAction(
+                      tooltip: 'Team contacts',
+                      icon: Icons.contacts_outlined,
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const TeamContactsScreen(),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _headerAction(
                       tooltip: 'Notifications',
-                      icon: const Icon(Icons.notifications_none),
+                      icon: Icons.notifications_none,
+                      badgeCount: state.unreadNotifications,
                       onPressed: () => Navigator.of(context).push(
                         MaterialPageRoute(
                           builder: (_) => const NotificationsScreen(),
                         ),
                       ),
                     ),
-                    if (state.unreadNotifications > 0)
-                      Positioned(
-                        right: 4,
-                        top: 4,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 5,
-                            vertical: 1,
+                  ],
+                ),
+              ),
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final horizontal = constraints.maxWidth > 672
+                        ? (constraints.maxWidth - 640) / 2
+                        : AppTheme.pagePadding;
+                    return ListView(
+                      padding: EdgeInsets.fromLTRB(
+                        horizontal,
+                        14,
+                        horizontal,
+                        24,
+                      ),
+                      children: [
+                        _tile(
+                          leading: Container(
+                            width: 48,
+                            height: 48,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              gradient: AppTheme.goldGradient,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.8),
+                                width: 2,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: AppTheme.gold.withValues(alpha: 0.32),
+                                  blurRadius: 12,
+                                  offset: const Offset(0, 5),
+                                ),
+                              ],
+                            ),
+                            child: Text(
+                              'Z',
+                              style: AppTheme.display(
+                                22,
+                              ).copyWith(color: AppTheme.darkText),
+                            ),
                           ),
-                          decoration: BoxDecoration(
-                            color: AppTheme.err,
-                            borderRadius: BorderRadius.circular(999),
+                          title: Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  'Zomeo Team',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTheme.body(
+                                    15,
+                                    weight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              const ProPill(label: 'Official'),
+                            ],
                           ),
-                          child: Text(
-                            '${state.unreadNotifications}',
-                            style: const TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
+                          subtitle: state.unreadNotifications > 0
+                              ? '${state.unreadNotifications} unread notifications'
+                              : 'Notifications and account updates',
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const NotificationsScreen(),
                             ),
                           ),
                         ),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            _tile(
-              leading: Container(
-                width: 48,
-                height: 48,
-                alignment: Alignment.center,
-                decoration: const BoxDecoration(
-                  gradient: AppTheme.goldGradient,
-                  shape: BoxShape.circle,
-                ),
-                child: Text(
-                  'Z',
-                  style: AppTheme.display(
-                    22,
-                  ).copyWith(color: AppTheme.darkText),
-                ),
-              ),
-              title: Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      'Zomeo Team',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTheme.body(15, weight: FontWeight.w700),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 1,
-                    ),
-                    decoration: BoxDecoration(
-                      gradient: AppTheme.goldGradient,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: const Text(
-                      'Official',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.darkText,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              subtitle: state.unreadNotifications > 0
-                  ? '${state.unreadNotifications} unread notifications'
-                  : 'Notifications and account updates',
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const NotificationsScreen()),
-              ),
-            ),
-            const SizedBox(height: 12),
-            _tile(
-              leading: const Icon(Icons.support_agent, color: AppTheme.gold),
-              title: Text(
-                'Team contacts',
-                style: AppTheme.body(15, weight: FontWeight.w700),
-              ),
-              subtitle: 'Support, host, agency and safety teams',
-              trailing: const Icon(Icons.chevron_right, color: AppTheme.muted),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const TeamContactsScreen()),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text('Chats', style: AppTheme.display(16)),
-            const SizedBox(height: 8),
-            if (profile == null)
-              _empty('Sign in to see private chats.')
-            else
-              StreamBuilder<List<PrivateChat>>(
-                stream: state.phase2Service.privateChatsStream(profile.uid),
-                builder: (context, snapshot) {
-                  if (snapshot.hasError) {
-                    return _empty(
-                      'Chats could not load. Check internet and Firestore rules.',
+                        const SizedBox(height: 12),
+                        _tile(
+                          leading: const ProIconBadge(
+                            icon: Icons.support_agent,
+                            size: 48,
+                          ),
+                          title: Text(
+                            'Team contacts',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTheme.body(15, weight: FontWeight.w700),
+                          ),
+                          subtitle: 'Support, host, agency and safety teams',
+                          trailing: const Icon(
+                            Icons.chevron_right,
+                            color: AppTheme.muted,
+                          ),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const TeamContactsScreen(),
+                            ),
+                          ),
+                        ),
+                        const ProSectionHeader(
+                          title: 'Chats',
+                          icon: Icons.chat_bubble_outline,
+                        ),
+                        if (profile == null)
+                          _empty('Sign in to see private chats.')
+                        else
+                          StreamBuilder<List<PrivateChat>>(
+                            stream: state.phase2Service.privateChatsStream(
+                              profile.uid,
+                            ),
+                            builder: (context, snapshot) {
+                              if (snapshot.hasError) {
+                                return _empty(
+                                  'Chats could not load. Check internet and Firestore rules.',
+                                );
+                              }
+                              if (!snapshot.hasData) {
+                                return const Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 28),
+                                  child: ProLoading(),
+                                );
+                              }
+                              final chats = snapshot.data!
+                                  .where(
+                                    (chat) => !state.blockedUids.contains(
+                                      chat.otherUid,
+                                    ),
+                                  )
+                                  .toList();
+                              if (chats.isEmpty) {
+                                return _empty(
+                                  'No private chats yet. Open a real user profile and tap Message.',
+                                );
+                              }
+                              return Column(
+                                children: chats
+                                    .map((chat) => _chatTile(context, chat))
+                                    .toList(),
+                              );
+                            },
+                          ),
+                      ],
                     );
-                  }
-                  if (!snapshot.hasData) {
-                    return const Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Center(
-                        child: CircularProgressIndicator(color: AppTheme.gold),
-                      ),
-                    );
-                  }
-                  final chats = snapshot.data!
-                      .where(
-                        (chat) => !state.blockedUids.contains(chat.otherUid),
-                      )
-                      .toList();
-                  if (chats.isEmpty) {
-                    return _empty(
-                      'No private chats yet. Open a real user profile and tap Message.',
-                    );
-                  }
-                  return Column(
-                    children: chats
-                        .map((chat) => _chatTile(context, chat))
-                        .toList(),
-                  );
-                },
+                  },
+                ),
               ),
-          ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _headerAction({
+    required String tooltip,
+    required IconData icon,
+    required VoidCallback onPressed,
+    int badgeCount = 0,
+  }) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.18),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
+          ),
+          child: IconButton(
+            tooltip: tooltip,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 42, height: 42),
+            icon: Icon(icon, color: Colors.white, size: 22),
+            onPressed: onPressed,
+          ),
+        ),
+        if (badgeCount > 0)
+          Positioned(
+            right: -5,
+            top: -5,
+            child: IgnorePointer(child: _countBadge(badgeCount)),
+          ),
+      ],
+    );
+  }
+
+  Widget _countBadge(int count) {
+    return Container(
+      constraints: const BoxConstraints(minWidth: 20),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: AppTheme.err,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: Colors.white, width: 1.5),
+      ),
+      child: Text(
+        '$count',
+        textAlign: TextAlign.center,
+        maxLines: 1,
+        style: AppTheme.body(
+          10.5,
+          weight: FontWeight.w800,
+          color: Colors.white,
         ),
       ),
     );
   }
 
   Widget _empty(String text) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppTheme.card,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: AppTheme.cardShadow,
-      ),
-      child: Column(
-        children: [
-          const Icon(Icons.chat_bubble, size: 40, color: AppTheme.gold),
-          const SizedBox(height: 8),
-          Text(
-            text,
-            textAlign: TextAlign.center,
-            style: AppTheme.body(13, color: AppTheme.muted),
-          ),
-        ],
-      ),
+    return ProEmptyState(
+      icon: Icons.chat_bubble_outline,
+      title: text,
+      compact: true,
     );
   }
 
@@ -216,26 +268,34 @@ class MessagesScreen extends StatelessWidget {
     Widget? trailing,
     required VoidCallback onTap,
   }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppTheme.card,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: AppTheme.cardShadow,
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: ListTile(
-          leading: leading,
-          title: title,
-          subtitle: Text(
-            subtitle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTheme.body(12, color: AppTheme.muted),
+    return ProCard(
+      onTap: onTap,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      child: Row(
+        children: [
+          leading,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                title,
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.body(
+                    12.5,
+                    weight: FontWeight.w600,
+                    color: AppTheme.muted,
+                  ),
+                ),
+              ],
+            ),
           ),
-          trailing: trailing,
-          onTap: onTap,
-        ),
+          if (trailing != null) ...[const SizedBox(width: 8), trailing],
+        ],
       ),
     );
   }
@@ -250,77 +310,80 @@ class MessagesScreen extends StatelessWidget {
       bio: '',
       avatarUrl: chat.otherAvatarUrl,
     );
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(
-        color: AppTheme.card,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: AppTheme.cardShadow,
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: ListTile(
-          leading: AvatarWidget(user: user, size: 44),
-          title: Text(
-            chat.otherName,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTheme.body(14, weight: FontWeight.w700),
-          ),
-          subtitle: Text(
-            chat.lastMessage,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTheme.body(12, color: AppTheme.muted),
-          ),
-          trailing: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                _dateLabel(chat.lastMessageAt),
-                style: AppTheme.body(11, color: AppTheme.muted),
-              ),
-              if (chat.unreadCount > 0) ...[
-                const SizedBox(height: 4),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
-                    vertical: 1,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppTheme.err,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    '${chat.unreadCount}',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => ChatScreen(
-                profile: UserProfile(
-                  uid: chat.otherUid,
-                  email: '',
-                  nickname: chat.otherName,
-                  gender: '',
-                  country: 'PK',
-                  level: 1,
-                  bio: '',
-                  isAnonymous: false,
-                  avatarUrl: chat.otherAvatarUrl,
-                ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: ProCard(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => ChatScreen(
+              profile: UserProfile(
+                uid: chat.otherUid,
+                email: '',
+                nickname: chat.otherName,
+                gender: '',
+                country: 'PK',
+                level: 1,
+                bio: '',
+                isAnonymous: false,
+                avatarUrl: chat.otherAvatarUrl,
               ),
             ),
           ),
+        ),
+        child: Row(
+          children: [
+            AvatarWidget(user: user, size: 46, ring: true),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    chat.otherName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.body(15, weight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    chat.lastMessage,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.body(
+                      12.5,
+                      weight: FontWeight.w600,
+                      color: AppTheme.muted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 76),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    _dateLabel(chat.lastMessageAt),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.body(
+                      11,
+                      weight: FontWeight.w600,
+                      color: AppTheme.muted,
+                    ),
+                  ),
+                  if (chat.unreadCount > 0) ...[
+                    const SizedBox(height: 5),
+                    _countBadge(chat.unreadCount),
+                  ],
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

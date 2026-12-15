@@ -1,36 +1,108 @@
 import 'package:flutter/material.dart';
+
 import '../theme/app_theme.dart';
 
+/// Primary call-to-action used across Zomeo.
+///
+/// The button grows with the user's text scale instead of shrinking its
+/// label, keeps a comfortable tap target, and has a clear disabled state so
+/// busy actions (for example "Please wait...") still read as intentional.
 class GoldButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
   final bool ghost;
   final bool small;
-  const GoldButton({super.key, required this.label, this.onPressed, this.ghost = false, this.small = false});
+
+  const GoldButton({
+    super.key,
+    required this.label,
+    this.onPressed,
+    this.ghost = false,
+    this.small = false,
+  });
+
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(small ? 999 : 14);
+    final enabled = onPressed != null;
+    final radius = BorderRadius.circular(999);
+    final labelStyle = AppTheme.display(
+      small ? 13 : 15,
+      color: ghost
+          ? (enabled ? AppTheme.deepPurple : AppTheme.muted)
+          : AppTheme.darkText,
+    );
+    final padding = EdgeInsets.symmetric(
+      horizontal: small ? 16 : 22,
+      vertical: small ? 8 : 13,
+    );
+    final minimumSize = Size(0, small ? 36 : 48);
+
+    final child = Text(
+      label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      textAlign: TextAlign.center,
+      style: labelStyle,
+    );
+
     if (ghost) {
-      return SizedBox(
-        height: small ? 32 : 46,
-        child: OutlinedButton(
-          onPressed: onPressed,
-          style: OutlinedButton.styleFrom(
-            backgroundColor: AppTheme.card,
-            side: const BorderSide(color: AppTheme.gold, width: 1.2),
-            shape: RoundedRectangleBorder(borderRadius: radius),
+      return OutlinedButton(
+        onPressed: onPressed,
+        style: OutlinedButton.styleFrom(
+          backgroundColor: Colors.white.withValues(alpha: 0.94),
+          disabledBackgroundColor: Colors.white.withValues(alpha: 0.55),
+          foregroundColor: AppTheme.deepPurple,
+          disabledForegroundColor: AppTheme.muted,
+          side: BorderSide(
+            color: enabled ? AppTheme.gold : AppTheme.line,
+            width: 1.4,
           ),
-          child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: AppTheme.body(small ? 12 : 14, weight: FontWeight.w700, color: AppTheme.text))),
+          elevation: 0,
+          minimumSize: minimumSize,
+          padding: padding,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          shape: RoundedRectangleBorder(borderRadius: radius),
         ),
+        child: child,
       );
     }
-    return Container(
-      height: small ? 32 : 46,
-      decoration: BoxDecoration(gradient: AppTheme.goldGradient, borderRadius: radius, boxShadow: [BoxShadow(color: AppTheme.gold.withValues(alpha: 0.3), blurRadius: 8, offset: const Offset(0, 3))]),
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: enabled
+            ? AppTheme.goldGradient
+            : const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFFE4D9B8), Color(0xFFD8CBA6)],
+              ),
+        borderRadius: radius,
+        border: Border.all(color: Colors.white.withValues(alpha: 0.55)),
+        boxShadow: enabled
+            ? [
+                BoxShadow(
+                  color: AppTheme.gold.withValues(alpha: 0.34),
+                  blurRadius: 14,
+                  offset: const Offset(0, 6),
+                ),
+              ]
+            : const [],
+      ),
       child: ElevatedButton(
         onPressed: onPressed,
-        style: ElevatedButton.styleFrom(backgroundColor: Colors.transparent, shadowColor: Colors.transparent, shape: RoundedRectangleBorder(borderRadius: radius)),
-        child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: AppTheme.body(small ? 12 : 14, weight: FontWeight.w700, color: AppTheme.darkText))),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: Colors.transparent,
+          disabledBackgroundColor: Colors.transparent,
+          foregroundColor: AppTheme.darkText,
+          disabledForegroundColor: AppTheme.darkText.withValues(alpha: 0.62),
+          shadowColor: Colors.transparent,
+          elevation: 0,
+          minimumSize: minimumSize,
+          padding: padding,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          shape: RoundedRectangleBorder(borderRadius: radius),
+        ),
+        child: child,
       ),
     );
   }

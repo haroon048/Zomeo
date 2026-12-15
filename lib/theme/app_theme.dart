@@ -3,7 +3,10 @@ import 'package:flutter/material.dart';
 class AppTheme {
   static const String displayFont = 'Baloo2';
   static const String bodyFont = 'Nunito';
-  static const Color bg = Color(0xFFF7F8FA);
+  static const Color bg = Color(0xFFF6F3FB);
+  static const double radiusLg = 20;
+  static const double radiusMd = 16;
+  static const double pagePadding = 16;
   static const Color card = Colors.white;
   static const Color card2 = Color(0xFFF1ECF7);
   static const Color line = Color(0xFFE8E2F0);
@@ -12,7 +15,10 @@ class AppTheme {
   static const Color darkGold = Color(0xFF9A7408);
   static const Color champagne = Color(0xFFF7E7CE);
   static const Color text = Color(0xFF1A1A1A);
-  static const Color muted = Color(0xFF8A8A93);
+  static const Color muted = Color(0xFF7C7690);
+  static const Color ink = Color(0xFF241243);
+  static const Color deepPurple = Color(0xFF2A1458);
+  static const Color violet = Color(0xFF6D28D9);
   static const Color ok = Color(0xFF22A06B);
   static const Color green = Color(0xFF22A06B);
   static const Color err = Color(0xFFD42B2B);
@@ -28,6 +34,11 @@ class AppTheme {
   static const Color deepRed = Color(0xFF7A0E18);
   static const Color mint = Color(0xFF20D8A5);
   static const Color mintPale = Color(0xFFE6FFF5);
+  static const LinearGradient brandGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFF2A1458), Color(0xFF6D28D9), Color(0xFFE84393)],
+  );
   static const LinearGradient festiveGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
@@ -73,9 +84,9 @@ class AppTheme {
   ];
   static List<BoxShadow> get cardShadow => [
     BoxShadow(
-      color: const Color(0xFF6B5B95).withValues(alpha: 0.08),
-      blurRadius: 12,
-      offset: const Offset(0, 4),
+      color: const Color(0xFF4B2E83).withValues(alpha: 0.10),
+      blurRadius: 18,
+      offset: const Offset(0, 7),
     ),
   ];
   static ThemeData get theme {
@@ -116,6 +127,165 @@ class AppTheme {
           borderSide: const BorderSide(color: gold),
         ),
         hintStyle: const TextStyle(fontFamily: bodyFont, color: muted),
+      ),
+      cardTheme: CardThemeData(
+        color: card,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radiusLg),
+          side: const BorderSide(color: line),
+        ),
+      ),
+      listTileTheme: ListTileThemeData(
+        iconColor: violet,
+        textColor: text,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radiusMd),
+        ),
+        titleTextStyle: const TextStyle(
+          fontFamily: bodyFont,
+          fontSize: 15,
+          fontWeight: FontWeight.w700,
+          color: text,
+        ),
+        subtitleTextStyle: const TextStyle(
+          fontFamily: bodyFont,
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+          color: muted,
+        ),
+      ),
+      tabBarTheme: TabBarThemeData(
+        labelColor: deepPurple,
+        unselectedLabelColor: muted,
+        labelStyle: const TextStyle(
+          fontFamily: displayFont,
+          fontSize: 15,
+          fontWeight: FontWeight.w800,
+        ),
+        unselectedLabelStyle: const TextStyle(
+          fontFamily: bodyFont,
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
+        ),
+        indicator: const UnderlineTabIndicator(
+          borderSide: BorderSide(color: pink, width: 3),
+          insets: EdgeInsets.symmetric(horizontal: 18),
+        ),
+        dividerColor: Colors.transparent,
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: violet,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(999),
+          ),
+          textStyle: const TextStyle(
+            fontFamily: displayFont,
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: violet,
+          foregroundColor: Colors.white,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(999),
+          ),
+          textStyle: const TextStyle(
+            fontFamily: displayFont,
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: deepPurple,
+          side: const BorderSide(color: line),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(999),
+          ),
+          textStyle: const TextStyle(
+            fontFamily: displayFont,
+            fontSize: 14,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: violet,
+          textStyle: const TextStyle(
+            fontFamily: displayFont,
+            fontSize: 14,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ),
+      floatingActionButtonTheme: const FloatingActionButtonThemeData(
+        backgroundColor: pink,
+        foregroundColor: Colors.white,
+        elevation: 4,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(20)),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        titleTextStyle: const TextStyle(
+          fontFamily: displayFont,
+          fontSize: 19,
+          fontWeight: FontWeight.w800,
+          color: text,
+        ),
+        contentTextStyle: const TextStyle(
+          fontFamily: bodyFont,
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+          color: muted,
+        ),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        showDragHandle: true,
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: deepPurple,
+        contentTextStyle: const TextStyle(
+          fontFamily: bodyFont,
+          fontSize: 13.5,
+          fontWeight: FontWeight.w700,
+          color: Colors.white,
+        ),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+      dividerTheme: const DividerThemeData(color: line, thickness: 1, space: 1),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(color: violet),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith(
+          (states) =>
+              states.contains(WidgetState.selected) ? Colors.white : null,
+        ),
+        trackColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? mint : null,
+        ),
       ),
       chipTheme: base.chipTheme.copyWith(
         backgroundColor: card,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../data/economy_catalog.dart';
 import '../../models/store_item.dart';
 import '../../providers/app_state.dart';
@@ -7,6 +8,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../widgets/decoration_frame.dart';
 import '../../widgets/gold_button.dart';
+import '../../widgets/pro_widgets.dart';
 
 class StoreScreen extends StatefulWidget {
   const StoreScreen({super.key});
@@ -36,208 +38,229 @@ class _StoreScreenState extends State<StoreScreen> {
         .where((item) => state.ownedStoreItems.contains(item.id))
         .toList();
     return Scaffold(
-      backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: AppTheme.mintPale,
-        foregroundColor: AppTheme.text,
-        elevation: 0,
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
         title: const Text('Store'),
         actions: [
           IconButton(
+            tooltip: 'Exhibits',
             icon: const Icon(Icons.shopping_bag_outlined),
             onPressed: () => setState(() => _subTab = 'Exhibits'),
           ),
         ],
       ),
-      body: Column(
-        children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: Row(
-              children: _tabs.map((t) {
-                final selected = _tab == t;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: InkWell(
-                    onTap: () => setState(() => _tab = t),
-                    borderRadius: BorderRadius.circular(999),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 9,
-                      ),
-                      decoration: BoxDecoration(
-                        color: selected
-                            ? AppTheme.mint
-                            : const Color(0xFFF0F4F1),
-                        borderRadius: BorderRadius.circular(999),
-                        boxShadow: selected ? AppTheme.cardShadow : null,
-                      ),
-                      child: Text(
-                        t,
-                        style: AppTheme.body(
-                          13,
-                          weight: selected ? FontWeight.w800 : FontWeight.w600,
-                          color: selected ? Colors.white : AppTheme.muted,
-                        ),
-                      ),
+      body: ProBackground(
+        child: Column(
+          children: [
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+              child: Row(
+                children: _tabs.map((t) {
+                  final selected = _tab == t;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: _tabChip(
+                      label: t,
+                      selected: selected,
+                      selectedGradient: AppTheme.brandGradient,
+                      selectedTextColor: Colors.white,
+                      onTap: () => setState(() => _tab = t),
                     ),
-                  ),
-                );
-              }).toList(),
+                  );
+                }).toList(),
+              ),
             ),
-          ),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
-            child: Row(
-              children: _subTabs.map((t) {
-                final selected = _subTab == t;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: InkWell(
-                    onTap: () => setState(() => _subTab = t),
-                    borderRadius: BorderRadius.circular(999),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 7,
-                      ),
-                      decoration: BoxDecoration(
-                        color: selected
-                            ? const Color(0xFFDFF8FF)
-                            : const Color(0xFFF3F5F9),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        t,
-                        style: AppTheme.body(
-                          13,
-                          weight: selected ? FontWeight.w800 : FontWeight.w600,
-                          color: selected
-                              ? const Color(0xFF159A8C)
-                              : AppTheme.muted,
-                        ),
-                      ),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+              child: Row(
+                children: _subTabs.map((t) {
+                  final selected = _subTab == t;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: _tabChip(
+                      label: t,
+                      selected: selected,
+                      selectedGradient: AppTheme.goldGradient,
+                      selectedTextColor: AppTheme.darkText,
+                      compact: true,
+                      onTap: () => setState(() => _subTab = t),
                     ),
-                  ),
-                );
-              }).toList(),
+                  );
+                }).toList(),
+              ),
             ),
-          ),
-          Expanded(
-            child: _subTab == 'Sell'
-                ? GridView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 3,
-                          crossAxisSpacing: 12,
-                          mainAxisSpacing: 14,
-                          childAspectRatio: 0.78,
-                        ),
-                    itemCount: items.length,
-                    itemBuilder: (_, i) => _itemTile(context, items[i]),
-                  )
-                : _subTab == 'Exhibits' && ownedItems.isNotEmpty
-                ? GridView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 3,
-                          crossAxisSpacing: 12,
-                          mainAxisSpacing: 14,
-                          childAspectRatio: 0.78,
-                        ),
-                    itemCount: ownedItems.length,
-                    itemBuilder: (_, i) => _itemTile(context, ownedItems[i]),
-                  )
-                : Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            _subTab == 'Exhibits' ? Icons.store : Icons.tune,
-                            size: 48,
-                            color: AppTheme.gold,
+            Expanded(
+              child: _subTab == 'Sell'
+                  ? _grid(items)
+                  : _subTab == 'Exhibits' && ownedItems.isNotEmpty
+                  ? _grid(ownedItems)
+                  : LayoutBuilder(
+                      builder: (context, constraints) => SingleChildScrollView(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: constraints.maxHeight,
                           ),
-                          const SizedBox(height: 10),
-                          Text(
-                            _subTab == 'Exhibits'
+                          child: ProEmptyState(
+                            icon: _subTab == 'Exhibits'
+                                ? Icons.store
+                                : Icons.tune,
+                            title: _subTab == 'Exhibits'
                                 ? 'Nothing on display yet'
                                 : _customRequests.isEmpty
                                 ? 'No custom items yet'
                                 : 'Custom requests',
-                            style: AppTheme.display(16),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            _subTab == 'Exhibits'
+                            subtitle: _subTab == 'Exhibits'
                                 ? 'Items you buy or rent appear here.'
                                 : _customRequests.isEmpty
                                 ? 'Request a custom item for your profile or room.'
                                 : _customRequests.join('\n'),
-                            textAlign: TextAlign.center,
-                            style: AppTheme.body(13, color: AppTheme.muted),
+                            action: _subTab == 'Custom'
+                                ? GoldButton(
+                                    label: 'Request custom item',
+                                    onPressed: () => _customSheet(context),
+                                  )
+                                : null,
                           ),
-                          if (_subTab == 'Custom') ...[
-                            const SizedBox(height: 16),
-                            GoldButton(
-                              label: 'Request custom item',
-                              onPressed: () => _customSheet(context),
-                            ),
-                          ],
-                        ],
+                        ),
                       ),
                     ),
-                  ),
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }
 
+  Widget _tabChip({
+    required String label,
+    required bool selected,
+    required Gradient selectedGradient,
+    required Color selectedTextColor,
+    required VoidCallback onTap,
+    bool compact = false,
+  }) {
+    final radius = BorderRadius.circular(999);
+    return Material(
+      color: Colors.transparent,
+      borderRadius: radius,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: radius,
+        child: Container(
+          constraints: BoxConstraints(minHeight: compact ? 38 : 42),
+          padding: EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: compact ? 8 : 10,
+          ),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            gradient: selected ? selectedGradient : null,
+            color: selected ? null : AppTheme.card,
+            borderRadius: radius,
+            border: Border.all(
+              color: selected
+                  ? Colors.white.withValues(alpha: 0.55)
+                  : AppTheme.line,
+            ),
+            boxShadow: selected ? AppTheme.cardShadow : null,
+          ),
+          child: Text(
+            label,
+            maxLines: 1,
+            style: AppTheme.body(
+              13.5,
+              weight: selected ? FontWeight.w800 : FontWeight.w700,
+              color: selected ? selectedTextColor : AppTheme.muted,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _grid(List<StoreItem> items) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final crossAxisCount = width >= 720
+            ? 5
+            : width >= 520
+            ? 4
+            : 3;
+        // Taller cells on narrow screens / large text so the name and price
+        // rows never squeeze the preview area into an overflow.
+        final textScale = MediaQuery.textScalerOf(context).scale(1);
+        final childAspectRatio = textScale > 1.15
+            ? 0.66
+            : width < 340
+            ? 0.72
+            : 0.76;
+        return GridView.builder(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: crossAxisCount,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 14,
+            childAspectRatio: childAspectRatio,
+          ),
+          itemCount: items.length,
+          itemBuilder: (_, i) => _itemTile(context, items[i]),
+        );
+      },
+    );
+  }
+
   Widget _itemTile(BuildContext context, StoreItem item) {
-    return InkWell(
+    final state = context.watch<AppState>();
+    final owned = state.ownedStoreItems.contains(item.id);
+    return ProCard(
       onTap: () => _itemSheet(context, item),
-      borderRadius: BorderRadius.circular(16),
+      padding: const EdgeInsets.all(10),
       child: Column(
         children: [
           Expanded(
             child: Container(
+              width: double.infinity,
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: [
-                    item.colors[0].withValues(alpha: 0.16),
-                    item.colors[1].withValues(alpha: 0.24),
+                    item.colors[0].withValues(alpha: 0.22),
+                    item.colors[1].withValues(alpha: 0.34),
                   ],
                 ),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.65)),
               ),
               child: Stack(
                 children: [
-                  Center(
-                    child: DecorationPreview(
-                      item: item,
-                      sampleAvatar: AvatarWidget(
-                        user: context.watch<AppState>().me,
-                        size: 38,
+                  Positioned.fill(
+                    child: Padding(
+                      padding: const EdgeInsets.all(6),
+                      // DecorationPreview has fixed intrinsic sizes (up to
+                      // 88x82 for Mic Wave); scale it down to the cell on
+                      // narrow screens instead of clipping/overflowing.
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: DecorationPreview(
+                          item: item,
+                          sampleAvatar: AvatarWidget(user: state.me, size: 38),
+                        ),
                       ),
                     ),
                   ),
                   Positioned(
-                    top: 8,
-                    right: 8,
+                    top: 6,
+                    right: 6,
                     child: Container(
                       padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF9AA0A6),
-                        borderRadius: BorderRadius.circular(6),
+                        color: AppTheme.deepPurple.withValues(alpha: 0.55),
+                        borderRadius: BorderRadius.circular(7),
                       ),
                       child: const Icon(
                         Icons.open_in_full,
@@ -246,27 +269,35 @@ class _StoreScreenState extends State<StoreScreen> {
                       ),
                     ),
                   ),
-                  if (context.watch<AppState>().ownedStoreItems.contains(
-                    item.id,
-                  ))
+                  if (owned)
                     Positioned(
-                      left: 8,
-                      top: 8,
+                      left: 6,
+                      top: 6,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
+                          horizontal: 7,
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: AppTheme.ok,
+                          gradient: const LinearGradient(
+                            colors: [AppTheme.mint, AppTheme.ok],
+                          ),
                           borderRadius: BorderRadius.circular(999),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppTheme.ok.withValues(alpha: 0.3),
+                              blurRadius: 6,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
                         ),
-                        child: const Text(
+                        child: Text(
                           'Owned',
-                          style: TextStyle(
+                          maxLines: 1,
+                          style: AppTheme.body(
+                            9.5,
+                            weight: FontWeight.w800,
                             color: Colors.white,
-                            fontSize: 9,
-                            fontWeight: FontWeight.w800,
                           ),
                         ),
                       ),
@@ -275,12 +306,13 @@ class _StoreScreenState extends State<StoreScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Text(
             item.name,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: AppTheme.body(12, weight: FontWeight.w600),
+            textAlign: TextAlign.center,
+            style: AppTheme.body(12.5, weight: FontWeight.w700),
           ),
           const SizedBox(height: 2),
           FittedBox(
@@ -290,14 +322,15 @@ class _StoreScreenState extends State<StoreScreen> {
               children: [
                 const Icon(
                   Icons.monetization_on,
-                  size: 14,
+                  size: 15,
                   color: AppTheme.gold,
                 ),
                 const SizedBox(width: 3),
                 Text(
-                  '${context.read<AppState>().formatNumber(item.price)}${item.perDay ? '/7 days' : ''}',
+                  '${state.formatNumber(item.price)}${item.perDay ? '/7 days' : ''}',
+                  maxLines: 1,
                   style: AppTheme.body(
-                    12,
+                    12.5,
                     weight: FontWeight.w800,
                     color: AppTheme.darkGold,
                   ),
@@ -314,119 +347,131 @@ class _StoreScreenState extends State<StoreScreen> {
     final state = context.read<AppState>();
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.white,
+      showDragHandle: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      builder: (_) => Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              height: 128,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    const Color(0xFF241332),
-                    item.colors.last.withValues(alpha: 0.72),
+      builder: (_) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                height: 140,
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      AppTheme.deepPurple,
+                      item.colors.last.withValues(alpha: 0.72),
+                    ],
+                  ),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppTheme.deepPurple.withValues(alpha: 0.28),
+                      blurRadius: 16,
+                      offset: const Offset(0, 7),
+                    ),
                   ],
                 ),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Center(
-                child: Transform.scale(
-                  scale: 1.35,
-                  child: DecorationPreview(
-                    item: item,
-                    sampleAvatar: AvatarWidget(user: state.me, size: 42),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Transform.scale(
+                    scale: 1.35,
+                    child: DecorationPreview(
+                      item: item,
+                      sampleAvatar: AvatarWidget(user: state.me, size: 42),
+                    ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: 14),
-            Text(item.name, style: AppTheme.display(20)),
-            const SizedBox(height: 4),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.monetization_on,
-                  size: 16,
-                  color: AppTheme.gold,
+              const SizedBox(height: 16),
+              Text(
+                item.name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: AppTheme.display(21),
+              ),
+              const SizedBox(height: 8),
+              ProPill(
+                label:
+                    '${state.formatNumber(item.price)} coins${item.perDay ? ' / 7 days' : ''}',
+                icon: Icons.monetization_on,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Your balance: ${state.formatNumber(state.coins)} coins',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: AppTheme.body(
+                  12.5,
+                  weight: FontWeight.w600,
+                  color: AppTheme.muted,
                 ),
-                const SizedBox(width: 4),
-                Text(
-                  '${state.formatNumber(item.price)} coins${item.perDay ? ' / 7 days' : ''}',
-                  style: AppTheme.body(
-                    14,
-                    weight: FontWeight.w800,
-                    color: AppTheme.darkGold,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Your balance: ${state.formatNumber(state.coins)} coins',
-              style: AppTheme.body(12, color: AppTheme.muted),
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: GoldButton(
-                label: state.ownedStoreItems.contains(item.id)
-                    ? (item.equipField.isEmpty ? 'Owned' : 'Equip now')
-                    : item.perDay
-                    ? 'Rent for 7 days'
-                    : 'Buy now',
-                onPressed: () async {
-                  try {
-                    if (state.ownedStoreItems.contains(item.id)) {
+              ),
+              const SizedBox(height: 18),
+              SizedBox(
+                width: double.infinity,
+                child: GoldButton(
+                  label: state.ownedStoreItems.contains(item.id)
+                      ? (item.equipField.isEmpty ? 'Owned' : 'Equip now')
+                      : item.perDay
+                      ? 'Rent for 7 days'
+                      : 'Buy now',
+                  onPressed: () async {
+                    try {
+                      if (state.ownedStoreItems.contains(item.id)) {
+                        if (item.equipField.isNotEmpty) {
+                          await state.equipStoreItem(item);
+                        }
+                        if (!context.mounted) return;
+                        Navigator.of(context).pop();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('${item.name} equipped')),
+                        );
+                        return;
+                      }
+                      await state.buyStoreItem(item);
                       if (item.equipField.isNotEmpty) {
                         await state.equipStoreItem(item);
                       }
                       if (!context.mounted) return;
                       Navigator.of(context).pop();
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('${item.name} equipped')),
-                      );
-                      return;
-                    }
-                    await state.buyStoreItem(item);
-                    if (item.equipField.isNotEmpty) {
-                      await state.equipStoreItem(item);
-                    }
-                    if (!context.mounted) return;
-                    Navigator.of(context).pop();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          '${item.name} ${item.perDay ? 'rented for 7 days and equipped' : 'bought'}',
-                        ),
-                      ),
-                    );
-                  } catch (error) {
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          error.toString().replaceFirst(
-                            'EconomyException: ',
-                            '',
+                        SnackBar(
+                          content: Text(
+                            '${item.name} ${item.perDay ? 'rented for 7 days and equipped' : 'bought'}',
                           ),
                         ),
-                      ),
-                    );
-                  }
-                },
+                      );
+                    } catch (error) {
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            error.toString().replaceFirst(
+                              'EconomyException: ',
+                              '',
+                            ),
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-          ],
+              const SizedBox(height: 8),
+            ],
+          ),
         ),
       ),
     );
@@ -440,73 +485,143 @@ class _StoreScreenState extends State<StoreScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.white,
+      showDragHandle: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (sheetContext) => SafeArea(
         child: Padding(
           padding: EdgeInsets.only(
             left: 20,
             right: 20,
-            top: 20,
+            top: 4,
             bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 20,
           ),
           child: StatefulBuilder(
             builder: (context, setSheetState) {
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Request custom item', style: AppTheme.display(20)),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Tell the Zomeo team what you want designed.',
-                    style: AppTheme.body(13, color: AppTheme.muted),
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    decoration: InputDecoration(
-                      labelText: 'Item name',
-                      errorText: error,
-                    ),
-                    onChanged: (value) => name = value,
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    minLines: 2,
-                    maxLines: 4,
-                    decoration: const InputDecoration(
-                      labelText: 'Design details',
-                    ),
-                    onChanged: (value) => details = value,
-                  ),
-                  const SizedBox(height: 18),
-                  SizedBox(
-                    width: double.infinity,
-                    child: GoldButton(
-                      label: 'Submit request',
-                      onPressed: () {
-                        if (name.trim().length < 3) {
-                          setSheetState(() => error = 'Enter an item name.');
-                          return;
-                        }
-                        setState(() {
-                          _customRequests.add(
-                            details.trim().isEmpty
-                                ? name.trim()
-                                : '${name.trim()} — ${details.trim()}',
-                          );
-                        });
-                        Navigator.of(sheetContext).pop();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Custom item request submitted'),
+              return SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const ProIconBadge(icon: Icons.tune, size: 46),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Request custom item',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTheme.display(20),
+                              ),
+                              Text(
+                                'Tell the Zomeo team what you want designed.',
+                                style: AppTheme.body(
+                                  13,
+                                  weight: FontWeight.w600,
+                                  color: AppTheme.muted,
+                                ),
+                              ),
+                            ],
                           ),
-                        );
-                      },
+                        ),
+                      ],
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 18),
+                    TextField(
+                      style: AppTheme.body(14.5, weight: FontWeight.w600),
+                      decoration: InputDecoration(
+                        labelText: 'Item name',
+                        errorText: error,
+                        prefixIcon: const Icon(Icons.label_outline),
+                        filled: true,
+                        fillColor: AppTheme.card2,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(
+                            AppTheme.radiusMd,
+                          ),
+                          borderSide: BorderSide.none,
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(
+                            AppTheme.radiusMd,
+                          ),
+                          borderSide: BorderSide.none,
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(
+                            AppTheme.radiusMd,
+                          ),
+                          borderSide: const BorderSide(color: AppTheme.violet),
+                        ),
+                      ),
+                      onChanged: (value) => name = value,
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      minLines: 2,
+                      maxLines: 4,
+                      style: AppTheme.body(14.5, weight: FontWeight.w600),
+                      decoration: InputDecoration(
+                        labelText: 'Design details',
+                        alignLabelWithHint: true,
+                        prefixIcon: const Icon(Icons.design_services_outlined),
+                        filled: true,
+                        fillColor: AppTheme.card2,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(
+                            AppTheme.radiusMd,
+                          ),
+                          borderSide: BorderSide.none,
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(
+                            AppTheme.radiusMd,
+                          ),
+                          borderSide: BorderSide.none,
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(
+                            AppTheme.radiusMd,
+                          ),
+                          borderSide: const BorderSide(color: AppTheme.violet),
+                        ),
+                      ),
+                      onChanged: (value) => details = value,
+                    ),
+                    const SizedBox(height: 18),
+                    SizedBox(
+                      width: double.infinity,
+                      child: GoldButton(
+                        label: 'Submit request',
+                        onPressed: () {
+                          if (name.trim().length < 3) {
+                            setSheetState(() => error = 'Enter an item name.');
+                            return;
+                          }
+                          setState(() {
+                            _customRequests.add(
+                              details.trim().isEmpty
+                                  ? name.trim()
+                                  : '${name.trim()} — ${details.trim()}',
+                            );
+                          });
+                          Navigator.of(sheetContext).pop();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Custom item request submitted'),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
               );
             },
           ),

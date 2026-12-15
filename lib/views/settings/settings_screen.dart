@@ -7,6 +7,7 @@ import '../../providers/app_state.dart';
 import '../../services/auth_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/gold_button.dart';
+import '../../widgets/pro_widgets.dart';
 import '../auth/login_screen.dart';
 import 'blocked_screen.dart';
 import 'help_screen.dart';
@@ -48,9 +49,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           .catchError((_) {});
     }
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.transparent,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () => Navigator.of(context).pop(),
@@ -58,195 +59,273 @@ class _SettingsScreenState extends State<SettingsScreen> {
         title: const Text('Settings'),
         centerTitle: true,
       ),
-      body: ListView(
-        children: [
-          _row(
-            context,
-            'Language',
-            trailing: Text(
-              state.language,
-              style: AppTheme.body(13, color: AppTheme.muted),
-            ),
-            onTap: () => _languageSheet(context, state),
-          ),
-          _row(
-            context,
-            'Privacy Settings',
-            onTap: () => _privacySheet(context, state),
-          ),
-          _row(
-            context,
-            'Media & Playback',
-            onTap: () => _mediaSheet(context, state),
-          ),
-          _row(
-            context,
-            'Admin of room',
-            onTap: () => _roomAdminSheet(context, state),
-          ),
-          _row(
-            context,
-            'Block List',
-            onTap: () => Navigator.of(
-              context,
-            ).push(MaterialPageRoute(builder: (_) => const BlockedScreen())),
-          ),
-          _row(context, 'About', onTap: () => _about(context)),
-          _row(
-            context,
-            'Upload sounds logs',
-            onTap: () => _uploadLogs(context),
-          ),
-          _row(
-            context,
-            'Apply to be agency',
-            trailing: _agencyStatus.isEmpty ? null : _statusText(_agencyStatus),
-            onTap: () => _applySheet(context, state, agency: true),
-          ),
-          _row(
-            context,
-            'Apply to be BD',
-            trailing: _bdStatus.isEmpty ? null : _statusText(_bdStatus),
-            onTap: () => _applySheet(context, state, agency: false),
-          ),
-          _row(
-            context,
-            'Clean cache',
-            trailing: Text(
-              _cacheCleaned ? '0.00 M' : '57.60 M',
-              style: AppTheme.body(13, color: AppTheme.muted),
-            ),
-            onTap: () {
-              if (_cacheCleaned) {
-                _message('Cache is already clean');
-                return;
-              }
-              setState(() => _cacheCleaned = true);
-              _message('Cache cleaned');
-            },
-          ),
-          const SizedBox(height: 10),
-          Container(
-            color: Colors.white,
-            child: TextButton(
-              onPressed: () => _confirm(
+      body: ProBackground(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          children: [
+            _group([
+              _row(
                 context,
-                'Log out?',
-                'You can log back in with your email.',
-                'Log out',
-                () async {
-                  final messenger = ScaffoldMessenger.of(context);
-                  final navigator = Navigator.of(context);
-                  try {
-                    await state.leaveRoom();
-                    await state.pushService.stop();
-                    await AuthService().signOut();
-                    state.logout();
-                    navigator.pushAndRemoveUntil(
-                      MaterialPageRoute(builder: (_) => const LoginScreen()),
-                      (_) => false,
-                    );
-                  } catch (error) {
-                    messenger.showSnackBar(
-                      SnackBar(content: Text(AuthService.messageFor(error))),
-                    );
+                'Language',
+                trailing: Text(
+                  state.language,
+                  style: AppTheme.body(13, color: AppTheme.muted),
+                ),
+                onTap: () => _languageSheet(context, state),
+              ),
+              _row(
+                context,
+                'Privacy Settings',
+                onTap: () => _privacySheet(context, state),
+              ),
+              _row(
+                context,
+                'Media & Playback',
+                onTap: () => _mediaSheet(context, state),
+              ),
+              _row(
+                context,
+                'Admin of room',
+                onTap: () => _roomAdminSheet(context, state),
+              ),
+              _row(
+                context,
+                'Block List',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const BlockedScreen()),
+                ),
+              ),
+              _row(context, 'About', onTap: () => _about(context)),
+              _row(
+                context,
+                'Upload sounds logs',
+                onTap: () => _uploadLogs(context),
+              ),
+              _row(
+                context,
+                'Apply to be agency',
+                trailing: _agencyStatus.isEmpty
+                    ? null
+                    : _statusText(_agencyStatus),
+                onTap: () => _applySheet(context, state, agency: true),
+              ),
+              _row(
+                context,
+                'Apply to be BD',
+                trailing: _bdStatus.isEmpty ? null : _statusText(_bdStatus),
+                onTap: () => _applySheet(context, state, agency: false),
+              ),
+              _row(
+                context,
+                'Clean cache',
+                trailing: Text(
+                  _cacheCleaned ? '0.00 M' : '57.60 M',
+                  style: AppTheme.body(13, color: AppTheme.muted),
+                ),
+                divider: false,
+                onTap: () {
+                  if (_cacheCleaned) {
+                    _message('Cache is already clean');
+                    return;
                   }
+                  setState(() => _cacheCleaned = true);
+                  _message('Cache cleaned');
                 },
               ),
-              child: Text(
-                'Logout',
-                style: AppTheme.body(
-                  15,
-                  weight: FontWeight.w600,
-                  color: AppTheme.err,
+            ]),
+            const SizedBox(height: 14),
+            ProCard(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: TextButton.icon(
+                icon: const Icon(Icons.logout, color: AppTheme.err, size: 20),
+                onPressed: () => _confirm(
+                  context,
+                  'Log out?',
+                  'You can log back in with your email.',
+                  'Log out',
+                  () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    final navigator = Navigator.of(context);
+                    try {
+                      await state.leaveRoom();
+                      await state.pushService.stop();
+                      await AuthService().signOut();
+                      state.logout();
+                      navigator.pushAndRemoveUntil(
+                        MaterialPageRoute(builder: (_) => const LoginScreen()),
+                        (_) => false,
+                      );
+                    } catch (error) {
+                      messenger.showSnackBar(
+                        SnackBar(content: Text(AuthService.messageFor(error))),
+                      );
+                    }
+                  },
+                ),
+                label: Text(
+                  'Logout',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.body(
+                    15,
+                    weight: FontWeight.w800,
+                    color: AppTheme.err,
+                  ),
                 ),
               ),
             ),
-          ),
-          const SizedBox(height: 18),
-          _row(
-            context,
-            'Community guidelines',
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) =>
-                    const SafetyScreen(initialSection: 'guidelines'),
-              ),
-            ),
-          ),
-          _row(
-            context,
-            'Privacy policy',
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => const SafetyScreen(initialSection: 'privacy'),
-              ),
-            ),
-          ),
-          _row(
-            context,
-            'Terms of use',
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => const SafetyScreen(initialSection: 'terms'),
-              ),
-            ),
-          ),
-          _row(
-            context,
-            'Destroy account',
-            onTap: () => _confirm(
-              context,
-              'Destroy account?',
-              'This deletes your login and profile. Some records may remain for safety and accounting. It cannot be undone.',
-              'Destroy',
-              () async {
-                final messenger = ScaffoldMessenger.of(context);
-                final navigator = Navigator.of(context);
-                try {
-                  await state.leaveRoom();
-                  await state.pushService.stop();
-                  await AuthService().deleteAccount();
-                  state.logout();
-                  navigator.pushAndRemoveUntil(
-                    MaterialPageRoute(builder: (_) => const LoginScreen()),
-                    (_) => false,
-                  );
-                  messenger.showSnackBar(
-                    const SnackBar(content: Text('Account destroyed')),
-                  );
-                } catch (error) {
-                  messenger.showSnackBar(
-                    SnackBar(content: Text(AuthService.messageFor(error))),
-                  );
-                }
-              },
-            ),
-          ),
-          Center(
-            child: TextButton(
-              onPressed: () => Navigator.of(
+            const SizedBox(height: 14),
+            _group([
+              _row(
                 context,
-              ).push(MaterialPageRoute(builder: (_) => const HelpScreen())),
-              child: const Text(
-                'Help and support',
-                style: TextStyle(
-                  color: AppTheme.gold,
-                  fontWeight: FontWeight.w700,
+                'Community guidelines',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        const SafetyScreen(initialSection: 'guidelines'),
+                  ),
+                ),
+              ),
+              _row(
+                context,
+                'Privacy policy',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        const SafetyScreen(initialSection: 'privacy'),
+                  ),
+                ),
+              ),
+              _row(
+                context,
+                'Terms of use',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const SafetyScreen(initialSection: 'terms'),
+                  ),
+                ),
+              ),
+              _row(
+                context,
+                'Destroy account',
+                red: true,
+                divider: false,
+                onTap: () => _confirm(
+                  context,
+                  'Destroy account?',
+                  'This deletes your login and profile. Some records may remain for safety and accounting. It cannot be undone.',
+                  'Destroy',
+                  () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    final navigator = Navigator.of(context);
+                    try {
+                      await state.leaveRoom();
+                      await state.pushService.stop();
+                      await AuthService().deleteAccount();
+                      state.logout();
+                      navigator.pushAndRemoveUntil(
+                        MaterialPageRoute(builder: (_) => const LoginScreen()),
+                        (_) => false,
+                      );
+                      messenger.showSnackBar(
+                        const SnackBar(content: Text('Account destroyed')),
+                      );
+                    } catch (error) {
+                      messenger.showSnackBar(
+                        SnackBar(content: Text(AuthService.messageFor(error))),
+                      );
+                    }
+                  },
+                ),
+              ),
+            ]),
+            const SizedBox(height: 18),
+            Center(
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: AppTheme.line),
+                  boxShadow: AppTheme.cardShadow,
+                ),
+                child: TextButton.icon(
+                  onPressed: () => Navigator.of(
+                    context,
+                  ).push(MaterialPageRoute(builder: (_) => const HelpScreen())),
+                  icon: const Icon(
+                    Icons.support_agent,
+                    size: 19,
+                    color: AppTheme.violet,
+                  ),
+                  label: Text(
+                    'Help and support',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.body(
+                      14,
+                      weight: FontWeight.w800,
+                      color: AppTheme.violet,
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
-          const SizedBox(height: 24),
-        ],
+          ],
+        ),
       ),
     );
   }
 
+  Widget _group(List<Widget> rows) {
+    return ProCard(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+      child: Column(children: rows),
+    );
+  }
+
+  IconData _iconFor(String title) {
+    switch (title) {
+      case 'Language':
+        return Icons.language;
+      case 'Privacy Settings':
+        return Icons.lock_outline;
+      case 'Media & Playback':
+        return Icons.play_circle_outline;
+      case 'Admin of room':
+        return Icons.shield_outlined;
+      case 'Block List':
+        return Icons.block;
+      case 'About':
+        return Icons.info_outline;
+      case 'Upload sounds logs':
+        return Icons.upload_file_outlined;
+      case 'Apply to be agency':
+        return Icons.business_center_outlined;
+      case 'Apply to be BD':
+        return Icons.trending_up;
+      case 'Clean cache':
+        return Icons.cleaning_services_outlined;
+      case 'Community guidelines':
+        return Icons.menu_book_outlined;
+      case 'Privacy policy':
+        return Icons.policy_outlined;
+      case 'Terms of use':
+        return Icons.description_outlined;
+      case 'Destroy account':
+        return Icons.delete_forever_outlined;
+      default:
+        return Icons.settings_outlined;
+    }
+  }
+
   Widget _statusText(String text) {
-    return Text(
-      text,
-      style: AppTheme.body(13, weight: FontWeight.w700, color: AppTheme.ok),
+    return ProPill(
+      label: text,
+      icon: Icons.check_circle_outline,
+      gradient: const LinearGradient(
+        colors: [Color(0xFFD9F5E7), Color(0xFFB9EBD2)],
+      ),
+      textColor: AppTheme.ok,
     );
   }
 
@@ -260,31 +339,64 @@ class _SettingsScreenState extends State<SettingsScreen> {
     Widget? trailing,
     required VoidCallback onTap,
     bool red = false,
+    bool divider = true,
   }) {
-    return InkWell(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-        decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: AppTheme.line)),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                title,
-                style: AppTheme.body(
-                  15,
-                  weight: FontWeight.w600,
-                  color: red ? AppTheme.err : AppTheme.text,
+    return Column(
+      children: [
+        InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+            child: Row(
+              children: [
+                ProIconBadge(
+                  icon: _iconFor(title),
+                  size: 40,
+                  gradient: red
+                      ? AppTheme.svipGradient
+                      : AppTheme.brandGradient,
                 ),
-              ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.body(
+                      15,
+                      weight: FontWeight.w700,
+                      color: red ? AppTheme.err : AppTheme.text,
+                    ),
+                  ),
+                ),
+                if (trailing != null) ...[
+                  const SizedBox(width: 8),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 110),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: trailing,
+                    ),
+                  ),
+                ],
+                const SizedBox(width: 4),
+                const Icon(
+                  Icons.chevron_right,
+                  size: 20,
+                  color: AppTheme.muted,
+                ),
+              ],
             ),
-            if (trailing != null) ...[trailing, const SizedBox(width: 8)],
-            const Icon(Icons.chevron_right, size: 18, color: AppTheme.muted),
-          ],
+          ),
         ),
-      ),
+        if (divider)
+          const Padding(
+            padding: EdgeInsets.only(left: 62, right: 10),
+            child: Divider(height: 1),
+          ),
+      ],
     );
   }
 
@@ -293,15 +405,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.white,
+      showDragHandle: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (sheetContext) => SafeArea(
         child: Padding(
           padding: EdgeInsets.only(
             left: 20,
             right: 20,
-            top: 20,
+            top: 4,
             bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 20,
           ),
           child: SingleChildScrollView(child: child),
@@ -310,14 +423,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Widget _sheetTitle(String title, String subtitle) {
+  Widget _sheetTitle(
+    String title,
+    String subtitle, {
+    IconData icon = Icons.settings_outlined,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: AppTheme.display(20)),
-        const SizedBox(height: 4),
-        Text(subtitle, style: AppTheme.body(13, color: AppTheme.muted)),
-        const SizedBox(height: 16),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ProIconBadge(icon: icon, size: 44),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.display(20),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    subtitle,
+                    style: AppTheme.body(
+                      13,
+                      weight: FontWeight.w600,
+                      color: AppTheme.muted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 18),
       ],
     );
   }
@@ -346,6 +489,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 agency
                     ? 'Tell us about your agency. The Zomeo team will review your application.'
                     : 'Apply to grow and support hosts as a business developer.',
+                icon: Icons.business_center_outlined,
               ),
               TextFormField(
                 initialValue: name,
@@ -455,7 +599,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _sheetTitle('Language', 'Choose your preferred app language.'),
+              _sheetTitle(
+                'Language',
+                'Choose your preferred app language.',
+                icon: Icons.language,
+              ),
               RadioGroup<String>(
                 groupValue: state.language,
                 onChanged: (value) {
@@ -468,13 +616,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: Column(
                   children: [
                     for (final language in ['English', 'Urdu'])
-                      RadioListTile<String>(
-                        value: language,
-                        activeColor: AppTheme.gold,
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(
-                          language,
-                          style: AppTheme.body(15, weight: FontWeight.w600),
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        child: Material(
+                          color: AppTheme.card2,
+                          borderRadius: BorderRadius.circular(16),
+                          clipBehavior: Clip.antiAlias,
+                          child: RadioListTile<String>(
+                            value: language,
+                            activeColor: AppTheme.violet,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            title: Text(
+                              language,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTheme.body(15, weight: FontWeight.w700),
+                            ),
+                          ),
                         ),
                       ),
                   ],
@@ -493,13 +657,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
     required bool value,
     required ValueChanged<bool> onChanged,
   }) {
-    return SwitchListTile(
-      contentPadding: EdgeInsets.zero,
-      activeThumbColor: AppTheme.gold,
-      title: Text(title, style: AppTheme.body(15, weight: FontWeight.w600)),
-      subtitle: Text(subtitle, style: AppTheme.body(12, color: AppTheme.muted)),
-      value: value,
-      onChanged: onChanged,
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: AppTheme.card2,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: SwitchListTile(
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: 4,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          title: Text(
+            title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: AppTheme.body(15, weight: FontWeight.w700),
+          ),
+          subtitle: Text(
+            subtitle,
+            style: AppTheme.body(
+              12,
+              weight: FontWeight.w600,
+              color: AppTheme.muted,
+            ),
+          ),
+          value: value,
+          onChanged: onChanged,
+        ),
+      ),
     );
   }
 
@@ -515,6 +704,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _sheetTitle(
                 'Privacy Settings',
                 'Control what other people can see and do.',
+                icon: Icons.lock_outline,
               ),
               _toggleRow(
                 title: 'Show online status',
@@ -567,6 +757,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _sheetTitle(
                 'Media & Playback',
                 'Choose how media and effects behave.',
+                icon: Icons.play_circle_outline,
               ),
               _toggleRow(
                 title: 'Notifications',
@@ -615,6 +806,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _sheetTitle(
                 'Admin of room',
                 'Room admins can help manage seats, chat and room order.',
+                icon: Icons.shield_outlined,
               ),
               Text(
                 'Current admins',
@@ -629,17 +821,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
               else
                 for (final admin in List<String>.from(state.roomAdmins))
                   ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const CircleAvatar(
-                      backgroundColor: AppTheme.champagne,
-                      child: Icon(
-                        Icons.shield_outlined,
-                        color: AppTheme.darkGold,
-                      ),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                    leading: const ProIconBadge(
+                      icon: Icons.shield_outlined,
+                      size: 40,
                     ),
                     title: Text(
                       admin,
-                      style: AppTheme.body(15, weight: FontWeight.w600),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTheme.body(15, weight: FontWeight.w700),
                     ),
                     trailing: IconButton(
                       tooltip: 'Remove $admin',
@@ -661,26 +852,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const SizedBox(height: 8),
               for (final user in candidates)
                 ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const CircleAvatar(
-                    backgroundColor: AppTheme.card2,
-                    child: Icon(Icons.person_outline, color: AppTheme.muted),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                  leading: const ProIconBadge(
+                    icon: Icons.person_outline,
+                    size: 40,
                   ),
                   title: Text(
                     user.nickname,
-                    style: AppTheme.body(15, weight: FontWeight.w600),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.body(15, weight: FontWeight.w700),
                   ),
                   subtitle: Text(
                     'Level ${user.level}',
-                    style: AppTheme.body(12, color: AppTheme.muted),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.body(
+                      12,
+                      weight: FontWeight.w600,
+                      color: AppTheme.muted,
+                    ),
                   ),
-                  trailing: GoldButton(
-                    label: 'Add',
-                    small: true,
-                    onPressed: () {
-                      state.addRoomAdmin(user.nickname);
-                      setSheetState(() {});
-                    },
+                  trailing: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 84),
+                    child: GoldButton(
+                      label: 'Add',
+                      small: true,
+                      onPressed: () {
+                        state.addRoomAdmin(user.nickname);
+                        setSheetState(() {});
+                      },
+                    ),
                   ),
                 ),
             ],
@@ -698,9 +900,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
         backgroundColor: AppTheme.card,
         content: Row(
           children: [
-            CircularProgressIndicator(color: AppTheme.gold),
+            CircularProgressIndicator(color: AppTheme.violet),
             SizedBox(width: 16),
-            Expanded(child: Text('Uploading sound logs...')),
+            Expanded(
+              child: Text(
+                'Uploading sound logs...',
+                style: TextStyle(
+                  fontFamily: AppTheme.bodyFont,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -724,7 +934,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Close', style: TextStyle(color: AppTheme.gold)),
+            child: Text(
+              'Close',
+              style: AppTheme.body(
+                14,
+                weight: FontWeight.w800,
+                color: AppTheme.violet,
+              ),
+            ),
           ),
         ],
       ),

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../models/app_notification.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/pro_widgets.dart';
 
 class NotificationsScreen extends StatelessWidget {
   const NotificationsScreen({super.key});
@@ -14,123 +15,174 @@ class NotificationsScreen extends StatelessWidget {
     final profile = state.myProfile;
     return Scaffold(
       appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: const Text('Updates'),
       ),
-      body: profile == null
-          ? _empty('Sign in to see notifications.')
-          : StreamBuilder<List<AppNotification>>(
-              stream: state.phase2Service.notificationsStream(profile.uid),
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return _empty(
-                    'Notifications could not load. Check internet and Firestore rules.',
-                  );
-                }
-                if (!snapshot.hasData) {
-                  return const Center(
-                    child: CircularProgressIndicator(color: AppTheme.gold),
-                  );
-                }
-                final items = snapshot.data!;
-                if (items.isEmpty) {
-                  return _empty(
-                    'No notifications yet. Follows, likes, comments and messages will appear here.',
-                  );
-                }
-                return ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    if (items.any((item) => !item.read))
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton(
-                          onPressed: () async {
-                            try {
-                              await state.phase2Service
-                                  .markAllNotificationsRead(profile.uid, items);
-                            } catch (_) {
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text(
-                                      'Notifications could not update.',
-                                    ),
-                                  ),
-                                );
-                              }
-                            }
-                          },
-                          child: const Text('Mark all read'),
+      body: ProBackground(
+        child: profile == null
+            ? _empty('Sign in to see notifications.')
+            : StreamBuilder<List<AppNotification>>(
+                stream: state.phase2Service.notificationsStream(profile.uid),
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return _empty(
+                      'Notifications could not load. Check internet and Firestore rules.',
+                    );
+                  }
+                  if (!snapshot.hasData) {
+                    return const ProLoading();
+                  }
+                  final items = snapshot.data!;
+                  if (items.isEmpty) {
+                    return _empty(
+                      'No notifications yet. Follows, likes, comments and messages will appear here.',
+                    );
+                  }
+                  return LayoutBuilder(
+                    builder: (context, constraints) {
+                      final horizontal = constraints.maxWidth > 672
+                          ? (constraints.maxWidth - 640) / 2
+                          : AppTheme.pagePadding;
+                      return ListView(
+                        padding: EdgeInsets.fromLTRB(
+                          horizontal,
+                          8,
+                          horizontal,
+                          24,
                         ),
-                      ),
-                    ...items.map(
-                      (item) => Container(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        decoration: BoxDecoration(
-                          color: item.read ? AppTheme.card : AppTheme.card2,
-                          border: Border.all(
-                            color: item.read ? AppTheme.line : AppTheme.gold,
-                          ),
-                          borderRadius: BorderRadius.circular(14),
-                          boxShadow: AppTheme.cardShadow,
-                        ),
-                        child: Material(
-                          color: Colors.transparent,
-                          child: ListTile(
-                            leading: Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                color: AppTheme.gold.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Icon(
-                                _iconFor(item.type),
-                                color: AppTheme.gold,
-                              ),
-                            ),
-                            title: Text(
-                              item.title,
-                              style: AppTheme.body(
-                                14,
-                                weight: item.read
-                                    ? FontWeight.w600
-                                    : FontWeight.w800,
+                        children: [
+                          if (items.any((item) => !item.read))
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton.icon(
+                                onPressed: () async {
+                                  try {
+                                    await state.phase2Service
+                                        .markAllNotificationsRead(
+                                          profile.uid,
+                                          items,
+                                        );
+                                  } catch (_) {
+                                    if (context.mounted) {
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                            'Notifications could not update.',
+                                          ),
+                                        ),
+                                      );
+                                    }
+                                  }
+                                },
+                                icon: const Icon(Icons.done_all, size: 18),
+                                label: const Text('Mark all read'),
                               ),
                             ),
-                            subtitle: Text(
-                              item.body,
-                              style: AppTheme.body(12, color: AppTheme.muted),
-                            ),
-                            trailing: item.read
-                                ? null
-                                : Container(
-                                    width: 9,
-                                    height: 9,
-                                    decoration: const BoxDecoration(
-                                      color: AppTheme.err,
-                                      shape: BoxShape.circle,
+                          ...items.map(
+                            (item) => Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: ProCard(
+                                color: item.read
+                                    ? AppTheme.card
+                                    : const Color(0xFFF3EEFF),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 13,
+                                ),
+                                onTap: item.read
+                                    ? null
+                                    : () => state.phase2Service
+                                          .markNotificationRead(
+                                            profile.uid,
+                                            item.id,
+                                          ),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    ProIconBadge(
+                                      icon: _iconFor(item.type),
+                                      size: 44,
+                                      gradient: item.read
+                                          ? AppTheme.goldGradient
+                                          : AppTheme.brandGradient,
+                                      iconColor: item.read
+                                          ? AppTheme.darkText
+                                          : Colors.white,
                                     ),
-                                  ),
-                            onTap: item.read
-                                ? null
-                                : () =>
-                                      state.phase2Service.markNotificationRead(
-                                        profile.uid,
-                                        item.id,
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            item.title,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: AppTheme.body(
+                                              14.5,
+                                              weight: item.read
+                                                  ? FontWeight.w700
+                                                  : FontWeight.w800,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            item.body,
+                                            maxLines: 3,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: AppTheme.body(
+                                              12.5,
+                                              weight: FontWeight.w600,
+                                              color: AppTheme.muted,
+                                            ).copyWith(height: 1.3),
+                                          ),
+                                        ],
                                       ),
+                                    ),
+                                    if (!item.read) ...[
+                                      const SizedBox(width: 10),
+                                      Container(
+                                        width: 10,
+                                        height: 10,
+                                        margin: const EdgeInsets.only(top: 5),
+                                        decoration: BoxDecoration(
+                                          color: AppTheme.err,
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: Colors.white,
+                                            width: 1.5,
+                                          ),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: AppTheme.err.withValues(
+                                                alpha: 0.35,
+                                              ),
+                                              blurRadius: 6,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
+                        ],
+                      );
+                    },
+                  );
+                },
+              ),
+      ),
     );
   }
 
@@ -153,24 +205,13 @@ class NotificationsScreen extends StatelessWidget {
   }
 
   Widget _empty(String text) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.notifications_none,
-              size: 52,
-              color: AppTheme.gold,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              text,
-              textAlign: TextAlign.center,
-              style: AppTheme.body(13, color: AppTheme.muted),
-            ),
-          ],
+    // Scroll-safe so the card can never overflow on short screens at
+    // large text scales.
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+          child: ProEmptyState(icon: Icons.notifications_none, title: text),
         ),
       ),
     );

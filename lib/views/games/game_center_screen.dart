@@ -4,6 +4,7 @@ import '../../data/app_catalog.dart';
 import '../../models/game_model.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/pro_widgets.dart';
 import 'bounty_football_screen.dart';
 import 'ludo_screen.dart';
 
@@ -19,49 +20,60 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
     final state = context.watch<AppState>();
     final isCenter = state.gameTab == 'Game center';
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FA),
-      body: Column(
-        children: [
-          _header(context, state),
-          _tabs(context, state),
-          Expanded(
-            child: isCenter
-                ? _gameCenter(context, state)
-                : _gameRooms(context, state),
-          ),
-        ],
+      backgroundColor: Colors.transparent,
+      body: ProBackground(
+        festive: true,
+        child: Column(
+          children: [
+            _header(context, state),
+            _tabs(context, state),
+            Expanded(
+              child: isCenter
+                  ? _gameCenter(context, state)
+                  : _gameRooms(context, state),
+            ),
+          ],
+        ),
       ),
     );
   }
 
   Widget _header(BuildContext context, AppState state) {
     return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFFFC46B), Color(0xFFFF7A2F), Color(0xFFE51B23)],
-        ),
+      decoration: BoxDecoration(
+        gradient: AppTheme.festiveGradient,
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
+        boxShadow: [
+          BoxShadow(
+            color: AppTheme.festiveRed.withValues(alpha: 0.28),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
       child: SafeArea(
         bottom: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  _balancePill(
-                    Icons.monetization_on,
-                    state.formatNumber(state.coins),
-                    const Color(0xFFD9A514),
+                  Flexible(
+                    child: _balancePill(
+                      Icons.monetization_on,
+                      state.formatNumber(state.coins),
+                      const Color(0xFFD9A514),
+                    ),
                   ),
                   const SizedBox(width: 8),
-                  _balancePill(
-                    Icons.diamond,
-                    state.formatNumber(state.beans),
-                    const Color(0xFFD42B2B),
+                  Flexible(
+                    child: _balancePill(
+                      Icons.diamond,
+                      state.formatNumber(state.beans),
+                      const Color(0xFFD42B2B),
+                    ),
                   ),
                   const Spacer(),
                   InkWell(
@@ -73,12 +85,15 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
                       ),
                     ),
                     child: Container(
-                      width: 26,
-                      height: 26,
+                      width: 34,
+                      height: 34,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.35),
+                        color: Colors.white.withValues(alpha: 0.28),
                         shape: BoxShape.circle,
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.45),
+                        ),
                       ),
                       child: Text(
                         '?',
@@ -98,9 +113,9 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
                   Expanded(
                     child: Text(
                       'Ludo is live — khelo!',
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTheme.display(17),
+                      style: AppTheme.display(19, color: Colors.white),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -113,7 +128,11 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
                       );
                     },
                     icon: const Icon(Icons.inventory_2, size: 16),
-                    label: const Text('Game chest'),
+                    label: const Text(
+                      'Game chest',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.white.withValues(alpha: 0.88),
                       foregroundColor: AppTheme.deepRed,
@@ -149,11 +168,18 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
                             width: 2,
                           ),
                         ),
-                        child: Text(
-                          state.formatNumber(state.beans),
-                          style: AppTheme.display(
-                            18,
-                          ).copyWith(color: Colors.white),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              state.formatNumber(state.beans),
+                              maxLines: 1,
+                              style: AppTheme.display(
+                                18,
+                              ).copyWith(color: Colors.white),
+                            ),
+                          ),
                         ),
                       ),
                       const SizedBox(height: 3),
@@ -168,7 +194,8 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
                         ),
                         child: Text(
                           'Beans',
-                          style: AppTheme.body(9, weight: FontWeight.w800),
+                          maxLines: 1,
+                          style: AppTheme.body(10, weight: FontWeight.w800),
                         ),
                       ),
                     ],
@@ -203,7 +230,14 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
                         const SizedBox(height: 4),
                         Text(
                           'Reward tiers coming soon',
-                          style: AppTheme.body(11, weight: FontWeight.w700),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: AppTheme.body(
+                            11.5,
+                            weight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
                         ),
                       ],
                     ),
@@ -219,22 +253,30 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
 
   Widget _balancePill(IconData icon, String value, Color color) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      constraints: const BoxConstraints(maxWidth: 128, minHeight: 32),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.18),
+        color: Colors.black.withValues(alpha: 0.20),
         borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(icon, size: 16, color: color),
           const SizedBox(width: 4),
-          Text(
-            value,
-            style: AppTheme.body(
-              12,
-              weight: FontWeight.w800,
-              color: Colors.white,
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                value,
+                maxLines: 1,
+                style: AppTheme.body(
+                  12.5,
+                  weight: FontWeight.w800,
+                  color: Colors.white,
+                ),
+              ),
             ),
           ),
         ],
@@ -243,35 +285,38 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
   }
 
   Widget _tabs(BuildContext context, AppState state) {
-    Widget tab(String label, IconData icon, List<Color> colors) {
+    Widget tab(String label, IconData icon) {
       final selected = state.gameTab == label;
       return Expanded(
         child: InkWell(
           onTap: () => state.setGameTab(label),
+          borderRadius: BorderRadius.circular(999),
           child: Container(
-            height: 50,
+            constraints: const BoxConstraints(minHeight: 48),
             alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
             decoration: BoxDecoration(
-              gradient: selected ? LinearGradient(colors: colors) : null,
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(18),
-              ),
+              gradient: selected ? AppTheme.brandGradient : null,
+              borderRadius: BorderRadius.circular(999),
+              boxShadow: selected ? AppTheme.cardShadow : null,
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                if (selected) ...[
-                  Icon(icon, size: 22, color: AppTheme.darkText),
-                  const SizedBox(width: 6),
-                ],
+                Icon(
+                  icon,
+                  size: 20,
+                  color: selected ? Colors.white : AppTheme.violet,
+                ),
+                const SizedBox(width: 6),
                 Flexible(
                   child: Text(
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTheme.display(16).copyWith(
-                      color: selected ? AppTheme.darkText : AppTheme.muted,
-                    ),
+                    style: AppTheme.display(
+                      15,
+                    ).copyWith(color: selected ? Colors.white : AppTheme.muted),
                   ),
                 ),
               ],
@@ -281,34 +326,44 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
       );
     }
 
-    return Row(
-      children: [
-        tab('Game center', Icons.casino, const [
-          Color(0xFFFFF59D),
-          Color(0xFFFFECB3),
-        ]),
-        tab('Game room', Icons.sports_esports, const [
-          Color(0xFFBBDEFB),
-          Color(0xFFE3F2FD),
-        ]),
-      ],
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 14, 16, 2),
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: AppTheme.line),
+        boxShadow: AppTheme.cardShadow,
+      ),
+      child: Row(
+        children: [
+          tab('Game center', Icons.casino),
+          tab('Game room', Icons.sports_esports),
+        ],
+      ),
     );
   }
 
   Widget _gameCenter(BuildContext context, AppState state) {
     final games = AppCatalog.games;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
       children: [
         Container(
-          height: 78,
-          padding: const EdgeInsets.symmetric(horizontal: 18),
+          constraints: const BoxConstraints(minHeight: 88),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
               colors: [Color(0xFF4FC3F7), Color(0xFF81D4FA), Color(0xFF4FC3F7)],
             ),
-            borderRadius: BorderRadius.circular(40),
-            border: Border.all(color: const Color(0xFF0288D1), width: 2),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.72),
+              width: 1.5,
+            ),
+            boxShadow: AppTheme.cardShadow,
           ),
           child: Row(
             children: [
@@ -382,17 +437,24 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
           ),
         ),
         const SizedBox(height: 18),
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: games.length,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 3,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 16,
-            childAspectRatio: 0.80,
-          ),
-          itemBuilder: (context, i) => _gameCard(context, state, games[i]),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final textScale = MediaQuery.textScalerOf(context).scale(1);
+            return GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: games.length,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 3,
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 14,
+                // Taller cells at large text scale / narrow widths so the
+                // two-line game name never clips under the icon badge.
+                childAspectRatio: textScale > 1.15 ? 0.70 : 0.80,
+              ),
+              itemBuilder: (context, i) => _gameCard(context, state, games[i]),
+            );
+          },
         ),
       ],
     );
@@ -414,8 +476,10 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
                   colors: game.colors,
                 ),
                 borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.72)),
+                boxShadow: AppTheme.cardShadow,
               ),
-              padding: const EdgeInsets.fromLTRB(6, 42, 6, 8),
+              padding: const EdgeInsets.fromLTRB(6, 40, 6, 10),
               alignment: Alignment.bottomCenter,
               child: Text(
                 game.name,
@@ -464,89 +528,81 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.white,
+      showDragHandle: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      builder: (_) => Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 72,
-              height: 72,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(colors: game.colors),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: const Color(0xFFFFD54F), width: 2.5),
-              ),
-              child: Icon(game.icon, size: 40, color: Colors.white),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              game.name,
-              style: AppTheme.display(20),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'This game is not live yet.',
-              style: AppTheme.body(13, color: AppTheme.muted),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () {
-                  Navigator.of(context).pop();
-                  state.setGameTab('Game room');
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFFFD54F),
-                  foregroundColor: AppTheme.darkText,
-                  elevation: 0,
-                  padding: const EdgeInsets.symmetric(vertical: 13),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+      builder: (_) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 72,
+                height: 72,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(colors: game.colors),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: const Color(0xFFFFD54F),
+                    width: 2.5,
                   ),
                 ),
-                child: Text(
-                  'See game rooms',
-                  style: AppTheme.body(15, weight: FontWeight.w800),
+                child: Icon(game.icon, size: 40, color: Colors.white),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                game.name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppTheme.display(20),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'This game is not live yet.',
+                style: AppTheme.body(13, color: AppTheme.muted),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    state.setGameTab('Game room');
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFFFD54F),
+                    foregroundColor: AppTheme.darkText,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                  child: Text(
+                    'See game rooms',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.body(15, weight: FontWeight.w800),
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
   Widget _gameRooms(BuildContext context, AppState state) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.sports_esports, size: 56, color: AppTheme.gold),
-            const SizedBox(height: 12),
-            Text(
-              'No game rooms yet',
-              textAlign: TextAlign.center,
-              style: AppTheme.display(16),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Game rooms will appear here when games go live.',
-              textAlign: TextAlign.center,
-              style: AppTheme.body(13, color: AppTheme.muted),
-            ),
-          ],
-        ),
-      ),
+    return const ProEmptyState(
+      icon: Icons.sports_esports,
+      title: 'No game rooms yet',
+      subtitle: 'Game rooms will appear here when games go live.',
     );
   }
 }

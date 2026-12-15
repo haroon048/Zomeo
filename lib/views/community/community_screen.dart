@@ -7,6 +7,7 @@ import '../../providers/app_state.dart';
 import '../../services/phase2_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/gold_button.dart';
+import '../../widgets/pro_widgets.dart';
 import '../family/family_screen.dart';
 import '../moments/moments_screen.dart';
 
@@ -46,169 +47,291 @@ class _CommunityScreenState extends State<CommunityScreen> {
         )
         .toList();
     return Scaffold(
-      backgroundColor: AppTheme.bg,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: AppTheme.bg,
+        backgroundColor: Colors.transparent,
         elevation: 0,
         foregroundColor: AppTheme.text,
         title: Text('Community', style: AppTheme.display(20)),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              gradient: AppTheme.bannerGradient,
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: AppTheme.cardShadow,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Find your people',
-                  style: AppTheme.display(22).copyWith(color: Colors.white),
-                ),
-                Text(
-                  'Communities, clan events and moments in one place.',
-                  style: AppTheme.body(
-                    13,
-                    color: Colors.white.withValues(alpha: 0.92),
+      body: ProBackground(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          children: [
+            ProCard(
+              padding: const EdgeInsets.all(18),
+              gradient: AppTheme.brandGradient,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(15),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.28),
+                          ),
+                        ),
+                        child: const Icon(
+                          Icons.people,
+                          color: Colors.white,
+                          size: 25,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'Find your people',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTheme.display(
+                            22,
+                          ).copyWith(color: Colors.white),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Expanded(
-                      child: GoldButton(
-                        label: 'Moments',
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const MomentsScreen(),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Communities, clan events and moments in one place.',
+                    style: AppTheme.body(
+                      13,
+                      weight: FontWeight.w600,
+                      color: Colors.white.withValues(alpha: 0.88),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: GoldButton(
+                          label: 'Moments',
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const MomentsScreen(),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: GoldButton(
-                        label: 'My clan',
-                        ghost: true,
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const FamilyScreen(),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: GoldButton(
+                          label: 'My clan',
+                          ghost: true,
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const FamilyScreen(),
+                            ),
                           ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: ['All', 'Poetry', 'Music', 'Social', 'Games', 'Study']
+                    .map((category) {
+                      final selected = _category == category;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: InkWell(
+                          onTap: () => setState(() => _category = category),
+                          borderRadius: BorderRadius.circular(999),
+                          child: Container(
+                            constraints: const BoxConstraints(minHeight: 40),
+                            alignment: Alignment.center,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              gradient: selected
+                                  ? AppTheme.brandGradient
+                                  : null,
+                              color: selected ? null : Colors.white,
+                              border: Border.all(
+                                color: selected
+                                    ? Colors.transparent
+                                    : AppTheme.line,
+                              ),
+                              borderRadius: BorderRadius.circular(999),
+                              boxShadow: selected ? AppTheme.cardShadow : null,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  _iconFor(category),
+                                  size: 16,
+                                  color: selected
+                                      ? Colors.white
+                                      : AppTheme.violet,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  category,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTheme.body(
+                                    13,
+                                    weight: selected
+                                        ? FontWeight.w800
+                                        : FontWeight.w700,
+                                    color: selected
+                                        ? Colors.white
+                                        : AppTheme.muted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    })
+                    .toList(),
+              ),
+            ),
+            const SizedBox(height: 14),
+            if (profile == null)
+              ProCard(
+                child: Row(
+                  children: [
+                    const ProIconBadge(icon: Icons.lock_outline, size: 44),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Sign in to join communities and see real member counts.',
+                        style: AppTheme.body(
+                          13,
+                          weight: FontWeight.w600,
+                          color: AppTheme.muted,
                         ),
                       ),
                     ),
                   ],
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: ['All', 'Poetry', 'Music', 'Social', 'Games', 'Study']
-                  .map((category) {
-                    final selected = _category == category;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        label: Text(category),
-                        selected: selected,
-                        selectedColor: AppTheme.gold2,
-                        backgroundColor: AppTheme.card,
-                        side: BorderSide(
-                          color: selected ? AppTheme.gold : AppTheme.line,
+              )
+            else if (communities.isEmpty)
+              ProCard(
+                child: Row(
+                  children: [
+                    const ProIconBadge(icon: Icons.people_outline, size: 44),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'No communities in this category yet.',
+                        style: AppTheme.body(
+                          13,
+                          weight: FontWeight.w600,
+                          color: AppTheme.muted,
                         ),
-                        onSelected: (_) => setState(() => _category = category),
                       ),
-                    );
-                  })
-                  .toList(),
-            ),
-          ),
-          const SizedBox(height: 14),
-          if (profile == null)
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppTheme.card,
-                border: Border.all(color: AppTheme.line),
-                borderRadius: BorderRadius.circular(16),
+                    ),
+                  ],
+                ),
+              )
+            else
+              ...communities.map(
+                (community) => _communityCard(context, state, community),
               ),
-              child: Text(
-                'Sign in to join communities and see real member counts.',
-                style: AppTheme.body(13, color: AppTheme.muted),
-              ),
-            )
-          else
-            ...communities.map(
-              (community) => _communityCard(context, state, community),
+            const ProSectionHeader(
+              title: 'Community events',
+              icon: Icons.event,
             ),
-          const SizedBox(height: 10),
-          Text('Community events', style: AppTheme.display(17)),
-          const SizedBox(height: 8),
-          if (profile == null)
-            Text(
-              'Sign in to save event reminders.',
-              style: AppTheme.body(13, color: AppTheme.muted),
-            )
-          else
-            StreamBuilder<Set<String>>(
-              stream: state.phase2Service.eventReminderIdsStream(profile.uid),
-              builder: (context, snapshot) {
-                final reminders = snapshot.data ?? {};
-                return Column(
-                  children: Phase2Service.communityEvents.map((event) {
-                    final reminded = reminders.contains(event['id']);
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      decoration: BoxDecoration(
-                        color: AppTheme.card,
-                        border: Border.all(color: AppTheme.line),
-                        borderRadius: BorderRadius.circular(14),
+            if (profile == null)
+              ProCard(
+                child: Row(
+                  children: [
+                    const ProIconBadge(
+                      icon: Icons.notifications_none,
+                      size: 44,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Sign in to save event reminders.',
+                        style: AppTheme.body(
+                          13,
+                          weight: FontWeight.w600,
+                          color: AppTheme.muted,
+                        ),
                       ),
-                      child: Material(
-                        color: Colors.transparent,
-                        child: ListTile(
-                          leading: const Icon(
-                            Icons.event,
-                            color: AppTheme.gold,
-                          ),
-                          title: Text(
-                            event['title']!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTheme.body(14, weight: FontWeight.w800),
-                          ),
-                          subtitle: Text(
-                            '${event['time']}  •  ${event['host']}',
-                            style: AppTheme.body(12, color: AppTheme.muted),
-                          ),
-                          trailing: IconButton(
-                            tooltip: reminded ? 'Reminder on' : 'Remind me',
-                            icon: Icon(
-                              reminded
-                                  ? Icons.notifications_active
-                                  : Icons.notifications_none,
-                              color: AppTheme.gold,
+                    ),
+                  ],
+                ),
+              )
+            else
+              StreamBuilder<Set<String>>(
+                stream: state.phase2Service.eventReminderIdsStream(profile.uid),
+                builder: (context, snapshot) {
+                  final reminders = snapshot.data ?? {};
+                  return Column(
+                    children: Phase2Service.communityEvents.map((event) {
+                      final reminded = reminders.contains(event['id']);
+                      return ProCard(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 4,
+                        ),
+                        child: Material(
+                          color: Colors.transparent,
+                          child: ListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
                             ),
-                            onPressed: _busy.contains(event['id'])
-                                ? null
-                                : () => _toggleReminder(state, event, reminded),
+                            leading: const ProIconBadge(
+                              icon: Icons.event,
+                              size: 42,
+                            ),
+                            title: Text(
+                              event['title']!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTheme.body(14, weight: FontWeight.w800),
+                            ),
+                            subtitle: Text(
+                              '${event['time']}  •  ${event['host']}',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTheme.body(
+                                12,
+                                weight: FontWeight.w600,
+                                color: AppTheme.muted,
+                              ),
+                            ),
+                            trailing: IconButton(
+                              tooltip: reminded ? 'Reminder on' : 'Remind me',
+                              icon: Icon(
+                                reminded
+                                    ? Icons.notifications_active
+                                    : Icons.notifications_none,
+                                color: AppTheme.violet,
+                              ),
+                              onPressed: _busy.contains(event['id'])
+                                  ? null
+                                  : () =>
+                                        _toggleReminder(state, event, reminded),
+                            ),
                           ),
                         ),
-                      ),
-                    );
-                  }).toList(),
-                );
-              },
-            ),
-        ],
+                      );
+                    }).toList(),
+                  );
+                },
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -224,30 +347,13 @@ class _CommunityScreenState extends State<CommunityScreen> {
       builder: (context, snapshot) {
         final members = snapshot.data ?? [];
         final joined = members.any((member) => member.uid == profile.uid);
-        return Container(
+        return ProCard(
           margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: AppTheme.card,
-            border: Border.all(color: AppTheme.line),
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: AppTheme.cardShadow,
-          ),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 50,
-                height: 50,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  gradient: AppTheme.goldGradient,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(
-                  _iconFor(community.category),
-                  color: AppTheme.darkText,
-                ),
-              ),
+              ProIconBadge(icon: _iconFor(community.category), size: 50),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -259,33 +365,41 @@ class _CommunityScreenState extends State<CommunityScreen> {
                       overflow: TextOverflow.ellipsis,
                       style: AppTheme.body(15, weight: FontWeight.w800),
                     ),
+                    const SizedBox(height: 2),
                     Text(
                       community.description,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTheme.body(12, color: AppTheme.muted),
-                    ),
-                    Text(
-                      snapshot.hasError
-                          ? 'Members could not load'
-                          : '${members.length} members  •  ${community.category}',
                       style: AppTheme.body(
-                        11,
-                        weight: FontWeight.w700,
-                        color: AppTheme.darkGold,
+                        12,
+                        weight: FontWeight.w600,
+                        color: AppTheme.muted,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: ProPill(
+                        label: snapshot.hasError
+                            ? 'Members could not load'
+                            : '${members.length} members  •  ${community.category}',
+                        icon: Icons.people,
                       ),
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: 8),
-              GoldButton(
-                label: joined ? 'Joined' : 'Join',
-                small: true,
-                ghost: joined,
-                onPressed: _busy.contains(community.id)
-                    ? null
-                    : () => _toggleCommunity(state, community, joined),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 104),
+                child: GoldButton(
+                  label: joined ? 'Joined' : 'Join',
+                  small: true,
+                  ghost: joined,
+                  onPressed: _busy.contains(community.id)
+                      ? null
+                      : () => _toggleCommunity(state, community, joined),
+                ),
               ),
             ],
           ),

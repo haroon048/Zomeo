@@ -7,6 +7,7 @@ import '../../models/host_stats.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/gold_button.dart';
+import '../../widgets/pro_widgets.dart';
 import '../../widgets/week_chart.dart';
 import '../agency/agency_screen.dart';
 import '../room/create_room_screen.dart';
@@ -50,179 +51,238 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
     final state = context.watch<AppState>();
     if (state.hostStatus == 'active') {
       return Scaffold(
+        backgroundColor: Colors.transparent,
         appBar: AppBar(
+          backgroundColor: Colors.transparent,
           leading: IconButton(
             icon: const Icon(Icons.close),
             onPressed: () => Navigator.of(context).pop(),
           ),
           title: const Text('Host Center'),
         ),
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Column(
-                  children: [
-                    Text(
-                      'Diamond Wallet Balance',
-                      style: AppTheme.body(14, color: AppTheme.muted),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      state.formatNumber(state.beans),
-                      style: AppTheme.display(
-                        36,
-                      ).copyWith(color: AppTheme.linkBlue),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 6),
-              Center(
-                child: Text(
-                  'Gift coins convert to diamonds (beans) at 70%',
-                  style: AppTheme.body(12, color: AppTheme.muted),
-                ),
-              ),
-              const SizedBox(height: 14),
-              _liveCard(state),
-              const SizedBox(height: 16),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: _infoCol('Host name', state.me.name)),
-                  Expanded(
-                    child: _infoCol(
-                      'Host Zomeo ID',
-                      state.authUid == null ? '-' : '${state.me.id}',
-                      align: TextAlign.end,
-                    ),
+        body: ProBackground(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ProCard(
+                  gradient: AppTheme.brandGradient,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 20,
                   ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: _infoCol('Agency ID', '-')),
-                  Expanded(child: _infoCol('Agency name', 'Not assigned')),
-                  Expanded(
-                    child: _infoCol(
-                      'Agent\'s Zomeo ID',
-                      '-',
-                      align: TextAlign.end,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton(
-                onPressed: () => Navigator.of(
-                  context,
-                ).push(MaterialPageRoute(builder: (_) => const AgencyScreen())),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppTheme.linkBlue,
-                  side: const BorderSide(color: AppTheme.linkBlue),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                child: Text(
-                  'Join another agency',
-                  style: AppTheme.body(
-                    13,
-                    weight: FontWeight.w700,
-                    color: AppTheme.linkBlue,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: AppTheme.card,
-                  border: Border.all(color: AppTheme.line),
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: AppTheme.cardShadow,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Center(
-                      child: Text(
-                        'Auto Message for New Users',
-                        style: AppTheme.display(16),
+                  child: Column(
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(
+                            Icons.diamond,
+                            size: 18,
+                            color: Colors.white,
+                          ),
+                          const SizedBox(width: 7),
+                          Flexible(
+                            child: Text(
+                              'Diamond Wallet Balance',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: AppTheme.body(
+                                14,
+                                weight: FontWeight.w700,
+                                color: Colors.white.withValues(alpha: 0.88),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'Enable Auto Message',
+                      const SizedBox(height: 6),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          state.formatNumber(state.beans),
+                          maxLines: 1,
+                          style: AppTheme.display(38, color: Colors.white),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Gift coins convert to diamonds (beans) at 70%',
+                        textAlign: TextAlign.center,
+                        style: AppTheme.body(
+                          12.5,
+                          weight: FontWeight.w600,
+                          color: Colors.white.withValues(alpha: 0.82),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                _liveCard(state),
+                const SizedBox(height: 14),
+                ProCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: _infoCol('Host name', state.me.name)),
+                          Expanded(
+                            child: _infoCol(
+                              'Host Zomeo ID',
+                              state.authUid == null ? '-' : '${state.me.id}',
+                              align: TextAlign.end,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: _infoCol('Agency ID', '-')),
+                          Expanded(
+                            child: _infoCol('Agency name', 'Not assigned'),
+                          ),
+                          Expanded(
+                            child: _infoCol(
+                              'Agent\'s Zomeo ID',
+                              '-',
+                              align: TextAlign.end,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const AgencyScreen(),
+                            ),
+                          ),
+                          icon: const Icon(
+                            Icons.business_center_outlined,
+                            size: 18,
+                          ),
+                          label: Text(
+                            'Join another agency',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: AppTheme.body(
-                              14,
-                              weight: FontWeight.w700,
-                              color: AppTheme.ok,
+                              13.5,
+                              weight: FontWeight.w800,
+                              color: AppTheme.violet,
                             ),
                           ),
                         ),
-                        Switch(
-                          value: _autoMsg,
-                          activeThumbColor: AppTheme.ok,
-                          onChanged: (v) {
-                            setState(() => _autoMsg = v);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  v
-                                      ? 'Auto message enabled'
-                                      : 'Auto message disabled',
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                ProCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const ProIconBadge(
+                            icon: Icons.mark_chat_unread_outlined,
+                            size: 42,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              'Auto Message for New Users',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTheme.display(17),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      Container(
+                        padding: const EdgeInsets.fromLTRB(14, 4, 6, 4),
+                        decoration: BoxDecoration(
+                          color: AppTheme.card2,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Enable Auto Message',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTheme.body(
+                                  14,
+                                  weight: FontWeight.w800,
                                 ),
                               ),
-                            );
-                          },
+                            ),
+                            Switch(
+                              value: _autoMsg,
+                              activeThumbColor: Colors.white,
+                              onChanged: (v) {
+                                setState(() => _autoMsg = v);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      v
+                                          ? 'Auto message enabled'
+                                          : 'Auto message disabled',
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        Container(
-                          width: 4,
-                          height: 16,
-                          decoration: BoxDecoration(
-                            color: AppTheme.purple,
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
-                            'Message Content',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTheme.body(14, weight: FontWeight.w700),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: _msgCtrl,
-                      maxLength: 200,
-                      maxLines: 3,
-                      decoration: const InputDecoration(
-                        hintText: 'Welcome message for new users',
                       ),
-                      onChanged: (_) => setState(() {}),
-                    ),
-                    Row(
-                      children: [
-                        Flexible(
-                          child: FittedBox(
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Container(
+                            width: 4,
+                            height: 16,
+                            decoration: BoxDecoration(
+                              color: AppTheme.pink,
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              'Message Content',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTheme.body(14, weight: FontWeight.w700),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _msgCtrl,
+                        maxLength: 200,
+                        maxLines: 3,
+                        decoration: const InputDecoration(
+                          hintText: 'Welcome message for new users',
+                        ),
+                        onChanged: (_) => setState(() {}),
+                      ),
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          FittedBox(
                             fit: BoxFit.scaleDown,
                             alignment: Alignment.centerLeft,
                             child: TextButton(
@@ -248,8 +308,8 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
                                           'Close',
                                           style: AppTheme.body(
                                             14,
-                                            weight: FontWeight.w700,
-                                            color: AppTheme.gold,
+                                            weight: FontWeight.w800,
+                                            color: AppTheme.violet,
                                           ),
                                         ),
                                       ),
@@ -261,339 +321,468 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
                                 'Preview Message',
                                 style: AppTheme.body(
                                   13,
-                                  weight: FontWeight.w700,
-                                  color: AppTheme.purple,
+                                  weight: FontWeight.w800,
+                                  color: AppTheme.violet,
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                        const Spacer(),
-                        TextButton(
-                          onPressed: () =>
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Auto message saved'),
+                          TextButton(
+                            onPressed: () =>
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Auto message saved'),
+                                  ),
                                 ),
+                            child: Text(
+                              'Save',
+                              style: AppTheme.body(
+                                13,
+                                weight: FontWeight.w800,
+                                color: AppTheme.violet,
                               ),
-                          child: Text(
-                            'Save',
-                            style: AppTheme.body(
-                              13,
-                              weight: FontWeight.w800,
-                              color: AppTheme.purple,
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ],
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: AppTheme.card,
-                  border: Border.all(color: AppTheme.line),
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: AppTheme.cardShadow,
+                const SizedBox(height: 14),
+                ProCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const ProIconBadge(
+                            icon: Icons.insights_outlined,
+                            size: 40,
+                          ),
+                          const SizedBox(width: 11),
+                          Expanded(
+                            child: Text(
+                              'Today\'s Auto Message Statistics:',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTheme.body(15, weight: FontWeight.w800),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        '• Messages Sent: 0/30 (Daily limit)',
+                        style: AppTheme.body(
+                          13,
+                          weight: FontWeight.w600,
+                          color: AppTheme.muted,
+                        ).copyWith(height: 1.4),
+                      ),
+                      Text(
+                        '• Room Entrances: 0',
+                        style: AppTheme.body(
+                          13,
+                          weight: FontWeight.w600,
+                          color: AppTheme.muted,
+                        ).copyWith(height: 1.4),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Settings & Restrictions:',
+                        style: AppTheme.body(15, weight: FontWeight.w800),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        '• Auto-send only when you\'re on mic position',
+                        style: AppTheme.body(
+                          13,
+                          weight: FontWeight.w600,
+                          color: AppTheme.muted,
+                        ).copyWith(height: 1.4),
+                      ),
+                      Text(
+                        '• Maximum 30 messages per day',
+                        style: AppTheme.body(
+                          13,
+                          weight: FontWeight.w600,
+                          color: AppTheme.muted,
+                        ).copyWith(height: 1.4),
+                      ),
+                      Text(
+                        '• Messages sent only to users registered ≤72 hours',
+                        style: AppTheme.body(
+                          13,
+                          weight: FontWeight.w600,
+                          color: AppTheme.muted,
+                        ).copyWith(height: 1.4),
+                      ),
+                      Text(
+                        '• You cannot see sent messages in your chat history',
+                        style: AppTheme.body(
+                          13,
+                          weight: FontWeight.w600,
+                          color: AppTheme.muted,
+                        ).copyWith(height: 1.4),
+                      ),
+                    ],
+                  ),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Today\'s Auto Message Statistics:',
-                      style: AppTheme.body(14, weight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '• Messages Sent: 0/30 (Daily limit)',
-                      style: AppTheme.body(13, color: AppTheme.muted),
-                    ),
-                    Text(
-                      '• Room Entrances: 0',
-                      style: AppTheme.body(13, color: AppTheme.muted),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Settings & Restrictions:',
-                      style: AppTheme.body(14, weight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '• Auto-send only when you\'re on mic position',
-                      style: AppTheme.body(13, color: AppTheme.muted),
-                    ),
-                    Text(
-                      '• Maximum 30 messages per day',
-                      style: AppTheme.body(13, color: AppTheme.muted),
-                    ),
-                    Text(
-                      '• Messages sent only to users registered ≤72 hours',
-                      style: AppTheme.body(13, color: AppTheme.muted),
-                    ),
-                    Text(
-                      '• You cannot see sent messages in your chat history',
-                      style: AppTheme.body(13, color: AppTheme.muted),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              _dataCard('Today\'s working data', const Color(0xFF19C2B8), 3, [
-                [
-                  'Receive gold',
-                  state.formatNumber(state.hostGiftSummary.todayCoins),
-                ],
-                [
-                  'Receive diamond',
-                  state.formatNumber(state.hostGiftSummary.todayDiamonds),
-                ],
-                [
-                  'Valid hours',
-                  HostStatsCalc.formatValidHours(state.todayLiveSeconds),
-                ],
-                ['Live time', HostStatsCalc.formatHms(state.todayLiveSeconds)],
-                [
-                  'Valid day progress',
-                  '${HostStatsCalc.formatHms(state.todayLiveSeconds)} / 02:00:00${state.todayIsValidDay ? ' ✓' : ''}',
-                ],
-                ['Spenders', '${state.hostGiftSummary.todaySpenders}'],
-                [
-                  'Diamond wallet consumption',
-                  state.formatNumber(_diamondConsumption(state, true)),
-                ],
-              ]),
-              const SizedBox(height: 12),
-              _dataCard(
-                'Working data for this week',
-                const Color(0xFFFFC107),
-                4,
-                [
+                const SizedBox(height: 12),
+                _dataCard('Today\'s working data', const Color(0xFF19C2B8), 3, [
                   [
-                    'Gift coins received',
-                    state.formatNumber(state.hostGiftSummary.weekCoins),
+                    'Receive gold',
+                    state.formatNumber(state.hostGiftSummary.todayCoins),
                   ],
                   [
                     'Receive diamond',
-                    state.formatNumber(state.hostGiftSummary.weekDiamonds),
+                    state.formatNumber(state.hostGiftSummary.todayDiamonds),
                   ],
-                  ['Valid day (2h/day)', '${state.validDaysThisWeek}'],
                   [
                     'Valid hours',
-                    HostStatsCalc.formatValidHours(state.weekLiveSeconds),
+                    HostStatsCalc.formatValidHours(state.todayLiveSeconds),
                   ],
-                  ['Live time', HostStatsCalc.formatHms(state.weekLiveSeconds)],
-                  ['Spenders', '${state.hostGiftSummary.weekSpenders}'],
+                  [
+                    'Live time',
+                    HostStatsCalc.formatHms(state.todayLiveSeconds),
+                  ],
+                  [
+                    'Valid day progress',
+                    '${HostStatsCalc.formatHms(state.todayLiveSeconds)} / 02:00:00${state.todayIsValidDay ? ' ✓' : ''}',
+                  ],
+                  ['Spenders', '${state.hostGiftSummary.todaySpenders}'],
                   [
                     'Diamond wallet consumption',
-                    state.formatNumber(_diamondConsumption(state, false)),
+                    state.formatNumber(_diamondConsumption(state, true)),
                   ],
-                ],
-              ),
-              const SizedBox(height: 12),
-              _chart(
-                'Gift coins received',
-                state.hostGiftSummary.lastWeekDailyCoins,
-                state.hostGiftSummary.thisWeekDailyCoins,
-                state,
-              ),
-              const SizedBox(height: 12),
-              _chart(
-                'Receive diamond',
-                state.hostGiftSummary.lastWeekDailyDiamonds,
-                state.hostGiftSummary.thisWeekDailyDiamonds,
-                state,
-              ),
-              const SizedBox(height: 12),
-              _chart(
-                'Number of gift spenders',
-                state.hostGiftSummary.lastWeekDailySpenders,
-                state.hostGiftSummary.thisWeekDailySpenders,
-                state,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Billing period',
-                style: AppTheme.body(13, color: AppTheme.muted),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                _billingPeriod(),
-                style: AppTheme.body(15, weight: FontWeight.w800),
-              ),
-              Text(
-                '(UTC+5:00)',
-                style: AppTheme.body(15, weight: FontWeight.w800),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Update in',
-                style: AppTheme.body(13, color: AppTheme.muted),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                _updateIn(),
-                style: AppTheme.body(15, weight: FontWeight.w800),
-              ),
-              const SizedBox(height: 16),
-              const SizedBox(height: 14),
-              SizedBox(
-                width: double.infinity,
-                child: GoldButton(
-                  label: 'Go live now',
-                  onPressed: () => showModalBottomSheet(
-                    context: context,
-                    isScrollControlled: true,
-                    backgroundColor: Colors.transparent,
-                    builder: (_) => const CreateRoomSheet(),
+                ]),
+                const SizedBox(height: 12),
+                _dataCard(
+                  'Working data for this week',
+                  const Color(0xFFFFC107),
+                  4,
+                  [
+                    [
+                      'Gift coins received',
+                      state.formatNumber(state.hostGiftSummary.weekCoins),
+                    ],
+                    [
+                      'Receive diamond',
+                      state.formatNumber(state.hostGiftSummary.weekDiamonds),
+                    ],
+                    ['Valid day (2h/day)', '${state.validDaysThisWeek}'],
+                    [
+                      'Valid hours',
+                      HostStatsCalc.formatValidHours(state.weekLiveSeconds),
+                    ],
+                    [
+                      'Live time',
+                      HostStatsCalc.formatHms(state.weekLiveSeconds),
+                    ],
+                    ['Spenders', '${state.hostGiftSummary.weekSpenders}'],
+                    [
+                      'Diamond wallet consumption',
+                      state.formatNumber(_diamondConsumption(state, false)),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 12),
+                _chart(
+                  'Gift coins received',
+                  state.hostGiftSummary.lastWeekDailyCoins,
+                  state.hostGiftSummary.thisWeekDailyCoins,
+                  state,
+                ),
+                const SizedBox(height: 12),
+                _chart(
+                  'Receive diamond',
+                  state.hostGiftSummary.lastWeekDailyDiamonds,
+                  state.hostGiftSummary.thisWeekDailyDiamonds,
+                  state,
+                ),
+                const SizedBox(height: 12),
+                _chart(
+                  'Number of gift spenders',
+                  state.hostGiftSummary.lastWeekDailySpenders,
+                  state.hostGiftSummary.thisWeekDailySpenders,
+                  state,
+                ),
+                const SizedBox(height: 14),
+                ProCard(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const ProIconBadge(icon: Icons.schedule, size: 42),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Billing period',
+                              style: AppTheme.body(
+                                12.5,
+                                weight: FontWeight.w700,
+                                color: AppTheme.muted,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              _billingPeriod(),
+                              style: AppTheme.body(14, weight: FontWeight.w800),
+                            ),
+                            Text(
+                              '(UTC+5:00)',
+                              style: AppTheme.body(14, weight: FontWeight.w800),
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              'Update in',
+                              style: AppTheme.body(
+                                12.5,
+                                weight: FontWeight.w700,
+                                color: AppTheme.muted,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(_updateIn(), style: AppTheme.display(18)),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ),
-              const SizedBox(height: 8),
-            ],
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: GoldButton(
+                    label: 'Go live now',
+                    onPressed: () => showModalBottomSheet(
+                      context: context,
+                      isScrollControlled: true,
+                      backgroundColor: Colors.transparent,
+                      builder: (_) => const CreateRoomSheet(),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+            ),
           ),
         ),
       );
     }
     if (state.hostStatus == 'pending') {
       return Scaffold(
+        backgroundColor: Colors.transparent,
         appBar: AppBar(
+          backgroundColor: Colors.transparent,
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
             onPressed: () => Navigator.of(context).pop(),
           ),
           title: const Text('Host center'),
         ),
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(36),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.headset, size: 56, color: AppTheme.gold),
-                const SizedBox(height: 12),
-                Text('Application sent', style: AppTheme.display(16)),
-                Text(
-                  'We are reviewing your application. You will be notified when it is approved.',
-                  style: AppTheme.body(13, color: AppTheme.muted),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 20),
-                const CircularProgressIndicator(color: AppTheme.gold),
-              ],
+        body: const ProBackground(
+          child: ProEmptyState(
+            icon: Icons.headset,
+            title: 'Application sent',
+            subtitle:
+                'We are reviewing your application. You will be notified when it is approved.',
+            action: SizedBox(
+              width: 30,
+              height: 30,
+              child: CircularProgressIndicator(
+                color: AppTheme.violet,
+                strokeWidth: 3.2,
+              ),
             ),
           ),
         ),
       );
     }
     return Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
+        backgroundColor: Colors.transparent,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: const Text('Host center'),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Hosts earn beans from gifts in their rooms. Apply to unlock the host dashboard.',
-              style: AppTheme.body(14, color: AppTheme.muted),
-            ),
-            const SizedBox(height: 16),
-            Text('Full name', style: AppTheme.body(12, color: AppTheme.muted)),
-            const SizedBox(height: 6),
-            TextField(
-              controller: _nameCtrl,
-              decoration: InputDecoration(
-                hintText: 'As on your ID',
-                errorText: _nameError,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Agency code (optional)',
-              style: AppTheme.body(12, color: AppTheme.muted),
-            ),
-            const SizedBox(height: 6),
-            TextField(
-              controller: _codeCtrl,
-              decoration: const InputDecoration(hintText: 'AGN-1234'),
-            ),
-            const SizedBox(height: 14),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Checkbox(
-                  value: _terms,
-                  activeColor: AppTheme.gold,
-                  onChanged: (v) => setState(() => _terms = v ?? false),
-                ),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: Text(
-                      'I confirm I am 18 or older and accept the host agreement.',
-                      style: AppTheme.body(12, color: AppTheme.muted),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            if (_termsError != null)
-              Text(_termsError!, style: AppTheme.body(12, color: AppTheme.err)),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: GoldButton(
-                label: 'Submit application',
-                onPressed: () {
-                  setState(() {
-                    _nameError = _nameCtrl.text.trim().length < 3
-                        ? 'Enter your full name.'
-                        : null;
-                    _termsError = _terms ? null : 'Accept the host agreement.';
-                  });
-                  if (_nameError != null || _termsError != null) return;
-                  final profile = state.myProfile;
-                  if (profile == null) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Sign in to apply as host.'),
+      body: ProBackground(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ProCard(
+                gradient: AppTheme.brandGradient,
+                padding: const EdgeInsets.all(18),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.28),
+                        ),
                       ),
-                    );
-                    return;
-                  }
-                  state.setHostStatus('pending');
-                  state.phase5Service
-                      .submitApplication(
-                        profile: profile,
-                        type: 'host',
-                        name: _nameCtrl.text,
-                        phone: '',
-                        agencyName: _codeCtrl.text,
-                      )
-                      .catchError((_) {
-                        state.setHostStatus('none');
-                        if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'Application could not submit. Try again.',
-                              ),
-                            ),
-                          );
-                        }
-                      });
-                },
+                      child: const Icon(
+                        Icons.headset,
+                        color: Colors.white,
+                        size: 26,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Hosts earn beans from gifts in their rooms. Apply to unlock the host dashboard.',
+                        style: AppTheme.body(
+                          14,
+                          weight: FontWeight.w700,
+                          color: Colors.white,
+                        ).copyWith(height: 1.4),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+              const SizedBox(height: 14),
+              ProCard(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Full name',
+                      style: AppTheme.body(
+                        13,
+                        weight: FontWeight.w800,
+                        color: AppTheme.muted,
+                      ),
+                    ),
+                    const SizedBox(height: 7),
+                    TextField(
+                      controller: _nameCtrl,
+                      textInputAction: TextInputAction.next,
+                      decoration: InputDecoration(
+                        hintText: 'As on your ID',
+                        errorText: _nameError,
+                        prefixIcon: const Icon(Icons.person_outline),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Agency code (optional)',
+                      style: AppTheme.body(
+                        13,
+                        weight: FontWeight.w800,
+                        color: AppTheme.muted,
+                      ),
+                    ),
+                    const SizedBox(height: 7),
+                    TextField(
+                      controller: _codeCtrl,
+                      decoration: const InputDecoration(
+                        hintText: 'AGN-1234',
+                        prefixIcon: Icon(Icons.business_center_outlined),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Checkbox(
+                          value: _terms,
+                          activeColor: AppTheme.violet,
+                          onChanged: (v) => setState(() => _terms = v ?? false),
+                        ),
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 12),
+                            child: Text(
+                              'I confirm I am 18 or older and accept the host agreement.',
+                              style: AppTheme.body(
+                                12.5,
+                                weight: FontWeight.w600,
+                                color: AppTheme.muted,
+                              ).copyWith(height: 1.35),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (_termsError != null)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 12, top: 2),
+                        child: Text(
+                          _termsError!,
+                          style: AppTheme.body(
+                            12,
+                            weight: FontWeight.w700,
+                            color: AppTheme.err,
+                          ),
+                        ),
+                      ),
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: double.infinity,
+                      child: GoldButton(
+                        label: 'Submit application',
+                        onPressed: () {
+                          setState(() {
+                            _nameError = _nameCtrl.text.trim().length < 3
+                                ? 'Enter your full name.'
+                                : null;
+                            _termsError = _terms
+                                ? null
+                                : 'Accept the host agreement.';
+                          });
+                          if (_nameError != null || _termsError != null) return;
+                          final profile = state.myProfile;
+                          if (profile == null) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Sign in to apply as host.'),
+                              ),
+                            );
+                            return;
+                          }
+                          state.setHostStatus('pending');
+                          state.phase5Service
+                              .submitApplication(
+                                profile: profile,
+                                type: 'host',
+                                name: _nameCtrl.text,
+                                phone: '',
+                                agencyName: _codeCtrl.text,
+                              )
+                              .catchError((_) {
+                                state.setHostStatus('none');
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Application could not submit. Try again.',
+                                      ),
+                                    ),
+                                  );
+                                }
+                              });
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -603,10 +792,18 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
     final live = state.isLiveSeated;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        gradient: AppTheme.headerGradient,
-        borderRadius: BorderRadius.circular(16),
+        gradient: AppTheme.brandGradient,
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
+        boxShadow: [
+          BoxShadow(
+            color: AppTheme.deepPurple.withValues(alpha: 0.28),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -634,6 +831,7 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
           ),
           const SizedBox(height: 10),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: _liveStat(
@@ -641,12 +839,14 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
                   HostStatsCalc.formatHms(state.liveSessionSeconds),
                 ),
               ),
+              const SizedBox(width: 8),
               Expanded(
                 child: _liveStat(
                   'Today live time',
                   HostStatsCalc.formatHms(state.todayLiveSeconds),
                 ),
               ),
+              const SizedBox(width: 8),
               Expanded(
                 child: _liveStat(
                   'Week live time',
@@ -655,10 +855,14 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Text(
             'Live time counts while you are seated on a mic seat, even if muted.',
-            style: AppTheme.body(12, color: Colors.white),
+            style: AppTheme.body(
+              12,
+              weight: FontWeight.w600,
+              color: Colors.white.withValues(alpha: 0.85),
+            ).copyWith(height: 1.35),
           ),
         ],
       ),
@@ -666,25 +870,38 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
   }
 
   Widget _liveStat(String label, String value) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: AppTheme.body(11, color: Colors.white70),
-        ),
-        const SizedBox(height: 2),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(
-            value,
-            style: AppTheme.display(18).copyWith(color: Colors.white),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.24)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: AppTheme.body(
+              11,
+              weight: FontWeight.w600,
+              color: Colors.white.withValues(alpha: 0.82),
+            ),
           ),
-        ),
-      ],
+          const SizedBox(height: 3),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              maxLines: 1,
+              style: AppTheme.display(17).copyWith(color: Colors.white),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -766,7 +983,12 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
           label,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: AppTheme.body(12, color: AppTheme.muted),
+          textAlign: align,
+          style: AppTheme.body(
+            12,
+            weight: FontWeight.w700,
+            color: AppTheme.muted,
+          ),
         ),
         const SizedBox(height: 2),
         Row(
@@ -775,7 +997,9 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
             Flexible(
               child: Text(
                 value,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
+                textAlign: align,
                 style: AppTheme.body(15, weight: FontWeight.w800),
               ),
             ),
@@ -789,11 +1013,7 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
                     const SnackBar(content: Text('Agent ID copied')),
                   );
                 },
-                child: const Icon(
-                  Icons.copy,
-                  size: 16,
-                  color: AppTheme.linkBlue,
-                ),
+                child: const Icon(Icons.copy, size: 16, color: AppTheme.violet),
               ),
             ],
           ],
@@ -810,47 +1030,54 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
   ) {
     Widget cell(List<String> r) {
       return Expanded(
-        child: Column(
-          children: [
-            Text(
-              r[0],
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: AppTheme.body(12, color: AppTheme.muted),
-            ),
-            const SizedBox(height: 2),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                r[1],
-                maxLines: 1,
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 3),
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 9),
+          decoration: BoxDecoration(
+            color: AppTheme.card2,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Column(
+            children: [
+              Text(
+                r[0],
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
-                style: AppTheme.body(15, weight: FontWeight.w800),
+                style: AppTheme.body(
+                  11.5,
+                  weight: FontWeight.w700,
+                  color: AppTheme.muted,
+                ),
               ),
-            ),
-          ],
+              const SizedBox(height: 3),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  r[1],
+                  maxLines: 1,
+                  textAlign: TextAlign.center,
+                  style: AppTheme.body(15, weight: FontWeight.w800),
+                ),
+              ),
+            ],
+          ),
         ),
       );
     }
 
-    return Container(
-      decoration: BoxDecoration(
-        color: AppTheme.card,
-        border: Border.all(color: AppTheme.line),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: AppTheme.cardShadow,
-      ),
+    return ProCard(
+      padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: const BoxDecoration(
               color: AppTheme.headerBg,
               borderRadius: BorderRadius.only(
-                topLeft: Radius.circular(16),
-                topRight: Radius.circular(16),
+                topLeft: Radius.circular(AppTheme.radiusLg),
+                topRight: Radius.circular(AppTheme.radiusLg),
               ),
             ),
             child: Row(
@@ -867,10 +1094,12 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
                 Expanded(
                   child: Text(
                     title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: AppTheme.body(
                       15,
                       weight: FontWeight.w800,
-                      color: AppTheme.linkBlue,
+                      color: AppTheme.deepPurple,
                     ),
                   ),
                 ),
@@ -883,12 +1112,18 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+            padding: const EdgeInsets.fromLTRB(11, 12, 11, 14),
             child: Column(
               children: [
-                Row(children: rows.sublist(0, firstCount).map(cell).toList()),
-                const SizedBox(height: 12),
-                Row(children: rows.sublist(firstCount).map(cell).toList()),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: rows.sublist(0, firstCount).map(cell).toList(),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: rows.sublist(firstCount).map(cell).toList(),
+                ),
               ],
             ),
           ),
