@@ -91,7 +91,7 @@ class _SplashScreenState extends State<SplashScreen>
               top: 0,
               left: 0,
               right: 0,
-              height: 240,
+              height: 150,
               child: CustomPaint(painter: _ArchPainter()),
             ),
             Positioned(
@@ -183,9 +183,9 @@ class _ArchPainter extends CustomPainter {
     final w = size.width;
     Path arch(double dy) {
       return Path()
-        ..moveTo(-12, 218 + dy)
-        ..quadraticBezierTo(w * 0.24, 128 + dy, w * 0.5, 96 + dy)
-        ..quadraticBezierTo(w * 0.76, 128 + dy, w + 12, 218 + dy);
+        ..moveTo(-12, 128 + dy)
+        ..quadraticBezierTo(w * 0.24, 58 + dy, w * 0.5, 34 + dy)
+        ..quadraticBezierTo(w * 0.76, 58 + dy, w + 12, 128 + dy);
     }
 
     canvas.drawPath(
@@ -244,19 +244,19 @@ class _MosquePainter extends CustomPainter {
       );
     }
 
-    dome(w * 0.5, 64, base - 96);
-    dome(w * 0.30, 34, base - 52);
-    dome(w * 0.70, 34, base - 52);
+    dome(w * 0.5, 64, base - 168);
+    dome(w * 0.30, 34, base - 96);
+    dome(w * 0.70, 34, base - 96);
     minaret(w * 0.16, base - 148, 7);
     minaret(w * 0.84, base - 148, 7);
     minaret(w * 0.05, base - 104, 6);
     minaret(w * 0.95, base - 104, 6);
     final crescent = Path()
       ..addOval(
-        Rect.fromCircle(center: Offset(w * 0.5, base - 128), radius: 13),
+        Rect.fromCircle(center: Offset(w * 0.5, base - 104), radius: 13),
       )
       ..addOval(
-        Rect.fromCircle(center: Offset(w * 0.5 + 6, base - 131), radius: 11),
+        Rect.fromCircle(center: Offset(w * 0.5 + 6, base - 107), radius: 11),
       )
       ..fillType = PathFillType.evenOdd;
     canvas.drawPath(crescent, paint);

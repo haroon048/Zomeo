@@ -30,9 +30,11 @@ class RoomCard extends StatelessWidget {
         : state.userById(room.hostId);
     final gradient =
         AppTheme.roomGradients[host.id % AppTheme.roomGradients.length];
-    final hostLine = room.hostLine.isNotEmpty
+    final hostLine = room.announcement.trim().isNotEmpty
+        ? room.announcement.trim()
+        : room.hostLine.isNotEmpty
         ? room.hostLine
-        : '${host.name} - ${room.category}';
+        : 'Welcome everyone';
     const flags = {
       'PK': '🇵🇰',
       'AE': '🇦🇪',
@@ -72,11 +74,12 @@ class RoomCard extends StatelessWidget {
           child: Ink(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: AppTheme.card,
-              border: Border.all(
-                color: isHot ? AppTheme.gold2 : AppTheme.line,
-                width: isHot ? 1.5 : 1,
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFFFFFBF2), Color(0xFFFFF1DC)],
               ),
+              border: Border.all(color: AppTheme.gold2, width: isHot ? 2 : 1.3),
               borderRadius: radius,
               boxShadow: AppTheme.cardShadow,
             ),
@@ -102,8 +105,8 @@ class RoomCard extends StatelessWidget {
                             ),
                             borderRadius: BorderRadius.circular(18),
                             border: Border.all(
-                              color: AppTheme.gold2.withValues(alpha: 0.7),
-                              width: 1.4,
+                              color: AppTheme.gold2,
+                              width: 2.4,
                             ),
                             boxShadow: [
                               BoxShadow(
@@ -237,6 +240,25 @@ class RoomCard extends StatelessWidget {
                                   weight: FontWeight.w700,
                                   color: AppTheme.ok,
                                 ),
+                              ),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.people,
+                                    size: 13,
+                                    color: AppTheme.muted,
+                                  ),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    '${room.online}',
+                                    style: AppTheme.body(
+                                      12,
+                                      weight: FontWeight.w700,
+                                      color: AppTheme.muted,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),

@@ -70,8 +70,8 @@ class AppCatalog {
 
   static const List<PromoBanner> promoBanners = [
     PromoBanner(
-      line1: 'Send a gift,',
-      line2: 'Climb Rankings!',
+      line1: 'Come and get your',
+      line2: 'Custom Gift !',
       goLabel: 'GO',
       target: 'rankings',
     ),

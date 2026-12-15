@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -26,20 +27,31 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen>
+    with SingleTickerProviderStateMixin {
   Timer? _timer;
+  Timer? _rotateTimer;
+  late final AnimationController _fx;
+  int _rotateIndex = 0;
 
   @override
   void initState() {
     super.initState();
+    _fx = AnimationController(vsync: this, duration: const Duration(seconds: 9))
+      ..repeat();
     _timer = Timer.periodic(const Duration(seconds: 4), (_) {
       if (mounted) context.read<AppState>().nextBanner();
+    });
+    _rotateTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+      if (mounted) setState(() => _rotateIndex = (_rotateIndex + 1) % 4);
     });
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _rotateTimer?.cancel();
+    _fx.dispose();
     super.dispose();
   }
 
@@ -78,19 +90,37 @@ class _HomeScreenState extends State<HomeScreen> {
         return const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF6D28D9), Color(0xFFE84393)],
+          colors: [Color(0xFF7A4A00), Color(0xFFB8860B), Color(0xFF5C3200)],
         );
       case 'charm':
         return const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFFE51B23), Color(0xFFFF7A2F)],
+          colors: [Color(0xFFC4002B), Color(0xFFE51B23), Color(0xFF8F0018)],
+        );
+      case 'cp':
+        return const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFD81B8C), Color(0xFF9B1B9E), Color(0xFF6D0F6E)],
+        );
+      case 'room':
+        return const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF0B7A43), Color(0xFF12A15C), Color(0xFF065C30)],
+        );
+      case 'lucky':
+        return const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF7B2FF7), Color(0xFF9D4EDD), Color(0xFF5A189A)],
         );
       default:
         return const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF2A1458), Color(0xFFB8860B)],
+          colors: [Color(0xFFB4001E), Color(0xFFE51B23), Color(0xFF7A0012)],
         );
     }
   }
@@ -196,68 +226,106 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget _rotatingCard(BuildContext context, AppState state) {
+    final kinds = ['wealth', 'charm', 'room', 'lucky'];
+    final kind = kinds[_rotateIndex % kinds.length];
+    Widget card;
+    if (kind == 'room') {
+      final rooms = [...state.homeRoomList()]
+        ..sort((a, b) => b.coins.compareTo(a.coins));
+      final top = rooms.firstOrNull;
+      card = _rankingCard(
+        kind: 'room',
+        title: 'Room',
+        badge: top == null ? 'ROOMS' : 'TOP 1',
+        subtitle: top == null
+            ? 'No rooms yet'
+            : '${top.title}\n${state.formatNumber(top.coins)} gift coins',
+        icon: Icons.meeting_room,
+        onTap: () {
+          state.setRankTab('Rooms');
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (_) => const RankingsScreen()));
+        },
+      );
+    } else {
+      final field = kind == 'wealth' ? 'totalGiftSent' : 'totalGiftReceived';
+      card = StreamBuilder<List<WalletModel>>(
+        stream: state.economyService.rankingStream(field),
+        builder: (context, snapshot) {
+          final top = snapshot.data?.firstOrNull;
+          final title = kind == 'wealth'
+              ? 'Wealth'
+              : kind == 'charm'
+              ? 'Charm'
+              : 'Lucky gift';
+          return _rankingCard(
+            kind: kind,
+            title: title,
+            badge: top == null ? 'RANKINGS' : 'TOP 1',
+            subtitle: snapshot.hasError
+                ? 'Could not load'
+                : !snapshot.hasData
+                ? 'Loading...'
+                : top == null
+                ? 'No gifts yet'
+                : '${top.nickname}\n${state.formatNumber(kind == 'wealth' ? top.totalGiftSent : top.totalGiftReceived)} coins ${kind == 'wealth' ? 'sent' : 'received'}',
+            icon: kind == 'wealth'
+                ? Icons.emoji_events
+                : kind == 'charm'
+                ? Icons.favorite
+                : Icons.card_giftcard,
+            onTap: () {
+              state.setRankTab(kind == 'wealth' ? 'Wealth' : 'Charm');
+              Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const RankingsScreen()));
+            },
+          );
+        },
+      );
+    }
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 550),
+      transitionBuilder: (child, anim) => FadeTransition(
+        opacity: anim,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0, 0.12),
+            end: Offset.zero,
+          ).animate(anim),
+          child: child,
+        ),
+      ),
+      child: KeyedSubtree(key: ValueKey(kind), child: card),
+    );
+  }
+
   Widget _rankingCards(BuildContext context, AppState state) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 2),
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 2),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Expanded(child: _rotatingCard(context, state)),
+          const SizedBox(width: 8),
           Expanded(
-            child: StreamBuilder<List<WalletModel>>(
-              stream: state.economyService.rankingStream('totalGiftSent'),
-              builder: (context, snapshot) {
-                final top = snapshot.data?.firstOrNull;
-                return _rankingCard(
-                  kind: 'wealth',
-                  title: 'Wealth',
-                  badge: top == null ? 'RANKINGS' : 'TOP 1',
-                  subtitle: snapshot.hasError
-                      ? 'Could not load'
-                      : !snapshot.hasData
-                      ? 'Loading...'
-                      : top == null
-                      ? 'No gifts yet'
-                      : '${top.nickname}\n${state.formatNumber(top.totalGiftSent)} coins sent',
-                  icon: Icons.emoji_events,
-                  onTap: () {
-                    state.setRankTab('Wealth');
-                    Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const RankingsScreen()),
-                    );
-                  },
+            child: _rankingCard(
+              kind: 'cp',
+              title: 'CP',
+              badge: 'TOP 1',
+              subtitle: 'CP rankings\ncoming soon',
+              icon: Icons.favorite,
+              onTap: () {
+                state.setRankTab('CP');
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const RankingsScreen()),
                 );
               },
             ),
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: StreamBuilder<List<WalletModel>>(
-              stream: state.economyService.rankingStream('totalGiftReceived'),
-              builder: (context, snapshot) {
-                final top = snapshot.data?.firstOrNull;
-                return _rankingCard(
-                  kind: 'charm',
-                  title: 'Charm',
-                  badge: top == null ? 'RANKINGS' : 'TOP 1',
-                  subtitle: snapshot.hasError
-                      ? 'Could not load'
-                      : !snapshot.hasData
-                      ? 'Loading...'
-                      : top == null
-                      ? 'No gifts yet'
-                      : '${top.nickname}\n${state.formatNumber(top.totalGiftReceived)} coins received',
-                  icon: Icons.favorite,
-                  onTap: () {
-                    state.setRankTab('Charm');
-                    Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const RankingsScreen()),
-                    );
-                  },
-                );
-              },
-            ),
-          ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
           Expanded(
             child: StreamBuilder<FamilyModel?>(
               stream: state.phase2Service.familyStream(),
@@ -270,7 +338,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     return _rankingCard(
                       kind: 'family',
                       title: 'Family',
-                      badge: 'FAMILY',
+                      badge: 'TOP 1',
                       subtitle: familySnapshot.hasError
                           ? 'Could not load'
                           : !familySnapshot.hasData
@@ -304,48 +372,59 @@ class _HomeScreenState extends State<HomeScreen> {
     required VoidCallback onTap,
   }) {
     final textScale = MediaQuery.textScalerOf(context).scale(1);
-    final radius = BorderRadius.circular(AppTheme.radiusLg);
+    final radius = BorderRadius.circular(16);
     return Material(
       color: Colors.transparent,
       borderRadius: radius,
       child: InkWell(
         onTap: onTap,
         borderRadius: radius,
-        child: Ink(
-          height: 112 * textScale.clamp(1, 1.3),
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            gradient: _cardGradient(kind),
-            borderRadius: radius,
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.45),
-              width: 1.2,
-            ),
-            boxShadow: AppTheme.cardShadow,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        child: SizedBox(
+          height: 128 * textScale.clamp(1, 1.3),
+          child: Stack(
+            clipBehavior: Clip.none,
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 30,
-                    height: 30,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(icon, size: 17, color: Colors.white),
+              Positioned.fill(child: CustomPaint(painter: _WingPainter())),
+              Positioned(
+                left: 9,
+                right: 9,
+                top: 4,
+                bottom: 0,
+                child: Ink(
+                  padding: const EdgeInsets.fromLTRB(6, 5, 6, 6),
+                  decoration: BoxDecoration(
+                    gradient: _cardGradient(kind),
+                    borderRadius: radius,
+                    border: Border.all(color: AppTheme.gold2, width: 2),
+                    boxShadow: AppTheme.cardShadow,
                   ),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: Container(
+                  child: Column(
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: AppTheme.display(13.5, color: Colors.white),
+                      ),
+                      const SizedBox(height: 3),
+                      Container(
+                        width: 34,
+                        height: 34,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          gradient: AppTheme.goldGradient,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 2),
+                          boxShadow: AppTheme.cardShadow,
+                        ),
+                        child: Icon(icon, size: 20, color: AppTheme.deepRed),
+                      ),
+                      const Spacer(),
+                      Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 6,
-                          vertical: 3,
+                          vertical: 2,
                         ),
                         decoration: BoxDecoration(
                           color: AppTheme.gold2,
@@ -354,34 +433,27 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: Text(
                           badge,
                           maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                           style: AppTheme.body(
-                            8.5,
+                            8,
                             weight: FontWeight.w800,
                             color: AppTheme.darkText,
                           ),
                         ),
                       ),
-                    ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: AppTheme.body(
+                          9.5,
+                          weight: FontWeight.w700,
+                          color: Colors.white.withValues(alpha: 0.92),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-              const Spacer(),
-              Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTheme.display(15.5, color: Colors.white),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: AppTheme.body(
-                  10.5,
-                  weight: FontWeight.w600,
-                  color: Colors.white.withValues(alpha: 0.88),
                 ),
               ),
             ],
@@ -543,6 +615,36 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                   ),
+                  if (state.animationsOn)
+                    Positioned.fill(
+                      child: AnimatedBuilder(
+                        animation: _fx,
+                        builder: (_, __) {
+                          final x = -1.4 + 2.8 * ((_fx.value * 3) % 1);
+                          return Transform.translate(
+                            offset: Offset(x * 220, 0),
+                            child: Transform.rotate(
+                              angle: 0.45,
+                              child: Center(
+                                child: Container(
+                                  width: 54,
+                                  height: 260,
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      colors: [
+                                        Colors.white.withValues(alpha: 0),
+                                        Colors.white.withValues(alpha: 0.34),
+                                        Colors.white.withValues(alpha: 0),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
                   Positioned(
                     right: 58,
                     bottom: -46,
@@ -908,6 +1010,17 @@ class _HomeScreenState extends State<HomeScreen> {
                         ],
                       ),
                     ),
+                    if (state.animationsOn)
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: AnimatedBuilder(
+                            animation: _fx,
+                            builder: (_, __) => CustomPaint(
+                              painter: _BalloonPainter(_fx.value),
+                            ),
+                          ),
+                        ),
+                      ),
                     Positioned(
                       right: 16,
                       bottom: 16,
@@ -1097,4 +1210,124 @@ class _FlagPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_FlagPainter old) => old.country != country;
+}
+
+class _WingPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final gold = Paint()
+      ..shader = const LinearGradient(
+        colors: [Color(0xFFFFE082), Color(0xFFD4A017), Color(0xFFFFC94D)],
+      ).createShader(Offset.zero & size);
+    for (final dir in [-1.0, 1.0]) {
+      final cx = size.width / 2;
+      for (var i = 0; i < 3; i++) {
+        final y = size.height * (0.34 + i * 0.13);
+        final len = size.width * (0.42 - i * 0.04);
+        final path = Path()
+          ..moveTo(cx + dir * 26, y)
+          ..quadraticBezierTo(
+            cx + dir * len * 0.72,
+            y - 13 + i * 4,
+            cx + dir * len,
+            y + 3 + i * 5,
+          )
+          ..quadraticBezierTo(
+            cx + dir * len * 0.66,
+            y + 10 + i * 3,
+            cx + dir * 26,
+            y + 11,
+          )
+          ..close();
+        canvas.drawPath(path, gold);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_WingPainter old) => false;
+}
+
+class _BalloonPainter extends CustomPainter {
+  final double t;
+  const _BalloonPainter(this.t);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const colors = [
+      Color(0xFFE51B23),
+      Color(0xFFFF8A00),
+      Color(0xFFFFC94D),
+      Color(0xFFE84393),
+      Color(0xFF7B2FF7),
+      Color(0xFF14B8A6),
+    ];
+    for (var i = 0; i < 14; i++) {
+      final seed = i * 0.6180339887;
+      final drift = (t + seed) % 1.0;
+      final x =
+          size.width * ((seed * 7.3) % 1.0) +
+          math.sin((t * 2 * math.pi) + i * 1.7) * 16;
+      final y = size.height * (1.08 - drift * 1.22);
+      final r = 7.0 + (i % 4) * 2.4;
+      final color = colors[i % colors.length].withValues(alpha: 0.5);
+      if (i % 3 == 2) {
+        // Confetti ribbon.
+        canvas.save();
+        canvas.translate(x, y);
+        canvas.rotate(t * 6.28 + i);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(center: Offset.zero, width: r * 1.7, height: 4),
+            const Radius.circular(2),
+          ),
+          Paint()..color = color,
+        );
+        canvas.restore();
+      } else {
+        // Balloon: oval body, knot, wavy string, highlight.
+        canvas.drawOval(
+          Rect.fromCenter(
+            center: Offset(x, y),
+            width: r * 1.7,
+            height: r * 2.1,
+          ),
+          Paint()..color = color,
+        );
+        canvas.drawOval(
+          Rect.fromCenter(
+            center: Offset(x - r * 0.32, y - r * 0.42),
+            width: r * 0.55,
+            height: r * 0.8,
+          ),
+          Paint()..color = Colors.white.withValues(alpha: 0.35),
+        );
+        final knot = Path()
+          ..moveTo(x - 3, y + r * 1.05)
+          ..lineTo(x + 3, y + r * 1.05)
+          ..lineTo(x, y + r * 1.35)
+          ..close();
+        canvas.drawPath(knot, Paint()..color = color);
+        final string = Path()..moveTo(x, y + r * 1.35);
+        for (var k = 1; k <= 3; k++) {
+          string.quadraticBezierTo(
+            x + (k.isOdd ? 5 : -5),
+            y + r * 1.35 + k * 7 - 3,
+            x,
+            y + r * 1.35 + k * 7,
+          );
+        }
+        canvas.drawPath(
+          string,
+          Paint()
+            ..color = color.withValues(alpha: 0.65)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.1,
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BalloonPainter old) => old.t != t;
 }
