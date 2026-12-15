@@ -235,8 +235,10 @@ class _StoreScreenState extends State<StoreScreen> {
                 ),
               ),
               // Shop-awning motif along the bottom edge of the header.
+              // Tall enough that the stripe bodies read as one continuous
+              // band above the scalloped hem.
               const SizedBox(
-                height: 20,
+                height: 30,
                 width: double.infinity,
                 child: CustomPaint(painter: _AwningPainter()),
               ),
@@ -1082,40 +1084,63 @@ class _StoreScreenState extends State<StoreScreen> {
   }
 }
 
-/// Alternating teal / white shop-awning stripes with a scalloped hem,
-/// drawn along the bottom edge of the mint header.
+/// Alternating teal / pale-mint shop-awning stripes with a scalloped
+/// hem, drawn along the bottom edge of the mint header.
+///
+/// The pale stripes are mint, never white: white stripes vanished into
+/// the white page below, leaving the teal scallops looking like broken,
+/// disjointed semicircles. Stripes divide the width exactly so the band
+/// starts and ends flush with the screen edges, and a soft shadow under
+/// the hem lifts the whole awning off the page as one piece.
 class _AwningPainter extends CustomPainter {
   const _AwningPainter();
 
   @override
   void paint(Canvas canvas, Size size) {
-    const stripeWidth = 30.0;
+    // Whole stripes only, flush with both edges.
+    final stripeCount = (size.width / 36).round().clamp(8, 16);
+    final stripeWidth = size.width / stripeCount;
     final hemRadius = stripeWidth / 2;
     final stripeHeight = size.height - hemRadius;
-    final teal = Paint()..color = const Color(0xFF12C6A2);
-    final white = Paint()..color = Colors.white.withValues(alpha: 0.92);
+    final teal = Paint()..color = const Color(0xFF10BFA0);
+    final mint = Paint()..color = const Color(0xFFCFF3E4);
+    final shadow = Paint()
+      ..color = const Color(0xFF07856F).withValues(alpha: 0.18);
+    final hemOutline = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..color = const Color(0xFF07856F).withValues(alpha: 0.22);
 
-    var index = 0;
-    for (var x = -stripeWidth; x < size.width + stripeWidth; x += stripeWidth) {
-      final paint = index.isEven ? teal : white;
-      // Stripe body.
-      canvas.drawRect(
-        Rect.fromLTWH(x, 0, stripeWidth, stripeHeight + 1),
-        paint,
+    for (var index = 0; index < stripeCount; index++) {
+      final x = index * stripeWidth;
+      final paint = index.isEven ? teal : mint;
+      final hemRect = Rect.fromCircle(
+        center: Offset(x + hemRadius, stripeHeight),
+        radius: hemRadius,
       );
-      // Scalloped hem: a semicircle hanging below the stripe.
+      // Soft shadow first, slightly below the hem.
       canvas.drawArc(
-        Rect.fromCircle(
-          center: Offset(x + hemRadius, stripeHeight),
-          radius: hemRadius,
-        ),
+        hemRect.shift(const Offset(0, 2.5)),
         0,
         3.141592653589793,
         true,
+        shadow,
+      );
+      // Stripe body.
+      canvas.drawRect(
+        Rect.fromLTWH(x, 0, stripeWidth + 0.5, stripeHeight + 1),
         paint,
       );
-      index++;
+      // Scalloped hem: a semicircle hanging below the stripe, outlined
+      // so pale stripes stay visible against the white page.
+      canvas.drawArc(hemRect, 0, 3.141592653589793, true, paint);
+      canvas.drawArc(hemRect, 0, 3.141592653589793, false, hemOutline);
     }
+    // Clean top edge where the awning meets the mint header.
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, size.width, 1.5),
+      Paint()..color = const Color(0xFF07856F).withValues(alpha: 0.15),
+    );
   }
 
   @override
