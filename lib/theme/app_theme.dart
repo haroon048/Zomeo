@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class AppTheme {
+  static const String displayFont = 'Baloo2';
+  static const String bodyFont = 'Nunito';
   static const Color bg = Color(0xFFF7F8FA);
   static const Color card = Colors.white;
   static const Color card2 = Color(0xFFF1ECF7);
@@ -86,16 +87,15 @@ class AppTheme {
         secondary: gold2,
         error: err,
       ),
-      textTheme: GoogleFonts.nunitoTextTheme(
-        base.textTheme,
-      ).apply(bodyColor: text, displayColor: text),
+      textTheme: _textTheme(base.textTheme),
       appBarTheme: AppBarTheme(
         backgroundColor: bg,
         foregroundColor: text,
         elevation: 0,
         centerTitle: true,
-        titleTextStyle: GoogleFonts.baloo2(
-          fontSize: 18,
+        titleTextStyle: const TextStyle(
+          fontFamily: displayFont,
+          fontSize: 19,
           fontWeight: FontWeight.w800,
           color: text,
         ),
@@ -115,17 +115,50 @@ class AppTheme {
           borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: gold),
         ),
-        hintStyle: const TextStyle(color: muted),
+        hintStyle: const TextStyle(fontFamily: bodyFont, color: muted),
       ),
       chipTheme: base.chipTheme.copyWith(
         backgroundColor: card,
-        labelStyle: const TextStyle(color: muted),
+        labelStyle: const TextStyle(fontFamily: bodyFont, color: muted),
       ),
     );
   }
 
-  static TextStyle display(double size, {FontWeight weight = FontWeight.w800}) {
-    return GoogleFonts.baloo2(fontSize: size, fontWeight: weight, color: text);
+  static TextTheme _textTheme(TextTheme base) {
+    TextStyle baloo(TextStyle? s) =>
+        (s ?? const TextStyle()).copyWith(fontFamily: displayFont, color: text);
+    TextStyle nunito(TextStyle? s) =>
+        (s ?? const TextStyle()).copyWith(fontFamily: bodyFont, color: text);
+    return TextTheme(
+      displayLarge: baloo(base.displayLarge),
+      displayMedium: baloo(base.displayMedium),
+      displaySmall: baloo(base.displaySmall),
+      headlineLarge: baloo(base.headlineLarge),
+      headlineMedium: baloo(base.headlineMedium),
+      headlineSmall: baloo(base.headlineSmall),
+      titleLarge: baloo(base.titleLarge),
+      titleMedium: baloo(base.titleMedium),
+      titleSmall: baloo(base.titleSmall),
+      bodyLarge: nunito(base.bodyLarge),
+      bodyMedium: nunito(base.bodyMedium),
+      bodySmall: nunito(base.bodySmall),
+      labelLarge: nunito(base.labelLarge),
+      labelMedium: nunito(base.labelMedium),
+      labelSmall: nunito(base.labelSmall),
+    );
+  }
+
+  static TextStyle display(
+    double size, {
+    FontWeight weight = FontWeight.w800,
+    Color color = text,
+  }) {
+    return TextStyle(
+      fontFamily: displayFont,
+      fontSize: size,
+      fontWeight: weight,
+      color: color,
+    );
   }
 
   static TextStyle body(
@@ -133,6 +166,13 @@ class AppTheme {
     FontWeight weight = FontWeight.w400,
     Color color = text,
   }) {
-    return GoogleFonts.nunito(fontSize: size, fontWeight: weight, color: color);
+    return TextStyle(
+      fontFamily: weight.value >= FontWeight.w800.value
+          ? displayFont
+          : bodyFont,
+      fontSize: size,
+      fontWeight: weight,
+      color: color,
+    );
   }
 }

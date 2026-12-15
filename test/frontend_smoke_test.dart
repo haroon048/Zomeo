@@ -1,7 +1,8 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:zomeo/models/app_notification.dart';
 import 'package:zomeo/models/chat_message.dart';
@@ -95,8 +96,29 @@ Future<void> pumpScreen(
 }
 
 void main() {
-  setUpAll(() {
-    GoogleFonts.config.allowRuntimeFetching = false;
+  setUpAll(() async {
+    for (final entry in {
+      'Baloo2': [
+        'Baloo2-Medium',
+        'Baloo2-SemiBold',
+        'Baloo2-Bold',
+        'Baloo2-ExtraBold',
+      ],
+      'Nunito': [
+        'Nunito-Regular',
+        'Nunito-SemiBold',
+        'Nunito-Bold',
+        'Nunito-ExtraBold',
+        'Nunito-Black',
+      ],
+    }.entries) {
+      final loader = FontLoader(entry.key);
+      for (final name in entry.value) {
+        final bytes = File('assets/fonts/$name.ttf').readAsBytesSync();
+        loader.addFont(Future.value(ByteData.view(bytes.buffer)));
+      }
+      await loader.load();
+    }
   });
 
   test('phase 1 room and member models parse Firestore maps', () {
