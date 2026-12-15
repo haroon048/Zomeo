@@ -9,7 +9,15 @@ import '../../widgets/avatar_widget.dart';
 import '../../widgets/decoration_frame.dart';
 import '../../widgets/gold_button.dart';
 import '../../widgets/pro_widgets.dart';
+import '../wallet/recharge_screen.dart';
 
+/// Ayome-style store: mint shop-awning header, category chips, pale
+/// Sell / Exhibits / Custom pills and a 3-column pastel card grid with a
+/// bottom purchase bar for the selected item.
+///
+/// Prices are honest about the economy: rental items (`perDay` in the
+/// catalog) are actually rented for 7 days, so they are labelled
+/// "/7 days" — never "/Day".
 class StoreScreen extends StatefulWidget {
   const StoreScreen({super.key});
   @override
@@ -17,8 +25,21 @@ class StoreScreen extends StatefulWidget {
 }
 
 class _StoreScreenState extends State<StoreScreen> {
+  // Mint / teal palette (Ayome store look), kept local to this screen.
+  static const _teal = Color(0xFF0DBB9B);
+  static const _tealDark = Color(0xFF07856F);
+  static const _mintHeaderTop = Color(0xFFA9EED6);
+  static const _mintHeaderBottom = Color(0xFFE2FBF1);
+  static const _palePill = Color(0xFFF1F4F3);
+  static const _palePillSelected = Color(0xFFD9F6EC);
+  static const _priceOrange = Color(0xFFF57C00);
+  static const _coinOrange = Color(0xFFFF9F1C);
+
   String _tab = 'Car';
   String _subTab = 'Sell';
+  String? _selectedId;
+  bool _busy = false;
+
   static const _tabs = [
     'Car',
     'Frame',
@@ -27,8 +48,26 @@ class _StoreScreenState extends State<StoreScreen> {
     'Special',
     'Unique ID',
   ];
+  static const _tabIcons = <String, IconData>{
+    'Car': Icons.directions_car_filled_outlined,
+    'Frame': Icons.crop_square_rounded,
+    'Seat Frame': Icons.chair_outlined,
+    'Mic Wave': Icons.graphic_eq_rounded,
+    'Special': Icons.auto_awesome_outlined,
+    'Unique ID': Icons.badge_outlined,
+  };
   static const _subTabs = ['Sell', 'Exhibits', 'Custom'];
   final List<String> _customRequests = [];
+
+  void _selectTab(String tab) => setState(() {
+    _tab = tab;
+    _selectedId = null; // fall back to the first item of the new tab
+  });
+
+  void _selectSubTab(String subTab) => setState(() {
+    _subTab = subTab;
+    _selectedId = null;
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -37,151 +76,313 @@ class _StoreScreenState extends State<StoreScreen> {
     final ownedItems = EconomyCatalog.storeItems
         .where((item) => state.ownedStoreItems.contains(item.id))
         .toList();
+
+    final visibleItems = _subTab == 'Sell'
+        ? items
+        : _subTab == 'Exhibits'
+        ? ownedItems
+        : const <StoreItem>[];
+    StoreItem? selected;
+    for (final item in visibleItems) {
+      if (item.id == _selectedId) {
+        selected = item;
+        break;
+      }
+    }
+    selected ??= visibleItems.isEmpty ? null : visibleItems.first;
+
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        surfaceTintColor: Colors.transparent,
-        title: const Text('Store'),
-        actions: [
-          IconButton(
-            tooltip: 'Exhibits',
-            icon: const Icon(Icons.shopping_bag_outlined),
-            onPressed: () => setState(() => _subTab = 'Exhibits'),
-          ),
-        ],
-      ),
-      body: ProBackground(
-        child: Column(
-          children: [
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-              child: Row(
-                children: _tabs.map((t) {
-                  final selected = _tab == t;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: _tabChip(
-                      label: t,
-                      selected: selected,
-                      selectedGradient: AppTheme.brandGradient,
-                      selectedTextColor: Colors.white,
-                      onTap: () => setState(() => _tab = t),
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-              child: Row(
-                children: _subTabs.map((t) {
-                  final selected = _subTab == t;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: _tabChip(
-                      label: t,
-                      selected: selected,
-                      selectedGradient: AppTheme.goldGradient,
-                      selectedTextColor: AppTheme.darkText,
-                      compact: true,
-                      onTap: () => setState(() => _subTab = t),
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
-            Expanded(
-              child: _subTab == 'Sell'
-                  ? _grid(items)
-                  : _subTab == 'Exhibits' && ownedItems.isNotEmpty
-                  ? _grid(ownedItems)
-                  : LayoutBuilder(
-                      builder: (context, constraints) => SingleChildScrollView(
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            minHeight: constraints.maxHeight,
-                          ),
-                          child: ProEmptyState(
-                            icon: _subTab == 'Exhibits'
-                                ? Icons.store
-                                : Icons.tune,
-                            title: _subTab == 'Exhibits'
-                                ? 'Nothing on display yet'
-                                : _customRequests.isEmpty
-                                ? 'No custom items yet'
-                                : 'Custom requests',
-                            subtitle: _subTab == 'Exhibits'
-                                ? 'Items you buy or rent appear here.'
-                                : _customRequests.isEmpty
-                                ? 'Request a custom item for your profile or room.'
-                                : _customRequests.join('\n'),
-                            action: _subTab == 'Custom'
-                                ? GoldButton(
-                                    label: 'Request custom item',
-                                    onPressed: () => _customSheet(context),
-                                  )
-                                : null,
-                          ),
+      backgroundColor: Colors.white,
+      body: Column(
+        children: [
+          _header(context, ownedCount: ownedItems.length),
+          _categoryChips(),
+          _subTabPills(),
+          Expanded(
+            child: visibleItems.isNotEmpty
+                ? _grid(visibleItems, selected?.id)
+                : LayoutBuilder(
+                    builder: (context, constraints) => SingleChildScrollView(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: constraints.maxHeight,
+                        ),
+                        child: ProEmptyState(
+                          icon: _subTab == 'Exhibits'
+                              ? Icons.store_outlined
+                              : Icons.tune,
+                          title: _subTab == 'Exhibits'
+                              ? 'Nothing on display yet'
+                              : _customRequests.isEmpty
+                              ? 'No custom items yet'
+                              : 'Custom requests',
+                          subtitle: _subTab == 'Exhibits'
+                              ? 'Items you buy or rent appear here.'
+                              : _customRequests.isEmpty
+                              ? 'Request a custom item for your profile or room.'
+                              : _customRequests.join('\n'),
+                          action: _subTab == 'Custom'
+                              ? GoldButton(
+                                  label: 'Request custom item',
+                                  onPressed: () => _customSheet(context),
+                                )
+                              : null,
                         ),
                       ),
                     ),
-            ),
-          ],
-        ),
+                  ),
+          ),
+          if (selected != null) _purchaseBar(context, state, selected),
+        ],
       ),
     );
   }
 
-  Widget _tabChip({
-    required String label,
-    required bool selected,
-    required Gradient selectedGradient,
-    required Color selectedTextColor,
-    required VoidCallback onTap,
-    bool compact = false,
-  }) {
-    final radius = BorderRadius.circular(999);
-    return Material(
-      color: Colors.transparent,
-      borderRadius: radius,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: radius,
-        child: Container(
-          constraints: BoxConstraints(minHeight: compact ? 38 : 42),
-          padding: EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: compact ? 8 : 10,
-          ),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            gradient: selected ? selectedGradient : null,
-            color: selected ? null : AppTheme.card,
-            borderRadius: radius,
-            border: Border.all(
-              color: selected
-                  ? Colors.white.withValues(alpha: 0.55)
-                  : AppTheme.line,
-            ),
-            boxShadow: selected ? AppTheme.cardShadow : null,
-          ),
-          child: Text(
-            label,
-            maxLines: 1,
-            style: AppTheme.body(
-              13.5,
-              weight: selected ? FontWeight.w800 : FontWeight.w700,
-              color: selected ? selectedTextColor : AppTheme.muted,
-            ),
-          ),
+  // ---------------------------------------------------------------- header
+
+  Widget _header(BuildContext context, {required int ownedCount}) {
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [_mintHeaderTop, _mintHeaderBottom],
         ),
+      ),
+      child: Stack(
+        children: [
+          // Soft decorative circles, top-right.
+          Positioned(top: -34, right: -18, child: _softCircle(110)),
+          Positioned(top: 26, right: 64, child: _softCircle(44)),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SafeArea(
+                bottom: false,
+                child: SizedBox(
+                  height: 56,
+                  child: Row(
+                    children: [
+                      IconButton(
+                        tooltip: 'Back',
+                        icon: const Icon(
+                          Icons.arrow_back_ios_new_rounded,
+                          size: 20,
+                          color: Color(0xFF173B33),
+                        ),
+                        onPressed: () => Navigator.of(context).maybePop(),
+                      ),
+                      Expanded(
+                        child: Text(
+                          'Store',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTheme.display(
+                            21,
+                            color: const Color(0xFF173B33),
+                          ),
+                        ),
+                      ),
+                      Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          IconButton(
+                            tooltip: 'Exhibits',
+                            icon: const Icon(
+                              Icons.shopping_bag_outlined,
+                              size: 25,
+                              color: Color(0xFF173B33),
+                            ),
+                            onPressed: () => _selectSubTab('Exhibits'),
+                          ),
+                          if (ownedCount > 0)
+                            Positioned(
+                              top: 4,
+                              right: 2,
+                              child: Container(
+                                constraints: const BoxConstraints(
+                                  minWidth: 17,
+                                  minHeight: 17,
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                ),
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: _priceOrange,
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(
+                                    color: Colors.white,
+                                    width: 1.4,
+                                  ),
+                                ),
+                                child: Text(
+                                  ownedCount > 99 ? '99+' : '$ownedCount',
+                                  maxLines: 1,
+                                  style: AppTheme.body(
+                                    9.5,
+                                    weight: FontWeight.w800,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                  ),
+                ),
+              ),
+              // Shop-awning motif along the bottom edge of the header.
+              const SizedBox(
+                height: 20,
+                width: double.infinity,
+                child: CustomPaint(painter: _AwningPainter()),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
 
-  Widget _grid(List<StoreItem> items) {
+  Widget _softCircle(double size) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: Colors.white.withValues(alpha: 0.28),
+    ),
+  );
+
+  // ------------------------------------------------------------------ chips
+
+  Widget _categoryChips() {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 2),
+      child: Row(
+        children: _tabs.map((t) {
+          final selected = _tab == t;
+          final radius = BorderRadius.circular(999);
+          return Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: Material(
+              color: Colors.transparent,
+              borderRadius: radius,
+              child: InkWell(
+                onTap: () => _selectTab(t),
+                borderRadius: radius,
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 38),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    gradient: selected
+                        ? const LinearGradient(
+                            colors: [Color(0xFF17CBA6), _teal],
+                          )
+                        : null,
+                    color: selected ? null : _palePill,
+                    borderRadius: radius,
+                    boxShadow: selected
+                        ? [
+                            BoxShadow(
+                              color: _teal.withValues(alpha: 0.35),
+                              blurRadius: 10,
+                              offset: const Offset(0, 4),
+                            ),
+                          ]
+                        : null,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        _tabIcons[t],
+                        size: 15,
+                        color: selected
+                            ? Colors.white
+                            : const Color(0xFF8A9691),
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        t,
+                        maxLines: 1,
+                        style: AppTheme.body(
+                          13.5,
+                          weight: selected ? FontWeight.w800 : FontWeight.w700,
+                          color: selected
+                              ? Colors.white
+                              : const Color(0xFF4A5551),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  Widget _subTabPills() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+      child: Row(
+        children: _subTabs.map((t) {
+          final selected = _subTab == t;
+          final radius = BorderRadius.circular(999);
+          return Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: Material(
+              color: Colors.transparent,
+              borderRadius: radius,
+              child: InkWell(
+                onTap: () => _selectSubTab(t),
+                borderRadius: radius,
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 34),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 7,
+                  ),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: selected ? _palePillSelected : _palePill,
+                    borderRadius: radius,
+                    border: Border.all(
+                      color: selected
+                          ? _teal.withValues(alpha: 0.45)
+                          : Colors.transparent,
+                    ),
+                  ),
+                  child: Text(
+                    t,
+                    maxLines: 1,
+                    style: AppTheme.body(
+                      13,
+                      weight: selected ? FontWeight.w800 : FontWeight.w700,
+                      color: selected ? _tealDark : const Color(0xFF8A9691),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  // ------------------------------------------------------------------- grid
+
+  Widget _grid(List<StoreItem> items, String? selectedId) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
@@ -191,150 +392,231 @@ class _StoreScreenState extends State<StoreScreen> {
             ? 4
             : 3;
         // Taller cells on narrow screens / large text so the name and price
-        // rows never squeeze the preview area into an overflow.
+        // rows below the card never squeeze it into an overflow.
         final textScale = MediaQuery.textScalerOf(context).scale(1);
         final childAspectRatio = textScale > 1.15
-            ? 0.66
+            ? 0.62
             : width < 340
-            ? 0.72
-            : 0.76;
+            ? 0.70
+            : 0.74;
         return GridView.builder(
-          padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 18),
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: crossAxisCount,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 14,
+            crossAxisSpacing: 11,
+            mainAxisSpacing: 16,
             childAspectRatio: childAspectRatio,
           ),
           itemCount: items.length,
-          itemBuilder: (_, i) => _itemTile(context, items[i]),
+          itemBuilder: (_, i) =>
+              _itemTile(context, items[i], selected: items[i].id == selectedId),
         );
       },
     );
   }
 
-  Widget _itemTile(BuildContext context, StoreItem item) {
+  Widget _itemTile(
+    BuildContext context,
+    StoreItem item, {
+    required bool selected,
+  }) {
     final state = context.watch<AppState>();
     final owned = state.ownedStoreItems.contains(item.id);
-    return ProCard(
-      onTap: () => _itemSheet(context, item),
-      padding: const EdgeInsets.all(10),
+    final isSeat = item.category == 'Seat Frame';
+    final radius = BorderRadius.circular(16);
+
+    // Whole tile (card + name + price) selects the item; the expand icon
+    // inside the card opens the preview sheet instead.
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => setState(() => _selectedId = item.id),
       child: Column(
         children: [
           Expanded(
-            child: Container(
-              width: double.infinity,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    item.colors[0].withValues(alpha: 0.22),
-                    item.colors[1].withValues(alpha: 0.34),
-                  ],
-                ),
-                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-                border: Border.all(color: Colors.white.withValues(alpha: 0.65)),
-              ),
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: Padding(
-                      padding: const EdgeInsets.all(6),
-                      // DecorationPreview has fixed intrinsic sizes (up to
-                      // 88x82 for Mic Wave); scale it down to the cell on
-                      // narrow screens instead of clipping/overflowing.
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: DecorationPreview(
-                          item: item,
-                          sampleAvatar: AvatarWidget(user: state.me, size: 38),
-                        ),
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    top: 6,
-                    right: 6,
-                    child: Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        color: AppTheme.deepPurple.withValues(alpha: 0.55),
-                        borderRadius: BorderRadius.circular(7),
-                      ),
-                      child: const Icon(
-                        Icons.open_in_full,
-                        size: 12,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                  if (owned)
-                    Positioned(
-                      left: 6,
-                      top: 6,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [AppTheme.mint, AppTheme.ok],
+            child: Material(
+              color: Colors.transparent,
+              borderRadius: radius,
+              child: InkWell(
+                onTap: () => setState(() => _selectedId = item.id),
+                borderRadius: radius,
+                child: Container(
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    gradient: isSeat
+                        ? LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              const Color(0xFF232946),
+                              Color.alphaBlend(
+                                item.colors.last.withValues(alpha: 0.55),
+                                const Color(0xFF171B33),
+                              ),
+                            ],
+                          )
+                        : LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              Color.alphaBlend(
+                                item.colors.first.withValues(alpha: 0.16),
+                                Colors.white,
+                              ),
+                              Color.alphaBlend(
+                                item.colors.last.withValues(alpha: 0.30),
+                                Colors.white,
+                              ),
+                            ],
                           ),
-                          borderRadius: BorderRadius.circular(999),
-                          boxShadow: [
+                    borderRadius: radius,
+                    border: Border.all(
+                      color: selected
+                          ? _teal
+                          : isSeat
+                          ? Colors.white.withValues(alpha: 0.12)
+                          : const Color(0xFFE7EFEC),
+                      width: selected ? 2.4 : 1,
+                    ),
+                    boxShadow: selected
+                        ? [
                             BoxShadow(
-                              color: AppTheme.ok.withValues(alpha: 0.3),
-                              blurRadius: 6,
-                              offset: const Offset(0, 2),
+                              color: _teal.withValues(alpha: 0.30),
+                              blurRadius: 12,
+                              offset: const Offset(0, 5),
                             ),
-                          ],
-                        ),
-                        child: Text(
-                          'Owned',
-                          maxLines: 1,
-                          style: AppTheme.body(
-                            9.5,
-                            weight: FontWeight.w800,
-                            color: Colors.white,
+                          ]
+                        : null,
+                  ),
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: Padding(
+                          padding: const EdgeInsets.all(6),
+                          // DecorationPreview has fixed intrinsic sizes (up to
+                          // 88x82 for Mic Wave); scale it down to the cell on
+                          // narrow screens instead of clipping/overflowing.
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: DecorationPreview(
+                              item: item,
+                              sampleAvatar: AvatarWidget(
+                                user: state.me,
+                                size: 38,
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                ],
+                      if (owned)
+                        Positioned(
+                          left: 6,
+                          top: 6,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFF17CBA6), _tealDark],
+                              ),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              'Owned',
+                              maxLines: 1,
+                              style: AppTheme.body(
+                                9.5,
+                                weight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                      // Expand = open the full preview / purchase sheet.
+                      Positioned(
+                        top: 2,
+                        right: 2,
+                        child: IconButton(
+                          tooltip: 'Preview ${item.name}',
+                          visualDensity: VisualDensity.compact,
+                          constraints: const BoxConstraints(
+                            minWidth: 30,
+                            minHeight: 30,
+                          ),
+                          padding: EdgeInsets.zero,
+                          icon: Icon(
+                            Icons.open_in_full_rounded,
+                            size: 15,
+                            color: isSeat
+                                ? Colors.white.withValues(alpha: 0.75)
+                                : const Color(0xFF9AA5A0),
+                          ),
+                          onPressed: () {
+                            setState(() => _selectedId = item.id);
+                            _itemSheet(context, item);
+                          },
+                        ),
+                      ),
+                      if (selected)
+                        const Positioned(
+                          right: 6,
+                          bottom: 6,
+                          child: Icon(
+                            Icons.check_circle_rounded,
+                            size: 17,
+                            color: _teal,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 7),
           Text(
             item.name,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
-            style: AppTheme.body(12.5, weight: FontWeight.w700),
+            style: AppTheme.body(
+              12.5,
+              weight: selected ? FontWeight.w800 : FontWeight.w700,
+              color: selected ? _tealDark : const Color(0xFF2B3532),
+            ),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: 1),
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 const Icon(
-                  Icons.monetization_on,
+                  Icons.monetization_on_rounded,
                   size: 15,
-                  color: AppTheme.gold,
+                  color: _coinOrange,
                 ),
                 const SizedBox(width: 3),
                 Text(
-                  '${state.formatNumber(item.price)}${item.perDay ? '/7 days' : ''}',
+                  state.formatNumber(item.price),
                   maxLines: 1,
                   style: AppTheme.body(
-                    12.5,
+                    13,
                     weight: FontWeight.w800,
-                    color: AppTheme.darkGold,
+                    color: _priceOrange,
                   ),
                 ),
+                if (item.perDay)
+                  Text(
+                    '/7 days',
+                    maxLines: 1,
+                    style: AppTheme.body(
+                      10.5,
+                      weight: FontWeight.w700,
+                      color: _priceOrange.withValues(alpha: 0.75),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -342,6 +624,199 @@ class _StoreScreenState extends State<StoreScreen> {
       ),
     );
   }
+
+  // ----------------------------------------------------------- purchase bar
+
+  Widget _purchaseBar(BuildContext context, AppState state, StoreItem item) {
+    final owned = state.ownedStoreItems.contains(item.id);
+    final canEquip = owned && item.equipField.isNotEmpty;
+    final label = owned ? (canEquip ? 'Equip' : 'Owned') : 'Purchase';
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: const Border(top: BorderSide(color: Color(0xFFE7EFEC))),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 12,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.monetization_on_rounded,
+                size: 24,
+                color: _coinOrange,
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    state.formatNumber(state.coins),
+                    maxLines: 1,
+                    style: AppTheme.body(
+                      16,
+                      weight: FontWeight.w800,
+                      color: const Color(0xFF2B3532),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              // Plus goes to the real Recharge screen (which honestly says
+              // recharge is not live yet) — it never fakes a top-up.
+              Material(
+                color: _palePillSelected,
+                shape: const CircleBorder(),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const RechargeScreen()),
+                  ),
+                  child: const SizedBox(
+                    width: 30,
+                    height: 30,
+                    child: Icon(Icons.add_rounded, size: 19, color: _tealDark),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: 118,
+                      maxWidth: 190,
+                    ),
+                    child: SizedBox(
+                      width: double.infinity,
+                      height: 46,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: owned && !canEquip
+                              ? null
+                              : const LinearGradient(
+                                  colors: [Color(0xFF17CBA6), _teal],
+                                ),
+                          color: owned && !canEquip ? _palePill : null,
+                          borderRadius: BorderRadius.circular(999),
+                          boxShadow: owned && !canEquip
+                              ? null
+                              : [
+                                  BoxShadow(
+                                    color: _teal.withValues(alpha: 0.35),
+                                    blurRadius: 12,
+                                    offset: const Offset(0, 5),
+                                  ),
+                                ],
+                        ),
+                        child: Material(
+                          color: Colors.transparent,
+                          borderRadius: BorderRadius.circular(999),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(999),
+                            onTap: _busy || (owned && !canEquip)
+                                ? null
+                                : () => _purchaseOrEquip(item),
+                            child: Center(
+                              child: _busy
+                                  ? const SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2.4,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : Text(
+                                      label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTheme.body(
+                                        15,
+                                        weight: FontWeight.w800,
+                                        color: owned && !canEquip
+                                            ? const Color(0xFF8A9691)
+                                            : Colors.white,
+                                      ),
+                                    ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Shared buy / rent / equip flow used by both the bottom purchase bar
+  /// and the preview sheet. Keeps the existing economy calls exactly:
+  /// owned items equip, new items are bought (rented 7 days when
+  /// `perDay`) and then equipped when they have an equip field.
+  Future<void> _purchaseOrEquip(
+    StoreItem item, {
+    VoidCallback? onSuccess,
+  }) async {
+    if (_busy) return;
+    final state = context.read<AppState>();
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    try {
+      if (state.ownedStoreItems.contains(item.id)) {
+        if (item.equipField.isEmpty) {
+          messenger.showSnackBar(
+            SnackBar(content: Text('${item.name} is already owned')),
+          );
+          return;
+        }
+        await state.equipStoreItem(item);
+        onSuccess?.call();
+        messenger.showSnackBar(
+          SnackBar(content: Text('${item.name} equipped')),
+        );
+        return;
+      }
+      await state.buyStoreItem(item);
+      if (item.equipField.isNotEmpty) {
+        await state.equipStoreItem(item);
+      }
+      onSuccess?.call();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            '${item.name} ${item.perDay ? 'rented for 7 days and equipped' : 'bought'}',
+          ),
+        ),
+      );
+    } catch (error) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            error.toString().replaceFirst('EconomyException: ', ''),
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  // ------------------------------------------------------------------ sheets
 
   void _itemSheet(BuildContext context, StoreItem item) {
     final state = context.read<AppState>();
@@ -353,127 +828,103 @@ class _StoreScreenState extends State<StoreScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      builder: (_) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                height: 140,
-                width: double.infinity,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      AppTheme.deepPurple,
-                      item.colors.last.withValues(alpha: 0.72),
+      builder: (sheetContext) {
+        final owned = state.ownedStoreItems.contains(item.id);
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  height: 140,
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        const Color(0xFF173B33),
+                        Color.alphaBlend(
+                          item.colors.last.withValues(alpha: 0.65),
+                          const Color(0xFF0B2E28),
+                        ),
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+                    boxShadow: [
+                      BoxShadow(
+                        color: _tealDark.withValues(alpha: 0.28),
+                        blurRadius: 16,
+                        offset: const Offset(0, 7),
+                      ),
                     ],
                   ),
-                  borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppTheme.deepPurple.withValues(alpha: 0.28),
-                      blurRadius: 16,
-                      offset: const Offset(0, 7),
-                    ),
-                  ],
-                ),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Transform.scale(
-                    scale: 1.35,
-                    child: DecorationPreview(
-                      item: item,
-                      sampleAvatar: AvatarWidget(user: state.me, size: 42),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Transform.scale(
+                      scale: 1.35,
+                      child: DecorationPreview(
+                        item: item,
+                        sampleAvatar: AvatarWidget(user: state.me, size: 42),
+                      ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                item.name,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: AppTheme.display(21),
-              ),
-              const SizedBox(height: 8),
-              ProPill(
-                label:
-                    '${state.formatNumber(item.price)} coins${item.perDay ? ' / 7 days' : ''}',
-                icon: Icons.monetization_on,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Your balance: ${state.formatNumber(state.coins)} coins',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: AppTheme.body(
-                  12.5,
-                  weight: FontWeight.w600,
-                  color: AppTheme.muted,
+                const SizedBox(height: 16),
+                Text(
+                  item.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: AppTheme.display(21),
                 ),
-              ),
-              const SizedBox(height: 18),
-              SizedBox(
-                width: double.infinity,
-                child: GoldButton(
-                  label: state.ownedStoreItems.contains(item.id)
-                      ? (item.equipField.isEmpty ? 'Owned' : 'Equip now')
-                      : item.perDay
-                      ? 'Rent for 7 days'
-                      : 'Buy now',
-                  onPressed: () async {
-                    try {
-                      if (state.ownedStoreItems.contains(item.id)) {
-                        if (item.equipField.isNotEmpty) {
-                          await state.equipStoreItem(item);
-                        }
-                        if (!context.mounted) return;
-                        Navigator.of(context).pop();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('${item.name} equipped')),
-                        );
-                        return;
-                      }
-                      await state.buyStoreItem(item);
-                      if (item.equipField.isNotEmpty) {
-                        await state.equipStoreItem(item);
-                      }
-                      if (!context.mounted) return;
-                      Navigator.of(context).pop();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            '${item.name} ${item.perDay ? 'rented for 7 days and equipped' : 'bought'}',
-                          ),
-                        ),
-                      );
-                    } catch (error) {
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            error.toString().replaceFirst(
-                              'EconomyException: ',
-                              '',
-                            ),
-                          ),
-                        ),
-                      );
-                    }
-                  },
+                const SizedBox(height: 8),
+                ProPill(
+                  label:
+                      '${state.formatNumber(item.price)} coins${item.perDay ? ' / 7 days' : ''}',
+                  icon: Icons.monetization_on_rounded,
                 ),
-              ),
-              const SizedBox(height: 8),
-            ],
+                const SizedBox(height: 8),
+                Text(
+                  'Your balance: ${state.formatNumber(state.coins)} coins',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: AppTheme.body(
+                    12.5,
+                    weight: FontWeight.w600,
+                    color: AppTheme.muted,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                SizedBox(
+                  width: double.infinity,
+                  child: GoldButton(
+                    label: owned
+                        ? (item.equipField.isEmpty ? 'Owned' : 'Equip now')
+                        : item.perDay
+                        ? 'Rent for 7 days'
+                        : 'Buy now',
+                    onPressed: owned && item.equipField.isEmpty
+                        ? null
+                        : () => _purchaseOrEquip(
+                            item,
+                            onSuccess: () {
+                              if (sheetContext.mounted) {
+                                Navigator.of(sheetContext).pop();
+                              }
+                            },
+                          ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -629,4 +1080,44 @@ class _StoreScreenState extends State<StoreScreen> {
       ),
     );
   }
+}
+
+/// Alternating teal / white shop-awning stripes with a scalloped hem,
+/// drawn along the bottom edge of the mint header.
+class _AwningPainter extends CustomPainter {
+  const _AwningPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const stripeWidth = 30.0;
+    final hemRadius = stripeWidth / 2;
+    final stripeHeight = size.height - hemRadius;
+    final teal = Paint()..color = const Color(0xFF12C6A2);
+    final white = Paint()..color = Colors.white.withValues(alpha: 0.92);
+
+    var index = 0;
+    for (var x = -stripeWidth; x < size.width + stripeWidth; x += stripeWidth) {
+      final paint = index.isEven ? teal : white;
+      // Stripe body.
+      canvas.drawRect(
+        Rect.fromLTWH(x, 0, stripeWidth, stripeHeight + 1),
+        paint,
+      );
+      // Scalloped hem: a semicircle hanging below the stripe.
+      canvas.drawArc(
+        Rect.fromCircle(
+          center: Offset(x + hemRadius, stripeHeight),
+          radius: hemRadius,
+        ),
+        0,
+        3.141592653589793,
+        true,
+        paint,
+      );
+      index++;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

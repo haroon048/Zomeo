@@ -572,8 +572,8 @@ void main() {
     );
     await tester.tap(find.text('Cherry Frame'));
     await tester.pumpAndSettle();
-    expect(find.text('Rent for 7 days'), findsOneWidget);
-    await tester.tap(find.text('Rent for 7 days'));
+    expect(find.text('Purchase'), findsOneWidget);
+    await tester.tap(find.text('Purchase'));
     await tester.pumpAndSettle();
     expect(state.ownedStoreItems, isEmpty);
     expect(tester.takeException(), isNull);
