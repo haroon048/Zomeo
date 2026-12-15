@@ -108,6 +108,10 @@ class AppCatalog {
       name: 'Lavender Dream',
       colors: [Color(0xFF3D2A5C), Color(0xFF7B5CFF)],
     ),
+    RoomThemeOption(
+      name: 'Diamond Stage',
+      colors: [Color(0xFF1B0B5C), Color(0xFF2E7CF6)],
+    ),
   ];
 
   static final List<GameModel> games = [

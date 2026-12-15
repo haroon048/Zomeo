@@ -56,6 +56,7 @@ class _RoomScreenState extends State<RoomScreen> {
     [Color(0xFF0F3D2E), Color(0xFF1F7A5C), Color(0xFF06231A)],
     [Color(0xFF4A2F00), Color(0xFFB8860B), Color(0xFF2A1B00)],
     [Color(0xFF3D2A5C), Color(0xFF7B5CFF), Color(0xFF1E1238)],
+    [Color(0xFF1B0B5C), Color(0xFF27348F), Color(0xFF0B0633)],
   ];
   @override
   void initState() {
@@ -3586,6 +3587,7 @@ class _RoomScreenState extends State<RoomScreen> {
       'Emerald Night',
       'Golden Palace',
       'Lavender Dream',
+      'Diamond Stage',
     ];
     showModalBottomSheet(
       context: context,

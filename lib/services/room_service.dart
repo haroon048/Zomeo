@@ -94,6 +94,72 @@ class RoomService {
     return RoomModel.fromMap(ref.id, data);
   }
 
+  static String personalRoomId(String uid) => 'personal_$uid';
+
+  static bool isPersonalRoom(String roomId, String uid) =>
+      roomId == personalRoomId(uid);
+
+  RoomModel _roomFromSnapshot(DocumentSnapshot<Map<String, dynamic>> snapshot) {
+    final data = Map<String, dynamic>.from(snapshot.data() ?? {});
+    final created = data['createdAt'];
+    if (created is Timestamp) data['createdAt'] = created.toDate();
+    return RoomModel.fromMap(snapshot.id, data);
+  }
+
+  /// Every user owns one personal room tied to their profile. Created
+  /// idempotently under a deterministic id; the owner is the host.
+  Future<RoomModel> ensurePersonalRoom(UserProfile owner) async {
+    final ref = _rooms.doc(personalRoomId(owner.uid));
+    final existing = await ref.get();
+    if (existing.exists) return _roomFromSnapshot(existing);
+    final name = owner.nickname.trim().isEmpty
+        ? 'Zomeo user'
+        : owner.nickname.trim();
+    final title = "$name's Room";
+    final cover = owner.avatarUrl.contains('res.cloudinary.com')
+        ? owner.avatarUrl
+        : '';
+    try {
+      await ref.set({
+        'title': title.length > 60 ? title.substring(0, 60) : title,
+        'titleLower': (title.length > 60 ? title.substring(0, 60) : title)
+            .toLowerCase(),
+        'hostUid': owner.uid,
+        'hostName': name,
+        'hostCountry': owner.country,
+        'hostLevel': owner.level,
+        'hostLine': '$name - Personal',
+        'category': 'Personal',
+        'country': owner.country,
+        'themeIndex': 6,
+        'themeImageUrl': '',
+        'coverUrl': cover,
+        'isVideo': false,
+        'isLocked': false,
+        'onlineCount': 0,
+        'heat': 0,
+        'giftCoinsTotal': 0,
+        'lastGiftTransactionId': '',
+        'seatLocks': List<bool>.filled(15, false),
+        'announcement': 'Welcome to my personal room!',
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } catch (_) {
+      // Lost a create race: the room now exists, read it back.
+      final raced = await ref.get();
+      if (raced.exists) return _roomFromSnapshot(raced);
+      rethrow;
+    }
+    return _roomFromSnapshot(await ref.get());
+  }
+
+  Future<RoomModel?> personalRoomOf(String uid) async {
+    final snapshot = await _rooms.doc(personalRoomId(uid)).get();
+    if (!snapshot.exists) return null;
+    return _roomFromSnapshot(snapshot);
+  }
+
   Future<void> updateRoomSettings(
     String roomId, {
     int? themeIndex,

@@ -1,28 +1,95 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+
+import '../../data/economy_catalog.dart';
 import '../../models/app_user.dart';
+import '../../models/moment_model.dart';
 import '../../models/user_profile.dart';
+import '../../models/wallet_model.dart';
 import '../../providers/app_state.dart';
-import '../../services/social_service.dart';
 import '../../services/error_text.dart';
+import '../../services/social_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../widgets/gold_button.dart';
+import '../../widgets/profile_badges.dart';
+import '../family/family_screen.dart';
 import '../messages/chat_screen.dart';
 import '../room/room_screen.dart';
-import '../family/family_screen.dart';
+import 'edit_profile_screen.dart';
+import 'medal_gallery_screen.dart';
+import 'my_dress_screen.dart';
 
-class UserProfileScreen extends StatelessWidget {
+class UserProfileScreen extends StatefulWidget {
   final int userId;
   final UserProfile? profile;
   const UserProfileScreen({super.key, required this.userId, this.profile});
+
+  @override
+  State<UserProfileScreen> createState() => _UserProfileScreenState();
+}
+
+class _UserProfileScreenState extends State<UserProfileScreen> {
+  int _tab = 0;
+  bool _openingRoom = false;
+
+  UserProfile? get profile => widget.profile;
+
+  Future<void> _openRoom(AppState state, AppUser user) async {
+    final target = profile;
+    if (target == null || _openingRoom) return;
+    setState(() => _openingRoom = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    try {
+      final room = await state.roomButtonTarget(target);
+      if (!mounted) return;
+      if (room == null) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text('${user.name} ka personal room abhi nahi bana.'),
+          ),
+        );
+        return;
+      }
+      if (room.locked && room.hostUid != state.authUid) {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('Ye room locked hai, host ki invite chahiye.'),
+          ),
+        );
+        return;
+      }
+      state.enterRoomModel(room);
+      if (state.currentRoom?.id == room.id) {
+        navigator.push(MaterialPageRoute(builder: (_) => const RoomScreen()));
+      } else {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(state.backendError ?? 'Room open nahi ho saka.'),
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Room open nahi ho saka.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _openingRoom = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final user = profile == null
-        ? state.userById(userId)
+        ? state.userById(widget.userId)
         : AppUser(
-            id: userId,
+            id: widget.userId,
             uid: profile!.uid,
             name: profile!.nickname,
             level: profile!.level,
@@ -30,372 +97,755 @@ class UserProfileScreen extends StatelessWidget {
             bio: profile!.bio,
             avatarUrl: profile!.avatarUrl,
             avatarPreset: profile!.avatarPreset,
+            equippedFrameId: profile!.equippedFrameId,
           );
+    final isOwn = profile != null && profile!.uid == state.authUid;
     final following = profile == null
-        ? state.following.contains(userId)
+        ? state.following.contains(widget.userId)
         : state.followingUids.contains(profile!.uid);
+    final topInset = MediaQuery.viewPaddingOf(context).top;
+
     return Scaffold(
+      backgroundColor: Colors.white,
       body: SingleChildScrollView(
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(16, 48, 16, 24),
-              decoration: const BoxDecoration(
-                gradient: AppTheme.headerGradient,
-                borderRadius: BorderRadius.only(
-                  bottomLeft: Radius.circular(24),
-                  bottomRight: Radius.circular(24),
-                ),
-              ),
-              child: Stack(
-                children: [
-                  Positioned(
-                    top: -20,
-                    right: 20,
-                    child: Container(
-                      width: 100,
-                      height: 100,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.white.withValues(alpha: 0.12),
-                      ),
-                    ),
-                  ),
-                  Column(
-                    children: [
-                      Row(
-                        children: [
-                          IconButton(
-                            icon: const Icon(
-                              Icons.arrow_back,
-                              color: Colors.white,
-                            ),
-                            onPressed: () => Navigator.of(context).pop(),
-                          ),
-                          const Spacer(),
-                          IconButton(
-                            icon: const Icon(
-                              Icons.more_vert,
-                              color: Colors.white,
-                            ),
-                            onPressed: () => _menu(context, state, user),
-                          ),
-                        ],
-                      ),
-                      AvatarWidget(user: user, size: 92, ring: true),
-                      const SizedBox(height: 10),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              user.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTheme.display(
-                                24,
-                              ).copyWith(color: Colors.white),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 1,
-                            ),
-                            decoration: BoxDecoration(
-                              gradient: AppTheme.goldGradient,
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              'Lv ${user.level}',
-                              style: const TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                color: AppTheme.darkText,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        profile == null
-                            ? user.country
-                            : '${user.country} - Lv ${user.level}',
-                        style: AppTheme.body(
-                          12,
-                          color: Colors.white.withValues(alpha: 0.85),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        user.bio,
-                        style: AppTheme.body(
-                          13,
-                          color: Colors.white.withValues(alpha: 0.9),
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
+            _cover(context, state, user, isOwn, topInset),
             Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (profile == null)
-                    Row(
-                      children: [
-                        Expanded(child: _stat('0', 'Followers')),
-                        Expanded(child: _stat('0', 'Following')),
-                        Expanded(child: _stat('0', 'Gifts')),
-                      ],
-                    )
-                  else
-                    Row(
-                      children: [
-                        Expanded(
-                          child: StreamBuilder<int>(
-                            stream: SocialService().followersCountStream(
-                              profile!.uid,
-                            ),
-                            builder: (_, snapshot) =>
-                                _stat('${snapshot.data ?? 0}', 'Followers'),
-                          ),
-                        ),
-                        Expanded(
-                          child: StreamBuilder<int>(
-                            stream: SocialService().followingCountStream(
-                              profile!.uid,
-                            ),
-                            builder: (_, snapshot) =>
-                                _stat('${snapshot.data ?? 0}', 'Following'),
-                          ),
-                        ),
-                        Expanded(child: _stat('${user.level}', 'Level')),
-                      ],
-                    ),
-
-                  const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [
-                          Color(0xFF4A2F00),
-                          Color(0xFFB8860B),
-                          Color(0xFF7A1E46),
-                        ],
-                      ),
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: AppTheme.cardShadow,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(Icons.shield, color: AppTheme.gold2),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                profile?.familyId == 'sweet-family'
-                                    ? 'Sweet Family member'
-                                    : 'Sweet Family',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTheme.body(
-                                  14,
-                                  weight: FontWeight.w800,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                            TextButton(
-                              onPressed: () => Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => const FamilyScreen(),
-                                ),
-                              ),
-                              child: const Text(
-                                'View clan',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        Text(
-                          'Open the family page to join, check in and see real members.',
-                          style: AppTheme.body(
-                            12,
-                            color: Colors.white.withValues(alpha: 0.9),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 14),
                   Row(
                     children: [
-                      Expanded(
-                        child: GoldButton(
-                          label: following ? 'Following' : 'Follow',
-                          ghost: following,
-                          onPressed:
-                              profile != null && profile!.uid == state.authUid
-                              ? null
-                              : () async {
-                                  try {
-                                    if (profile == null) {
-                                      state.toggleFollow(userId);
-                                    } else {
-                                      await state.toggleFollowUid(profile!.uid);
-                                    }
-                                    if (context.mounted) {
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
-                                        SnackBar(
-                                          content: Text(
-                                            following
-                                                ? 'Unfollowed'
-                                                : 'Following ${user.name}',
-                                          ),
-                                        ),
-                                      );
-                                    }
-                                  } catch (_) {
-                                    if (context.mounted) {
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
-                                        const SnackBar(
-                                          content: Text(
-                                            'Follow update failed.',
-                                          ),
-                                        ),
-                                      );
-                                    }
-                                  }
-                                },
+                      Flexible(child: DecoratedName(name: user.name, size: 23)),
+                      const SizedBox(width: 7),
+                      if (profile != null && profile!.gender.isNotEmpty)
+                        Container(
+                          width: 22,
+                          height: 22,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: profile!.gender.toLowerCase() == 'female'
+                                ? AppTheme.pink
+                                : AppTheme.linkBlue,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            profile!.gender.toLowerCase() == 'female'
+                                ? Icons.female
+                                : Icons.male,
+                            size: 14,
+                            color: Colors.white,
+                          ),
+                        ),
+                      const SizedBox(width: 6),
+                      FlagChip(country: user.country),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF8E87A0),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          'ID',
+                          style: AppTheme.body(
+                            10.5,
+                            weight: FontWeight.w800,
+                            color: Colors.white,
+                          ).copyWith(fontStyle: FontStyle.italic),
                         ),
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: GoldButton(
-                          label: 'Message',
-                          ghost: true,
-                          onPressed:
-                              profile == null || profile!.uid == state.authUid
-                              ? null
-                              : () => Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) =>
-                                        ChatScreen(profile: profile!),
-                                  ),
-                                ),
+                      const SizedBox(width: 6),
+                      Text(
+                        '${user.id}',
+                        style: AppTheme.display(
+                          17,
+                          color: const Color(0xFF3A3A44),
+                        ),
+                      ),
+                      InkWell(
+                        onTap: () async {
+                          await Clipboard.setData(
+                            ClipboardData(text: '${user.id}'),
+                          );
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('ID copied')),
+                            );
+                          }
+                        },
+                        customBorder: const CircleBorder(),
+                        child: const Padding(
+                          padding: EdgeInsets.all(5),
+                          child: Icon(
+                            Icons.copy,
+                            size: 16,
+                            color: Color(0xFF6B6B78),
+                          ),
+                        ),
+                      ),
+                      const Spacer(),
+                      const Icon(
+                        Icons.cake_outlined,
+                        size: 18,
+                        color: Color(0xFFFF7A2F),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Birthday not set',
+                        style: AppTheme.body(
+                          13,
+                          weight: FontWeight.w700,
+                          color: const Color(0xFFFF7A2F),
                         ),
                       ),
                     ],
                   ),
+                  if (user.bio.trim().isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      user.bio,
+                      style: AppTheme.body(
+                        14,
+                        weight: FontWeight.w500,
+                        color: const Color(0xFF8A8A96),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 10),
-                  SizedBox(
-                    width: double.infinity,
-                    child: GoldButton(
-                      label: 'Track — go to their room',
-                      ghost: true,
-                      onPressed:
-                          profile == null || profile!.uid == state.authUid
-                          ? null
-                          : () async {
-                              final messenger = ScaffoldMessenger.of(context);
-                              final navigator = Navigator.of(context);
+                  Wrap(
+                    spacing: 5,
+                    runSpacing: 5,
+                    children: [
+                      LevelPill(level: user.level),
+                      CharmPill(value: isOwn ? state.fansCount : 0),
+                      SvipPill(vip: isOwn ? state.vip : 0),
+                      FamilyPill(
+                        name: profile?.familyId == 'sweet-family'
+                            ? 'Sweet Family'
+                            : 'No family',
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  _statsCard(state, user, isOwn),
+                  if (!isOwn && profile != null) ...[
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: GoldButton(
+                            label: following ? 'Following' : 'Follow',
+                            ghost: following,
+                            onPressed: () async {
                               try {
-                                final room = await state.roomService
-                                    .findUserRoom(profile!.uid);
-                                if (!context.mounted) return;
-                                if (room == null) {
-                                  messenger.showSnackBar(
+                                await state.toggleFollowUid(profile!.uid);
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
                                       content: Text(
-                                        '${user.name} abhi kisi room mein nahi hai.',
-                                      ),
-                                    ),
-                                  );
-                                  return;
-                                }
-                                if (room.locked &&
-                                    room.hostUid != state.authUid) {
-                                  messenger.showSnackBar(
-                                    const SnackBar(
-                                      content: Text(
-                                        'Ye room locked hai, host ki invite chahiye.',
-                                      ),
-                                    ),
-                                  );
-                                  return;
-                                }
-                                state.enterRoomModel(room);
-                                if (state.currentRoom?.id == room.id) {
-                                  navigator.push(
-                                    MaterialPageRoute(
-                                      builder: (_) => const RoomScreen(),
-                                    ),
-                                  );
-                                } else {
-                                  messenger.showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        state.backendError ??
-                                            'Room open nahi ho saka.',
+                                        following
+                                            ? 'Unfollowed'
+                                            : 'Following ${user.name}',
                                       ),
                                     ),
                                   );
                                 }
                               } catch (_) {
                                 if (context.mounted) {
-                                  messenger.showSnackBar(
+                                  ScaffoldMessenger.of(context).showSnackBar(
                                     const SnackBar(
-                                      content: Text('Track nahi ho saka.'),
+                                      content: Text('Follow update failed.'),
                                     ),
                                   );
                                 }
                               }
                             },
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: GoldButton(
+                            label: 'Message',
+                            ghost: true,
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => ChatScreen(profile: profile!),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),
+            const SizedBox(height: 18),
+            _tabs(state, user, isOwn),
           ],
         ),
       ),
     );
   }
 
-  Widget _stat(String value, String label) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 4),
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      decoration: BoxDecoration(
-        color: AppTheme.card,
-        border: Border.all(color: AppTheme.line),
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: AppTheme.cardShadow,
-      ),
-      child: Column(
+  Widget _cover(
+    BuildContext context,
+    AppState state,
+    AppUser user,
+    bool isOwn,
+    double topInset,
+  ) {
+    return SizedBox(
+      height: topInset + 300,
+      child: Stack(
+        clipBehavior: Clip.none,
         children: [
-          Text(value, style: AppTheme.display(17)),
-          Text(label, style: AppTheme.body(12, color: AppTheme.muted)),
+          Positioned.fill(
+            child: user.avatarUrl.isNotEmpty
+                ? Image.network(
+                    user.avatarUrl,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => _coverFallback(user),
+                  )
+                : _coverFallback(user),
+          ),
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.black.withValues(alpha: 0.18),
+                    Colors.transparent,
+                    Colors.transparent,
+                    Colors.white,
+                  ],
+                  stops: const [0, 0.3, 0.72, 1],
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: topInset + 10,
+            left: 10,
+            child: _circleButton(
+              Icons.arrow_back_ios_new,
+              () => Navigator.of(context).pop(),
+            ),
+          ),
+          Positioned(
+            top: topInset + 10,
+            right: 14,
+            child: _circleButton(
+              isOwn ? Icons.edit_outlined : Icons.more_horiz,
+              isOwn
+                  ? () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const EditProfileScreen(),
+                      ),
+                    )
+                  : () => _menu(context, state, user),
+            ),
+          ),
+          Positioned(
+            right: 0,
+            top: topInset + 118,
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: profile == null ? null : () => _openRoom(state, user),
+                borderRadius: const BorderRadius.horizontal(
+                  left: Radius.circular(999),
+                ),
+                child: Ink(
+                  padding: const EdgeInsets.fromLTRB(12, 9, 16, 9),
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [Color(0xFFFFB03A), Color(0xFFFF8A1F)],
+                    ),
+                    borderRadius: BorderRadius.horizontal(
+                      left: Radius.circular(999),
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Color(0x33000000),
+                        blurRadius: 10,
+                        offset: Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (_openingRoom)
+                        const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      else
+                        const Icon(
+                          Icons.home_rounded,
+                          size: 18,
+                          color: Colors.white,
+                        ),
+                      const SizedBox(width: 5),
+                      Text(
+                        'Room',
+                        style: AppTheme.body(
+                          15,
+                          weight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            left: 16,
+            bottom: 8,
+            child: Container(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 3),
+                boxShadow: AppTheme.cardShadow,
+              ),
+              child: AvatarWidget(user: user, size: 92, framed: true),
+            ),
+          ),
         ],
       ),
+    );
+  }
+
+  Widget _coverFallback(AppUser user) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(gradient: AppTheme.festiveGradient),
+      child: Center(
+        child: Text(
+          user.initials,
+          style: AppTheme.display(
+            72,
+            color: Colors.white.withValues(alpha: 0.85),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _circleButton(IconData icon, VoidCallback onTap) {
+    return Material(
+      color: Colors.black.withValues(alpha: 0.38),
+      shape: const CircleBorder(),
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Icon(icon, size: 20, color: Colors.white),
+        ),
+      ),
+    );
+  }
+
+  Widget _statsCard(AppState state, AppUser user, bool isOwn) {
+    Widget cell(String value, String label) => Expanded(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(value, style: AppTheme.display(20)),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTheme.body(
+              13,
+              weight: FontWeight.w600,
+              color: const Color(0xFF9A9AA5),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final followCell = profile == null
+        ? cell('0', 'Follow')
+        : StreamBuilder<int>(
+            stream: Firebase.apps.isEmpty
+                ? null
+                : SocialService().followingCountStream(profile!.uid),
+            builder: (_, snapshot) => cell('${snapshot.data ?? 0}', 'Follow'),
+          );
+    final fansCell = profile == null
+        ? cell('0', 'Fans')
+        : StreamBuilder<int>(
+            stream: Firebase.apps.isEmpty
+                ? null
+                : SocialService().followersCountStream(profile!.uid),
+            builder: (_, snapshot) => cell('${snapshot.data ?? 0}', 'Fans'),
+          );
+    final walletCells = profile == null
+        ? [cell('0', 'Sent'), cell('0', 'Received')]
+        : [
+            StreamBuilder<WalletModel?>(
+              stream: Firebase.apps.isEmpty
+                  ? null
+                  : state.economyService.walletStream(profile!.uid),
+              builder: (_, snapshot) => cell(
+                state.formatCompact(snapshot.data?.totalGiftSent ?? 0),
+                'Sent',
+              ),
+            ),
+            StreamBuilder<WalletModel?>(
+              stream: Firebase.apps.isEmpty
+                  ? null
+                  : state.economyService.walletStream(profile!.uid),
+              builder: (_, snapshot) => cell(
+                state.formatCompact(snapshot.data?.totalGiftReceived ?? 0),
+                'Received',
+              ),
+            ),
+          ];
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 16),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [Color(0xFFE3FAF5), Color(0xFFFFF6DE)],
+        ),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE3C878), width: 1.4),
+      ),
+      child: Row(
+        children: [followCell, fansCell, walletCells[0], walletCells[1]],
+      ),
+    );
+  }
+
+  Widget _tabs(AppState state, AppUser user, bool isOwn) {
+    final postsStream = profile == null || Firebase.apps.isEmpty
+        ? null
+        : state.phase2Service.momentsStream();
+    return StreamBuilder<List<MomentModel>>(
+      stream: postsStream,
+      builder: (context, snapshot) {
+        final posts = (snapshot.data ?? const <MomentModel>[])
+            .where((m) => m.authorUid == profile?.uid)
+            .toList();
+        final labels = [
+          'Posts(${posts.length})',
+          'Dress',
+          'Medal gallery',
+          'Relation',
+        ];
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  for (var i = 0; i < labels.length; i++)
+                    InkWell(
+                      onTap: () => setState(() => _tab = i),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(2, 6, 26, 10),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              labels[i],
+                              style: AppTheme.body(
+                                17,
+                                weight: _tab == i
+                                    ? FontWeight.w900
+                                    : FontWeight.w600,
+                                color: _tab == i
+                                    ? const Color(0xFF2B2B36)
+                                    : const Color(0xFF9A9AA5),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Container(
+                              width: 34,
+                              height: 4,
+                              decoration: BoxDecoration(
+                                color: _tab == i
+                                    ? const Color(0xFF14D8C4)
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const Divider(height: 1, color: Color(0xFFF0F0F4)),
+            Container(
+              color: const Color(0xFFF7F7FA),
+              constraints: const BoxConstraints(minHeight: 220),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+              child: switch (_tab) {
+                0 => _postsTab(posts, snapshot.connectionState),
+                1 => _dressTab(context, isOwn),
+                2 => _medalTab(context, user, isOwn),
+                _ => _relationTab(context, state, user, isOwn),
+              },
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _emptyTab(String text) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 42),
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        style: AppTheme.body(
+          14,
+          weight: FontWeight.w600,
+          color: const Color(0xFF9A9AA5),
+        ),
+      ),
+    );
+  }
+
+  Widget _postsTab(List<MomentModel> posts, ConnectionState connection) {
+    if (profile == null) return _emptyTab('No posts yet.');
+    if (connection == ConnectionState.waiting && posts.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 42),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (posts.isEmpty) return _emptyTab('No posts yet.');
+    return Column(
+      children: [
+        for (final post in posts)
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: AppTheme.cardShadow,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (post.text.trim().isNotEmpty)
+                  Text(
+                    post.text,
+                    style: AppTheme.body(14.5, weight: FontWeight.w600),
+                  ),
+                if (post.imageUrl.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.network(
+                      post.imageUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _dressTab(BuildContext context, bool isOwn) {
+    final equipped = <(String, String)>[
+      ('Frame', profile?.equippedFrameId ?? ''),
+      ('Seat frame', profile?.equippedSeatFrameId ?? ''),
+      ('Mic wave', profile?.equippedMicWaveId ?? ''),
+      ('Vehicle', profile?.equippedVehicleId ?? ''),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (label, id) in equipped)
+          Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              boxShadow: AppTheme.cardShadow,
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.checkroom_outlined,
+                  color: AppTheme.violet,
+                  size: 22,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: AppTheme.body(14.5, weight: FontWeight.w700),
+                  ),
+                ),
+                Flexible(
+                  child: Text(
+                    EconomyCatalog.storeItemById(id)?.name ?? 'Not equipped',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.body(
+                      13.5,
+                      weight: FontWeight.w600,
+                      color: const Color(0xFF9A9AA5),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        if (isOwn)
+          GoldButton(
+            label: 'Open My dress',
+            onPressed: () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute(builder: (_) => const MyDressScreen())),
+          ),
+      ],
+    );
+  }
+
+  Widget _medalTab(BuildContext context, AppUser user, bool isOwn) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: AppTheme.cardShadow,
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.military_tech_outlined,
+                size: 34,
+                color: AppTheme.gold,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  isOwn
+                      ? 'Aapke medals aapki real activity se bante hain.'
+                      : '${user.name} ke medals unki activity se bante hain.',
+                  style: AppTheme.body(14, weight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (isOwn) ...[
+          const SizedBox(height: 12),
+          GoldButton(
+            label: 'Open Medal gallery',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const MedalGalleryScreen()),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _relationTab(
+    BuildContext context,
+    AppState state,
+    AppUser user,
+    bool isOwn,
+  ) {
+    final inFamily = profile?.familyId == 'sweet-family';
+    final following =
+        profile != null && state.followingUids.contains(profile!.uid);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: AppTheme.cardShadow,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.shield, color: AppTheme.gold2),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      inFamily ? 'Sweet Family member' : 'Sweet Family',
+                      style: AppTheme.body(15, weight: FontWeight.w800),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const FamilyScreen()),
+                    ),
+                    child: const Text('View clan'),
+                  ),
+                ],
+              ),
+              Text(
+                isOwn
+                    ? 'Ye aapki apni profile hai.'
+                    : following
+                    ? 'Aap ${user.name} ko follow kar rahe hain.'
+                    : 'Aap ${user.name} ko abhi follow nahi kar rahe.',
+                style: AppTheme.body(
+                  13.5,
+                  weight: FontWeight.w600,
+                  color: const Color(0xFF8A8A96),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 

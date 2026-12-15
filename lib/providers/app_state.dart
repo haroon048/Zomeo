@@ -992,6 +992,15 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       await roomService.joinRoom(room, myProfile!);
       if (currentRoom?.id == room.id && session == _roomSession) {
         _startPresenceHeartbeat(room.id, authUid!);
+        // Host entering their own personal room sits on seat 1 (muted),
+        // so live time accrues in Host Center while they are live.
+        if (RoomService.isPersonalRoom(room.id, authUid!) &&
+            micIndex < 0 &&
+            seats.isNotEmpty &&
+            seats[0] == null &&
+            !seatLocked[0]) {
+          takeSeat(0, startMuted: true);
+        }
       }
       if (currentRoom?.id != room.id || session != _roomSession) {
         await roomService.leaveRoom(room.id, authUid!);
@@ -1638,7 +1647,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _seatIntentMuted = isMuted;
   }
 
-  void takeSeat(int index) {
+  void takeSeat(int index, {bool startMuted = false}) {
     if (currentRoom == null ||
         index < 0 ||
         index >= seats.length ||
@@ -1651,18 +1660,18 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (micIndex >= 0) seats[micIndex] = null;
     seats[index] = me;
     micIndex = index;
-    muted = false;
-    me.muted = false;
-    _markSeatIntent(index, false);
+    muted = startMuted;
+    me.muted = startMuted;
+    _markSeatIntent(index, startMuted);
     notifyListeners();
     _updateVoice(
       localSeated: true,
-      localMuted: false,
+      localMuted: startMuted,
       requestPermission: true,
     ).then((ok) {
       if (micIndex != index) return;
       if (ok) {
-        _syncSeat(index, false);
+        _syncSeat(index, startMuted);
       } else {
         seats[index] = null;
         micIndex = -1;
@@ -2367,6 +2376,23 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     );
     startBackendSync();
     notifyListeners();
+    if (!profile.isAnonymous && Firebase.apps.isNotEmpty) {
+      // Every user owns a personal room tied to their profile.
+      roomService.ensurePersonalRoom(profile).then((_) {}, onError: (_) {});
+    }
+  }
+
+  /// Room button target: the person's personal room (created on the spot
+  /// for the signed-in user), falling back to wherever they are sitting
+  /// now (Track) for other users whose personal room does not exist yet.
+  Future<RoomModel?> roomButtonTarget(UserProfile target) async {
+    if (Firebase.apps.isEmpty) return null;
+    if (target.uid == authUid) {
+      return roomService.ensurePersonalRoom(target);
+    }
+    final personal = await roomService.personalRoomOf(target.uid);
+    if (personal != null) return personal;
+    return roomService.findUserRoom(target.uid);
   }
 
   void logout() {

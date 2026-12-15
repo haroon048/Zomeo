@@ -10,6 +10,7 @@ import 'package:zomeo/models/group_member.dart';
 import 'package:zomeo/models/moment_model.dart';
 import 'package:zomeo/models/room_member.dart';
 import 'package:zomeo/services/phase2_service.dart';
+import 'package:zomeo/services/room_service.dart';
 import 'package:zomeo/services/error_text.dart';
 import 'package:zomeo/services/voice_service.dart';
 import 'package:zomeo/data/economy_catalog.dart';
@@ -934,8 +935,8 @@ void main() {
       'My dress',
       'Family',
       'Level',
-      'Feedback & Help',
-      'Settings',
+      'Transfer songs',
+      'Setting',
       'Community',
     ];
     for (var i = 1; i < profileOrder.length; i++) {
@@ -1417,5 +1418,54 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     state.leaveRoom();
+  });
+  test('personal room id is deterministic per user', () {
+    expect(RoomService.personalRoomId('abc'), 'personal_abc');
+    expect(RoomService.isPersonalRoom('personal_abc', 'abc'), isTrue);
+    expect(RoomService.isPersonalRoom('personal_xyz', 'abc'), isFalse);
+  });
+
+  testWidgets('me header opens profile detail with room button and tabs', (
+    tester,
+  ) async {
+    final state = AppState();
+    addTearDown(() {
+      state.leaveRoom();
+      state.dispose();
+    });
+    state.setAuthenticatedProfile(
+      const UserProfile(
+        uid: 'me1',
+        email: 'me@test.com',
+        nickname: 'Haroon',
+        gender: 'male',
+        country: 'PK',
+        level: 5,
+        bio: 'Have you played sports together',
+        isAnonymous: false,
+        familyId: 'sweet-family',
+      ),
+    );
+    await pumpScreen(
+      tester,
+      state,
+      const MeScreen(),
+      size: const Size(360, 900),
+    );
+    expect(find.text('Balance'), findsOneWidget);
+    expect(find.text('SVIP'), findsWidgets);
+    expect(find.text('Transfer songs'), findsOneWidget);
+    expect(find.text('Setting'), findsOneWidget);
+    await tester.tap(find.text('Haroon'));
+    await tester.pumpAndSettle();
+    expect(find.byType(UserProfileScreen), findsOneWidget);
+    expect(find.text('Room'), findsOneWidget);
+    expect(find.text('Posts(0)'), findsOneWidget);
+    expect(find.text('Dress'), findsOneWidget);
+    expect(find.text('Medal gallery'), findsOneWidget);
+    expect(find.text('Relation'), findsOneWidget);
+    expect(find.text('Sent'), findsOneWidget);
+    expect(find.text('Received'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
