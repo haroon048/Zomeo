@@ -518,11 +518,12 @@ void main() {
 
     await tester.tap(find.text('Privacy Settings'));
     await tester.pumpAndSettle();
-    expect(find.text('Show online status'), findsOneWidget);
+    expect(find.text('Fans list'), findsOneWidget);
     await tester.tap(find.byType(Switch).first);
     await tester.pump();
-    expect(state.showOnline, isFalse);
-    await tester.tapAt(const Offset(10, 10));
+    expect(state.fansListVisible, isFalse);
+    expect(state.settingsMap()['fansListVisible'], isFalse);
+    await tester.tap(find.byIcon(Icons.arrow_back));
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(
@@ -531,6 +532,11 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     await tester.tap(find.text('Apply to be agency'));
+    await tester.pumpAndSettle();
+    expect(find.text('Invitation Code'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'AGENCY123');
+    await tester.pump();
+    await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(1), '03001234567');
     await tester.enterText(find.byType(TextField).at(2), 'Sweet Agency');
@@ -955,17 +961,19 @@ void main() {
       size: const Size(320, 1200),
     );
     final settingsOrder = [
+      'Apply to be agency',
+      'Apply to be BD',
       'Language',
       'Privacy Settings',
       'Media & Playback',
       'Admin of room',
       'Block List',
-      'About',
+      'Clean Cache',
+      'Destroy account',
+      'Privacy policy',
       'Upload sounds logs',
-      'Apply to be agency',
-      'Apply to be BD',
-      'Clean cache',
-      'Logout',
+      'About us',
+      'Log out',
     ];
     for (var i = 1; i < settingsOrder.length; i++) {
       expect(

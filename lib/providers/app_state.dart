@@ -1,10 +1,8 @@
 import 'dart:async';
 import 'dart:math';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart'
     show AppLifecycleState, WidgetsBinding, WidgetsBindingObserver;
-
 import '../data/app_catalog.dart';
 import '../data/economy_catalog.dart';
 import '../data/emoji_reactions.dart';
@@ -34,7 +32,6 @@ import '../services/host_stats_service.dart';
 import '../widgets/decoration_frame.dart';
 import '../services/cloudinary_service.dart';
 import '../services/error_text.dart';
-
 import 'package:image_picker/image_picker.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -304,8 +301,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           !DateTime.now().isBefore(pkEndsAt!));
 
   static (String, int)? parseGiftText(String text) {
-    final match = RegExp(r'^sent .+ x\d+ to (.+) \((\d+) coins\)$')
-        .firstMatch(text.trim());
+    final match = RegExp(
+      r'^sent .+ x\d+ to (.+) \((\d+) coins\)$',
+    ).firstMatch(text.trim());
     if (match == null) return null;
     return (match.group(1)!.trim(), int.parse(match.group(2)!));
   }
@@ -391,6 +389,14 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   bool allowMessages = true;
   bool showVisitors = true;
   bool autoPlayVideo = true;
+  bool fansListVisible = true;
+  bool followListVisible = true;
+  bool hideMyRoom = false;
+  bool newFollowersNews = true;
+  bool invisibleVisit = false;
+  bool mysteriousVisitor = false;
+  bool carAnimationAutoPlay = true;
+  bool carAudioAutoPlay = true;
   bool giftEffectOn = true;
   bool entryEffectOn = true;
   bool luckyBagClaimed = false;
@@ -603,6 +609,66 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   void setLanguage(String v) {
     language = v;
     notifyListeners();
+    persistSettings();
+  }
+
+  Map<String, dynamic> settingsMap() => {
+    'language': language,
+    'notificationsOn': notificationsOn,
+    'soundOn': soundOn,
+    'animationsOn': animationsOn,
+    'showOnline': showOnline,
+    'allowMessages': allowMessages,
+    'showVisitors': showVisitors,
+    'autoPlayVideo': autoPlayVideo,
+    'giftEffectOn': giftEffectOn,
+    'entryEffectOn': entryEffectOn,
+    'fansListVisible': fansListVisible,
+    'followListVisible': followListVisible,
+    'hideMyRoom': hideMyRoom,
+    'newFollowersNews': newFollowersNews,
+    'invisibleVisit': invisibleVisit,
+    'mysteriousVisitor': mysteriousVisitor,
+    'carAnimationAutoPlay': carAnimationAutoPlay,
+    'carAudioAutoPlay': carAudioAutoPlay,
+  };
+
+  void applySettings(Map<String, dynamic> s) {
+    bool b(String k, bool d) => s[k] is bool ? s[k] as bool : d;
+    if (s['language'] is String) language = s['language'] as String;
+    notificationsOn = b('notificationsOn', notificationsOn);
+    soundOn = b('soundOn', soundOn);
+    animationsOn = b('animationsOn', animationsOn);
+    DecorationAnimations.enabled = animationsOn;
+    showOnline = b('showOnline', showOnline);
+    allowMessages = b('allowMessages', allowMessages);
+    showVisitors = b('showVisitors', showVisitors);
+    autoPlayVideo = b('autoPlayVideo', autoPlayVideo);
+    giftEffectOn = b('giftEffectOn', giftEffectOn);
+    entryEffectOn = b('entryEffectOn', entryEffectOn);
+    fansListVisible = b('fansListVisible', fansListVisible);
+    followListVisible = b('followListVisible', followListVisible);
+    hideMyRoom = b('hideMyRoom', hideMyRoom);
+    newFollowersNews = b('newFollowersNews', newFollowersNews);
+    invisibleVisit = b('invisibleVisit', invisibleVisit);
+    mysteriousVisitor = b('mysteriousVisitor', mysteriousVisitor);
+    carAnimationAutoPlay = b('carAnimationAutoPlay', carAnimationAutoPlay);
+    carAudioAutoPlay = b('carAudioAutoPlay', carAudioAutoPlay);
+  }
+
+  /// Real persistence: settings live on the signed-in user's Firestore
+  /// profile document, so they survive reinstall / new device.
+  Future<void> persistSettings() async {
+    final uid = authUid;
+    if (uid == null || uid.isEmpty || Firebase.apps.isEmpty) return;
+    try {
+      await FirebaseFirestore.instance.collection('users').doc(uid).update({
+        'settings': settingsMap(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } catch (_) {
+      // Offline / rules not yet published: keep local value, next change retries.
+    }
   }
 
   void setAgencyBeans(int v) {
@@ -2240,7 +2306,14 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (key == 'online') showOnline = v;
     if (key == 'messages') allowMessages = v;
     if (key == 'visitors') showVisitors = v;
+    if (key == 'fansList') fansListVisible = v;
+    if (key == 'followList') followListVisible = v;
+    if (key == 'hideMyRoom') hideMyRoom = v;
+    if (key == 'newFollowersNews') newFollowersNews = v;
+    if (key == 'invisibleVisit') invisibleVisit = v;
+    if (key == 'mysteriousVisitor') mysteriousVisitor = v;
     notifyListeners();
+    persistSettings();
   }
 
   void addRoomAdmin(String name) {
@@ -2457,7 +2530,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (key == 'autoplay') autoPlayVideo = v;
     if (key == 'giftEffect') giftEffectOn = v;
     if (key == 'entryEffect') entryEffectOn = v;
+    if (key == 'carAnimation') carAnimationAutoPlay = v;
+    if (key == 'carAudio') carAudioAutoPlay = v;
     notifyListeners();
+    persistSettings();
   }
 
   void login(String name) {
@@ -2473,6 +2549,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   void setAuthenticatedProfile(UserProfile profile) {
     myProfile = profile;
+    applySettings(profile.settings);
     authUid = profile.uid;
     authEmail = profile.email;
     isGuest = profile.isAnonymous;

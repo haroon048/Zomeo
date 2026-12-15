@@ -397,6 +397,7 @@ class Phase5Service {
     required String name,
     required String phone,
     String agencyName = '',
+    String invitationCode = '',
   }) {
     return firestore
         .collection('applications')
@@ -407,6 +408,7 @@ class Phase5Service {
           'name': name.trim(),
           'phone': phone.trim(),
           'agencyName': agencyName.trim(),
+          'invitationCode': invitationCode.trim(),
           'status': 'pending',
           'reviewedBy': '',
           'createdAt': FieldValue.serverTimestamp(),

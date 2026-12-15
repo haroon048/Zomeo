@@ -13,6 +13,8 @@ import 'blocked_screen.dart';
 import 'help_screen.dart';
 import 'safety_screen.dart';
 
+const _teal = Color(0xFF14C8B8);
+
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
@@ -48,326 +50,224 @@ class _SettingsScreenState extends State<SettingsScreen> {
           })
           .catchError((_) {});
     }
+    // Exact Ayome video order.
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: const Color(0xFFF4F4F6),
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: Colors.white,
+        elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
+          icon: const Icon(Icons.arrow_back, color: AppTheme.text),
           onPressed: () => Navigator.of(context).pop(),
         ),
-        title: const Text('Settings'),
+        title: Text('Setting', style: AppTheme.display(17)),
         centerTitle: true,
       ),
-      body: ProBackground(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-          children: [
-            _group([
-              _row(
-                context,
-                'Language',
-                trailing: Text(
-                  state.language,
-                  style: AppTheme.body(13, color: AppTheme.muted),
-                ),
-                onTap: () => _languageSheet(context, state),
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 28),
+        children: [
+          _plainGroup([
+            _plainRow(
+              'Apply to be agency',
+              trailing: _agencyStatus.isEmpty
+                  ? null
+                  : _statusText(_agencyStatus),
+              onTap: () => _invitationPage(context, state, agency: true),
+            ),
+            _plainRow(
+              'Apply to be BD',
+              trailing: _bdStatus.isEmpty ? null : _statusText(_bdStatus),
+              divider: false,
+              onTap: () => _invitationPage(context, state, agency: false),
+            ),
+          ]),
+          _plainGroup([
+            _plainRow(
+              'Language',
+              trailing: Text(
+                state.language,
+                style: AppTheme.body(13, color: AppTheme.muted),
               ),
-              _row(
+              onTap: () => _languageSheet(context, state),
+            ),
+            _plainRow(
+              'Privacy Settings',
+              onTap: () => Navigator.of(
                 context,
-                'Privacy Settings',
-                onTap: () => _privacySheet(context, state),
+              ).push(MaterialPageRoute(builder: (_) => const _PrivacyPage())),
+            ),
+            _plainRow(
+              'Media & Playback',
+              onTap: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const _MediaPage())),
+            ),
+            _plainRow(
+              'Admin of room',
+              onTap: () => _roomAdminSheet(context, state),
+            ),
+            _plainRow(
+              'Block List',
+              divider: false,
+              onTap: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const BlockedScreen())),
+            ),
+          ]),
+          _plainGroup([
+            _plainRow(
+              'Clean Cache',
+              trailing: Text(
+                _cacheCleaned ? '0.00 M' : '57.60 M',
+                style: AppTheme.body(13, color: AppTheme.muted),
               ),
-              _row(
+              onTap: () {
+                if (_cacheCleaned) {
+                  _message('Cache is already clean');
+                  return;
+                }
+                setState(() => _cacheCleaned = true);
+                _message('Cache cleaned');
+              },
+            ),
+            _plainRow(
+              'Destroy account',
+              onTap: () => _confirm(
                 context,
-                'Media & Playback',
-                onTap: () => _mediaSheet(context, state),
-              ),
-              _row(
-                context,
-                'Admin of room',
-                onTap: () => _roomAdminSheet(context, state),
-              ),
-              _row(
-                context,
-                'Block List',
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const BlockedScreen()),
-                ),
-              ),
-              _row(context, 'About', onTap: () => _about(context)),
-              _row(
-                context,
-                'Upload sounds logs',
-                onTap: () => _uploadLogs(context),
-              ),
-              _row(
-                context,
-                'Apply to be agency',
-                trailing: _agencyStatus.isEmpty
-                    ? null
-                    : _statusText(_agencyStatus),
-                onTap: () => _applySheet(context, state, agency: true),
-              ),
-              _row(
-                context,
-                'Apply to be BD',
-                trailing: _bdStatus.isEmpty ? null : _statusText(_bdStatus),
-                onTap: () => _applySheet(context, state, agency: false),
-              ),
-              _row(
-                context,
-                'Clean cache',
-                trailing: Text(
-                  _cacheCleaned ? '0.00 M' : '57.60 M',
-                  style: AppTheme.body(13, color: AppTheme.muted),
-                ),
-                divider: false,
-                onTap: () {
-                  if (_cacheCleaned) {
-                    _message('Cache is already clean');
-                    return;
+                'Destroy account?',
+                'This deletes your login and profile. Some records may remain for safety and accounting. It cannot be undone.',
+                'Destroy',
+                () async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  final navigator = Navigator.of(context);
+                  try {
+                    await state.leaveRoom();
+                    await state.pushService.stop();
+                    await AuthService().deleteAccount();
+                    state.logout();
+                    navigator.pushAndRemoveUntil(
+                      MaterialPageRoute(builder: (_) => const LoginScreen()),
+                      (_) => false,
+                    );
+                    messenger.showSnackBar(
+                      const SnackBar(content: Text('Account destroyed')),
+                    );
+                  } catch (error) {
+                    messenger.showSnackBar(
+                      SnackBar(content: Text(AuthService.messageFor(error))),
+                    );
                   }
-                  setState(() => _cacheCleaned = true);
-                  _message('Cache cleaned');
                 },
               ),
-            ]),
-            const SizedBox(height: 14),
-            ProCard(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              child: TextButton.icon(
-                icon: const Icon(Icons.logout, color: AppTheme.err, size: 20),
-                onPressed: () => _confirm(
-                  context,
-                  'Log out?',
-                  'You can log back in with your email.',
-                  'Log out',
-                  () async {
-                    final messenger = ScaffoldMessenger.of(context);
-                    final navigator = Navigator.of(context);
-                    try {
-                      await state.leaveRoom();
-                      await state.pushService.stop();
-                      await AuthService().signOut();
-                      state.logout();
-                      navigator.pushAndRemoveUntil(
-                        MaterialPageRoute(builder: (_) => const LoginScreen()),
-                        (_) => false,
-                      );
-                    } catch (error) {
-                      messenger.showSnackBar(
-                        SnackBar(content: Text(AuthService.messageFor(error))),
-                      );
-                    }
-                  },
-                ),
-                label: Text(
-                  'Logout',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTheme.body(
-                    15,
-                    weight: FontWeight.w800,
-                    color: AppTheme.err,
-                  ),
+            ),
+            _plainRow(
+              'Privacy policy',
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const SafetyScreen(initialSection: 'privacy'),
                 ),
               ),
             ),
-            const SizedBox(height: 14),
-            _group([
-              _row(
+            _plainRow('Upload sounds logs', onTap: () => _uploadLogs(context)),
+            _plainRow('About us', divider: false, onTap: () => _about(context)),
+          ]),
+          const SizedBox(height: 26),
+          Center(
+            child: TextButton(
+              onPressed: () => _confirm(
                 context,
-                'Community guidelines',
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) =>
-                        const SafetyScreen(initialSection: 'guidelines'),
-                  ),
-                ),
+                'Log out?',
+                'You can log back in with your email.',
+                'Log out',
+                () async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  final navigator = Navigator.of(context);
+                  try {
+                    await state.leaveRoom();
+                    await state.pushService.stop();
+                    await AuthService().signOut();
+                    state.logout();
+                    navigator.pushAndRemoveUntil(
+                      MaterialPageRoute(builder: (_) => const LoginScreen()),
+                      (_) => false,
+                    );
+                  } catch (error) {
+                    messenger.showSnackBar(
+                      SnackBar(content: Text(AuthService.messageFor(error))),
+                    );
+                  }
+                },
               ),
-              _row(
-                context,
-                'Privacy policy',
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) =>
-                        const SafetyScreen(initialSection: 'privacy'),
-                  ),
-                ),
-              ),
-              _row(
-                context,
-                'Terms of use',
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const SafetyScreen(initialSection: 'terms'),
-                  ),
-                ),
-              ),
-              _row(
-                context,
-                'Destroy account',
-                red: true,
-                divider: false,
-                onTap: () => _confirm(
-                  context,
-                  'Destroy account?',
-                  'This deletes your login and profile. Some records may remain for safety and accounting. It cannot be undone.',
-                  'Destroy',
-                  () async {
-                    final messenger = ScaffoldMessenger.of(context);
-                    final navigator = Navigator.of(context);
-                    try {
-                      await state.leaveRoom();
-                      await state.pushService.stop();
-                      await AuthService().deleteAccount();
-                      state.logout();
-                      navigator.pushAndRemoveUntil(
-                        MaterialPageRoute(builder: (_) => const LoginScreen()),
-                        (_) => false,
-                      );
-                      messenger.showSnackBar(
-                        const SnackBar(content: Text('Account destroyed')),
-                      );
-                    } catch (error) {
-                      messenger.showSnackBar(
-                        SnackBar(content: Text(AuthService.messageFor(error))),
-                      );
-                    }
-                  },
-                ),
-              ),
-            ]),
-            const SizedBox(height: 18),
-            Center(
-              child: Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: AppTheme.line),
-                  boxShadow: AppTheme.cardShadow,
-                ),
-                child: TextButton.icon(
-                  onPressed: () => Navigator.of(
-                    context,
-                  ).push(MaterialPageRoute(builder: (_) => const HelpScreen())),
-                  icon: const Icon(
-                    Icons.support_agent,
-                    size: 19,
-                    color: AppTheme.violet,
-                  ),
-                  label: Text(
-                    'Help and support',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTheme.body(
-                      14,
-                      weight: FontWeight.w800,
-                      color: AppTheme.violet,
-                    ),
-                  ),
+              child: Text(
+                'Log out',
+                style: AppTheme.body(
+                  15,
+                  weight: FontWeight.w700,
+                  color: AppTheme.err,
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 18),
+          _plainGroup([
+            _plainRow(
+              'Community guidelines',
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) =>
+                      const SafetyScreen(initialSection: 'guidelines'),
+                ),
+              ),
+            ),
+            _plainRow(
+              'Terms of use',
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const SafetyScreen(initialSection: 'terms'),
+                ),
+              ),
+            ),
+            _plainRow(
+              'Help and support',
+              divider: false,
+              onTap: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const HelpScreen())),
+            ),
+          ]),
+        ],
       ),
     );
   }
 
-  Widget _group(List<Widget> rows) {
-    return ProCard(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+  Widget _plainGroup(List<Widget> rows) {
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      color: Colors.white,
       child: Column(children: rows),
     );
   }
 
-  IconData _iconFor(String title) {
-    switch (title) {
-      case 'Language':
-        return Icons.language;
-      case 'Privacy Settings':
-        return Icons.lock_outline;
-      case 'Media & Playback':
-        return Icons.play_circle_outline;
-      case 'Admin of room':
-        return Icons.shield_outlined;
-      case 'Block List':
-        return Icons.block;
-      case 'About':
-        return Icons.info_outline;
-      case 'Upload sounds logs':
-        return Icons.upload_file_outlined;
-      case 'Apply to be agency':
-        return Icons.business_center_outlined;
-      case 'Apply to be BD':
-        return Icons.trending_up;
-      case 'Clean cache':
-        return Icons.cleaning_services_outlined;
-      case 'Community guidelines':
-        return Icons.menu_book_outlined;
-      case 'Privacy policy':
-        return Icons.policy_outlined;
-      case 'Terms of use':
-        return Icons.description_outlined;
-      case 'Destroy account':
-        return Icons.delete_forever_outlined;
-      default:
-        return Icons.settings_outlined;
-    }
-  }
-
-  Widget _statusText(String text) {
-    return ProPill(
-      label: text,
-      icon: Icons.check_circle_outline,
-      gradient: const LinearGradient(
-        colors: [Color(0xFFD9F5E7), Color(0xFFB9EBD2)],
-      ),
-      textColor: AppTheme.ok,
-    );
-  }
-
-  void _message(String text) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
-  }
-
-  Widget _row(
-    BuildContext context,
+  Widget _plainRow(
     String title, {
     Widget? trailing,
-    required VoidCallback onTap,
-    bool red = false,
     bool divider = true,
+    required VoidCallback onTap,
   }) {
     return Column(
       children: [
         InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
             child: Row(
               children: [
-                ProIconBadge(
-                  icon: _iconFor(title),
-                  size: 40,
-                  gradient: red
-                      ? AppTheme.svipGradient
-                      : AppTheme.brandGradient,
-                ),
-                const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     title,
-                    maxLines: 2,
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTheme.body(
-                      15,
-                      weight: FontWeight.w700,
-                      color: red ? AppTheme.err : AppTheme.text,
-                    ),
+                    style: AppTheme.body(14, weight: FontWeight.w600),
                   ),
                 ),
                 if (trailing != null) ...[
@@ -384,7 +284,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(width: 4),
                 const Icon(
                   Icons.chevron_right,
-                  size: 20,
+                  size: 18,
                   color: AppTheme.muted,
                 ),
               ],
@@ -393,11 +293,137 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         if (divider)
           const Padding(
-            padding: EdgeInsets.only(left: 62, right: 10),
-            child: Divider(height: 1),
+            padding: EdgeInsets.only(left: 16),
+            child: Divider(height: 1, color: Color(0xFFF0F0F2)),
           ),
       ],
     );
+  }
+
+  void _invitationPage(
+    BuildContext context,
+    AppState state, {
+    required bool agency,
+  }) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => _InvitationCodePage(
+          agency: agency,
+          onNext: (code) {
+            Navigator.of(context).pop();
+            _applySheet(context, state, agency: agency, invitationCode: code);
+          },
+        ),
+      ),
+    );
+  }
+
+  void _languageSheet(BuildContext context, AppState state) {
+    const options = [
+      ('Arabic', 'العربية'),
+      ('Turkish', 'Türkçe'),
+      ('English', 'English'),
+      ('Urdu', 'اردو'),
+    ];
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+                      child: Text(
+                        'Are you sure you want to do this?',
+                        textAlign: TextAlign.center,
+                        style: AppTheme.body(
+                          12,
+                          weight: FontWeight.w600,
+                          color: AppTheme.muted,
+                        ),
+                      ),
+                    ),
+                    for (final (value, label) in options)
+                      InkWell(
+                        onTap: () {
+                          state.setLanguage(value);
+                          Navigator.of(sheetContext).pop();
+                          _message(
+                            'Language preference saved: $value. Full app translation is rolling out.',
+                          );
+                        },
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          decoration: const BoxDecoration(
+                            border: Border(
+                              top: BorderSide(color: Color(0xFFF0F0F2)),
+                            ),
+                          ),
+                          child: Text(
+                            label,
+                            textAlign: TextAlign.center,
+                            style: AppTheme.body(
+                              15,
+                              weight: FontWeight.w700,
+                              color: state.language == value
+                                  ? _teal
+                                  : AppTheme.text,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              Material(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () => Navigator.of(sheetContext).pop(),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    child: Text(
+                      'Cancel',
+                      textAlign: TextAlign.center,
+                      style: AppTheme.body(15, weight: FontWeight.w700),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _statusText(String text) {
+    return ProPill(
+      label: text,
+      icon: Icons.check_circle_outline,
+      gradient: const LinearGradient(
+        colors: [Color(0xFFD9F5E7), Color(0xFFB9EBD2)],
+      ),
+      textColor: AppTheme.ok,
+    );
+  }
+
+  void _message(String text) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
   Future<void> _sheet(BuildContext context, Widget child) {
@@ -469,6 +495,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     BuildContext context,
     AppState state, {
     required bool agency,
+    String invitationCode = '',
   }) {
     var name = state.me.name;
     var phone = '';
@@ -558,6 +585,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           name: name,
                           phone: phone,
                           agencyName: agencyName,
+                          invitationCode: invitationCode,
                         )
                         .then((_) {
                           if (!mounted) return;
@@ -582,206 +610,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     Navigator.of(sheetContext).pop();
                   },
                 ),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-
-  void _languageSheet(BuildContext context, AppState state) {
-    _sheet(
-      context,
-      StatefulBuilder(
-        builder: (sheetContext, setSheetState) {
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _sheetTitle(
-                'Language',
-                'Choose your preferred app language.',
-                icon: Icons.language,
-              ),
-              RadioGroup<String>(
-                groupValue: state.language,
-                onChanged: (value) {
-                  if (value == null) return;
-                  state.setLanguage(value);
-                  setSheetState(() {});
-                  Navigator.of(sheetContext).pop();
-                  _message('Language set to $value');
-                },
-                child: Column(
-                  children: [
-                    for (final language in ['English', 'Urdu'])
-                      Container(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        child: Material(
-                          color: AppTheme.card2,
-                          borderRadius: BorderRadius.circular(16),
-                          clipBehavior: Clip.antiAlias,
-                          child: RadioListTile<String>(
-                            value: language,
-                            activeColor: AppTheme.violet,
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            title: Text(
-                              language,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTheme.body(15, weight: FontWeight.w700),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _toggleRow({
-    required String title,
-    required String subtitle,
-    required bool value,
-    required ValueChanged<bool> onChanged,
-  }) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: AppTheme.card2,
-        borderRadius: BorderRadius.circular(16),
-        clipBehavior: Clip.antiAlias,
-        child: SwitchListTile(
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 14,
-            vertical: 4,
-          ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          title: Text(
-            title,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: AppTheme.body(15, weight: FontWeight.w700),
-          ),
-          subtitle: Text(
-            subtitle,
-            style: AppTheme.body(
-              12,
-              weight: FontWeight.w600,
-              color: AppTheme.muted,
-            ),
-          ),
-          value: value,
-          onChanged: onChanged,
-        ),
-      ),
-    );
-  }
-
-  void _privacySheet(BuildContext context, AppState state) {
-    _sheet(
-      context,
-      StatefulBuilder(
-        builder: (sheetContext, setSheetState) {
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _sheetTitle(
-                'Privacy Settings',
-                'Control what other people can see and do.',
-                icon: Icons.lock_outline,
-              ),
-              _toggleRow(
-                title: 'Show online status',
-                subtitle: 'Let people see when you are active.',
-                value: state.showOnline,
-                onChanged: (value) {
-                  state.setPrivacyToggle('online', value);
-                  setSheetState(() {});
-                },
-              ),
-              _toggleRow(
-                title: 'Allow messages',
-                subtitle: 'Let people start a chat with you.',
-                value: state.allowMessages,
-                onChanged: (value) {
-                  state.setPrivacyToggle('messages', value);
-                  setSheetState(() {});
-                },
-              ),
-              _toggleRow(
-                title: 'Show profile visitors',
-                subtitle: 'Show visitor activity on your profile.',
-                value: state.showVisitors,
-                onChanged: (value) {
-                  state.setPrivacyToggle('visitors', value);
-                  setSheetState(() {});
-                },
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-
-  void _mediaSheet(BuildContext context, AppState state) {
-    _sheet(
-      context,
-      StatefulBuilder(
-        builder: (sheetContext, setSheetState) {
-          void update(String key, bool value) {
-            state.setToggle(key, value);
-            setSheetState(() {});
-          }
-
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _sheetTitle(
-                'Media & Playback',
-                'Choose how media and effects behave.',
-                icon: Icons.play_circle_outline,
-              ),
-              _toggleRow(
-                title: 'Notifications',
-                subtitle: 'Receive room, message and gift alerts.',
-                value: state.notificationsOn,
-                onChanged: (value) => update('notif', value),
-              ),
-              _toggleRow(
-                title: 'Sound effects',
-                subtitle: 'Play sounds for gifts and room actions.',
-                value: state.soundOn,
-                onChanged: (value) => update('sfx', value),
-              ),
-              _toggleRow(
-                title: 'Animations',
-                subtitle: 'Show entrance, gift and room animations.',
-                value: state.animationsOn,
-                onChanged: (value) => update('anim', value),
-              ),
-              _toggleRow(
-                title: 'Auto-play video rooms',
-                subtitle: 'Start video previews automatically.',
-                value: state.autoPlayVideo,
-                onChanged: (value) => update('autoplay', value),
               ),
             ],
           );
@@ -977,6 +805,475 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Text(yes, style: const TextStyle(color: AppTheme.err)),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _InvitationCodePage extends StatefulWidget {
+  const _InvitationCodePage({required this.agency, required this.onNext});
+  final bool agency;
+  final ValueChanged<String> onNext;
+
+  @override
+  State<_InvitationCodePage> createState() => _InvitationCodePageState();
+}
+
+class _InvitationCodePageState extends State<_InvitationCodePage> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ready = _controller.text.trim().isNotEmpty;
+    return Scaffold(
+      backgroundColor: const Color(0xFFF7F7F9),
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: AppTheme.text),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        title: Text(
+          widget.agency ? 'Apply to be Agency' : 'Apply to be BD',
+          style: AppTheme.display(16),
+        ),
+        centerTitle: true,
+      ),
+      body: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 22, 16, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Invitation Code',
+              style: AppTheme.body(14, weight: FontWeight.w800),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _controller,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                hintText: 'Please input code',
+                filled: true,
+                fillColor: Colors.white,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            ),
+            const SizedBox(height: 18),
+            Opacity(
+              opacity: ready ? 1 : 0.55,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(999),
+                onTap: ready
+                    ? () => widget.onNext(_controller.text.trim())
+                    : null,
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(999),
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF7ED6F2), Color(0xFF3FE0C5)],
+                    ),
+                  ),
+                  child: Text(
+                    'Next',
+                    textAlign: TextAlign.center,
+                    style: AppTheme.body(
+                      15,
+                      weight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'No code? Ask your agency or BD contact for an invitation code. Your application is reviewed by the Zomeo team.',
+              style: AppTheme.body(12, color: AppTheme.muted),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+PreferredSizeWidget _subAppBar(
+  BuildContext context,
+  String title, {
+  Widget? action,
+}) {
+  return AppBar(
+    backgroundColor: Colors.white,
+    elevation: 0,
+    leading: IconButton(
+      icon: const Icon(Icons.arrow_back, color: AppTheme.text),
+      onPressed: () => Navigator.of(context).pop(),
+    ),
+    title: Text(title, style: AppTheme.display(16)),
+    centerTitle: true,
+    actions: [if (action != null) action],
+  );
+}
+
+Widget _sectionLabel(String text) {
+  return Padding(
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
+    child: Text(
+      text,
+      style: AppTheme.body(12, weight: FontWeight.w700, color: AppTheme.muted),
+    ),
+  );
+}
+
+Widget _privacyToggle({
+  required String title,
+  required String subtitle,
+  required bool value,
+  bool svip = false,
+  bool divider = true,
+  required ValueChanged<bool> onChanged,
+}) {
+  return Column(
+    children: [
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTheme.body(14, weight: FontWeight.w800),
+                        ),
+                      ),
+                      if (svip) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFF7A1A),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            'SVIP',
+                            style: AppTheme.body(
+                              9,
+                              weight: FontWeight.w900,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    subtitle,
+                    style: AppTheme.body(11, color: AppTheme.muted),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            Switch(
+              value: value,
+              activeThumbColor: Colors.white,
+              activeTrackColor: _teal,
+              onChanged: onChanged,
+            ),
+          ],
+        ),
+      ),
+      if (divider)
+        const Padding(
+          padding: EdgeInsets.only(left: 16),
+          child: Divider(height: 1, color: Color(0xFFF0F0F2)),
+        ),
+    ],
+  );
+}
+
+class _PrivacyPage extends StatelessWidget {
+  const _PrivacyPage();
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    void svipToggle(String key, bool value) {
+      if (value && state.vip <= 0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('This is an SVIP feature. Join SVIP from Store.'),
+          ),
+        );
+        return;
+      }
+      state.setPrivacyToggle(key, value);
+    }
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFF4F4F6),
+      appBar: _subAppBar(context, 'Privacy Settings'),
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 28),
+        children: [
+          _sectionLabel('Fans/Follow/Room'),
+          Container(
+            color: Colors.white,
+            child: Column(
+              children: [
+                _privacyToggle(
+                  title: 'Fans list',
+                  subtitle: 'Other users can view your Fans list',
+                  value: state.fansListVisible,
+                  onChanged: (v) => state.setPrivacyToggle('fansList', v),
+                ),
+                _privacyToggle(
+                  title: 'Follow list',
+                  subtitle: 'Other users can view your Follow list',
+                  value: state.followListVisible,
+                  onChanged: (v) => state.setPrivacyToggle('followList', v),
+                ),
+                _privacyToggle(
+                  title: 'Hide My Room',
+                  subtitle: 'Hide my room from my fans',
+                  value: state.hideMyRoom,
+                  divider: false,
+                  onChanged: (v) => state.setPrivacyToggle('hideMyRoom', v),
+                ),
+              ],
+            ),
+          ),
+          _sectionLabel('Private chat'),
+          Container(
+            color: Colors.white,
+            child: _privacyToggle(
+              title: 'New followers news',
+              subtitle:
+                  'New follower will appear in your private chat interface',
+              value: state.newFollowersNews,
+              divider: false,
+              onChanged: (v) => state.setPrivacyToggle('newFollowersNews', v),
+            ),
+          ),
+          _sectionLabel('Invisible Mode'),
+          Container(
+            color: Colors.white,
+            child: Column(
+              children: [
+                _privacyToggle(
+                  title: 'Invisible Visit',
+                  subtitle:
+                      'When entering a room, the entry notification and vehicle effects will be displayed normally, and you will appear in the online list',
+                  value: state.invisibleVisit,
+                  svip: true,
+                  onChanged: (v) => svipToggle('invisibleVisit', v),
+                ),
+                _privacyToggle(
+                  title: 'Mysterious Visitor',
+                  subtitle:
+                      "When visiting others' profiles, your real information will be displayed, and the other party can view your profile and follow you",
+                  value: state.mysteriousVisitor,
+                  svip: true,
+                  divider: false,
+                  onChanged: (v) => svipToggle('mysteriousVisitor', v),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MediaPage extends StatefulWidget {
+  const _MediaPage();
+
+  @override
+  State<_MediaPage> createState() => _MediaPageState();
+}
+
+class _MediaPageState extends State<_MediaPage> {
+  bool? _carAnimation;
+  bool? _carAudio;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    _carAnimation ??= state.carAnimationAutoPlay;
+    _carAudio ??= state.carAudioAutoPlay;
+    Widget row(String title, bool value, ValueChanged<bool> onChanged) {
+      return InkWell(
+        onTap: () => _choose(context, title, value, onChanged),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.body(14, weight: FontWeight.w600),
+                ),
+              ),
+              Text(
+                value ? 'On' : 'Off',
+                style: AppTheme.body(13, color: AppTheme.muted),
+              ),
+              const SizedBox(width: 4),
+              const Icon(Icons.chevron_right, size: 18, color: AppTheme.muted),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFF4F4F6),
+      appBar: _subAppBar(
+        context,
+        'Media & Playback',
+        action: TextButton(
+          onPressed: () {
+            state.setToggle('carAnimation', _carAnimation!);
+            state.setToggle('carAudio', _carAudio!);
+            Navigator.of(context).pop();
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Media settings saved')),
+            );
+          },
+          child: Text(
+            'Confirm',
+            style: AppTheme.body(
+              14,
+              weight: FontWeight.w800,
+              color: AppTheme.muted,
+            ),
+          ),
+        ),
+      ),
+      body: ListView(
+        children: [
+          _sectionLabel('Profile Section Auto-Play'),
+          Container(
+            color: Colors.white,
+            child: Column(
+              children: [
+                row(
+                  'Animation of cars Auto-Play',
+                  _carAnimation!,
+                  (v) => setState(() => _carAnimation = v),
+                ),
+                const Padding(
+                  padding: EdgeInsets.only(left: 16),
+                  child: Divider(height: 1, color: Color(0xFFF0F0F2)),
+                ),
+                row(
+                  'Audio of cars Auto-Play',
+                  _carAudio!,
+                  (v) => setState(() => _carAudio = v),
+                ),
+              ],
+            ),
+          ),
+          _sectionLabel('Playback'),
+          Container(
+            color: Colors.white,
+            child: Column(
+              children: [
+                _privacyToggle(
+                  title: 'Notifications',
+                  subtitle: 'Receive room, message and gift alerts.',
+                  value: state.notificationsOn,
+                  onChanged: (v) => state.setToggle('notif', v),
+                ),
+                _privacyToggle(
+                  title: 'Sound effects',
+                  subtitle: 'Play sounds for gifts and room actions.',
+                  value: state.soundOn,
+                  onChanged: (v) => state.setToggle('sfx', v),
+                ),
+                _privacyToggle(
+                  title: 'Animations',
+                  subtitle: 'Show entrance, gift and room animations.',
+                  value: state.animationsOn,
+                  onChanged: (v) => state.setToggle('anim', v),
+                ),
+                _privacyToggle(
+                  title: 'Auto-play video rooms',
+                  subtitle: 'Start video previews automatically.',
+                  value: state.autoPlayVideo,
+                  divider: false,
+                  onChanged: (v) => state.setToggle('autoplay', v),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _choose(
+    BuildContext context,
+    String title,
+    bool value,
+    ValueChanged<bool> onChanged,
+  ) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
+              child: Text(title, style: AppTheme.display(16)),
+            ),
+            for (final option in [true, false])
+              ListTile(
+                title: Text(option ? 'On' : 'Off'),
+                trailing: value == option
+                    ? const Icon(Icons.check, color: _teal)
+                    : null,
+                onTap: () {
+                  onChanged(option);
+                  Navigator.of(sheetContext).pop();
+                },
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
       ),
     );
   }

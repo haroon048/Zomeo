@@ -191,6 +191,20 @@ service cloud.firestore {
       return !exists(ledgerPath(ledgerId)) && existsAfter(ledgerPath(ledgerId));
     }
 
+    function validUserSettings(s) {
+      return s is map
+        && s.keys().hasOnly([
+          'language', 'notificationsOn', 'soundOn', 'animationsOn',
+          'showOnline', 'allowMessages', 'showVisitors', 'autoPlayVideo',
+          'giftEffectOn', 'entryEffectOn', 'fansListVisible',
+          'followListVisible', 'hideMyRoom', 'newFollowersNews',
+          'invisibleVisit', 'mysteriousVisitor', 'carAnimationAutoPlay',
+          'carAudioAutoPlay'
+        ])
+        && (!('language' in s)
+          || s.language in ['English', 'Urdu', 'Arabic', 'Turkish']);
+    }
+
     match /users/{uid} {
       allow read: if signedIn();
 
@@ -218,7 +232,7 @@ service cloud.firestore {
           'email', 'nickname', 'nicknameLower', 'gender', 'country', 'bio',
           'isAnonymous', 'avatarUrl', 'familyId', 'equippedFrameId',
           'equippedSeatFrameId', 'equippedMicWaveId', 'equippedVehicleId',
-          'avatarPreset', 'currentRoomId', 'updatedAt'
+          'avatarPreset', 'currentRoomId', 'settings', 'updatedAt'
         ])
         && (!('currentRoomId' in request.resource.data)
           || (request.resource.data.currentRoomId is string
@@ -230,7 +244,9 @@ service cloud.firestore {
         && validAvatarField(request.resource.data, 'avatarUrl')
         && (!('avatarPreset' in request.resource.data)
           || request.resource.data.avatarPreset in ['', 'preset-1', 'preset-2', 'preset-3', 'preset-4', 'preset-5', 'preset-6', 'preset-7', 'preset-8'])
-        && validAllEquipped(uid);
+        && validAllEquipped(uid)
+        && (!('settings' in request.resource.data)
+          || validUserSettings(request.resource.data.settings));
 
       allow delete: if isSelf(uid);
 
@@ -1562,7 +1578,7 @@ service cloud.firestore {
       allow create: if notSuspended()
         && applicationId == request.auth.uid + '_' + request.resource.data.type
         && request.resource.data.keys().hasOnly([
-          'uid', 'type', 'name', 'phone', 'agencyName', 'status',
+          'uid', 'type', 'name', 'phone', 'agencyName', 'invitationCode', 'status',
           'reviewedBy', 'createdAt', 'updatedAt'
         ])
         && request.resource.data.uid == request.auth.uid
@@ -1574,6 +1590,9 @@ service cloud.firestore {
         && request.resource.data.phone.size() <= 24
         && request.resource.data.agencyName is string
         && request.resource.data.agencyName.size() <= 80
+        && (!('invitationCode' in request.resource.data)
+          || (request.resource.data.invitationCode is string
+            && request.resource.data.invitationCode.size() <= 40))
         && request.resource.data.status == 'pending'
         && request.resource.data.reviewedBy == '';
       allow update: if notSuspended()
@@ -1581,7 +1600,7 @@ service cloud.firestore {
         && resource.data.status in ['pending', 'rejected']
         && applicationId == request.auth.uid + '_' + request.resource.data.type
         && request.resource.data.keys().hasOnly([
-          'uid', 'type', 'name', 'phone', 'agencyName', 'status',
+          'uid', 'type', 'name', 'phone', 'agencyName', 'invitationCode', 'status',
           'reviewedBy', 'createdAt', 'updatedAt'
         ])
         && request.resource.data.uid == request.auth.uid
@@ -1590,6 +1609,9 @@ service cloud.firestore {
         && request.resource.data.name.size() <= 80
         && request.resource.data.phone.size() <= 24
         && request.resource.data.agencyName.size() <= 80
+        && (!('invitationCode' in request.resource.data)
+          || (request.resource.data.invitationCode is string
+            && request.resource.data.invitationCode.size() <= 40))
         && request.resource.data.status == 'pending'
         && request.resource.data.reviewedBy == '';
       allow update: if isAdmin()
