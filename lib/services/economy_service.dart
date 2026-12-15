@@ -236,6 +236,8 @@ class EconomyService {
     required GiftModel gift,
     required int quantity,
     required String idempotencyKey,
+    int? days,
+    String? label,
   }) async {
     if (!isReady) throw const EconomyException('Wallet is not ready yet.');
     if (recipientUid.isEmpty || recipientUid == sender.uid) {
@@ -396,6 +398,8 @@ class EconomyService {
     required UserProfile profile,
     required StoreItem item,
     required String idempotencyKey,
+    int? days,
+    String? label,
   }) async {
     if (!isReady) throw const EconomyException('Wallet is not ready yet.');
     await ensureWallet(profile);
@@ -446,7 +450,7 @@ class EconomyService {
         'expiresAt': item.perDay
             ? Timestamp.fromDate(
                 DateTime.now().add(
-                  const Duration(days: EconomyCatalog.rentalDays),
+                  Duration(days: days ?? EconomyCatalog.rentalDays),
                 ),
               )
             : null,
@@ -454,9 +458,11 @@ class EconomyService {
       transaction.set(ledgerRef, {
         'uid': profile.uid,
         'type': 'store',
-        'label': item.perDay
-            ? '${item.name} rented for ${EconomyCatalog.rentalDays} days'
-            : '${item.name} bought',
+        'label':
+            label ??
+            (item.perDay
+                ? '${item.name} rented for ${days ?? EconomyCatalog.rentalDays} days'
+                : '${item.name} bought'),
         'amountCoins': -item.price,
         'amountBeans': 0,
         'relatedId': item.id,

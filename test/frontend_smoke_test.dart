@@ -69,6 +69,7 @@ import 'package:zomeo/views/vip/vip_screen.dart';
 import 'package:zomeo/views/wallet/recharge_screen.dart';
 import 'package:zomeo/views/wallet/transactions_screen.dart';
 import 'package:zomeo/views/wallet/wallet_screen.dart';
+import 'package:zomeo/views/wallet/feedback_screen.dart';
 import 'package:zomeo/views/wallet/withdraw_screen.dart';
 
 Future<void> pumpScreen(
@@ -1642,5 +1643,35 @@ void main() {
       ).themeIndex,
       6,
     );
+  });
+
+  testWidgets('balance gold diamond feedback and svip tiers', (tester) async {
+    final state = AppState();
+    addTearDown(state.dispose);
+    await pumpScreen(tester, state, const WalletScreen());
+    expect(find.text('Gold balance'), findsOneWidget);
+    expect(find.text('Recharge Bonus'), findsOneWidget);
+    await tester.tap(find.text('Diamond').first);
+    await tester.pump();
+    expect(find.text('Diamond balance'), findsOneWidget);
+    await pumpScreen(tester, state, const FeedbackScreen());
+    expect(find.text('Inbox Feedback'), findsOneWidget);
+    expect(find.text('Submit'), findsOneWidget);
+    await pumpScreen(tester, state, const VipScreen());
+    expect(find.text('ZOMEO SVIP'), findsOneWidget);
+    expect(find.text('SVIP Privileges'), findsOneWidget);
+    expect(find.text('JOIN SVIP'), findsOneWidget);
+    expect(EconomyCatalog.svipPrices.length, 8);
+    expect(EconomyCatalog.svipItem(3).price, 94500);
+    state.inventoryItems = [
+      InventoryItem(
+        itemId: 'svip-3',
+        expiresAt: DateTime.now().add(const Duration(days: 20)),
+        acquiredAt: DateTime.now(),
+      ),
+    ];
+    expect(state.vip, 3);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 }

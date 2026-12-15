@@ -88,19 +88,19 @@ service cloud.firestore {
     }
 
     function storePrices() {
-      return {'golden-suv': 2999, 'bomber': 1850, 'magic-lamp': 2500, 'cp-swan': 2477, 'golden-knight': 4100, 'queen-descends': 2977, 'hero-descends': 3300, 'golden-lambor': 2300, 'spaceship': 1600, 'golden-frame': 1200, 'rose-frame': 900, 'royal-frame': 2500, 'star-frame': 1500, 'night-frame': 1800, 'cherry-frame': 750, 'gold-seat': 2000, 'throne-seat': 4500, 'ocean-seat': 1400, 'flower-seat': 1100, 'fire-wave': 1600, 'rainbow-wave': 2200, 'gold-wave': 1900, 'ice-wave': 1300, 'cp-love-card': 20777, 'cp-separation-card': 4000, 'brother-relation': 10000, 'brother-separation': 3000, 'lucky-id-8888': 50000, 'vip-id-1111': 30000, 'star-id-7777': 40000};
+      return {'golden-suv': 2999, 'bomber': 1850, 'magic-lamp': 2500, 'cp-swan': 2477, 'golden-knight': 4100, 'queen-descends': 2977, 'hero-descends': 3300, 'golden-lambor': 2300, 'spaceship': 1600, 'golden-frame': 1200, 'rose-frame': 900, 'royal-frame': 2500, 'star-frame': 1500, 'night-frame': 1800, 'cherry-frame': 750, 'gold-seat': 2000, 'throne-seat': 4500, 'ocean-seat': 1400, 'flower-seat': 1100, 'fire-wave': 1600, 'rainbow-wave': 2200, 'gold-wave': 1900, 'ice-wave': 1300, 'cp-love-card': 20777, 'cp-separation-card': 4000, 'brother-relation': 10000, 'brother-separation': 3000, 'lucky-id-8888': 50000, 'vip-id-1111': 30000, 'star-id-7777': 40000, 'svip-1': 12600, 'svip-2': 42000, 'svip-3': 94500, 'svip-4': 210000, 'svip-5': 420000, 'svip-6': 630000, 'svip-7': 980000, 'svip-8': 1400000};
     }
 
     function storeNames() {
-      return {'golden-suv': 'Imperial SUV', 'bomber': 'Midnight Bomber', 'magic-lamp': 'Royal Lamp', 'cp-swan': 'Platinum Swan', 'golden-knight': 'Imperial Knight', 'queen-descends': 'Royal Queen', 'hero-descends': 'Imperial Hero', 'golden-lambor': 'Imperial Lambor', 'spaceship': 'Elite Starship', 'golden-frame': 'Imperial Gold', 'rose-frame': 'Ruby Crystal', 'royal-frame': 'Royal Amethyst', 'star-frame': 'Neon Elite', 'night-frame': 'Platinum Swan', 'cherry-frame': 'Phoenix Fire', 'gold-seat': 'Imperial Gold Seat', 'throne-seat': 'Ruby Throne', 'ocean-seat': 'Emerald Crystal Seat', 'flower-seat': 'Diamond Platinum Seat', 'fire-wave': 'Phoenix Wave', 'rainbow-wave': 'Neon Elite Wave', 'gold-wave': 'Imperial Gold Wave', 'ice-wave': 'Crystal Wave', 'cp-love-card': 'CP love card', 'cp-separation-card': 'CP separation card', 'brother-relation': 'Brother Relation', 'brother-separation': 'Brother Separation', 'lucky-id-8888': 'Lucky ID 8888', 'vip-id-1111': 'VIP ID 1111', 'star-id-7777': 'Star ID 7777'};
+      return {'golden-suv': 'Imperial SUV', 'bomber': 'Midnight Bomber', 'magic-lamp': 'Royal Lamp', 'cp-swan': 'Platinum Swan', 'golden-knight': 'Imperial Knight', 'queen-descends': 'Royal Queen', 'hero-descends': 'Imperial Hero', 'golden-lambor': 'Imperial Lambor', 'spaceship': 'Elite Starship', 'golden-frame': 'Imperial Gold', 'rose-frame': 'Ruby Crystal', 'royal-frame': 'Royal Amethyst', 'star-frame': 'Neon Elite', 'night-frame': 'Platinum Swan', 'cherry-frame': 'Phoenix Fire', 'gold-seat': 'Imperial Gold Seat', 'throne-seat': 'Ruby Throne', 'ocean-seat': 'Emerald Crystal Seat', 'flower-seat': 'Diamond Platinum Seat', 'fire-wave': 'Phoenix Wave', 'rainbow-wave': 'Neon Elite Wave', 'gold-wave': 'Imperial Gold Wave', 'ice-wave': 'Crystal Wave', 'cp-love-card': 'CP love card', 'cp-separation-card': 'CP separation card', 'brother-relation': 'Brother Relation', 'brother-separation': 'Brother Separation', 'lucky-id-8888': 'Lucky ID 8888', 'vip-id-1111': 'VIP ID 1111', 'star-id-7777': 'Star ID 7777', 'svip-1': 'SVIP 1', 'svip-2': 'SVIP 2', 'svip-3': 'SVIP 3', 'svip-4': 'SVIP 4', 'svip-5': 'SVIP 5', 'svip-6': 'SVIP 6', 'svip-7': 'SVIP 7', 'svip-8': 'SVIP 8'};
     }
 
     function storeCategories() {
-      return {'golden-suv': 'Imperial SUV', 'bomber': 'Midnight Bomber', 'magic-lamp': 'Royal Lamp', 'cp-swan': 'Platinum Swan', 'golden-knight': 'Imperial Knight', 'queen-descends': 'Royal Queen', 'hero-descends': 'Imperial Hero', 'golden-lambor': 'Imperial Lambor', 'spaceship': 'Elite Starship', 'golden-frame': 'Imperial Gold', 'rose-frame': 'Ruby Crystal', 'royal-frame': 'Royal Amethyst', 'star-frame': 'Neon Elite', 'night-frame': 'Platinum Swan', 'cherry-frame': 'Phoenix Fire', 'gold-seat': 'Imperial Gold Seat', 'throne-seat': 'Ruby Throne', 'ocean-seat': 'Emerald Crystal Seat', 'flower-seat': 'Diamond Platinum Seat', 'fire-wave': 'Phoenix Wave', 'rainbow-wave': 'Neon Elite Wave', 'gold-wave': 'Imperial Gold Wave', 'ice-wave': 'Crystal Wave', 'cp-love-card': 'Special', 'cp-separation-card': 'Special', 'brother-relation': 'Special', 'brother-separation': 'Special', 'lucky-id-8888': 'Unique ID', 'vip-id-1111': 'Unique ID', 'star-id-7777': 'Unique ID'};
+      return {'golden-suv': 'Imperial SUV', 'bomber': 'Midnight Bomber', 'magic-lamp': 'Royal Lamp', 'cp-swan': 'Platinum Swan', 'golden-knight': 'Imperial Knight', 'queen-descends': 'Royal Queen', 'hero-descends': 'Imperial Hero', 'golden-lambor': 'Imperial Lambor', 'spaceship': 'Elite Starship', 'golden-frame': 'Imperial Gold', 'rose-frame': 'Ruby Crystal', 'royal-frame': 'Royal Amethyst', 'star-frame': 'Neon Elite', 'night-frame': 'Platinum Swan', 'cherry-frame': 'Phoenix Fire', 'gold-seat': 'Imperial Gold Seat', 'throne-seat': 'Ruby Throne', 'ocean-seat': 'Emerald Crystal Seat', 'flower-seat': 'Diamond Platinum Seat', 'fire-wave': 'Phoenix Wave', 'rainbow-wave': 'Neon Elite Wave', 'gold-wave': 'Imperial Gold Wave', 'ice-wave': 'Crystal Wave', 'cp-love-card': 'Special', 'cp-separation-card': 'Special', 'brother-relation': 'Special', 'brother-separation': 'Special', 'lucky-id-8888': 'Unique ID', 'vip-id-1111': 'Unique ID', 'star-id-7777': 'Unique ID', 'svip-1': 'SVIP', 'svip-2': 'SVIP', 'svip-3': 'SVIP', 'svip-4': 'SVIP', 'svip-5': 'SVIP', 'svip-6': 'SVIP', 'svip-7': 'SVIP', 'svip-8': 'SVIP'};
     }
 
     function storePerDay() {
-      return {'golden-suv': true, 'bomber': true, 'magic-lamp': true, 'cp-swan': true, 'golden-knight': true, 'queen-descends': true, 'hero-descends': true, 'golden-lambor': true, 'spaceship': true, 'golden-frame': true, 'rose-frame': true, 'royal-frame': true, 'star-frame': true, 'night-frame': true, 'cherry-frame': true, 'gold-seat': true, 'throne-seat': true, 'ocean-seat': true, 'flower-seat': true, 'fire-wave': true, 'rainbow-wave': true, 'gold-wave': true, 'ice-wave': true, 'cp-love-card': false, 'cp-separation-card': false, 'brother-relation': false, 'brother-separation': false, 'lucky-id-8888': false, 'vip-id-1111': false, 'star-id-7777': false};
+      return {'golden-suv': true, 'bomber': true, 'magic-lamp': true, 'cp-swan': true, 'golden-knight': true, 'queen-descends': true, 'hero-descends': true, 'golden-lambor': true, 'spaceship': true, 'golden-frame': true, 'rose-frame': true, 'royal-frame': true, 'star-frame': true, 'night-frame': true, 'cherry-frame': true, 'gold-seat': true, 'throne-seat': true, 'ocean-seat': true, 'flower-seat': true, 'fire-wave': true, 'rainbow-wave': true, 'gold-wave': true, 'ice-wave': true, 'cp-love-card': false, 'cp-separation-card': false, 'brother-relation': false, 'brother-separation': false, 'lucky-id-8888': false, 'vip-id-1111': false, 'star-id-7777': false, 'svip-1': true, 'svip-2': true, 'svip-3': true, 'svip-4': true, 'svip-5': true, 'svip-6': true, 'svip-7': true, 'svip-8': true};
     }
 
     function pktDateKey() {
@@ -297,7 +297,10 @@ service cloud.firestore {
           && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.relatedId == itemId
           && getAfter(walletPath(uid)).data.lastTransactionId == request.resource.data.lastTransactionId
           && (
-            (request.resource.data.perDay == true
+            (request.resource.data.category == 'SVIP'
+              && request.resource.data.expiresAt > request.time + duration.value(29, 'd')
+              && request.resource.data.expiresAt < request.time + duration.value(31, 'd'))
+            || (request.resource.data.perDay == true
               && request.resource.data.expiresAt > request.time + duration.value(6, 'd')
               && request.resource.data.expiresAt < request.time + duration.value(8, 'd'))
             || (request.resource.data.perDay == false
@@ -323,8 +326,12 @@ service cloud.firestore {
           && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.amountCoins == -request.resource.data.price
           && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.relatedId == itemId
           && getAfter(walletPath(uid)).data.lastTransactionId == request.resource.data.lastTransactionId
-          && request.resource.data.expiresAt > request.time + duration.value(6, 'd')
-          && request.resource.data.expiresAt < request.time + duration.value(8, 'd');
+          && ((request.resource.data.category == 'SVIP'
+              && request.resource.data.expiresAt > request.time + duration.value(29, 'd')
+              && request.resource.data.expiresAt < request.time + duration.value(31, 'd'))
+            || (request.resource.data.category != 'SVIP'
+              && request.resource.data.expiresAt > request.time + duration.value(6, 'd')
+              && request.resource.data.expiresAt < request.time + duration.value(8, 'd')));
         allow delete: if false;
       }
 

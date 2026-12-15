@@ -367,6 +367,27 @@ class EconomyCatalog {
   static List<StoreItem> storeItemsFor(String category) =>
       storeItems.where((item) => item.category == category).toList();
 
+  static const svipPrices = <int>[
+    12600,
+    42000,
+    94500,
+    210000,
+    420000,
+    630000,
+    980000,
+    1400000,
+  ];
+  static const svipDays = 30;
+
+  static StoreItem svipItem(int tier) => StoreItem(
+    id: 'svip-$tier',
+    name: 'SVIP $tier',
+    price: svipPrices[tier - 1],
+    category: 'SVIP',
+    icon: Icons.workspace_premium,
+    colors: const [Color(0xFFFFD76A), Color(0xFFB8860B)],
+  );
+
   static StoreItem? storeItemById(String id) {
     for (final item in storeItems) {
       if (item.id == id) return item;
