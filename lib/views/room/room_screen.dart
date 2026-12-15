@@ -2282,124 +2282,129 @@ class _RoomScreenState extends State<RoomScreen> {
         child: decorated,
       );
     }
-    return GestureDetector(
-      onTap: () => _seatSheet(context, state, i),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Stack(
-            clipBehavior: Clip.none,
-            alignment: Alignment.center,
-            children: [
-              if (showWave)
-                Positioned.fill(
-                  child: MicWaveRings(
-                    micWaveId: user.equippedMicWaveId,
-                    speaking: speaking,
+    return Builder(
+      builder: (seatContext) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => user == null
+            ? _emptySeatPopup(seatContext, state, i)
+            : _seatSheet(context, state, i),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.center,
+              children: [
+                if (showWave)
+                  Positioned.fill(
+                    child: MicWaveRings(
+                      micWaveId: user.equippedMicWaveId,
+                      speaking: speaking,
+                    ),
                   ),
-                ),
-              decorated,
-              if (user != null &&
-                  EmojiReactions.activeEmoji(
-                    emoji: user.reactionEmoji,
-                    at: user.reactionAt,
-                  ).isNotEmpty)
-                Positioned.fill(
-                  child: Center(
-                    child: _ReactionBubble(
-                      key: ValueKey(
-                        '${user.uid}_${user.reactionEmoji}_'
-                        '${user.reactionAt?.millisecondsSinceEpoch}',
-                      ),
+                decorated,
+                if (user != null &&
+                    EmojiReactions.activeEmoji(
                       emoji: user.reactionEmoji,
-                      at: user.reactionAt!,
-                    ),
-                  ),
-                ),
-              if (user != null)
-                Positioned(
-                  left: 2,
-                  bottom: 0,
-                  child: Container(
-                    width: 19,
-                    height: 19,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: user.muted
-                          ? const Color(0xFFE53935)
-                          : const Color(0xFF00BFA5),
-                      border: Border.all(color: Colors.white, width: 1.4),
-                    ),
-                    child: Icon(
-                      user.muted ? Icons.mic_off : Icons.mic,
-                      size: 11,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 3),
-          if (user == null)
-            Text(
-              'No.${i + 1}',
-              maxLines: 1,
-              style: AppTheme.body(
-                12,
-                weight: FontWeight.w600,
-                color: Colors.white.withValues(alpha: 0.85),
-              ),
-            )
-          else
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4,
-                      vertical: 1,
-                    ),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFFFFB300), Color(0xFFFF6F00)],
+                      at: user.reactionAt,
+                    ).isNotEmpty)
+                  Positioned.fill(
+                    child: Center(
+                      child: _ReactionBubble(
+                        key: ValueKey(
+                          '${user.uid}_${user.reactionEmoji}_'
+                          '${user.reactionAt?.millisecondsSinceEpoch}',
+                        ),
+                        emoji: user.reactionEmoji,
+                        at: user.reactionAt!,
                       ),
-                      borderRadius: BorderRadius.circular(5),
                     ),
-                    child: Text(
-                      '${user.level}',
-                      style: AppTheme.body(
-                        9,
-                        weight: FontWeight.w800,
+                  ),
+                if (user != null)
+                  Positioned(
+                    left: 2,
+                    bottom: 0,
+                    child: Container(
+                      width: 19,
+                      height: 19,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: user.muted
+                            ? const Color(0xFFE53935)
+                            : const Color(0xFF00BFA5),
+                        border: Border.all(color: Colors.white, width: 1.4),
+                      ),
+                      child: Icon(
+                        user.muted ? Icons.mic_off : Icons.mic,
+                        size: 11,
                         color: Colors.white,
                       ),
                     ),
                   ),
-                  const SizedBox(width: 3),
-                  Text(
-                    user.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTheme.body(
-                      12,
-                      weight: FontWeight.w700,
-                      color: const Color(0xFFFFE082),
-                    ),
-                  ),
-                  if (isHostSeat) ...[
-                    const SizedBox(width: 2),
-                    const Icon(
-                      Icons.workspace_premium,
-                      size: 13,
-                      color: Color(0xFFFFC107),
-                    ),
-                  ],
-                ],
-              ),
+              ],
             ),
-        ],
+            const SizedBox(height: 3),
+            if (user == null)
+              Text(
+                'No.${i + 1}',
+                maxLines: 1,
+                style: AppTheme.body(
+                  12,
+                  weight: FontWeight.w600,
+                  color: Colors.white.withValues(alpha: 0.85),
+                ),
+              )
+            else
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 1,
+                      ),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFFFFB300), Color(0xFFFF6F00)],
+                        ),
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                      child: Text(
+                        '${user.level}',
+                        style: AppTheme.body(
+                          9,
+                          weight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 3),
+                    Text(
+                      user.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTheme.body(
+                        12,
+                        weight: FontWeight.w700,
+                        color: const Color(0xFFFFE082),
+                      ),
+                    ),
+                    if (isHostSeat) ...[
+                      const SizedBox(width: 2),
+                      const Icon(
+                        Icons.workspace_premium,
+                        size: 13,
+                        color: Color(0xFFFFC107),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -3628,6 +3633,192 @@ class _RoomScreenState extends State<RoomScreen> {
           );
         },
       ),
+    );
+  }
+
+  void _emptySeatPopup(BuildContext seatContext, AppState state, int i) {
+    final renderBox = seatContext.findRenderObject() as RenderBox?;
+    if (renderBox == null || !renderBox.hasSize) {
+      _seatSheet(seatContext, state, i);
+      return;
+    }
+    final seatTopLeft = renderBox.localToGlobal(Offset.zero);
+    final seatRect = seatTopLeft & renderBox.size;
+    final isHost = state.currentRoom?.isReal == true
+        ? state.currentRoom!.hostUid == state.authUid
+        : state.currentRoom?.hostId == 0;
+    final locked = state.seatLocked[i];
+    final allLocked = state.allEmptySeatsLocked;
+
+    Future<void> runAction(
+      BuildContext popupContext,
+      Future<void> Function() action,
+    ) async {
+      Navigator.of(popupContext).pop();
+      await action();
+    }
+
+    showGeneralDialog<void>(
+      context: seatContext,
+      barrierDismissible: true,
+      barrierLabel: 'Close seat menu',
+      barrierColor: Colors.black.withValues(alpha: 0.08),
+      transitionDuration: const Duration(milliseconds: 140),
+      pageBuilder: (popupContext, animation, secondaryAnimation) {
+        final screen = MediaQuery.sizeOf(popupContext);
+        const popupWidth = 184.0;
+        final rowCount = isHost ? 4 : (state.micIndex < 0 ? 2 : 1);
+        final popupHeight = rowCount * 44.0;
+        var left = seatRect.center.dx - popupWidth / 2;
+        left = left.clamp(10.0, screen.width - popupWidth - 10);
+        var top = seatRect.bottom + 6;
+        if (top + popupHeight > screen.height - 12) {
+          top = seatRect.top - popupHeight - 6;
+        }
+        top = top.clamp(10.0, screen.height - popupHeight - 10);
+
+        Widget row({
+          required String label,
+          required IconData icon,
+          required bool enabled,
+          required Future<void> Function() action,
+          bool divider = true,
+        }) {
+          final color = enabled
+              ? const Color(0xFF25213A)
+              : const Color(0xFF9A96AD);
+          return Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: enabled ? () => runAction(popupContext, action) : null,
+              child: Container(
+                height: 44,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                decoration: BoxDecoration(
+                  border: divider
+                      ? const Border(
+                          bottom: BorderSide(color: Color(0xFFF0EEF6)),
+                        )
+                      : null,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTheme.body(
+                          14,
+                          weight: FontWeight.w600,
+                          color: color,
+                        ),
+                      ),
+                    ),
+                    Icon(icon, size: 18, color: color),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
+
+        return Stack(
+          children: [
+            Positioned(
+              left: left,
+              top: top,
+              width: popupWidth,
+              child: Material(
+                color: Colors.white,
+                elevation: 14,
+                shadowColor: Colors.black.withValues(alpha: 0.35),
+                borderRadius: BorderRadius.circular(12),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    row(
+                      label: locked
+                          ? 'Locked by host'
+                          : state.micIndex >= 0
+                          ? 'Move here'
+                          : 'Take the mic',
+                      icon: locked ? Icons.lock : Icons.mic,
+                      enabled: !locked,
+                      action: () async {
+                        state.takeSeat(i);
+                        if (seatContext.mounted) {
+                          ScaffoldMessenger.of(seatContext).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Taking the mic - allow microphone if asked',
+                              ),
+                            ),
+                          );
+                        }
+                      },
+                    ),
+                    if (isHost) ...[
+                      row(
+                        label: locked ? 'Unlock' : 'Lock',
+                        icon: locked ? Icons.lock_open : Icons.lock,
+                        enabled: true,
+                        action: () async => state.toggleSeatLock(i),
+                      ),
+                      row(
+                        label: allLocked ? 'Unlock all mic' : 'Lock all mic',
+                        icon: allLocked ? Icons.lock_open : Icons.lock,
+                        enabled: true,
+                        action: () async =>
+                            state.setAllEmptySeatsLocked(!allLocked),
+                      ),
+                      row(
+                        label: 'Invite',
+                        icon: Icons.shortcut,
+                        enabled: !locked,
+                        divider: false,
+                        action: () async {
+                          if (seatContext.mounted) {
+                            _inviteSheet(seatContext, state, i);
+                          }
+                        },
+                      ),
+                    ] else if (state.micIndex < 0)
+                      row(
+                        label: state.mySeatRequestIndex == i
+                            ? 'Cancel request'
+                            : 'Request seat',
+                        icon: Icons.front_hand,
+                        enabled: true,
+                        divider: false,
+                        action: () async {
+                          if (state.mySeatRequestIndex == i) {
+                            await state.cancelSeatRequest();
+                          } else {
+                            await state.requestSeat(i);
+                          }
+                        },
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+      transitionBuilder: (context, animation, secondaryAnimation, child) {
+        return FadeTransition(
+          opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.96, end: 1).animate(
+              CurvedAnimation(parent: animation, curve: Curves.easeOut),
+            ),
+            alignment: Alignment.topCenter,
+            child: child,
+          ),
+        );
+      },
     );
   }
 

@@ -1498,6 +1498,82 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     state.leaveRoom();
   });
+  testWidgets('empty seat tap opens anchored Ayome-style popup', (
+    tester,
+  ) async {
+    final state = AppState();
+    state.authUid = 'host1';
+    state.liveRooms = [
+      RoomModel(
+        id: 'room1',
+        title: 'Friends Room',
+        hostId: 0,
+        hostUid: 'host1',
+        hostName: 'Haroon',
+        category: 'Chat',
+        online: 1,
+      ),
+    ];
+    state.enterRoom('room1');
+    await pumpScreen(
+      tester,
+      state,
+      const RoomScreen(),
+      size: const Size(360, 800),
+    );
+    await tester.tap(find.text('No.6'));
+    await tester.pumpAndSettle();
+    expect(find.text('Take the mic'), findsOneWidget);
+    expect(find.text('Lock'), findsOneWidget);
+    expect(find.text('Lock all mic'), findsOneWidget);
+    expect(find.text('Invite'), findsOneWidget);
+    final seatCenter = tester.getCenter(find.text('No.6'));
+    final popupCenter = tester.getCenter(find.text('Take the mic'));
+    expect((popupCenter.dx - seatCenter.dx).abs(), lessThan(80));
+    await tester.tap(find.text('Lock all mic'));
+    await tester.pumpAndSettle();
+    expect(state.allEmptySeatsLocked, isTrue);
+    expect(state.seatLocked.where((locked) => locked).length, 15);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    state.leaveRoom();
+  });
+
+  testWidgets('non-host empty seat popup hides host-only actions', (
+    tester,
+  ) async {
+    final state = AppState();
+    state.authUid = 'guest1';
+    state.liveRooms = [
+      RoomModel(
+        id: 'room1',
+        title: 'Friends Room',
+        hostId: 1,
+        hostUid: 'host1',
+        hostName: 'Haroon',
+        category: 'Chat',
+        online: 2,
+      ),
+    ];
+    state.enterRoom('room1');
+    await pumpScreen(
+      tester,
+      state,
+      const RoomScreen(),
+      size: const Size(360, 800),
+    );
+    await tester.tap(find.text('No.6'));
+    await tester.pumpAndSettle();
+    expect(find.text('Take the mic'), findsOneWidget);
+    expect(find.text('Request seat'), findsOneWidget);
+    expect(find.text('Lock'), findsNothing);
+    expect(find.text('Lock all mic'), findsNothing);
+    expect(find.text('Invite'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    state.leaveRoom();
+  });
+
   test('personal room id is deterministic per user', () {
     expect(RoomService.personalRoomId('abc'), 'personal_abc');
     expect(RoomService.isPersonalRoom('personal_abc', 'abc'), isTrue);

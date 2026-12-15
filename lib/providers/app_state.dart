@@ -351,7 +351,26 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   int get coins => wallet?.coins ?? 0;
   int get beans => wallet?.beans ?? 0;
   int get xp => (wallet?.totalGiftSent ?? 0) + (wallet?.totalGiftReceived ?? 0);
-  int vip = 0;
+  int get vip {
+    var best = 0;
+    for (final item in inventoryItems) {
+      if (!item.isActive) continue;
+      final m = RegExp(r'^svip-(\d)$').firstMatch(item.itemId);
+      if (m != null) {
+        final t = int.parse(m.group(1)!);
+        if (t > best) best = t;
+      }
+    }
+    return best;
+  }
+
+  DateTime? get vipExpiresAt {
+    DateTime? best;
+    for (final item in inventoryItems) {
+      if (item.isActive && item.itemId == 'svip-$vip') best = item.expiresAt;
+    }
+    return best;
+  }
   String hostStatus = 'active';
   int get checkInDays =>
       wallet?.lastDailyCheckInDate ==
@@ -1775,6 +1794,42 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  bool get allEmptySeatsLocked {
+    var hasEmptySeat = false;
+    for (var i = 0; i < seats.length; i++) {
+      if (seats[i] == null) {
+        hasEmptySeat = true;
+        if (!seatLocked[i]) return false;
+      }
+    }
+    return hasEmptySeat;
+  }
+
+  void setAllEmptySeatsLocked(bool locked) {
+    if (currentRoom?.isReal == true && !_isRoomHost) return;
+    var changed = false;
+    for (var i = 0; i < seats.length; i++) {
+      if (seats[i] == null && seatLocked[i] != locked) {
+        seatLocked[i] = locked;
+        changed = true;
+      }
+    }
+    if (!changed) return;
+    final room = currentRoom;
+    if (room != null &&
+        room.isReal &&
+        room.hostUid == authUid &&
+        Firebase.apps.isNotEmpty) {
+      roomService.updateSeatLocks(room.id, seatLocked).catchError((
+        Object error,
+      ) {
+        backendError = 'Seat lock update failed.';
+        notifyListeners();
+      });
+    }
+    notifyListeners();
+  }
+
   void toggleMuteUser(int index) {
     if (currentRoom?.isReal == true && !_isRoomHost) return;
     final u = seats[index];
@@ -2183,6 +2238,22 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       profile: myProfile!,
       item: item,
       idempotencyKey: key,
+    );
+    notifyListeners();
+  }
+
+  Future<void> buySvip(int tier) async {
+    if (myProfile == null) {
+      throw const EconomyException('Sign in to join SVIP.');
+    }
+    final key =
+        '${authUid}_svip${tier}_${DateTime.now().microsecondsSinceEpoch}_${_random.nextInt(1 << 30)}';
+    await economyService.buyStoreItem(
+      profile: myProfile!,
+      item: EconomyCatalog.svipItem(tier),
+      idempotencyKey: key,
+      days: EconomyCatalog.svipDays,
+      label: 'SVIP $tier for ${EconomyCatalog.svipDays} days',
     );
     notifyListeners();
   }
