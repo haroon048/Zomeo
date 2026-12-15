@@ -1,185 +1,635 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/app_user.dart';
 import '../../models/user_profile.dart';
 import '../../providers/app_state.dart';
+import '../../services/profile_stats_service.dart';
 import '../../services/social_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
-import '../../widgets/gold_button.dart';
+import '../../widgets/profile_badges.dart';
 import 'user_profile_screen.dart';
 
+/// Ayome-style profile stats list. Tapping Follow / Fans / Friends /
+/// Visitors on Me, or Follow / Fans / Sent / Received on a profile detail,
+/// opens this screen on the matching tab. Sent/Received rows are aggregated
+/// from real gift transactions; Follow/Followed buttons are real.
+class ProfileStatsScreen extends StatefulWidget {
+  final String initialTab;
+  final String? uid;
+  final String? ownerName;
+
+  const ProfileStatsScreen({
+    super.key,
+    this.initialTab = 'Follow',
+    this.uid,
+    this.ownerName,
+  });
+
+  static const tabs = [
+    'Follow',
+    'Fans',
+    'Friends',
+    'Visitors',
+    'Sent',
+    'Received',
+  ];
+
+  @override
+  State<ProfileStatsScreen> createState() => _ProfileStatsScreenState();
+}
+
+/// Backwards-compatible name used by older navigation/tests.
 class FollowsScreen extends StatelessWidget {
   const FollowsScreen({super.key});
 
   @override
+  Widget build(BuildContext context) => const ProfileStatsScreen();
+}
+
+class _RowData {
+  final String uid;
+  final GiftUserAggregate? gift;
+  final VisitorRecord? visitor;
+  const _RowData(this.uid, {this.gift, this.visitor});
+}
+
+class _ProfileStatsScreenState extends State<ProfileStatsScreen> {
+  late String _tab;
+  String _query = '';
+  final _searchController = TextEditingController();
+  final _busyUids = <String>{};
+  String _profilesKey = '';
+  Future<List<UserProfile>>? _profilesFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _tab = ProfileStatsScreen.tabs.contains(widget.initialTab)
+        ? widget.initialTab
+        : 'Follow';
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<List<UserProfile>> _profilesFor(List<String> uids) {
+    final key = (uids.toSet().toList()..sort()).join(',');
+    if (key != _profilesKey || _profilesFuture == null) {
+      _profilesKey = key;
+      _profilesFuture = SocialService().profilesByIds(uids.toSet().toList());
+    }
+    return _profilesFuture!;
+  }
+
+  static String zomeoId(String uid) =>
+      '${uid.hashCode.abs() % 100000000}'.padLeft(8, '0');
+
+  @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    final tab = state.followsTab == 'Followers' ? 'Fans' : 'Following';
-    final uids = state.followsTab == 'Following'
-        ? state.followingUids.toList()
-        : state.followerUids.toList();
+    final targetUid = widget.uid ?? state.authUid ?? '';
+    final isOwn = targetUid.isNotEmpty && targetUid == state.authUid;
+    final firebaseReady = Firebase.apps.isNotEmpty && targetUid.isNotEmpty;
+    final social = SocialService();
+    final stats = ProfileStatsService();
+
     return Scaffold(
+      backgroundColor: Colors.white,
       appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
+          icon: const Icon(Icons.arrow_back, color: Colors.black87),
           onPressed: () => Navigator.of(context).pop(),
         ),
-        title: const Text('Connections'),
+        title: Text(_tab, style: AppTheme.display(19, color: Colors.black87)),
+        centerTitle: true,
       ),
       body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: ['Following', 'Fans'].map((t) {
-                return Padding(
-                  padding: const EdgeInsets.only(right: 18),
-                  child: InkWell(
-                    onTap: () =>
-                        state.setFollowsTab(t == 'Fans' ? 'Followers' : t),
-                    child: Column(
-                      children: [
-                        Text(
-                          t,
-                          style: AppTheme.body(
-                            14,
-                            weight: FontWeight.w700,
-                            color: tab == t ? AppTheme.gold : AppTheme.muted,
-                          ),
-                        ),
-                        Container(
-                          height: 2,
-                          width: 40,
-                          margin: const EdgeInsets.only(top: 4),
-                          color: tab == t ? AppTheme.gold : Colors.transparent,
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }).toList(),
-            ),
-          ),
-          const SizedBox(height: 8),
+          _searchBar(),
+          _tabBar(),
+          const Divider(height: 1),
           Expanded(
-            child: uids.isEmpty
-                ? Padding(
-                    padding: const EdgeInsets.all(36),
-                    child: Column(
-                      children: [
-                        const Icon(
-                          Icons.people,
-                          size: 56,
-                          color: AppTheme.gold,
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          tab == 'Fans'
-                              ? 'No fans yet'
-                              : 'Not following anyone',
-                          style: AppTheme.display(16),
-                        ),
-                        Text(
-                          'Find hosts in rooms and follow them.',
-                          style: AppTheme.body(13, color: AppTheme.muted),
-                        ),
-                      ],
-                    ),
-                  )
-                : FutureBuilder<List<UserProfile>>(
-                    future: SocialService().profilesByIds(uids),
-                    builder: (context, snapshot) {
-                      if (snapshot.connectionState == ConnectionState.waiting) {
-                        return const Center(child: CircularProgressIndicator());
-                      }
-                      if (snapshot.hasError) {
-                        return const Center(
-                          child: Text('Connections could not load.'),
-                        );
-                      }
-                      final profiles = snapshot.data ?? [];
-                      return ListView(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        children: profiles.map((profile) {
-                          final user = AppUser(
-                            id: profile.uid.hashCode.abs() % 100000,
-                            uid: profile.uid,
-                            name: profile.nickname,
-                            level: profile.level,
-                            country: profile.country,
-                            bio: profile.bio,
-                            avatarUrl: profile.avatarUrl,
-                            avatarPreset: profile.avatarPreset,
+            child: !firebaseReady
+                ? _empty(_tab, signedOut: true)
+                : StreamBuilder<Set<String>>(
+                    stream: social.followingIdsStream(targetUid),
+                    builder: (context, followingSnap) {
+                      return StreamBuilder<Set<String>>(
+                        stream: social.followerIdsStream(targetUid),
+                        builder: (context, followerSnap) {
+                          return StreamBuilder<List<VisitorRecord>>(
+                            stream: stats.visitorsStream(targetUid),
+                            builder: (context, visitorSnap) {
+                              if (!isOwn &&
+                                  (_tab == 'Sent' || _tab == 'Received')) {
+                                return _empty(_tab, privateGifts: true);
+                              }
+                              return StreamBuilder<List<GiftUserAggregate>>(
+                                stream: isOwn
+                                    ? stats.giftUsersStream(
+                                        targetUid,
+                                        sent: _tab != 'Received',
+                                      )
+                                    : const Stream.empty(),
+                                builder: (context, giftSnap) {
+                                  final loading =
+                                      followingSnap.connectionState ==
+                                          ConnectionState.waiting &&
+                                      followerSnap.connectionState ==
+                                          ConnectionState.waiting;
+                                  if (loading) {
+                                    return const Center(
+                                      child: CircularProgressIndicator(),
+                                    );
+                                  }
+                                  if (followingSnap.hasError &&
+                                      followerSnap.hasError) {
+                                    return _empty(_tab, error: true);
+                                  }
+                                  final following =
+                                      followingSnap.data ?? const <String>{};
+                                  final followers =
+                                      followerSnap.data ?? const <String>{};
+                                  final rows = _rowsFor(
+                                    following: following,
+                                    followers: followers,
+                                    visitors:
+                                        visitorSnap.data ??
+                                        const <VisitorRecord>[],
+                                    gifts:
+                                        giftSnap.data ??
+                                        const <GiftUserAggregate>[],
+                                  );
+                                  if (rows.isEmpty) return _empty(_tab);
+                                  return _list(state, rows);
+                                },
+                              );
+                            },
                           );
-                          final isFollowing = state.followingUids.contains(
-                            profile.uid,
-                          );
-                          return Container(
-                            margin: const EdgeInsets.only(bottom: 8),
-                            decoration: BoxDecoration(
-                              color: AppTheme.card,
-                              borderRadius: BorderRadius.circular(14),
-                              boxShadow: AppTheme.cardShadow,
-                            ),
-                            child: Material(
-                              color: Colors.transparent,
-                              child: ListTile(
-                                leading: AvatarWidget(user: user, size: 44),
-                                title: Text(
-                                  profile.nickname,
-                                  style: AppTheme.body(
-                                    14,
-                                    weight: FontWeight.w700,
-                                  ),
-                                ),
-                                subtitle: Text(
-                                  profile.bio,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppTheme.body(
-                                    12,
-                                    color: AppTheme.muted,
-                                  ),
-                                ),
-                                trailing: GoldButton(
-                                  label: isFollowing ? 'Following' : 'Follow',
-                                  small: true,
-                                  ghost: isFollowing,
-                                  onPressed: () async {
-                                    try {
-                                      await state.toggleFollowUid(profile.uid);
-                                    } catch (_) {
-                                      if (context.mounted) {
-                                        ScaffoldMessenger.of(
-                                          context,
-                                        ).showSnackBar(
-                                          const SnackBar(
-                                            content: Text(
-                                              'Follow update failed.',
-                                            ),
-                                          ),
-                                        );
-                                      }
-                                    }
-                                  },
-                                ),
-                                onTap: () => Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) => UserProfileScreen(
-                                      userId: user.id,
-                                      profile: profile,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          );
-                        }).toList(),
+                        },
                       );
                     },
                   ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<_RowData> _rowsFor({
+    required Set<String> following,
+    required Set<String> followers,
+    required List<VisitorRecord> visitors,
+    required List<GiftUserAggregate> gifts,
+  }) {
+    switch (_tab) {
+      case 'Fans':
+        return followers.map((uid) => _RowData(uid)).toList();
+      case 'Friends':
+        return following
+            .intersection(followers)
+            .map((uid) => _RowData(uid))
+            .toList();
+      case 'Visitors':
+        return visitors.map((v) => _RowData(v.uid, visitor: v)).toList();
+      case 'Sent':
+      case 'Received':
+        return gifts.map((g) => _RowData(g.uid, gift: g)).toList();
+      case 'Follow':
+      default:
+        return following.map((uid) => _RowData(uid)).toList();
+    }
+  }
+
+  Widget _searchBar() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+      child: TextField(
+        controller: _searchController,
+        onChanged: (value) => setState(() => _query = value.trim()),
+        decoration: InputDecoration(
+          hintText: 'Search name or ID',
+          hintStyle: AppTheme.body(14, color: AppTheme.muted),
+          prefixIcon: const Icon(Icons.search, color: AppTheme.muted),
+          suffixIcon: _query.isEmpty
+              ? null
+              : IconButton(
+                  icon: const Icon(Icons.close, size: 18),
+                  onPressed: () {
+                    _searchController.clear();
+                    setState(() => _query = '');
+                  },
+                ),
+          filled: true,
+          fillColor: const Color(0xFFF3F3F6),
+          contentPadding: const EdgeInsets.symmetric(vertical: 0),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(999),
+            borderSide: BorderSide.none,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _tabBar() {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      child: Row(
+        children: [
+          for (final tab in ProfileStatsScreen.tabs)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: InkWell(
+                onTap: () => setState(() => _tab = tab),
+                borderRadius: BorderRadius.circular(999),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    gradient: _tab == tab
+                        ? const LinearGradient(
+                            colors: [Color(0xFF2ED3B7), Color(0xFF12B5C9)],
+                          )
+                        : null,
+                    color: _tab == tab ? null : const Color(0xFFF3F3F6),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    tab,
+                    style: AppTheme.body(
+                      14,
+                      weight: FontWeight.w800,
+                      color: _tab == tab ? Colors.white : AppTheme.muted,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _list(AppState state, List<_RowData> rows) {
+    return FutureBuilder<List<UserProfile>>(
+      future: _profilesFor(rows.map((r) => r.uid).toList()),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final byUid = {
+          for (final profile in snapshot.data ?? const <UserProfile>[])
+            profile.uid: profile,
+        };
+        final query = _query.toLowerCase();
+        final visible = rows.where((row) {
+          if (query.isEmpty) return true;
+          final profile = byUid[row.uid];
+          final name = (profile?.nickname ?? row.gift?.name ?? '')
+              .toLowerCase();
+          return name.contains(query) ||
+              zomeoId(row.uid).contains(query) ||
+              (profile?.country.toLowerCase().contains(query) ?? false);
+        }).toList();
+        if (visible.isEmpty) {
+          return _empty(_tab, searching: _query.isNotEmpty);
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          itemCount: visible.length,
+          separatorBuilder: (_, _) =>
+              const Divider(height: 1, indent: 84, endIndent: 16),
+          itemBuilder: (context, index) {
+            final row = visible[index];
+            return _rowTile(state, row, byUid[row.uid]);
+          },
+        );
+      },
+    );
+  }
+
+  Widget _rowTile(AppState state, _RowData row, UserProfile? profile) {
+    final name = profile?.nickname.trim().isNotEmpty == true
+        ? profile!.nickname.trim()
+        : (row.gift?.name ?? 'Zomeo user');
+    final user = AppUser(
+      id: row.uid.hashCode.abs() % 100000000,
+      uid: row.uid,
+      name: name,
+      level: profile?.level ?? 1,
+      country: profile?.country ?? 'PK',
+      bio: profile?.bio ?? '',
+      avatarUrl: profile?.avatarUrl ?? '',
+      avatarPreset: profile?.avatarPreset ?? '',
+      equippedFrameId: profile?.equippedFrameId ?? '',
+    );
+    final isMe = row.uid == state.authUid;
+    final isFollowing = state.followingUids.contains(row.uid);
+    return InkWell(
+      onTap: profile == null
+          ? null
+          : () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) =>
+                    UserProfileScreen(userId: user.id, profile: profile),
+              ),
+            ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            AvatarWidget(user: user, size: 54, ring: true, framed: true),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  DecoratedName(
+                    name: name,
+                    size: 16,
+                    color: const Color(0xFFD98A00),
+                  ),
+                  const SizedBox(height: 4),
+                  Wrap(
+                    spacing: 5,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      LevelPill(level: profile?.level ?? 1),
+                      if ((profile?.age ?? 0) > 0)
+                        BadgePill(
+                          icon: Icons.cake_outlined,
+                          label: '${profile!.age}',
+                          colors: const [Color(0xFF7C6CF0), Color(0xFF5B4BD6)],
+                        )
+                      else if ((profile?.gender ?? '').trim().isNotEmpty)
+                        BadgePill(
+                          icon: profile!.gender.toLowerCase().startsWith('f')
+                              ? Icons.female
+                              : Icons.male,
+                          label: profile.gender.trim(),
+                          colors: const [Color(0xFF7C6CF0), Color(0xFF5B4BD6)],
+                        ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          FlagChip(country: profile?.country ?? 'PK'),
+                          const SizedBox(width: 4),
+                          Text(
+                            (profile?.country ?? 'PK').toUpperCase(),
+                            style: AppTheme.body(
+                              11,
+                              weight: FontWeight.w800,
+                              color: AppTheme.muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (profile?.familyId == 'sweet-family')
+                        const FamilyPill(name: 'Sweet Family'),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Zomeo ID:${zomeoId(row.uid)}',
+                    style: AppTheme.body(12.5, color: AppTheme.muted),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                if (row.gift != null) ...[
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFFFFC94D), Color(0xFFFF9A1F)],
+                      ),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.monetization_on,
+                          size: 13,
+                          color: Colors.white,
+                        ),
+                        const SizedBox(width: 3),
+                        Text(
+                          state.formatCompact(row.gift!.totalCoins),
+                          style: AppTheme.body(
+                            12,
+                            weight: FontWeight.w900,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    '${row.gift!.giftCount} gift${row.gift!.giftCount == 1 ? '' : 's'}',
+                    style: AppTheme.body(11, color: AppTheme.muted),
+                  ),
+                  const SizedBox(height: 6),
+                ],
+                if (row.visitor != null) ...[
+                  if (row.visitor!.lastVisit != null)
+                    Text(
+                      _formatDate(row.visitor!.lastVisit!),
+                      style: AppTheme.body(11.5, color: AppTheme.muted),
+                    ),
+                  Text(
+                    '${row.visitor!.count} Time${row.visitor!.count == 1 ? '' : 's'}',
+                    style: AppTheme.body(11.5, color: AppTheme.muted),
+                  ),
+                  const SizedBox(height: 6),
+                ],
+                if (isMe)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF3F3F6),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      'You',
+                      style: AppTheme.body(
+                        13,
+                        weight: FontWeight.w800,
+                        color: AppTheme.muted,
+                      ),
+                    ),
+                  )
+                else
+                  _followButton(state, row.uid, isFollowing),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _followButton(AppState state, String uid, bool isFollowing) {
+    final busy = _busyUids.contains(uid);
+    return InkWell(
+      onTap: busy
+          ? null
+          : () async {
+              setState(() => _busyUids.add(uid));
+              try {
+                await state.toggleFollowUid(uid);
+              } catch (_) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Follow update failed. Try again.'),
+                    ),
+                  );
+                }
+              } finally {
+                if (mounted) setState(() => _busyUids.remove(uid));
+              }
+            },
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        constraints: const BoxConstraints(minWidth: 76),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        decoration: BoxDecoration(
+          gradient: isFollowing
+              ? null
+              : const LinearGradient(
+                  colors: [Color(0xFF2ED3B7), Color(0xFF12B5C9)],
+                ),
+          color: isFollowing ? Colors.white : null,
+          borderRadius: BorderRadius.circular(8),
+          border: isFollowing
+              ? Border.all(color: const Color(0xFF2ED3B7))
+              : null,
+        ),
+        child: busy
+            ? const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : Text(
+                isFollowing ? 'Followed' : 'Follow',
+                textAlign: TextAlign.center,
+                style: AppTheme.body(
+                  13.5,
+                  weight: FontWeight.w800,
+                  color: isFollowing ? const Color(0xFF12A594) : Colors.white,
+                ),
+              ),
+      ),
+    );
+  }
+
+  String _formatDate(DateTime date) {
+    String two(int v) => '$v'.padLeft(2, '0');
+    return '${two(date.month)}-${two(date.day)} '
+        '${two(date.hour)}:${two(date.minute)}';
+  }
+
+  Widget _empty(
+    String tab, {
+    bool signedOut = false,
+    bool error = false,
+    bool searching = false,
+    bool privateGifts = false,
+  }) {
+    final (icon, title, subtitle) = switch (tab) {
+      'Fans' => (
+        Icons.favorite_border,
+        'Abhi koi fan nahi',
+        'Jab koi aap ko follow karega, yahan dikhega.',
+      ),
+      'Friends' => (
+        Icons.people_outline,
+        'Abhi koi friend nahi',
+        'Friend wo hai jo aap ko follow kare aur aap use follow karein.',
+      ),
+      'Visitors' => (
+        Icons.visibility_outlined,
+        'Abhi koi visitor nahi',
+        'Jo aap ki profile dekhega, yahan dikhega.',
+      ),
+      'Sent' => (
+        Icons.card_giftcard_outlined,
+        'Abhi gift nahi bheja',
+        'Room mein gift bhejein, receiver yahan dikhega.',
+      ),
+      'Received' => (
+        Icons.redeem_outlined,
+        'Abhi gift nahi mila',
+        'Jo aap ko gift bhejega, yahan dikhega.',
+      ),
+      _ => (
+        Icons.person_add_alt_outlined,
+        'Abhi kisi ko follow nahi kiya',
+        'Rooms mein hosts ko follow karein.',
+      ),
+    };
+    return Padding(
+      padding: const EdgeInsets.all(36),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 56, color: AppTheme.gold),
+          const SizedBox(height: 14),
+          Text(
+            signedOut
+                ? 'Login karein'
+                : error
+                ? 'List load nahi hui'
+                : searching
+                ? 'Koi result nahi mila'
+                : privateGifts
+                ? 'Gift list private hai'
+                : title,
+            textAlign: TextAlign.center,
+            style: AppTheme.display(17),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            signedOut
+                ? 'Apni list dekhne ke liye login zaroori hai.'
+                : error
+                ? 'Internet check karke dobara try karein.'
+                : searching
+                ? 'Doosra naam ya ID search karein.'
+                : privateGifts
+                ? 'Sent/Received sirf apni profile par dikhta hai.'
+                : subtitle,
+            textAlign: TextAlign.center,
+            style: AppTheme.body(13, color: AppTheme.muted),
           ),
         ],
       ),

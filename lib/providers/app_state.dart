@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart'
     show AppLifecycleState, WidgetsBinding, WidgetsBindingObserver;
+
 import '../data/app_catalog.dart';
 import '../data/economy_catalog.dart';
 import '../data/emoji_reactions.dart';
@@ -21,6 +23,7 @@ import '../models/admin_user.dart';
 import '../models/moderation_status.dart';
 import '../models/host_stats.dart';
 import '../services/room_service.dart';
+import '../services/profile_stats_service.dart';
 import '../services/social_service.dart';
 import '../services/phase2_service.dart';
 import '../services/voice_service.dart';
@@ -31,6 +34,7 @@ import '../services/host_stats_service.dart';
 import '../widgets/decoration_frame.dart';
 import '../services/cloudinary_service.dart';
 import '../services/error_text.dart';
+
 import 'package:image_picker/image_picker.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -300,9 +304,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           !DateTime.now().isBefore(pkEndsAt!));
 
   static (String, int)? parseGiftText(String text) {
-    final match = RegExp(
-      r'^sent .+ x\d+ to (.+) \((\d+) coins\)$',
-    ).firstMatch(text.trim());
+    final match = RegExp(r'^sent .+ x\d+ to (.+) \((\d+) coins\)$')
+        .firstMatch(text.trim());
     if (match == null) return null;
     return (match.group(1)!.trim(), int.parse(match.group(2)!));
   }
@@ -333,6 +336,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   StreamSubscription<List<RoomModel>>? _roomsSub;
   StreamSubscription<Set<String>>? _followingSub;
   StreamSubscription<Set<String>>? _followersSub;
+  StreamSubscription<List<VisitorRecord>>? _visitorsSub;
   StreamSubscription<int>? _notificationsSub;
   StreamSubscription<List<BlockedUser>>? _blockedSub;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _membersSub;
@@ -371,6 +375,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
     return best;
   }
+
   String hostStatus = 'active';
   int get checkInDays =>
       wallet?.lastDailyCheckInDate ==
@@ -620,6 +625,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _roomsSub?.cancel();
     _followingSub?.cancel();
     _followersSub?.cancel();
+    _visitorsSub?.cancel();
     _notificationsSub?.cancel();
     _blockedSub?.cancel();
     roomsLoading = true;
@@ -674,6 +680,23 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           onError: (Object error) {
             backendError = 'Followers list could not load.';
             notifyListeners();
+          },
+        );
+    _visitorsSub = ProfileStatsService()
+        .visitorsStream(authUid!)
+        .listen(
+          (visitors) {
+            visitorsCount = visitors.length;
+            final weekAgo = DateTime.now().subtract(const Duration(days: 7));
+            visitorsBadge = visitors
+                .where(
+                  (v) => v.lastVisit != null && v.lastVisit!.isAfter(weekAgo),
+                )
+                .length;
+            notifyListeners();
+          },
+          onError: (Object error) {
+            // Visitors are best-effort until rules are published.
           },
         );
     _notificationsSub = phase2Service
@@ -802,6 +825,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _roomsSub?.cancel();
     _followingSub?.cancel();
     _followersSub?.cancel();
+    _visitorsSub?.cancel();
     _notificationsSub?.cancel();
     _blockedSub?.cancel();
     _walletSub?.cancel();
@@ -820,6 +844,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _roomsSub = null;
     _followingSub = null;
     _followersSub = null;
+    _visitorsSub = null;
     _notificationsSub = null;
     _blockedSub = null;
     _walletSub = null;

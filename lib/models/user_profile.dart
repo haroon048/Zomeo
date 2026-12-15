@@ -14,6 +14,8 @@ class UserProfile {
   final String equippedMicWaveId;
   final String equippedVehicleId;
   final String avatarPreset;
+  final Map<String, dynamic> settings;
+  final int age;
 
   const UserProfile({
     required this.uid,
@@ -31,6 +33,8 @@ class UserProfile {
     this.equippedMicWaveId = '',
     this.equippedVehicleId = '',
     this.avatarPreset = '',
+    this.age = 0,
+    this.settings = const {},
   });
 
   UserProfile copyWith({
@@ -59,6 +63,7 @@ class UserProfile {
     equippedMicWaveId: equippedMicWaveId ?? this.equippedMicWaveId,
     equippedVehicleId: equippedVehicleId ?? this.equippedVehicleId,
     avatarPreset: avatarPreset ?? this.avatarPreset,
+    age: age,
   );
 
   /// The single equipped item id for an equip field ('' = none).
@@ -91,6 +96,10 @@ class UserProfile {
       equippedMicWaveId: data['equippedMicWaveId'] as String? ?? '',
       equippedVehicleId: data['equippedVehicleId'] as String? ?? '',
       avatarPreset: data['avatarPreset'] as String? ?? '',
+      settings: data['settings'] is Map
+          ? Map<String, dynamic>.from(data['settings'] as Map)
+          : const {},
+      age: (data['age'] as num?)?.toInt() ?? 0,
     );
   }
 }

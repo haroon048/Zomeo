@@ -349,15 +349,9 @@ class MeScreen extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _headerStat(context, state, state.followCount, 'Follow', 'Following'),
-          _headerStat(context, state, state.fansCount, 'Fans', 'Followers'),
-          _headerStat(
-            context,
-            state,
-            state.friendsCount,
-            'Friends',
-            'Following',
-          ),
+          _headerStat(context, state, state.followCount, 'Follow', 'Follow'),
+          _headerStat(context, state, state.fansCount, 'Fans', 'Fans'),
+          _headerStat(context, state, state.friendsCount, 'Friends', 'Friends'),
           _headerStatWithBadge(
             context,
             state,
@@ -922,10 +916,12 @@ class MeScreen extends StatelessWidget {
     return Expanded(
       child: InkWell(
         onTap: () {
-          state.setFollowsTab(tab);
-          Navigator.of(
-            context,
-          ).push(MaterialPageRoute(builder: (_) => const FollowsScreen()));
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) =>
+                  ProfileStatsScreen(initialTab: tab, uid: state.authUid),
+            ),
+          );
         },
         borderRadius: BorderRadius.circular(14),
         child: Padding(
@@ -966,10 +962,14 @@ class MeScreen extends StatelessWidget {
     return Expanded(
       child: InkWell(
         onTap: () {
-          state.setFollowsTab('Followers');
-          Navigator.of(
-            context,
-          ).push(MaterialPageRoute(builder: (_) => const FollowsScreen()));
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => ProfileStatsScreen(
+                initialTab: 'Visitors',
+                uid: state.authUid,
+              ),
+            ),
+          );
         },
         borderRadius: BorderRadius.circular(14),
         child: Stack(

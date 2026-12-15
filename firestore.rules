@@ -256,6 +256,27 @@ service cloud.firestore {
           && request.resource.data.followerUid == resource.data.followerUid;
       }
 
+      match /visitors/{visitorUid} {
+        allow read: if signedIn();
+        allow create: if isSelf(visitorUid)
+          && visitorUid != uid
+          && request.resource.data.keys().hasOnly([
+            'visitorUid', 'count', 'lastVisit'
+          ])
+          && request.resource.data.visitorUid == visitorUid
+          && request.resource.data.count == 1
+          && request.resource.data.lastVisit == request.time;
+        allow update: if isSelf(visitorUid)
+          && visitorUid != uid
+          && request.resource.data.keys().hasOnly([
+            'visitorUid', 'count', 'lastVisit'
+          ])
+          && request.resource.data.visitorUid == visitorUid
+          && request.resource.data.count == resource.data.count + 1
+          && request.resource.data.lastVisit == request.time;
+        allow delete: if isSelf(uid) || isSelf(visitorUid);
+      }
+
       match /inventory/{itemId} {
         allow read: if isSelf(uid);
         allow create: if isSelf(uid)

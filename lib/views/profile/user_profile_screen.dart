@@ -11,6 +11,7 @@ import '../../models/user_profile.dart';
 import '../../models/wallet_model.dart';
 import '../../providers/app_state.dart';
 import '../../services/error_text.dart';
+import '../../services/profile_stats_service.dart';
 import '../../services/social_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
@@ -20,6 +21,7 @@ import '../family/family_screen.dart';
 import '../messages/chat_screen.dart';
 import '../room/room_screen.dart';
 import 'edit_profile_screen.dart';
+import 'follows_screen.dart';
 import 'medal_gallery_screen.dart';
 import 'my_dress_screen.dart';
 
@@ -35,6 +37,18 @@ class UserProfileScreen extends StatefulWidget {
 class _UserProfileScreenState extends State<UserProfileScreen> {
   int _tab = 0;
   bool _openingRoom = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || profile == null || Firebase.apps.isEmpty) return;
+      final myUid = context.read<AppState>().authUid;
+      if (myUid == null || myUid == profile!.uid) return;
+      // Best-effort visitor tracking for the Visitors list.
+      ProfileStatsService().recordVisit(myUid, profile!.uid).catchError((_) {});
+    });
+  }
 
   UserProfile? get profile => widget.profile;
 
@@ -501,25 +515,42 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 
   Widget _statsCard(AppState state, AppUser user, bool isOwn) {
     Widget cell(String value, String label) => Expanded(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(value, style: AppTheme.display(20)),
+      child: InkWell(
+        onTap: profile == null
+            ? null
+            : () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => ProfileStatsScreen(
+                    initialTab: label,
+                    uid: profile!.uid,
+                    ownerName: profile!.nickname,
+                  ),
+                ),
+              ),
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(value, style: AppTheme.display(20)),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTheme.body(
+                  13,
+                  weight: FontWeight.w600,
+                  color: const Color(0xFF9A9AA5),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTheme.body(
-              13,
-              weight: FontWeight.w600,
-              color: const Color(0xFF9A9AA5),
-            ),
-          ),
-        ],
+        ),
       ),
     );
 
