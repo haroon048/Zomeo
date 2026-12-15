@@ -786,6 +786,15 @@ void main() {
       expect(rules, contains("'$emoji'"), reason: emoji);
     }
     expect(rules, contains('validReactionFields'));
+    // Join must not write reaction fields: room entry was permission-denied
+    // when published rules did not yet know those member keys.
+    final service = File('lib/services/room_service.dart').readAsStringSync();
+    final join = service.substring(
+      service.indexOf('Future<void> _joinRoom'),
+      service.indexOf('Future<void> leaveRoom'),
+    );
+    expect(join, isNot(contains("'reactionEmoji':")));
+    expect(join, isNot(contains("'reactionAt':")));
   });
 
   test('room chat history survives re-entry, clear hides older', () {

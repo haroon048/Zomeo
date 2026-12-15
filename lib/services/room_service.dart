@@ -174,20 +174,12 @@ class RoomService {
             wasOnline && inviteFrom is String && inviteFrom.length <= 128
             ? inviteFrom
             : '',
-        'reactionEmoji':
-            wasOnline &&
-                EmojiReactions.isValid(
-                  existing['reactionEmoji'] as String? ?? '',
-                )
-            ? existing['reactionEmoji']
-            : '',
-        'reactionAt':
-            wasOnline &&
-                EmojiReactions.isValid(
-                  existing['reactionEmoji'] as String? ?? '',
-                )
-            ? existing['reactionAt']
-            : null,
+        // Deliberately no reactionEmoji/reactionAt here: writing them on
+        // join made room entry permission-denied whenever the published
+        // rules did not yet know those keys. Merge keeps any existing
+        // reaction; a fresh member doc simply has no reaction fields,
+        // which validReactionFields accepts. Reactions are written only
+        // by sendReaction.
       }, SetOptions(merge: true));
       if (!wasOnline) {
         final current =
