@@ -62,7 +62,7 @@ class _AppShellState extends State<AppShell> {
             Positioned(
               left: 12,
               right: 12,
-              bottom: 92,
+              bottom: 14,
               child: InkWell(
                 onTap: () {
                   state.resumeRoom();

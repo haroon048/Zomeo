@@ -352,7 +352,6 @@ class _RoomScreenState extends State<RoomScreen> {
                                             ),
                                           ),
                                         ),
-                                        const SizedBox(width: 7),
                                         Container(
                                           padding: const EdgeInsets.symmetric(
                                             horizontal: 7,
@@ -931,7 +930,6 @@ class _RoomScreenState extends State<RoomScreen> {
                                           color: Color(0xFFFF8FC7),
                                         ),
                                       ),
-                                      const SizedBox(width: 7),
                                       Expanded(
                                         child: RichText(
                                           maxLines: 2,
@@ -1072,93 +1070,83 @@ class _RoomScreenState extends State<RoomScreen> {
                         ),
                       if (!keyboardOpen)
                         Container(
-                          padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                _bottomAction(Icons.chat_bubble, 'Chat', 0, () {
-                                  setState(() => _showInput = !_showInput);
-                                  if (_showInput) _inputFocus.requestFocus();
-                                }),
-                                _bottomAction(
-                                  Icons.mail,
-                                  'Inbox',
-                                  state.unreadNotifications,
-                                  () => _inboxSheet(context, state),
-                                ),
-                                const SizedBox(width: 7),
-                                _bottomAction(
-                                  Icons.grid_view_rounded,
-                                  'Tools',
-                                  0,
-                                  () => _toolsSheet(context, state),
-                                ),
-                                const SizedBox(width: 7),
-                                _bottomAction(
-                                  state.micIndex >= 0 && !state.muted
-                                      ? Icons.mic
-                                      : Icons.mic_off,
-                                  state.micIndex < 0
-                                      ? 'Mute'
-                                      : state.muted
-                                      ? 'Unmute'
-                                      : 'Mute',
-                                  0,
-                                  () {
-                                    if (state.micIndex < 0) {
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
-                                        const SnackBar(
-                                          content: Text(
-                                            'Take a mic seat first to mute or unmute',
-                                          ),
+                          padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _bottomAction(Icons.chat_bubble, 'Chat', 0, () {
+                                setState(() => _showInput = !_showInput);
+                                if (_showInput) _inputFocus.requestFocus();
+                              }),
+                              _bottomAction(
+                                Icons.mail,
+                                'Inbox',
+                                state.unreadNotifications,
+                                () => _inboxSheet(context, state),
+                              ),
+                              _bottomAction(
+                                Icons.grid_view_rounded,
+                                'Tools',
+                                0,
+                                () => _toolsSheet(context, state),
+                              ),
+                              _bottomAction(
+                                state.micIndex >= 0 && !state.muted
+                                    ? Icons.mic
+                                    : Icons.mic_off,
+                                state.micIndex < 0
+                                    ? 'Mute'
+                                    : state.muted
+                                    ? 'Unmute'
+                                    : 'Mute',
+                                0,
+                                () {
+                                  if (state.micIndex < 0) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'Take a mic seat first to mute or unmute',
                                         ),
-                                      );
-                                      return;
-                                    }
-                                    state.toggleMic();
-                                  },
-                                  enabled: state.micIndex >= 0,
-                                  active: state.micIndex >= 0 && !state.muted,
-                                ),
-                                const SizedBox(width: 7),
-                                _bottomAction(
-                                  Icons.emoji_emotions,
-                                  'Emoji',
-                                  0,
-                                  () => _emojiSheet(context),
-                                ),
-                                const SizedBox(width: 7),
-                                _bottomAction(
-                                  Icons.sports_esports,
-                                  'Games',
-                                  0,
-                                  () => Navigator.of(context).push(
-                                    MaterialPageRoute(
-                                      builder: (_) => const GameCenterScreen(),
-                                    ),
+                                      ),
+                                    );
+                                    return;
+                                  }
+                                  state.toggleMic();
+                                },
+                                enabled: state.micIndex >= 0,
+                                active: state.micIndex >= 0 && !state.muted,
+                              ),
+                              _bottomAction(
+                                Icons.emoji_emotions,
+                                'Emoji',
+                                0,
+                                () => _emojiSheet(context),
+                              ),
+                              _bottomAction(
+                                Icons.sports_esports,
+                                'Games',
+                                0,
+                                () => Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => const GameCenterScreen(),
                                   ),
                                 ),
-                                const SizedBox(width: 7),
-                                _bottomAction(
-                                  Icons.card_giftcard,
-                                  'Gift',
-                                  0,
-                                  () => showModalBottomSheet(
-                                    context: context,
-                                    isScrollControlled: true,
-                                    backgroundColor: Colors.transparent,
-                                    builder: (_) => GiftSheet(
-                                      targetUid: room.hostUid,
-                                      targetName: room.hostName,
-                                    ),
+                              ),
+                              _bottomAction(
+                                Icons.card_giftcard,
+                                'Gift',
+                                0,
+                                () => showModalBottomSheet(
+                                  context: context,
+                                  isScrollControlled: true,
+                                  backgroundColor: Colors.transparent,
+                                  builder: (_) => GiftSheet(
+                                    targetUid: room.hostUid,
+                                    targetName: room.hostName,
                                   ),
                                 ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
                         ),
                     ],
@@ -1910,80 +1898,129 @@ class _RoomScreenState extends State<RoomScreen> {
     bool showLabel = false,
     bool active = false,
   }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Container(
-                width: label == 'Gift' ? 46 : 40,
-                height: label == 'Gift' ? 46 : 40,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  gradient: active
-                      ? const LinearGradient(
-                          colors: [Color(0xFF22C55E), Color(0xFF15803D)],
-                        )
-                      : label == 'Gift'
-                      ? const LinearGradient(
-                          colors: [Color(0xFFFF8FC7), Color(0xFF7B5CFF)],
-                        )
-                      : null,
-                  color: active || label == 'Gift'
-                      ? null
-                      : Colors.black.withValues(alpha: enabled ? 0.35 : 0.18),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  icon,
-                  size: 22,
-                  color: Colors.white.withValues(alpha: enabled ? 1 : 0.45),
-                ),
-              ),
-              if (badge > 0)
-                Positioned(
-                  right: -8,
-                  top: -6,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 5,
-                      vertical: 1,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppTheme.err,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      '$badge',
-                      style: const TextStyle(
-                        fontSize: 9,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
+    final isGift = label == 'Gift';
+    final labelVisible = label == 'Games' || showLabel;
+    // Every action gets an equal Expanded slot, so spacing and centring
+    // stay identical at 320/360/412 widths.
+    return Expanded(
+      child: Semantics(
+        button: true,
+        label: label,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 1, vertical: 2),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Fixed 48px slot: the larger Gift circle and the badge
+                // never push neighbouring actions out of alignment.
+                SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    alignment: Alignment.center,
+                    children: [
+                      Container(
+                        width: isGift ? 46 : 42,
+                        height: isGift ? 46 : 42,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          gradient: active
+                              ? const LinearGradient(
+                                  colors: [
+                                    Color(0xFF22C55E),
+                                    Color(0xFF15803D),
+                                  ],
+                                )
+                              : isGift
+                              ? const LinearGradient(
+                                  colors: [
+                                    Color(0xFFFF8FC7),
+                                    Color(0xFF7B5CFF),
+                                  ],
+                                )
+                              : null,
+                          color: active || isGift
+                              ? null
+                              : Colors.black.withValues(
+                                  alpha: enabled ? 0.35 : 0.18,
+                                ),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.18),
+                          ),
+                        ),
+                        child: Icon(
+                          icon,
+                          size: 22,
+                          color: Colors.white.withValues(
+                            alpha: enabled ? 1 : 0.45,
+                          ),
+                        ),
                       ),
-                    ),
+                      if (badge > 0)
+                        Positioned(
+                          right: 0,
+                          top: 0,
+                          child: Container(
+                            constraints: const BoxConstraints(
+                              minWidth: 18,
+                              minHeight: 18,
+                            ),
+                            padding: const EdgeInsets.symmetric(horizontal: 5),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: AppTheme.err,
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(color: Colors.white),
+                            ),
+                            child: Text(
+                              badge > 99 ? '99+' : '$badge',
+                              maxLines: 1,
+                              style: const TextStyle(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-            ],
-          ),
-          if (label == 'Games' || showLabel) ...[
-            const SizedBox(height: 2),
-            Text(
-              label,
-              maxLines: 1,
-              style: AppTheme.body(
-                10,
-                weight: FontWeight.w800,
-                color: label == 'Games'
-                    ? const Color(0xFFFFD54F)
-                    : Colors.white.withValues(alpha: enabled ? 0.95 : 0.5),
-              ),
+                const SizedBox(height: 2),
+                // Label height is reserved for every action (only Games
+                // shows text, Ayome-style) so all circles share one
+                // baseline instead of the Games button sitting lower.
+                SizedBox(
+                  height: 13,
+                  child: labelVisible
+                      ? FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            textAlign: TextAlign.center,
+                            style: AppTheme.body(
+                              10,
+                              weight: FontWeight.w800,
+                              color: label == 'Games'
+                                  ? const Color(0xFFFFD54F)
+                                  : Colors.white.withValues(
+                                      alpha: enabled ? 0.95 : 0.5,
+                                    ),
+                            ),
+                          ),
+                        )
+                      : null,
+                ),
+              ],
             ),
-          ],
-        ],
+          ),
+        ),
       ),
     );
   }
