@@ -464,7 +464,7 @@ class _RoomScreenState extends State<RoomScreen> {
     final latestGift = state.giftEffectOn ? state.latestGiftMessage : null;
     final broadcastText = state.announcement.trim().isNotEmpty
         ? state.announcement.trim()
-        : 'Welcome to the live broadcast! Be respectful and keep the room friendly for everyone.';
+        : 'Welcome to the live broadcast! Official 24-hour online inspection of the room\'s contents. Any spread of illegal, vulgar, violent and other bad information will be closed.';
     if (state.roomChat.length != _lastChatLength) {
       final firstLoad = _lastChatLength < 0;
       _lastChatLength = state.roomChat.length;
@@ -1161,16 +1161,7 @@ class _RoomScreenState extends State<RoomScreen> {
                                                     ),
                                                   ),
                                                   TextSpan(
-                                                    text:
-                                                        m.text.startsWith(
-                                                          m.sender,
-                                                        )
-                                                        ? m.text
-                                                              .substring(
-                                                                m.sender.length,
-                                                              )
-                                                              .trimLeft()
-                                                        : m.text,
+                                                    text: _systemSuffix(m),
                                                   ),
                                                 ],
                                               ),
@@ -1448,10 +1439,10 @@ class _RoomScreenState extends State<RoomScreen> {
         m.senderUid.isNotEmpty &&
         m.senderUid == state.currentRoom!.hostUid;
     const palettes = [
-      [Color(0xFF0E9F6E), Color(0xFF067647)],
-      [Color(0xFF1E9BD8), Color(0xFF0E7C86)],
-      [Color(0xFF7B5CFF), Color(0xFF4B2EAA)],
-      [Color(0xFFD63384), Color(0xFF8E24AA)],
+      [Color(0xFF14B8A6), Color(0xFF0E7C86)],
+      [Color(0xFF06B6D4), Color(0xFF0369A1)],
+      [Color(0xFF10B981), Color(0xFF065F46)],
+      [Color(0xFF38BDF8), Color(0xFF1D4ED8)],
     ];
     final colors = m.isGift
         ? const [Color(0xFF8A5A00), Color(0xFF5C3A00)]
@@ -2822,6 +2813,18 @@ class _RoomScreenState extends State<RoomScreen> {
     );
   }
 
+  String _systemSuffix(ChatMessage m) {
+    if (m.isEntrance && m.equippedVehicleId.isNotEmpty) {
+      final vehicle = EconomyCatalog.storeItemById(m.equippedVehicleId);
+      if (vehicle != null) {
+        return 'entered the room driving ${vehicle.name}';
+      }
+    }
+    return m.text.startsWith(m.sender)
+        ? m.text.substring(m.sender.length).trimLeft()
+        : m.text;
+  }
+
   Widget _systemLine(ChatMessage m) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
@@ -2835,10 +2838,12 @@ class _RoomScreenState extends State<RoomScreen> {
               color: const Color(0xFFFF5CA8).withValues(alpha: 0.3),
               shape: BoxShape.circle,
             ),
-            child: const Icon(
-              Icons.auto_awesome,
+            child: Icon(
+              m.isEntrance && m.equippedVehicleId.isNotEmpty
+                  ? Icons.directions_car
+                  : Icons.auto_awesome,
               size: 12,
-              color: Color(0xFFFF8FC7),
+              color: const Color(0xFFFF8FC7),
             ),
           ),
           const SizedBox(width: 6),
@@ -2857,11 +2862,7 @@ class _RoomScreenState extends State<RoomScreen> {
                       color: const Color(0xFFFFD54F),
                     ),
                   ),
-                  TextSpan(
-                    text: m.text.startsWith(m.sender)
-                        ? m.text.substring(m.sender.length).trimLeft()
-                        : m.text,
-                  ),
+                  TextSpan(text: _systemSuffix(m)),
                 ],
               ),
             ),
@@ -3082,19 +3083,49 @@ class _RoomScreenState extends State<RoomScreen> {
   }
 
   void _toolsSheet(BuildContext context, AppState state) {
-    final tools = [
-      {'icon': Icons.card_giftcard, 'label': 'Lucky bag'},
-      {'icon': Icons.casino, 'label': '777'},
-      {'icon': Icons.grid_4x4, 'label': 'Dice'},
-      {'icon': Icons.front_hand, 'label': 'Mora'},
-      {'icon': Icons.receipt_long, 'label': 'Gift record'},
-      {'icon': Icons.bar_chart, 'label': 'Host data'},
-      {'icon': Icons.share, 'label': 'Share room'},
-      {'icon': Icons.cleaning_services, 'label': 'Clear Chat'},
-      {'icon': Icons.volume_up, 'label': 'Speaker'},
-      {'icon': Icons.auto_awesome, 'label': 'Gift effect'},
-      {'icon': Icons.login, 'label': 'Entry effect'},
+    // Ayome video order: Lucky bag / 777 / Dice / Mora, then
+    // Gift record / Host data / Share Video, then Clear Chat / Mute /
+    // Play music / Gift effect / Entry effect.
+    final tools = <(IconData, String, List<Color>)>[
+      (Icons.redeem, 'Lucky bag', [Color(0xFFFFB300), Color(0xFFE65100)]),
+      (Icons.casino, '777', [Color(0xFFFFD54F), Color(0xFFB8860B)]),
+      (Icons.grid_4x4, 'Dice', [Color(0xFFFFF3C4), Color(0xFFF59E0B)]),
+      (Icons.front_hand, 'Mora', [Color(0xFFFFCC80), Color(0xFFFF7043)]),
+      (
+        Icons.receipt_long,
+        'Gift record',
+        [Color(0xFFF48FB1), Color(0xFFD81B60)],
+      ),
+      (Icons.bar_chart, 'Host data', [Color(0xFFF8BBD0), Color(0xFFEC407A)]),
+      (
+        Icons.play_circle_fill,
+        'Share Video',
+        [Color(0xFFFF8A80), Color(0xFFD32F2F)],
+      ),
+      (
+        Icons.cleaning_services,
+        'Clear Chat',
+        [Color(0xFF81D4FA), Color(0xFF0288D1)],
+      ),
+      (
+        state.muted ? Icons.volume_off : Icons.volume_up,
+        'Mute',
+        [Color(0xFFFFE082), Color(0xFFFF8F00)],
+      ),
+      (Icons.music_note, 'Play music', [Color(0xFFFFCC80), Color(0xFFFB8C00)]),
+      (
+        Icons.auto_awesome,
+        'Gift effect',
+        [Color(0xFFF48FB1), Color(0xFFAB47BC)],
+      ),
+      (Icons.login, 'Entry effect', [Color(0xFFFFD54F), Color(0xFFFF6F00)]),
     ];
+    bool toolOn(String label) => switch (label) {
+      'Mute' => state.micIndex >= 0 && state.muted,
+      'Gift effect' => state.giftEffectOn,
+      'Entry effect' => state.entryEffectOn,
+      _ => false,
+    };
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -3102,66 +3133,120 @@ class _RoomScreenState extends State<RoomScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(Icons.build, size: 18, color: AppTheme.gold),
-                const SizedBox(width: 8),
-                Text('Tools', style: AppTheme.display(18)),
-              ],
-            ),
-            const SizedBox(height: 14),
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 4,
-                mainAxisSpacing: 16,
-                crossAxisSpacing: 8,
-                childAspectRatio: 0.78,
-              ),
-              itemCount: tools.length,
-              itemBuilder: (_, i) {
-                final t = tools[i];
-                return InkWell(
-                  onTap: () =>
-                      _toolAction(context, state, t['label'] as String),
-                  borderRadius: BorderRadius.circular(12),
-                  child: Column(
-                    children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: AppTheme.card2,
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Icon(
-                          t['icon'] as IconData,
-                          size: 26,
-                          color: AppTheme.gold,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        t['label'] as String,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTheme.body(11, weight: FontWeight.w600),
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
+      builder: (_) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.build, size: 18, color: Color(0xFF6D4C00)),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Tools',
+                    style: AppTheme.display(18).copyWith(color: Colors.black87),
                   ),
-                );
-              },
-            ),
-          ],
+                ],
+              ),
+              const SizedBox(height: 16),
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 4,
+                  mainAxisSpacing: 18,
+                  crossAxisSpacing: 8,
+                  childAspectRatio: 0.70,
+                ),
+                itemCount: tools.length,
+                itemBuilder: (_, i) {
+                  final (icon, label, colors) = tools[i];
+                  final on = toolOn(label);
+                  return InkWell(
+                    onTap: () => _toolAction(context, state, label),
+                    borderRadius: BorderRadius.circular(16),
+                    child: Column(
+                      children: [
+                        Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Container(
+                              width: 52,
+                              height: 52,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: colors,
+                                ),
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.65),
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: colors.last.withValues(alpha: 0.45),
+                                    blurRadius: 10,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                ],
+                              ),
+                              child: Icon(icon, size: 28, color: Colors.white),
+                            ),
+                            if (label == 'Mute' ||
+                                label == 'Gift effect' ||
+                                label == 'Entry effect')
+                              Positioned(
+                                right: -3,
+                                bottom: -3,
+                                child: Container(
+                                  width: 20,
+                                  height: 12,
+                                  padding: const EdgeInsets.all(2),
+                                  alignment: on
+                                      ? Alignment.centerRight
+                                      : Alignment.centerLeft,
+                                  decoration: BoxDecoration(
+                                    color: on
+                                        ? const Color(0xFF22C55E)
+                                        : const Color(0xFFBDBDBD),
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(color: Colors.white),
+                                  ),
+                                  child: Container(
+                                    width: 7,
+                                    height: 7,
+                                    decoration: const BoxDecoration(
+                                      color: Colors.white,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          label,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTheme.body(
+                            11.5,
+                            weight: FontWeight.w700,
+                            color: Colors.black87,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -3185,6 +3270,7 @@ class _RoomScreenState extends State<RoomScreen> {
         Navigator.of(
           context,
         ).push(MaterialPageRoute(builder: (_) => const HostCenterScreen()));
+      case 'Share Video':
       case 'Share room':
         if (state.currentRoom != null)
           _shareRoom(context, state.currentRoom!.id);
@@ -3193,6 +3279,21 @@ class _RoomScreenState extends State<RoomScreen> {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text('Chat cleared')));
+      case 'Mute':
+        if (state.micIndex < 0) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Take a mic seat first, then mute works.'),
+            ),
+          );
+        } else {
+          state.toggleMic();
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(state.muted ? 'Muted' : 'Unmuted')),
+          );
+        }
+      case 'Play music':
+        _playMusicSheet(context, state);
       case 'Speaker':
         state.toggleSpeaker();
         ScaffoldMessenger.of(context).showSnackBar(
@@ -3225,6 +3326,68 @@ class _RoomScreenState extends State<RoomScreen> {
           ),
         );
     }
+  }
+
+  void _playMusicSheet(BuildContext context, AppState state) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFFFFCC80), Color(0xFFFB8C00)],
+                      ),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: const Icon(
+                      Icons.music_note,
+                      size: 28,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Text('Play music', style: AppTheme.display(20)),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Background music playback is not live yet. Your room '
+                'voice stays on the speaker setting below.',
+                style: AppTheme.body(14, color: AppTheme.muted),
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: GoldButton(
+                  label: state.voiceSpeakerOn
+                      ? 'Speaker on — tap for earpiece'
+                      : 'Earpiece on — tap for speaker',
+                  onPressed: () {
+                    state.toggleSpeaker();
+                    Navigator.of(context).pop();
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _shareRoom(BuildContext context, String roomId) async {
@@ -4603,8 +4766,8 @@ class _StagePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
-    // spotlight cones
-    for (final (x, flip) in [(0.06, 1.0), (0.94, -1.0)]) {
+    // blue spotlight cones from both top corners, Ayome stage style
+    for (final (x, flip) in [(0.02, 1.0), (0.98, -1.0)]) {
       final path = Path()
         ..moveTo(w * x, 70)
         ..lineTo(w * x + flip * w * 0.34, h * 0.52)
@@ -4617,7 +4780,7 @@ class _StagePainter extends CustomPainter {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              const Color(0xFF7DD3FC).withValues(alpha: 0.16),
+              const Color(0xFF38BDF8).withValues(alpha: 0.30),
               Colors.transparent,
             ],
           ).createShader(Rect.fromLTWH(0, 70, w, h * 0.5)),
@@ -4636,6 +4799,28 @@ class _StagePainter extends CustomPainter {
               ],
             ).createShader(
               Rect.fromCircle(center: Offset(w / 2, h * 0.3), radius: w * 0.55),
+            ),
+    );
+    // glowing stage floor ellipse under the seats
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(w / 2, h * 0.47),
+        width: w * 1.15,
+        height: h * 0.16,
+      ),
+      Paint()
+        ..shader =
+            RadialGradient(
+              colors: [
+                const Color(0xFF7B5CFF).withValues(alpha: 0.32),
+                Colors.transparent,
+              ],
+            ).createShader(
+              Rect.fromCenter(
+                center: Offset(w / 2, h * 0.47),
+                width: w * 1.15,
+                height: h * 0.16,
+              ),
             ),
     );
     // geometric floor lines
