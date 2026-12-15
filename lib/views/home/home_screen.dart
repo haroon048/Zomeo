@@ -37,8 +37,10 @@ class _HomeScreenState extends State<HomeScreen>
   @override
   void initState() {
     super.initState();
-    _fx = AnimationController(vsync: this, duration: const Duration(seconds: 9))
-      ..repeat();
+    _fx = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 18),
+    )..repeat();
     _timer = Timer.periodic(const Duration(seconds: 4), (_) {
       if (mounted) context.read<AppState>().nextBanner();
     });
@@ -1016,7 +1018,7 @@ class _HomeScreenState extends State<HomeScreen>
                           child: AnimatedBuilder(
                             animation: _fx,
                             builder: (_, __) => CustomPaint(
-                              painter: _BalloonPainter(_fx.value),
+                              painter: PremiumBalloonPainter(_fx.value),
                             ),
                           ),
                         ),
@@ -1248,86 +1250,414 @@ class _WingPainter extends CustomPainter {
   bool shouldRepaint(_WingPainter old) => false;
 }
 
-class _BalloonPainter extends CustomPainter {
+/// Premium metallic balloons drifting over the home screen.
+///
+/// Mature luxury look for an earning platform: glossy gold, champagne,
+/// ruby, emerald and sapphire balloons with radial-gradient sheen, rim
+/// light, curling ribbons, twinkling sparkles and elegant metallic
+/// confetti. Motion is slow and smooth, with depth parallax and soft
+/// fade in/out so nothing pops at the edges.
+class PremiumBalloonPainter extends CustomPainter {
   final double t;
-  const _BalloonPainter(this.t);
+  const PremiumBalloonPainter(this.t);
+
+  // Metallic palettes: [specular, light, base, deep, edge].
+  static const _palettes = <List<Color>>[
+    // Imperial gold
+    [
+      Color(0xFFFFF6D8),
+      Color(0xFFFFD34D),
+      Color(0xFFE8A317),
+      Color(0xFFB97A0E),
+      Color(0xFF7A4E04),
+    ],
+    // Champagne
+    [
+      Color(0xFFFFFBF0),
+      Color(0xFFF7E3BC),
+      Color(0xFFE8C88A),
+      Color(0xFFBE9450),
+      Color(0xFF8A6830),
+    ],
+    // Ruby
+    [
+      Color(0xFFFFE3E8),
+      Color(0xFFE85D8A),
+      Color(0xFFA4133C),
+      Color(0xFF7E0C2E),
+      Color(0xFF4E0619),
+    ],
+    // Emerald
+    [
+      Color(0xFFE0FFF2),
+      Color(0xFF3ECF97),
+      Color(0xFF0B8A5F),
+      Color(0xFF066647),
+      Color(0xFF033D2A),
+    ],
+    // Sapphire
+    [
+      Color(0xFFE3F0FF),
+      Color(0xFF5B93E6),
+      Color(0xFF174EA6),
+      Color(0xFF123E85),
+      Color(0xFF0A2654),
+    ],
+  ];
 
   @override
   void paint(Canvas canvas, Size size) {
-    const colors = [
-      Color(0xFFE51B23),
-      Color(0xFFFF8A00),
-      Color(0xFFFFC94D),
-      Color(0xFFE84393),
-      Color(0xFF7B2FF7),
-      Color(0xFF14B8A6),
-    ];
-    for (var i = 0; i < 14; i++) {
-      final seed = i * 0.6180339887;
+    _paintConfetti(canvas, size);
+    // Far layer first (small, soft), then near layer (large, glossy).
+    for (var i = 0; i < 11; i++) {
+      _paintBalloon(canvas, size, i);
+    }
+    _paintSparkles(canvas, size);
+  }
+
+  void _paintBalloon(Canvas canvas, Size size, int i) {
+    final seed = (i * 0.6180339887) % 1.0;
+    final drift = (t + seed) % 1.0;
+    final far = i % 3 == 0;
+    final sway = math.sin(t * 4 * math.pi + i * 1.93) * (far ? 7 : 13);
+    final x = size.width * (0.06 + ((seed * 7.31) % 0.88)) + sway;
+    final y = size.height * (1.10 - drift * 1.26);
+    final r = (far ? 15.0 : 22.0) + (i % 4) * (far ? 2.0 : 3.6);
+    // Soft fade at the top and bottom edges of the journey.
+    final fade = math.min(1.0, math.min(drift, 1 - drift) * 7);
+    final alpha = (far ? 0.55 : 0.95) * fade;
+    if (alpha <= 0.01) return;
+    final palette = _palettes[i % _palettes.length];
+    final tilt = math.sin(t * 4 * math.pi + i * 1.93 + 0.6) * 0.05;
+
+    canvas.save();
+    canvas.translate(x, y);
+    canvas.rotate(tilt);
+    if (far) {
+      canvas.saveLayer(
+        Rect.fromCircle(center: Offset.zero, radius: r * 2.4),
+        Paint()..color = Colors.white.withValues(alpha: alpha),
+      );
+    }
+
+    final body = _balloonPath(r);
+    final bounds = Rect.fromCenter(
+      center: Offset(0, -r * 0.08),
+      width: r * 1.72,
+      height: r * 2.2,
+    );
+    // Soft drop shadow for depth.
+    canvas.drawPath(
+      body.shift(Offset(r * 0.10, r * 0.16)),
+      Paint()
+        ..color = palette[4].withValues(alpha: 0.28 * alpha)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * 0.22),
+    );
+    // Glossy metallic body: radial gradient lit from the upper left.
+    canvas.drawPath(
+      body,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(-0.38, -0.48),
+          radius: 1.02,
+          colors: [
+            palette[0].withValues(alpha: alpha),
+            palette[1].withValues(alpha: alpha),
+            palette[2].withValues(alpha: alpha),
+            palette[3].withValues(alpha: alpha),
+            palette[4].withValues(alpha: alpha),
+          ],
+          stops: const [0, 0.16, 0.42, 0.8, 1],
+        ).createShader(bounds),
+    );
+    canvas.save();
+    canvas.clipPath(body);
+    // Vertical sheen band, like light wrapping a foil balloon.
+    canvas.drawRect(
+      Rect.fromLTWH(-r * 0.62, -r * 1.2, r * 0.34, r * 2.4),
+      Paint()
+        ..shader = LinearGradient(
+          colors: [
+            Colors.white.withValues(alpha: 0),
+            Colors.white.withValues(alpha: 0.38 * alpha),
+            Colors.white.withValues(alpha: 0),
+          ],
+        ).createShader(Rect.fromLTWH(-r * 0.62, -r * 1.2, r * 0.34, r * 2.4)),
+    );
+    // Foil panel seams curving from crown to knot.
+    for (var k = -2; k <= 2; k++) {
+      if (k == 0) continue;
+      final seam = Path()
+        ..moveTo(k * r * 0.14, -r * 1.08)
+        ..quadraticBezierTo(k * r * 0.52, -r * 0.1, k * r * 0.1, r * 0.98);
+      canvas.drawPath(
+        seam,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.0
+          ..color = (k.isOdd ? Colors.white : palette[4]).withValues(
+            alpha: (k.isOdd ? 0.16 : 0.12) * alpha,
+          ),
+      );
+    }
+    // Specular highlight.
+    canvas.save();
+    canvas.translate(-r * 0.34, -r * 0.52);
+    canvas.rotate(-0.5);
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset.zero, width: r * 0.42, height: r * 0.78),
+      Paint()
+        ..shader =
+            RadialGradient(
+              colors: [
+                Colors.white.withValues(alpha: 0.95 * alpha),
+                Colors.white.withValues(alpha: 0),
+              ],
+            ).createShader(
+              Rect.fromCenter(
+                center: Offset.zero,
+                width: r * 0.42,
+                height: r * 0.78,
+              ),
+            ),
+    );
+    canvas.restore();
+    // Bounce light along the lower right rim.
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(r * 0.42, r * 0.52),
+        width: r * 0.9,
+        height: r * 0.7,
+      ),
+      Paint()
+        ..shader =
+            RadialGradient(
+              colors: [
+                palette[1].withValues(alpha: 0.55 * alpha),
+                palette[1].withValues(alpha: 0),
+              ],
+            ).createShader(
+              Rect.fromCenter(
+                center: Offset(r * 0.42, r * 0.52),
+                width: r * 0.9,
+                height: r * 0.7,
+              ),
+            ),
+    );
+    canvas.restore();
+    // Rim light edge.
+    canvas.drawPath(
+      body,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.1
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Colors.white.withValues(alpha: 0.85 * alpha),
+            palette[1].withValues(alpha: 0.25 * alpha),
+            palette[4].withValues(alpha: 0.7 * alpha),
+          ],
+        ).createShader(bounds),
+    );
+    // Knot with a gold collar.
+    final knot = Path()
+      ..moveTo(-r * 0.16, r * 0.98)
+      ..lineTo(r * 0.16, r * 0.98)
+      ..lineTo(r * 0.07, r * 1.22)
+      ..lineTo(-r * 0.07, r * 1.22)
+      ..close();
+    canvas.drawPath(
+      knot,
+      Paint()
+        ..shader = LinearGradient(
+          colors: [
+            palette[3].withValues(alpha: alpha),
+            palette[1].withValues(alpha: alpha),
+            palette[4].withValues(alpha: alpha),
+          ],
+        ).createShader(Rect.fromLTWH(-r * 0.16, r * 0.98, r * 0.32, r * 0.24)),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: Offset(0, r * 1.0),
+          width: r * 0.4,
+          height: r * 0.13,
+        ),
+        Radius.circular(r * 0.06),
+      ),
+      Paint()
+        ..shader =
+            const LinearGradient(
+              colors: [Color(0xFF8A6830), Color(0xFFFFE082), Color(0xFF8A6830)],
+            ).createShader(
+              Rect.fromCenter(
+                center: Offset(0, r * 1.0),
+                width: r * 0.4,
+                height: r * 0.13,
+              ),
+            ),
+    );
+    _paintRibbon(canvas, r, palette, alpha, i);
+    if (far) canvas.restore();
+    canvas.restore();
+  }
+
+  Path _balloonPath(double r) {
+    return Path()
+      ..moveTo(0, -r * 1.12)
+      ..cubicTo(r * 0.78, -r * 1.12, r * 0.9, -r * 0.42, r * 0.82, r * 0.12)
+      ..cubicTo(r * 0.72, r * 0.72, r * 0.34, r * 0.98, 0, r * 1.02)
+      ..cubicTo(-r * 0.34, r * 0.98, -r * 0.72, r * 0.72, -r * 0.82, r * 0.12)
+      ..cubicTo(-r * 0.9, -r * 0.42, -r * 0.78, -r * 1.12, 0, -r * 1.12)
+      ..close();
+  }
+
+  /// Elegant curling ribbon under the knot, gently waving.
+  void _paintRibbon(
+    Canvas canvas,
+    double r,
+    List<Color> palette,
+    double alpha,
+    int i,
+  ) {
+    final wave = math.sin(t * 4 * math.pi + i * 2.4);
+    final ribbon = Path()..moveTo(0, r * 1.22);
+    ribbon.cubicTo(
+      r * (0.55 + wave * 0.12),
+      r * 1.55,
+      -r * (0.5 - wave * 0.12),
+      r * 1.95,
+      r * 0.28,
+      r * 2.45,
+    );
+    ribbon.cubicTo(r * 0.75, r * 2.85, r * 0.1, r * 3.15, -r * 0.22, r * 3.35);
+    final bounds = Rect.fromLTWH(-r * 0.8, r * 1.2, r * 1.6, r * 2.3);
+    canvas.drawPath(
+      ribbon,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = r * 0.22
+        ..strokeCap = StrokeCap.round
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            palette[1].withValues(alpha: alpha),
+            palette[2].withValues(alpha: 0.85 * alpha),
+            palette[3].withValues(alpha: 0.35 * alpha),
+          ],
+        ).createShader(bounds),
+    );
+    // Thin bright edge down the ribbon centre.
+    canvas.drawPath(
+      ribbon,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = r * 0.045
+        ..strokeCap = StrokeCap.round
+        ..color = Colors.white.withValues(alpha: 0.5 * alpha),
+    );
+  }
+
+  /// Small metallic confetti pieces, slowly tumbling.
+  void _paintConfetti(Canvas canvas, Size size) {
+    for (var i = 0; i < 16; i++) {
+      final seed = (i * 0.7548776662) % 1.0;
       final drift = (t + seed) % 1.0;
       final x =
-          size.width * ((seed * 7.3) % 1.0) +
-          math.sin((t * 2 * math.pi) + i * 1.7) * 16;
-      final y = size.height * (1.08 - drift * 1.22);
-      final r = 10.0 + (i % 4) * 3.0;
-      final color = colors[i % colors.length].withValues(alpha: 0.88);
-      if (i % 3 == 2) {
-        // Confetti ribbon.
-        canvas.save();
-        canvas.translate(x, y);
-        canvas.rotate(t * 6.28 + i);
+          size.width * (0.04 + ((seed * 9.17) % 0.92)) +
+          math.sin(t * 4 * math.pi + i * 2.1) * 10;
+      final y = size.height * (1.06 - drift * 1.18);
+      final fade = math.min(1.0, math.min(drift, 1 - drift) * 8);
+      final palette = _palettes[(i * 2 + 1) % _palettes.length];
+      canvas.save();
+      canvas.translate(x, y);
+      canvas.rotate(t * 2 * math.pi * (i.isEven ? 1 : -1) + i * 1.3);
+      final w = 7.0 + (i % 3) * 2.0;
+      final flip = 0.35 + 0.65 * math.sin(t * 6 * math.pi + i).abs();
+      if (i % 4 == 3) {
+        // Diamond piece.
+        final diamond = Path()
+          ..moveTo(0, -w * 0.7)
+          ..lineTo(w * 0.5 * flip, 0)
+          ..lineTo(0, w * 0.7)
+          ..lineTo(-w * 0.5 * flip, 0)
+          ..close();
+        canvas.drawPath(
+          diamond,
+          Paint()
+            ..shader = LinearGradient(
+              colors: [
+                palette[1].withValues(alpha: 0.9 * fade),
+                palette[3].withValues(alpha: 0.9 * fade),
+              ],
+            ).createShader(Rect.fromCircle(center: Offset.zero, radius: w)),
+        );
+      } else {
         canvas.drawRRect(
           RRect.fromRectAndRadius(
-            Rect.fromCenter(center: Offset.zero, width: r * 1.7, height: 4),
-            const Radius.circular(2),
+            Rect.fromCenter(
+              center: Offset.zero,
+              width: w,
+              height: w * 0.42 * flip,
+            ),
+            const Radius.circular(1.5),
           ),
-          Paint()..color = color,
-        );
-        canvas.restore();
-      } else {
-        // Balloon: oval body, knot, wavy string, highlight.
-        canvas.drawOval(
-          Rect.fromCenter(
-            center: Offset(x, y),
-            width: r * 1.7,
-            height: r * 2.1,
-          ),
-          Paint()..color = color,
-        );
-        canvas.drawOval(
-          Rect.fromCenter(
-            center: Offset(x - r * 0.32, y - r * 0.42),
-            width: r * 0.55,
-            height: r * 0.8,
-          ),
-          Paint()..color = Colors.white.withValues(alpha: 0.55),
-        );
-        final knot = Path()
-          ..moveTo(x - 3, y + r * 1.05)
-          ..lineTo(x + 3, y + r * 1.05)
-          ..lineTo(x, y + r * 1.35)
-          ..close();
-        canvas.drawPath(knot, Paint()..color = color);
-        final string = Path()..moveTo(x, y + r * 1.35);
-        for (var k = 1; k <= 3; k++) {
-          string.quadraticBezierTo(
-            x + (k.isOdd ? 5 : -5),
-            y + r * 1.35 + k * 7 - 3,
-            x,
-            y + r * 1.35 + k * 7,
-          );
-        }
-        canvas.drawPath(
-          string,
           Paint()
-            ..color = color.withValues(alpha: 0.8)
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.1,
+            ..shader = LinearGradient(
+              colors: [
+                palette[0].withValues(alpha: 0.95 * fade),
+                palette[2].withValues(alpha: 0.95 * fade),
+                palette[4].withValues(alpha: 0.95 * fade),
+              ],
+            ).createShader(Rect.fromCircle(center: Offset.zero, radius: w)),
         );
       }
+      canvas.restore();
+    }
+  }
+
+  /// Twinkling four-point sparkles.
+  void _paintSparkles(Canvas canvas, Size size) {
+    for (var i = 0; i < 18; i++) {
+      final seed = (i * 0.3819660112) % 1.0;
+      final drift = (t + seed) % 1.0;
+      final x = size.width * (0.03 + ((seed * 11.31) % 0.94));
+      final y = size.height * (1.04 - drift * 1.14);
+      final twinkle = 0.5 + 0.5 * math.sin(t * 8 * math.pi + i * 2.7);
+      final fade = math.min(1.0, math.min(drift, 1 - drift) * 8);
+      final s = (3.0 + (i % 3) * 1.6) * (0.6 + twinkle * 0.7);
+      final gold = i % 3 != 2;
+      final color = (gold ? const Color(0xFFFFD968) : Colors.white).withValues(
+        alpha: (0.25 + twinkle * 0.65) * fade,
+      );
+      final star = Path()
+        ..moveTo(0, -s)
+        ..quadraticBezierTo(s * 0.14, -s * 0.14, s, 0)
+        ..quadraticBezierTo(s * 0.14, s * 0.14, 0, s)
+        ..quadraticBezierTo(-s * 0.14, s * 0.14, -s, 0)
+        ..quadraticBezierTo(-s * 0.14, -s * 0.14, 0, -s)
+        ..close();
+      canvas.save();
+      canvas.translate(x, y);
+      canvas.drawPath(
+        star,
+        Paint()
+          ..color = color
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 0.6),
+      );
+      canvas.drawCircle(
+        Offset.zero,
+        s * 0.16,
+        Paint()..color = Colors.white.withValues(alpha: 0.9 * fade),
+      );
+      canvas.restore();
     }
   }
 
   @override
-  bool shouldRepaint(_BalloonPainter old) => old.t != t;
+  bool shouldRepaint(PremiumBalloonPainter old) => old.t != t;
 }
