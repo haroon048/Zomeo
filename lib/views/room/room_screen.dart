@@ -3089,7 +3089,7 @@ class _RoomScreenState extends State<RoomScreen> {
       {'icon': Icons.front_hand, 'label': 'Mora'},
       {'icon': Icons.receipt_long, 'label': 'Gift record'},
       {'icon': Icons.bar_chart, 'label': 'Host data'},
-      {'icon': Icons.video_call, 'label': 'Share Video'},
+      {'icon': Icons.share, 'label': 'Share room'},
       {'icon': Icons.cleaning_services, 'label': 'Clear Chat'},
       {'icon': Icons.volume_up, 'label': 'Speaker'},
       {'icon': Icons.auto_awesome, 'label': 'Gift effect'},
@@ -3185,7 +3185,7 @@ class _RoomScreenState extends State<RoomScreen> {
         Navigator.of(
           context,
         ).push(MaterialPageRoute(builder: (_) => const HostCenterScreen()));
-      case 'Share Video':
+      case 'Share room':
         if (state.currentRoom != null)
           _shareRoom(context, state.currentRoom!.id);
       case 'Clear Chat':

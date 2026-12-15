@@ -17,7 +17,6 @@ class _CreateRoomSheetState extends State<CreateRoomSheet> {
   final _nameCtrl = TextEditingController();
   String _category = 'Chat';
   bool _locked = false;
-  bool _isVideo = false;
   bool _busy = false;
   int _bg = AppCatalog.defaultRoomThemeIndex;
   String? _error;
@@ -30,170 +29,190 @@ class _CreateRoomSheetState extends State<CreateRoomSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final availableHeight =
+        media.size.height - media.viewInsets.bottom - media.padding.top - 24;
     return Container(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
-      ),
+      padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         boxShadow: AppTheme.cardShadow,
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 38,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppTheme.line,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Text('Create a room', style: AppTheme.display(18)),
-            const SizedBox(height: 14),
-            Text(
-              'Room name',
-              style: AppTheme.body(
-                12,
-                weight: FontWeight.w700,
-                color: AppTheme.muted,
-              ),
-            ),
-            const SizedBox(height: 6),
-            TextField(
-              controller: _nameCtrl,
-              maxLength: 30,
-              decoration: InputDecoration(
-                hintText: 'Friday night talk',
-                errorText: _error,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Category',
-              style: AppTheme.body(
-                12,
-                weight: FontWeight.w700,
-                color: AppTheme.muted,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: AppCatalog.createRoomCategories.map((c) {
-                final selected = _category == c;
-                return ChoiceChip(
-                  label: Text(
-                    c,
-                    style: AppTheme.body(
-                      13,
-                      color: selected ? AppTheme.darkText : AppTheme.muted,
+      child: SafeArea(
+        top: false,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: availableHeight.clamp(240.0, media.size.height),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 38,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppTheme.line,
+                      borderRadius: BorderRadius.circular(2),
                     ),
                   ),
-                  selected: selected,
-                  selectedColor: AppTheme.gold2,
-                  backgroundColor: AppTheme.card2,
-                  side: BorderSide(
-                    color: selected ? AppTheme.gold : AppTheme.line,
-                  ),
-                  onSelected: (_) => setState(() => _category = c),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                const Icon(Icons.lock, size: 18, color: AppTheme.gold),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Lock room',
-                        style: AppTheme.body(14, weight: FontWeight.w700),
-                      ),
-                      Text(
-                        'Only you can enter until invites are added',
-                        style: AppTheme.body(12, color: AppTheme.muted),
-                      ),
-                    ],
+                ),
+                const SizedBox(height: 12),
+                Text('Create a room', style: AppTheme.display(18)),
+                const SizedBox(height: 14),
+                Flexible(
+                  child: SingleChildScrollView(
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Room name',
+                          style: AppTheme.body(
+                            12,
+                            weight: FontWeight.w700,
+                            color: AppTheme.muted,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        TextField(
+                          controller: _nameCtrl,
+                          maxLength: 30,
+                          decoration: InputDecoration(
+                            hintText: 'Friday night talk',
+                            errorText: _error,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          'Category',
+                          style: AppTheme.body(
+                            12,
+                            weight: FontWeight.w700,
+                            color: AppTheme.muted,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: AppCatalog.createRoomCategories.map((c) {
+                            final selected = _category == c;
+                            return ChoiceChip(
+                              label: Text(
+                                c,
+                                style: AppTheme.body(
+                                  13,
+                                  color: selected
+                                      ? AppTheme.darkText
+                                      : AppTheme.muted,
+                                ),
+                              ),
+                              selected: selected,
+                              selectedColor: AppTheme.gold2,
+                              backgroundColor: AppTheme.card2,
+                              side: BorderSide(
+                                color: selected ? AppTheme.gold : AppTheme.line,
+                              ),
+                              onSelected: (_) => setState(() => _category = c),
+                            );
+                          }).toList(),
+                        ),
+                        const SizedBox(height: 14),
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.lock,
+                              size: 18,
+                              color: AppTheme.gold,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Lock room',
+                                    style: AppTheme.body(
+                                      14,
+                                      weight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  Text(
+                                    'Only you can enter until invites are added',
+                                    style: AppTheme.body(
+                                      12,
+                                      color: AppTheme.muted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Switch(
+                              value: _locked,
+                              activeThumbColor: AppTheme.gold,
+                              onChanged: (v) => setState(() => _locked = v),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          'Background',
+                          style: AppTheme.body(
+                            12,
+                            weight: FontWeight.w700,
+                            color: AppTheme.muted,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: AppCatalog.roomThemes.asMap().entries.map((
+                            e,
+                          ) {
+                            final selected = _bg == e.key;
+                            return ChoiceChip(
+                              label: Text(
+                                e.value.name,
+                                style: AppTheme.body(
+                                  13,
+                                  color: selected
+                                      ? AppTheme.darkText
+                                      : AppTheme.muted,
+                                ),
+                              ),
+                              selected: selected,
+                              selectedColor: AppTheme.gold2,
+                              backgroundColor: AppTheme.card2,
+                              side: BorderSide(
+                                color: selected ? AppTheme.gold : AppTheme.line,
+                              ),
+                              onSelected: (_) => setState(() => _bg = e.key),
+                            );
+                          }).toList(),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                    ),
                   ),
                 ),
-                Switch(
-                  value: _locked,
-                  activeThumbColor: AppTheme.gold,
-                  onChanged: (v) => setState(() => _locked = v),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: GoldButton(
+                    label: _busy ? 'Creating...' : 'Create room',
+                    onPressed: _busy ? null : _create,
+                  ),
                 ),
               ],
             ),
-            Row(
-              children: [
-                const Icon(Icons.videocam, size: 18, color: AppTheme.gold),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Video room',
-                    style: AppTheme.body(14, weight: FontWeight.w700),
-                  ),
-                ),
-                Switch(
-                  value: _isVideo,
-                  activeThumbColor: AppTheme.gold,
-                  onChanged: (v) => setState(() => _isVideo = v),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            Text(
-              'Background',
-              style: AppTheme.body(
-                12,
-                weight: FontWeight.w700,
-                color: AppTheme.muted,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 8,
-              children: AppCatalog.roomThemes.asMap().entries.map((e) {
-                final selected = _bg == e.key;
-                return ChoiceChip(
-                  label: Text(
-                    e.value.name,
-                    style: AppTheme.body(
-                      13,
-                      color: selected ? AppTheme.darkText : AppTheme.muted,
-                    ),
-                  ),
-                  selected: selected,
-                  selectedColor: AppTheme.gold2,
-                  backgroundColor: AppTheme.card2,
-                  side: BorderSide(
-                    color: selected ? AppTheme.gold : AppTheme.line,
-                  ),
-                  onSelected: (_) => setState(() => _bg = e.key),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 18),
-            SizedBox(
-              width: double.infinity,
-              child: GoldButton(
-                label: _busy ? 'Creating...' : 'Create room',
-                onPressed: _busy ? null : _create,
-              ),
-            ),
-            const SizedBox(height: 8),
-          ],
+          ),
         ),
       ),
     );
@@ -221,7 +240,7 @@ class _CreateRoomSheetState extends State<CreateRoomSheet> {
         title: name,
         category: _category,
         isLocked: _locked,
-        isVideo: _isVideo,
+        isVideo: false,
         themeIndex: _bg,
       );
       if (!mounted) return;

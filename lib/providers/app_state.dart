@@ -530,7 +530,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   void addTransaction(String label, int amount) {}
 
   void setHomeTab(String tab) {
-    homeTab = tab;
+    homeTab = tab == 'Video' ? 'Popular' : tab;
     homeLoading = true;
     notifyListeners();
     Future.delayed(const Duration(milliseconds: 500), () {
@@ -561,9 +561,6 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   List<RoomModel> homeRoomList() {
     var all = allRooms;
-    if (homeTab == 'Video') {
-      all = all.where((r) => r.isVideo).toList();
-    }
     if (homeCountry == 'Hot') return all;
     final code =
         {
@@ -2493,7 +2490,6 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         var value = r.online + r.coins ~/ 100;
         if (exited != null && r.category == exited.category) value += 1000;
         if (followingUids.contains(r.hostUid)) value += 700;
-        if (r.isVideo) value += 150;
         return value;
       }
 

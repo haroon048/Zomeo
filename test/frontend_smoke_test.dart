@@ -1008,7 +1008,7 @@ void main() {
       'Mora',
       'Gift record',
       'Host data',
-      'Share Video',
+      'Share room',
       'Clear Chat',
       'Speaker',
       'Gift effect',

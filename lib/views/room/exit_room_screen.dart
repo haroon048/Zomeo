@@ -99,9 +99,7 @@ class ExitRoomScreen extends StatelessWidget {
               child: Center(child: Text('No recommended rooms yet')),
             )
           else
-            ...rooms.map(
-              (room) => RoomCard(room: room, showVideoBadge: room.isVideo),
-            ),
+            ...rooms.map((room) => RoomCard(room: room)),
         ],
       ),
     );

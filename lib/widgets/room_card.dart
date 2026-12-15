@@ -11,9 +11,8 @@ import 'pro_widgets.dart';
 
 class RoomCard extends StatelessWidget {
   final RoomModel room;
-  final bool showVideoBadge;
 
-  const RoomCard({super.key, required this.room, this.showVideoBadge = false});
+  const RoomCard({super.key, required this.room});
 
   @override
   Widget build(BuildContext context) {
@@ -281,20 +280,6 @@ class RoomCard extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        if (showVideoBadge) ...[
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 96),
-                            child: const ProPill(
-                              label: 'Video',
-                              icon: Icons.videocam,
-                              gradient: LinearGradient(
-                                colors: [Color(0xFF7B5CFF), Color(0xFF4A90E2)],
-                              ),
-                              textColor: Colors.white,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                        ],
                         ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 96),
                           child: ProPill(

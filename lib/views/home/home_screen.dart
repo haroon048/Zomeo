@@ -485,7 +485,7 @@ class _HomeScreenState extends State<HomeScreen>
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
-                children: ['My', 'Popular', 'New', 'Video'].map((t) {
+                children: ['My', 'Popular', 'New'].map((t) {
                   final selected = state.homeTab == t;
                   return Padding(
                     padding: const EdgeInsets.only(right: 8),
@@ -1002,12 +1002,7 @@ class _HomeScreenState extends State<HomeScreen>
                               ),
                             )
                           else
-                            ...rooms.map(
-                              (r) => RoomCard(
-                                room: r,
-                                showVideoBadge: state.homeTab == 'Video',
-                              ),
-                            ),
+                            ...rooms.map((r) => RoomCard(room: r)),
                           const SizedBox(height: 92),
                         ],
                       ),
