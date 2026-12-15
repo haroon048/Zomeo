@@ -179,8 +179,6 @@ class _RoomScreenState extends State<RoomScreen> {
     final isHost = room.isReal
         ? room.hostUid == state.authUid
         : room.hostId == 0;
-    final occupied = state.seats.where((s) => s != null).length;
-    final isEmptyRoom = isHost && occupied == 0 && state.micIndex < 0;
     if (state.entranceCounter != _seenEntranceCounter) {
       _seenEntranceCounter = state.entranceCounter;
       final entranceName = state.lastEntranceName;
@@ -557,7 +555,7 @@ class _RoomScreenState extends State<RoomScreen> {
                         ),
                       ),
                     ),
-                  if (!isEmptyRoom) ...[
+                  ...[
                     if (latestGift != null)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
@@ -758,87 +756,8 @@ class _RoomScreenState extends State<RoomScreen> {
                         return grid;
                       },
                     ),
-                  ] else
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            width: 120,
-                            height: 120,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.25),
-                                width: 2,
-                              ),
-                              gradient: RadialGradient(
-                                colors: [
-                                  const Color(
-                                    0xFF7B5CFF,
-                                  ).withValues(alpha: 0.4),
-                                  Colors.transparent,
-                                ],
-                              ),
-                            ),
-                            child: const Icon(
-                              Icons.mic,
-                              size: 48,
-                              color: Colors.white,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          Text(
-                            'Room ID:${room.id.length > 8 ? room.id.substring(0, 8) : room.id}',
-                            style: AppTheme.display(
-                              16,
-                            ).copyWith(color: Colors.white),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '${state.formatNumber(room.coins)} gift coins  •  Take a seat to start the show',
-                            style: AppTheme.body(
-                              13,
-                              color: Colors.white.withValues(alpha: 0.7),
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          ElevatedButton(
-                            onPressed: () {
-                              state.takeSeat(0);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Taking the mic - allow microphone if asked',
-                                  ),
-                                ),
-                              );
-                            },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppTheme.gold,
-                              foregroundColor: AppTheme.darkText,
-                              elevation: 0,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 24,
-                                vertical: 12,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                            ),
-                            child: Text(
-                              'Take the mic',
-                              style: AppTheme.body(
-                                14,
-                                weight: FontWeight.w800,
-                                color: AppTheme.darkText,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  if (!isEmptyRoom) ...[
+                  ],
+                  ...[
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                       child: Row(

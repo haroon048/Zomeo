@@ -409,7 +409,7 @@ service cloud.firestore {
         allow create: if isSelf(uid) && notSuspended()
           && request.resource.data.keys().hasOnly([
             'nickname', 'country', 'level', 'role', 'seatIndex', 'muted',
-            'online', 'joinedAt', 'lastSeenAt', 'equippedFrameId',
+            'online', 'joinedAt', 'lastSeenAt', 'seatSinceAt', 'equippedFrameId',
             'equippedSeatFrameId', 'equippedMicWaveId', 'equippedVehicleId',
             'avatarUrl', 'avatarPreset', 'seatRequestIndex',
             'seatInviteIndex', 'seatInviteFromUid'
@@ -432,7 +432,7 @@ service cloud.firestore {
             && (notSuspended() || request.resource.data.online == false)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
               'nickname', 'country', 'level', 'seatIndex', 'muted', 'online',
-              'joinedAt', 'lastSeenAt', 'equippedFrameId',
+              'joinedAt', 'lastSeenAt', 'seatSinceAt', 'equippedFrameId',
               'equippedSeatFrameId', 'equippedMicWaveId', 'equippedVehicleId',
               'avatarUrl', 'avatarPreset', 'seatRequestIndex',
               'seatInviteIndex', 'seatInviteFromUid'
@@ -464,7 +464,7 @@ service cloud.firestore {
           || (
             isRoomHost(roomId)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-              'seatIndex', 'muted', 'online', 'lastSeenAt',
+              'seatIndex', 'muted', 'online', 'lastSeenAt', 'seatSinceAt',
               'seatRequestIndex', 'seatInviteIndex', 'seatInviteFromUid'
             ])
             && request.resource.data.seatIndex is int
@@ -477,6 +477,30 @@ service cloud.firestore {
               || memberString(request.resource.data, 'seatInviteFromUid')
                 == request.auth.uid
             )
+          )
+          || (
+            // Stale presence cleanup: any online member may free the seat
+            // of a member whose heartbeat stopped >75s ago (app killed).
+            signedIn()
+            && request.auth.uid != uid
+            && isRoomMember(roomId)
+            && resource.data.online == true
+            && (
+              !('lastSeenAt' in resource.data)
+              || resource.data.lastSeenAt
+                < request.time - duration.value(75, 's')
+            )
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'online', 'seatIndex', 'muted', 'seatSinceAt',
+              'seatRequestIndex', 'seatInviteIndex', 'seatInviteFromUid'
+            ])
+            && request.resource.data.online == false
+            && request.resource.data.seatIndex == -1
+            && request.resource.data.muted == true
+            && request.resource.data.seatSinceAt == null
+            && memberInt(request.resource.data, 'seatRequestIndex') == -1
+            && memberInt(request.resource.data, 'seatInviteIndex') == -1
+            && memberString(request.resource.data, 'seatInviteFromUid') == ''
           );
 
         allow delete: if isSelf(uid) || isRoomHost(roomId);

@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart'
+    show AppLifecycleState, WidgetsBinding, WidgetsBindingObserver;
 import '../data/app_catalog.dart';
 import '../data/economy_catalog.dart';
 import '../models/app_user.dart';
@@ -32,8 +34,9 @@ import 'package:image_picker/image_picker.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 
-class AppState extends ChangeNotifier {
+class AppState extends ChangeNotifier with WidgetsBindingObserver {
   AppState() {
+    WidgetsBinding.instance.addObserver(this);
     voiceService.onStatus = (status, error) {
       if (_disposed) return;
       voiceStatus = status;
@@ -53,6 +56,66 @@ class AppState extends ChangeNotifier {
   }
 
   bool _disposed = false;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_disposed) return;
+    if (state == AppLifecycleState.detached) {
+      // Best-effort clean leave; if this never runs (app killed), the
+      // heartbeat going stale frees the seat for everyone else.
+      if (inRoom) leaveRoom(silent: true);
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.resumed) {
+      _sendPresenceHeartbeat();
+      if (state == AppLifecycleState.resumed) _expireStaleMembers();
+    }
+  }
+
+  void _startPresenceHeartbeat(String roomId, String uid) {
+    _presenceHeartbeat?.cancel();
+    _sendPresenceHeartbeat();
+    _presenceHeartbeat = Timer.periodic(
+      const Duration(seconds: 20),
+      (_) => _sendPresenceHeartbeat(),
+    );
+  }
+
+  void _stopPresenceHeartbeat() {
+    _presenceHeartbeat?.cancel();
+    _presenceHeartbeat = null;
+  }
+
+  void _sendPresenceHeartbeat() {
+    final room = currentRoom;
+    final uid = authUid;
+    if (room == null || !room.isReal || uid == null || !inRoom) return;
+    if (Firebase.apps.isEmpty) return;
+    roomService.heartbeat(room.id, uid).catchError((_) {});
+  }
+
+  void _expireStaleMembers() {
+    final room = currentRoom;
+    if (room == null || !room.isReal || _lastRawMembers.isEmpty) return;
+    final now = DateTime.now();
+    final hasStale = _lastRawMembers.any(
+      (member) => member.uid != authUid && member.isStaleAt(now),
+    );
+    if (hasStale) _applyRoomMembers(room, _lastRawMembers);
+  }
+
+  void _cleanupStaleMembers(RoomModel room, List<RoomMember> stale) {
+    if (Firebase.apps.isEmpty) return;
+    final now = DateTime.now();
+    for (final member in stale) {
+      final last = _staleCleanupAt[member.uid];
+      if (last != null && now.difference(last) < const Duration(minutes: 1)) {
+        continue;
+      }
+      _staleCleanupAt[member.uid] = now;
+      roomService.cleanupStaleMember(room.id, member.uid).catchError((_) {});
+    }
+  }
 
   AppUser me = AppUser(
     id: 0,
@@ -195,6 +258,8 @@ class AppState extends ChangeNotifier {
   bool _seatIntentMuted = true;
   Timer? _seatIntentTimer;
   List<RoomMember> _lastRawMembers = [];
+  Timer? _presenceHeartbeat;
+  final Map<String, DateTime> _staleCleanupAt = {};
   Map<String, DateTime?> _memberSeatSince = {};
   int _roomSession = 0;
   String pkStatus = 'idle';
@@ -725,6 +790,7 @@ class AppState extends ChangeNotifier {
     _messagesSub?.cancel();
     _roomDocSub?.cancel();
     _seatIntentTimer?.cancel();
+    _stopPresenceHeartbeat();
     if (inRoom) leaveRoom(silent: true);
     _roomsSub = null;
     _followingSub = null;
@@ -867,6 +933,9 @@ class AppState extends ChangeNotifier {
         );
       } catch (_) {}
       await roomService.joinRoom(room, myProfile!);
+      if (currentRoom?.id == room.id && session == _roomSession) {
+        _startPresenceHeartbeat(room.id, authUid!);
+      }
       if (currentRoom?.id != room.id || session != _roomSession) {
         await roomService.leaveRoom(room.id, authUid!);
         return;
@@ -943,7 +1012,7 @@ class AppState extends ChangeNotifier {
                     (data['seatInviteIndex'] as num?)?.toInt() ?? -1;
                 seatInviteFromByUid[doc.id] =
                     data['seatInviteFromUid'] as String? ?? '';
-                final seen = data['lastSeenAt'];
+                final seen = data['seatSinceAt'] ?? data['lastSeenAt'];
                 _memberSeatSince[doc.id] = seen is Timestamp
                     ? seen.toDate()
                     : null;
@@ -1066,6 +1135,8 @@ class AppState extends ChangeNotifier {
       equippedVehicleId: member.equippedVehicleId,
       avatarUrl: member.avatarUrl,
       avatarPreset: member.avatarPreset,
+      lastSeenAt: member.lastSeenAt,
+      seatSinceAt: member.seatSinceAt,
     );
   }
 
@@ -1076,6 +1147,27 @@ class AppState extends ChangeNotifier {
   }) {
     if (currentRoom?.id != room.id) return;
     _lastRawMembers = rawMembers;
+    // Members whose heartbeat stopped (app killed while seated) are gone:
+    // hide their seat/online presence and clean their doc up best-effort.
+    final now = DateTime.now();
+    final staleMembers = rawMembers
+        .where((member) => member.uid != authUid && member.isStaleAt(now))
+        .toList();
+    if (staleMembers.isNotEmpty) {
+      _cleanupStaleMembers(room, staleMembers);
+      rawMembers = rawMembers
+          .where((member) => !staleMembers.contains(member))
+          .toList();
+      seatRequestByUid.removeWhere(
+        (uid, _) => staleMembers.any((member) => member.uid == uid),
+      );
+      seatInviteByUid.removeWhere(
+        (uid, _) => staleMembers.any((member) => member.uid == uid),
+      );
+      seatInviteFromByUid.removeWhere(
+        (uid, _) => staleMembers.any((member) => member.uid == uid),
+      );
+    }
     if (authUid != null &&
         rawMembers.isNotEmpty &&
         !rawMembers.any((member) => member.uid == authUid)) {
@@ -1218,6 +1310,7 @@ class AppState extends ChangeNotifier {
       }
     }
     _syncLiveSession();
+    if (_tick % 10 == 0) _expireStaleMembers();
     _tick++;
     if (boxSeconds > 0) boxSeconds--;
     if (_tick % 15 == 0) {
@@ -1239,6 +1332,7 @@ class AppState extends ChangeNotifier {
     if (leaving != null) lastExitedRoomId = leaving.id;
     _roomTimer?.cancel();
     _roomTimer = null;
+    _stopPresenceHeartbeat();
     _membersSub?.cancel();
     _messagesSub?.cancel();
     _roomDocSub?.cancel();
@@ -2205,6 +2299,8 @@ class AppState extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    WidgetsBinding.instance.removeObserver(this);
+    _stopPresenceHeartbeat();
     _roomTimer?.cancel();
     _liveHeartbeat?.cancel();
     voiceService.onStatus = null;

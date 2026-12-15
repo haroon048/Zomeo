@@ -128,25 +128,38 @@ class RoomService {
       }
 
       final inviteFrom = existing['seatInviteFromUid'];
+      // A member who was offline (left, or app was killed and the doc went
+      // stale) rejoins as a listener: never resurrect their old seat.
+      final keptSeat = wasOnline ? seatValue(existing['seatIndex']) : -1;
       transaction.set(memberRef, {
         'nickname': Phase2Service.safeName(profile.nickname),
         'country': profile.country,
         'level': profile.level,
         'role': room.hostUid == profile.uid ? 'host' : 'member',
-        'seatIndex': seatValue(existing['seatIndex']),
-        'muted': existing['muted'] is bool ? existing['muted'] : true,
+        'seatIndex': keptSeat,
+        'muted': wasOnline && existing['muted'] is bool
+            ? existing['muted']
+            : true,
         'online': true,
         'joinedAt': existing['joinedAt'] ?? FieldValue.serverTimestamp(),
         'lastSeenAt': FieldValue.serverTimestamp(),
+        'seatSinceAt': keptSeat >= 0
+            ? (existing['seatSinceAt'] ?? FieldValue.serverTimestamp())
+            : null,
         'equippedFrameId': safeEquippedId(profile.equippedFrameId),
         'equippedSeatFrameId': safeEquippedId(profile.equippedSeatFrameId),
         'equippedMicWaveId': safeEquippedId(profile.equippedMicWaveId),
         'equippedVehicleId': safeEquippedId(profile.equippedVehicleId),
         'avatarUrl': Phase2Service.safeAvatarUrl(profile.avatarUrl),
         'avatarPreset': profile.avatarPreset,
-        'seatRequestIndex': seatValue(existing['seatRequestIndex']),
-        'seatInviteIndex': seatValue(existing['seatInviteIndex']),
-        'seatInviteFromUid': inviteFrom is String && inviteFrom.length <= 128
+        'seatRequestIndex': wasOnline
+            ? seatValue(existing['seatRequestIndex'])
+            : -1,
+        'seatInviteIndex': wasOnline
+            ? seatValue(existing['seatInviteIndex'])
+            : -1,
+        'seatInviteFromUid':
+            wasOnline && inviteFrom is String && inviteFrom.length <= 128
             ? inviteFrom
             : '',
       }, SetOptions(merge: true));
@@ -195,6 +208,10 @@ class RoomService {
         'online': false,
         'seatIndex': -1,
         'muted': true,
+        'seatSinceAt': null,
+        'seatRequestIndex': -1,
+        'seatInviteIndex': -1,
+        'seatInviteFromUid': '',
         'lastSeenAt': FieldValue.serverTimestamp(),
       });
       if (roomSnapshot.exists) {
@@ -219,8 +236,55 @@ class RoomService {
         .map(
           (snapshot) => snapshot.docs
               .map((doc) => RoomMember.fromMap(doc.id, doc.data()))
+              .where((member) => !member.isStaleAt(DateTime.now()))
               .toList(),
         );
+  }
+
+  /// Presence heartbeat while in a room. Other clients treat a member
+  /// whose lastSeenAt is older than RoomMember.staleAfter as gone, which
+  /// covers the app being killed without a clean leave.
+  Future<void> heartbeat(String roomId, String uid) {
+    return _rooms.doc(roomId).collection('members').doc(uid).update({
+      'lastSeenAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  /// Best-effort cleanup of a stale member (app killed while seated):
+  /// mark them offline, free the seat and fix the room online count.
+  /// Rules only allow this when their heartbeat is truly stale.
+  Future<void> cleanupStaleMember(String roomId, String uid) async {
+    final roomRef = _rooms.doc(roomId);
+    final memberRef = roomRef.collection('members').doc(uid);
+    await firestore.runTransaction((transaction) async {
+      final member = await transaction.get(memberRef);
+      final roomSnapshot = await transaction.get(roomRef);
+      if (!member.exists || member.data()?['online'] != true) return;
+      final seen = member.data()?['lastSeenAt'];
+      if (seen is Timestamp &&
+          DateTime.now().difference(seen.toDate()) <= RoomMember.staleAfter) {
+        return;
+      }
+      transaction.update(memberRef, {
+        'online': false,
+        'seatIndex': -1,
+        'muted': true,
+        'seatSinceAt': null,
+        'seatRequestIndex': -1,
+        'seatInviteIndex': -1,
+        'seatInviteFromUid': '',
+      });
+      if (roomSnapshot.exists) {
+        final current =
+            (roomSnapshot.data()?['onlineCount'] as num?)?.toInt() ?? 0;
+        final next = current > 0 ? current - 1 : 0;
+        transaction.update(roomRef, {
+          'onlineCount': next,
+          'heat': next,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+    });
   }
 
   Future<void> updateSeat({
@@ -232,6 +296,7 @@ class RoomService {
     return _rooms.doc(roomId).collection('members').doc(uid).update({
       'seatIndex': seatIndex,
       'muted': muted,
+      'seatSinceAt': seatIndex >= 0 ? FieldValue.serverTimestamp() : null,
       'lastSeenAt': FieldValue.serverTimestamp(),
     });
   }

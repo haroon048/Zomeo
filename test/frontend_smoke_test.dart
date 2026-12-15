@@ -1178,4 +1178,56 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     state.leaveRoom();
   });
+
+  test('stale room member presence expires after heartbeat stops', () {
+    final now = DateTime(2026, 12, 15, 14, 30);
+    RoomMember member(DateTime? seen) => RoomMember(
+      uid: 'farhan',
+      nickname: 'Farhan',
+      country: 'PK',
+      level: 1,
+      role: 'member',
+      seatIndex: 6,
+      muted: true,
+      online: true,
+      lastSeenAt: seen,
+    );
+    expect(
+      member(now.subtract(const Duration(seconds: 20))).isStaleAt(now),
+      isFalse,
+    );
+    expect(
+      member(now.subtract(const Duration(seconds: 76))).isStaleAt(now),
+      isTrue,
+    );
+    expect(member(null).isStaleAt(now), isTrue);
+    final rules = File('firestore.rules').readAsStringSync();
+    expect(rules, contains('Stale presence cleanup'));
+    expect(rules, contains("duration.value(75, 's')"));
+  });
+
+  testWidgets('empty host room opens directly on seat grid', (tester) async {
+    final state = AppState();
+    state.authUid = 'host1';
+    state.liveRooms = [
+      RoomModel(
+        id: 'room1',
+        title: 'Friends Room',
+        hostId: 0,
+        hostUid: 'host1',
+        hostName: 'Haroon',
+        category: 'Chat',
+        online: 1,
+      ),
+    ];
+    state.enterRoom('room1');
+    await pumpScreen(tester, state, const RoomScreen());
+    expect(find.text('No.1'), findsOneWidget);
+    expect(find.text('No.15'), findsOneWidget);
+    expect(find.text('Take the mic'), findsNothing);
+    expect(find.textContaining('Take a seat to start the show'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    state.leaveRoom();
+  });
 }

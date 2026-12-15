@@ -1,3 +1,5 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 class RoomMember {
   final String uid;
   final String nickname;
@@ -13,6 +15,12 @@ class RoomMember {
   final String equippedVehicleId;
   final String avatarUrl;
   final String avatarPreset;
+  final DateTime? lastSeenAt;
+  final DateTime? seatSinceAt;
+
+  /// A member whose heartbeat is older than this is treated as gone
+  /// (app killed / crashed) even if their doc still says online.
+  static const Duration staleAfter = Duration(seconds: 75);
 
   const RoomMember({
     required this.uid,
@@ -29,7 +37,22 @@ class RoomMember {
     this.equippedVehicleId = '',
     this.avatarUrl = '',
     this.avatarPreset = '',
+    this.lastSeenAt,
+    this.seatSinceAt,
   });
+
+  bool isStaleAt(DateTime now) {
+    if (!online) return true;
+    final seen = lastSeenAt;
+    if (seen == null) return true;
+    return now.difference(seen) > staleAfter;
+  }
+
+  static DateTime? _date(Object? value) {
+    if (value is Timestamp) return value.toDate();
+    if (value is DateTime) return value;
+    return null;
+  }
 
   factory RoomMember.fromMap(String uid, Map<String, dynamic> data) {
     return RoomMember(
@@ -47,6 +70,8 @@ class RoomMember {
       equippedVehicleId: data['equippedVehicleId'] as String? ?? '',
       avatarUrl: data['avatarUrl'] as String? ?? '',
       avatarPreset: data['avatarPreset'] as String? ?? '',
+      lastSeenAt: _date(data['lastSeenAt']),
+      seatSinceAt: _date(data['seatSinceAt']),
     );
   }
 }
