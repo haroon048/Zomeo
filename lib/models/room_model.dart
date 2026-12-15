@@ -15,6 +15,7 @@ class RoomModel {
   final int coins;
   final int themeIndex;
   final String themeImageUrl;
+  final String coverUrl;
   final String announcement;
   final List<bool> seatLocks;
   final DateTime? createdAt;
@@ -36,12 +37,48 @@ class RoomModel {
     this.coins = 0,
     this.themeIndex = 0,
     this.themeImageUrl = '',
+    this.coverUrl = '',
     this.announcement = '',
     this.seatLocks = const [],
     this.createdAt,
   });
 
   bool get isReal => hostUid.isNotEmpty;
+
+  RoomModel copyWith({
+    String? title,
+    int? themeIndex,
+    String? themeImageUrl,
+    String? coverUrl,
+    String? announcement,
+    bool? locked,
+    List<bool>? seatLocks,
+    int? online,
+    int? coins,
+  }) {
+    return RoomModel(
+      id: id,
+      title: title ?? this.title,
+      hostId: hostId,
+      hostUid: hostUid,
+      hostName: hostName,
+      hostCountry: hostCountry,
+      hostLevel: hostLevel,
+      category: category,
+      country: country,
+      online: online ?? this.online,
+      locked: locked ?? this.locked,
+      hostLine: hostLine,
+      isVideo: isVideo,
+      coins: coins ?? this.coins,
+      themeIndex: themeIndex ?? this.themeIndex,
+      themeImageUrl: themeImageUrl ?? this.themeImageUrl,
+      coverUrl: coverUrl ?? this.coverUrl,
+      announcement: announcement ?? this.announcement,
+      seatLocks: seatLocks ?? this.seatLocks,
+      createdAt: createdAt,
+    );
+  }
 
   factory RoomModel.fromMap(String id, Map<String, dynamic> data) {
     final locks = data['seatLocks'];
@@ -63,6 +100,7 @@ class RoomModel {
       coins: (data['giftCoinsTotal'] as num?)?.toInt() ?? 0,
       themeIndex: (data['themeIndex'] as num?)?.toInt() ?? 0,
       themeImageUrl: data['themeImageUrl'] as String? ?? '',
+      coverUrl: data['coverUrl'] as String? ?? '',
       announcement: data['announcement'] as String? ?? '',
       seatLocks: locks is List
           ? locks.map((value) => value == true).toList()

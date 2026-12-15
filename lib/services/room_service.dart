@@ -98,12 +98,19 @@ class RoomService {
     String roomId, {
     int? themeIndex,
     String? themeImageUrl,
+    String? coverUrl,
+    String? title,
     String? announcement,
     bool? isLocked,
   }) {
     final data = <String, dynamic>{'updatedAt': FieldValue.serverTimestamp()};
     if (themeIndex != null) data['themeIndex'] = themeIndex;
     if (themeImageUrl != null) data['themeImageUrl'] = themeImageUrl;
+    if (coverUrl != null) data['coverUrl'] = coverUrl;
+    if (title != null) {
+      data['title'] = title.trim();
+      data['titleLower'] = title.trim().toLowerCase();
+    }
     if (announcement != null) data['announcement'] = announcement;
     if (isLocked != null) data['isLocked'] = isLocked;
     return _rooms.doc(roomId).update(data);

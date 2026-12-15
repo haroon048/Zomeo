@@ -24,6 +24,7 @@ import '../messages/chat_screen.dart';
 import '../messages/notifications_screen.dart';
 import '../profile/upload_room_theme_screen.dart';
 import '../profile/user_profile_screen.dart';
+import 'edit_room_screen.dart';
 import 'gift_sheet.dart';
 
 class RoomScreen extends StatefulWidget {
@@ -47,13 +48,15 @@ class _RoomScreenState extends State<RoomScreen> {
   int _seenEntranceCounter = 0;
   Timer? _entranceTimer;
 
+  // Order matches AppCatalog.roomThemes (Edit room background picker).
   static const List<List<Color>> _bgGradients = [
     [Color(0xFF2A0652), Color(0xFF4B0E7A), Color(0xFF160233)],
-    [Color(0xFF1B0533), Color(0xFF3B0A6B), Color(0xFF0E0221)],
-    [Color(0xFF33064D), Color(0xFF5E1160), Color(0xFF1A0330)],
     [Color(0xFF0D1440), Color(0xFF2A1B7A), Color(0xFF070A2E)],
+    [Color(0xFF33064D), Color(0xFF5E1160), Color(0xFF1A0330)],
+    [Color(0xFF0F3D2E), Color(0xFF1F7A5C), Color(0xFF06231A)],
+    [Color(0xFF4A2F00), Color(0xFFB8860B), Color(0xFF2A1B00)],
+    [Color(0xFF3D2A5C), Color(0xFF7B5CFF), Color(0xFF1E1238)],
   ];
-
   @override
   void initState() {
     super.initState();
@@ -299,10 +302,10 @@ class _RoomScreenState extends State<RoomScreen> {
                                   borderRadius: BorderRadius.circular(9),
                                   child:
                                       CloudinaryService.isValidAvatarUrl(
-                                        room.themeImageUrl,
+                                        room.coverUrl,
                                       )
                                       ? Image.network(
-                                          room.themeImageUrl,
+                                          room.coverUrl,
                                           fit: BoxFit.cover,
                                           errorBuilder: (_, _, _) =>
                                               _roomThumbFallback(host),
@@ -2123,15 +2126,16 @@ class _RoomScreenState extends State<RoomScreen> {
                     emoji: user.reactionEmoji,
                     at: user.reactionAt,
                   ).isNotEmpty)
-                Positioned(
-                  top: -26,
-                  child: _ReactionBubble(
-                    key: ValueKey(
-                      '${user.uid}_${user.reactionEmoji}_'
-                      '${user.reactionAt?.millisecondsSinceEpoch}',
+                Positioned.fill(
+                  child: Center(
+                    child: _ReactionBubble(
+                      key: ValueKey(
+                        '${user.uid}_${user.reactionEmoji}_'
+                        '${user.reactionAt?.millisecondsSinceEpoch}',
+                      ),
+                      emoji: user.reactionEmoji,
+                      at: user.reactionAt!,
                     ),
-                    emoji: user.reactionEmoji,
-                    at: user.reactionAt!,
                   ),
                 ),
               if (user != null)
@@ -3277,6 +3281,20 @@ class _RoomScreenState extends State<RoomScreen> {
                   _contributorsSheet(context, state);
                 },
               ),
+              if (isHost)
+                ListTile(
+                  leading: const Icon(Icons.edit, color: AppTheme.gold),
+                  title: Text(
+                    'Edit room (DP & background)',
+                    style: AppTheme.body(14),
+                  ),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const EditRoomScreen()),
+                    );
+                  },
+                ),
               ListTile(
                 leading: const Icon(Icons.image, color: AppTheme.gold),
                 title: Text('Upload room theme', style: AppTheme.body(14)),
@@ -3284,7 +3302,9 @@ class _RoomScreenState extends State<RoomScreen> {
                   Navigator.of(context).pop();
                   Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => const UploadRoomThemeScreen(),
+                      builder: (_) => isHost
+                          ? const EditRoomScreen()
+                          : const UploadRoomThemeScreen(),
                     ),
                   );
                 },
@@ -3322,7 +3342,13 @@ class _RoomScreenState extends State<RoomScreen> {
                 title: Text('Room background', style: AppTheme.body(14)),
                 onTap: () {
                   Navigator.of(context).pop();
-                  _background(context, state);
+                  if (isHost) {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const EditRoomScreen()),
+                    );
+                  } else {
+                    _background(context, state);
+                  }
                 },
               ),
               if (isHost)
@@ -3558,6 +3584,8 @@ class _RoomScreenState extends State<RoomScreen> {
       'Midnight Blue',
       'Rose Night',
       'Emerald Night',
+      'Golden Palace',
+      'Lavender Dream',
     ];
     showModalBottomSheet(
       context: context,
@@ -3931,26 +3959,28 @@ class _ReactionBubbleState extends State<_ReactionBubble>
         final t = Curves.elasticOut.transform(_controller.value);
         final bob = sin(_controller.value * pi * 2) * 3;
         return Transform.translate(
-          offset: Offset(0, bob - 4 * _controller.value),
-          child: Transform.scale(scale: 0.4 + 0.6 * t, child: child),
+          offset: Offset(0, bob * 0.4),
+          child: Transform.scale(scale: 0.3 + 0.7 * t, child: child),
         );
       },
+      // The emoji covers the whole mic seat/avatar for a few seconds,
+      // Ayome-style, instead of a small bubble above it.
       child: Container(
-        width: 42,
-        height: 42,
+        width: 64,
+        height: 64,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.95),
+          color: Colors.white.withValues(alpha: 0.92),
           shape: BoxShape.circle,
-          border: Border.all(color: const Color(0xFFFFD54F), width: 2),
+          border: Border.all(color: const Color(0xFFFFD54F), width: 2.5),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFFFFC107).withValues(alpha: 0.55),
-              blurRadius: 12,
+              color: const Color(0xFFFFC107).withValues(alpha: 0.65),
+              blurRadius: 16,
             ),
           ],
         ),
-        child: Text(widget.emoji, style: const TextStyle(fontSize: 24)),
+        child: Text(widget.emoji, style: const TextStyle(fontSize: 46)),
       ),
     );
   }

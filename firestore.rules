@@ -332,7 +332,7 @@ service cloud.firestore {
       allow create: if notSuspended()
         && request.resource.data.keys().hasOnly([
           'title', 'titleLower', 'hostUid', 'hostName', 'hostCountry',
-          'hostLevel', 'hostLine', 'category', 'country', 'themeIndex', 'themeImageUrl',
+          'hostLevel', 'hostLine', 'category', 'country', 'themeIndex', 'themeImageUrl', 'coverUrl',
           'isVideo', 'isLocked', 'onlineCount', 'heat', 'seatLocks',
           'announcement', 'giftCoinsTotal', 'lastGiftTransactionId',
           'createdAt', 'updatedAt'
@@ -347,13 +347,14 @@ service cloud.firestore {
         && request.resource.data.seatLocks.size() == 15
         && request.resource.data.giftCoinsTotal == 0
         && request.resource.data.lastGiftTransactionId == ''
-        && validAvatarField(request.resource.data, 'themeImageUrl');
+        && validAvatarField(request.resource.data, 'themeImageUrl')
+        && validAvatarField(request.resource.data, 'coverUrl');
 
       allow update: if signedIn() && (
         (
           resource.data.hostUid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'title', 'titleLower', 'category', 'country', 'themeIndex', 'themeImageUrl',
+            'title', 'titleLower', 'category', 'country', 'themeIndex', 'themeImageUrl', 'coverUrl',
             'isVideo', 'isLocked', 'seatLocks', 'announcement', 'updatedAt',
             'pkStatus', 'pkAuid', 'pkAName', 'pkBuid', 'pkBName',
             'pkStartedAt', 'pkEndsAt'
@@ -361,6 +362,7 @@ service cloud.firestore {
           && request.resource.data.titleLower == request.resource.data.title.lower()
           && (request.resource.data.seatLocks.size() == 12 || request.resource.data.seatLocks.size() == 15)
           && validAvatarField(request.resource.data, 'themeImageUrl')
+          && validAvatarField(request.resource.data, 'coverUrl')
           && (
             !request.resource.data.diff(resource.data).affectedKeys().hasAny([
               'pkStatus', 'pkAuid', 'pkAName', 'pkBuid', 'pkBName',

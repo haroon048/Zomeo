@@ -808,7 +808,7 @@ void main() {
     expect(rules, contains("'currentRoomId'"));
   });
 
-  test('room chat history survives re-entry, clear hides older', () {
+  test('room chat shows only from entry, re-entry starts empty', () {
     final t = DateTime(2026, 12, 15, 14, 0);
     ChatMessage msg(String text, int seconds, {bool system = false}) =>
         ChatMessage(
@@ -824,12 +824,51 @@ void main() {
       msg('after clear', 20),
       msg('still here on rejoin', 30),
     ];
-    expect(AppState.visibleRoomChat(history).map((m) => m.text), [
-      'Haroon cleared the room chat',
-      'after clear',
-      'still here on rejoin',
-    ]);
+    // Entered at t+15: chat from before entry is not shown, even though
+    // other members who stayed can still see it in their own session.
+    expect(
+      AppState.visibleRoomChat(
+        history,
+        sessionStart: t.add(const Duration(seconds: 15)),
+      ).map((m) => m.text),
+      ['after clear', 'still here on rejoin'],
+    );
+    // Leave and re-enter later: old chat is gone, only new chat shows.
+    expect(
+      AppState.visibleRoomChat([
+        ...history,
+        msg('new session hi', 400),
+      ], sessionStart: t.add(const Duration(seconds: 390))).map((m) => m.text),
+      ['new session hi'],
+    );
+    // Clear-chat inside the session still hides earlier session chat.
+    expect(
+      AppState.visibleRoomChat(history, sessionStart: t).map((m) => m.text),
+      ['Haroon cleared the room chat', 'after clear', 'still here on rejoin'],
+    );
     expect(AppState.visibleRoomChat([msg('a', 0), msg('b', 1)]).length, 2);
+  });
+
+  test('room cover DP field is in model, service and rules', () {
+    final model = File('lib/models/room_model.dart').readAsStringSync();
+    final service = File('lib/services/room_service.dart').readAsStringSync();
+    final rules = File('firestore.rules').readAsStringSync();
+    expect(model, contains('coverUrl'));
+    expect(service, contains("'coverUrl'"));
+    expect(rules, contains("'coverUrl'"));
+    expect(
+      rules,
+      contains("validAvatarField(request.resource.data, 'coverUrl')"),
+    );
+    final room = RoomModel.fromMap('r1', {
+      'title': 'Chai Room',
+      'hostUid': 'h1',
+      'coverUrl': 'https://res.cloudinary.com/lvjjcyef/image/upload/x.jpg',
+      'themeImageUrl': 'https://res.cloudinary.com/lvjjcyef/image/upload/y.jpg',
+    });
+    expect(room.coverUrl, contains('/x.jpg'));
+    expect(room.themeImageUrl, contains('/y.jpg'));
+    expect(room.copyWith(coverUrl: '').coverUrl, '');
   });
 
   testWidgets('room chat input dismisses on tap above and back', (

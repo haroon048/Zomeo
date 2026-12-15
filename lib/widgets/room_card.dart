@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/app_user.dart';
 import '../models/room_model.dart';
 import '../providers/app_state.dart';
+import '../services/cloudinary_service.dart';
 import '../theme/app_theme.dart';
 import '../views/room/room_screen.dart';
 import 'pro_widgets.dart';
@@ -112,14 +113,33 @@ class RoomCard extends StatelessWidget {
                               ),
                             ],
                           ),
-                          child: Text(
-                            host.initials,
-                            maxLines: 1,
-                            style: AppTheme.display(
-                              compact ? 21 : 24,
-                              color: Colors.white,
-                            ),
-                          ),
+                          child:
+                              CloudinaryService.isValidAvatarUrl(room.coverUrl)
+                              ? ClipRRect(
+                                  borderRadius: BorderRadius.circular(16),
+                                  child: Image.network(
+                                    room.coverUrl,
+                                    width: avatarSize,
+                                    height: avatarSize,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, _, _) => Text(
+                                      host.initials,
+                                      maxLines: 1,
+                                      style: AppTheme.display(
+                                        compact ? 21 : 24,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              : Text(
+                                  host.initials,
+                                  maxLines: 1,
+                                  style: AppTheme.display(
+                                    compact ? 21 : 24,
+                                    color: Colors.white,
+                                  ),
+                                ),
                         ),
                         Positioned(
                           right: -3,

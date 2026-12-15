@@ -263,6 +263,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   final Map<String, DateTime> _staleCleanupAt = {};
   Map<String, DateTime?> _memberSeatSince = {};
   int _roomSession = 0;
+  DateTime? _roomChatSessionStart;
+
+  /// When this user entered the current room. Room chat before this
+  /// moment is not shown to them (leave + re-enter = empty chat).
+  DateTime? get roomChatSessionStart => _roomChatSessionStart;
   String pkStatus = 'idle';
   String pkAuid = '';
   String pkAName = '';
@@ -873,10 +878,28 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     return result;
   }
 
-  /// Room chat history shown on (re-)entry: the full loaded history,
-  /// except everything before the latest clear-chat system line.
-  static List<ChatMessage> visibleRoomChat(List<ChatMessage> messages) {
-    final ordered = dedupeEntrances(messages);
+  /// Room chat visible to this user: only messages from when they
+  /// entered the room onwards. Chat from before they joined (or from a
+  /// previous visit after leaving and re-entering) is not shown; members
+  /// who stayed in the room keep their own earlier session view. Within
+  /// the session, everything before the latest clear-chat line is hidden.
+  /// A small grace covers device/server clock skew so a message sent in
+  /// the first moments after entering is not lost.
+  static const Duration roomChatSessionGrace = Duration(seconds: 3);
+
+  static List<ChatMessage> visibleRoomChat(
+    List<ChatMessage> messages, {
+    DateTime? sessionStart,
+  }) {
+    var ordered = dedupeEntrances(messages);
+    if (sessionStart != null) {
+      final from = sessionStart.subtract(roomChatSessionGrace);
+      ordered = ordered.where((message) {
+        final at = message.createdAt;
+        // Pending server timestamps (just sent) have no time yet: show.
+        return at == null || !at.isBefore(from);
+      }).toList();
+    }
     final clearIndex = ordered.lastIndexWhere(
       (m) => m.isSystem && m.text.endsWith(' cleared the room chat'),
     );
@@ -901,6 +924,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
     leaveRoom(silent: true);
     _roomSession++;
+    _roomChatSessionStart = DateTime.now();
     currentRoom = room;
     seats = List.filled(15, null);
     seatLocked = List<bool>.generate(
@@ -987,6 +1011,22 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           if (data == null) return;
           announcement = data['announcement'] as String? ?? '';
           roomLocked = data['isLocked'] as bool? ?? roomLocked;
+          // Host edits (room DP, background theme/photo, title) apply
+          // live for everyone already sitting in the room.
+          final liveRoom = currentRoom;
+          if (liveRoom != null && liveRoom.id == room.id) {
+            currentRoom = liveRoom.copyWith(
+              title: data['title'] as String? ?? liveRoom.title,
+              themeIndex:
+                  (data['themeIndex'] as num?)?.toInt() ?? liveRoom.themeIndex,
+              themeImageUrl:
+                  data['themeImageUrl'] as String? ?? liveRoom.themeImageUrl,
+              coverUrl: data['coverUrl'] as String? ?? liveRoom.coverUrl,
+              announcement: announcement,
+              locked: roomLocked,
+            );
+            roomBg = currentRoom!.themeIndex;
+          }
           final locks = data['seatLocks'];
           if (locks is List) {
             seatLocked = List<bool>.generate(
@@ -1112,7 +1152,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
                 lastEntranceAvatarUrl = entrance.avatarUrl;
                 entranceCounter++;
               }
-              final visible = visibleRoomChat(ordered);
+              final visible = visibleRoomChat(
+                ordered,
+                sessionStart: _roomChatSessionStart,
+              );
               roomChat = [
                 ChatMessage(
                   sender: '',
@@ -1122,7 +1165,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
                 ...visible,
               ];
               final contributors = <String, int>{};
-              for (final message in ordered.where((m) => m.isGift)) {
+              for (final message in visible.where((m) => m.isGift)) {
                 final parsed = parseGiftText(message.text);
                 if (parsed == null || message.senderUid.isEmpty) continue;
                 contributors[message.senderUid] =
