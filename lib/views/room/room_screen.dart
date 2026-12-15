@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../data/economy_catalog.dart';
+import '../../data/emoji_reactions.dart';
 import '../../models/app_user.dart';
 import '../../models/chat_message.dart';
 import '../../models/room_model.dart';
@@ -1483,73 +1484,103 @@ class _RoomScreenState extends State<RoomScreen> {
   }
 
   void _emojiSheet(BuildContext context) {
-    const emojis = [
-      '😀',
-      '😂',
-      '😍',
-      '🥰',
-      '😎',
-      '🤩',
-      '😭',
-      '🙏',
-      '👏',
-      '🔥',
-      '❤️',
-      '💖',
-      '🎉',
-      '🌹',
-      '👑',
-      '🎁',
-      '😴',
-      '🤔',
-      '👍',
-      '💯',
-      '✨',
-      '🎤',
-      '🎵',
-      '⭐',
-    ];
+    final state = context.read<AppState>();
+    if (state.micIndex < 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Take a mic seat first, then send a reaction.'),
+        ),
+      );
+      return;
+    }
     showModalBottomSheet(
       context: context,
       backgroundColor: const Color(0xFF2A0652),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 8,
-              mainAxisSpacing: 8,
-              crossAxisSpacing: 8,
-            ),
-            itemCount: emojis.length,
-            itemBuilder: (_, i) => InkWell(
-              onTap: () {
-                _chatCtrl.text = '${_chatCtrl.text}${emojis[i]}';
-                _chatCtrl.selection = TextSelection.collapsed(
-                  offset: _chatCtrl.text.length,
-                );
-                Navigator.of(sheetContext).pop();
-                setState(() => _showInput = true);
-                _inputFocus.requestFocus();
-              },
-              borderRadius: BorderRadius.circular(12),
-              child: Container(
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(12),
+      builder: (sheetContext) {
+        var category = EmojiReactions.categories.keys.first;
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            final emojis = EmojiReactions.categories[category]!;
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Send a reaction',
+                      style: AppTheme.body(
+                        16,
+                        weight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (final name in EmojiReactions.categories.keys)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: ChoiceChip(
+                                label: Text(name),
+                                selected: category == name,
+                                onSelected: (_) =>
+                                    setSheetState(() => category = name),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 8,
+                            mainAxisSpacing: 8,
+                            crossAxisSpacing: 8,
+                          ),
+                      itemCount: emojis.length,
+                      itemBuilder: (_, i) => InkWell(
+                        onTap: () async {
+                          Navigator.of(sheetContext).pop();
+                          final error = await state.sendEmojiReaction(
+                            emojis[i],
+                          );
+                          if (error != null && context.mounted) {
+                            ScaffoldMessenger.of(
+                              context,
+                            ).showSnackBar(SnackBar(content: Text(error)));
+                          }
+                        },
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            emojis[i],
+                            style: const TextStyle(fontSize: 22),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                child: Text(emojis[i], style: const TextStyle(fontSize: 22)),
               ),
-            ),
-          ),
-        ),
-      ),
+            );
+          },
+        );
+      },
     );
   }
 
@@ -2050,6 +2081,22 @@ class _RoomScreenState extends State<RoomScreen> {
                   ),
                 ),
               decorated,
+              if (user != null &&
+                  EmojiReactions.activeEmoji(
+                    emoji: user.reactionEmoji,
+                    at: user.reactionAt,
+                  ).isNotEmpty)
+                Positioned(
+                  top: -26,
+                  child: _ReactionBubble(
+                    key: ValueKey(
+                      '${user.uid}_${user.reactionEmoji}_'
+                      '${user.reactionAt?.millisecondsSinceEpoch}',
+                    ),
+                    emoji: user.reactionEmoji,
+                    at: user.reactionAt!,
+                  ),
+                ),
               if (user != null)
                 Positioned(
                   left: 2,
@@ -3794,6 +3841,80 @@ class _SpeakingRingState extends State<_SpeakingRing>
         );
       },
       child: widget.child,
+    );
+  }
+}
+
+class _ReactionBubble extends StatefulWidget {
+  final String emoji;
+  final DateTime at;
+  const _ReactionBubble({super.key, required this.emoji, required this.at});
+
+  @override
+  State<_ReactionBubble> createState() => _ReactionBubbleState();
+}
+
+class _ReactionBubbleState extends State<_ReactionBubble>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  Timer? _hideTimer;
+  bool _hidden = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 650),
+    )..forward();
+    final remaining =
+        EmojiReactions.visibleFor - DateTime.now().difference(widget.at);
+    if (remaining <= Duration.zero) {
+      _hidden = true;
+    } else {
+      _hideTimer = Timer(remaining, () {
+        if (mounted) setState(() => _hidden = true);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _hideTimer?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_hidden) return const SizedBox.shrink();
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        final t = Curves.elasticOut.transform(_controller.value);
+        final bob = sin(_controller.value * pi * 2) * 3;
+        return Transform.translate(
+          offset: Offset(0, bob - 4 * _controller.value),
+          child: Transform.scale(scale: 0.4 + 0.6 * t, child: child),
+        );
+      },
+      child: Container(
+        width: 42,
+        height: 42,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.95),
+          shape: BoxShape.circle,
+          border: Border.all(color: const Color(0xFFFFD54F), width: 2),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFFFFC107).withValues(alpha: 0.55),
+              blurRadius: 12,
+            ),
+          ],
+        ),
+        child: Text(widget.emoji, style: const TextStyle(fontSize: 24)),
+      ),
     );
   }
 }

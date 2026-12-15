@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../data/emoji_reactions.dart';
+
 class RoomMember {
   final String uid;
   final String nickname;
@@ -17,6 +19,8 @@ class RoomMember {
   final String avatarPreset;
   final DateTime? lastSeenAt;
   final DateTime? seatSinceAt;
+  final String reactionEmoji;
+  final DateTime? reactionAt;
 
   /// A member whose heartbeat is older than this is treated as gone
   /// (app killed / crashed) even if their doc still says online.
@@ -39,7 +43,15 @@ class RoomMember {
     this.avatarPreset = '',
     this.lastSeenAt,
     this.seatSinceAt,
+    this.reactionEmoji = '',
+    this.reactionAt,
   });
+
+  String activeReaction([DateTime? now]) => EmojiReactions.activeEmoji(
+    emoji: reactionEmoji,
+    at: reactionAt,
+    now: now,
+  );
 
   bool isStaleAt(DateTime now) {
     if (!online) return true;
@@ -72,6 +84,8 @@ class RoomMember {
       avatarPreset: data['avatarPreset'] as String? ?? '',
       lastSeenAt: _date(data['lastSeenAt']),
       seatSinceAt: _date(data['seatSinceAt']),
+      reactionEmoji: data['reactionEmoji'] as String? ?? '',
+      reactionAt: _date(data['reactionAt']),
     );
   }
 }

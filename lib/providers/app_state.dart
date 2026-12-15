@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart'
     show AppLifecycleState, WidgetsBinding, WidgetsBindingObserver;
 import '../data/app_catalog.dart';
 import '../data/economy_catalog.dart';
+import '../data/emoji_reactions.dart';
 import '../models/app_user.dart';
 import '../models/room_model.dart';
 import '../models/gift_model.dart';
@@ -872,6 +873,16 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     return result;
   }
 
+  /// Room chat history shown on (re-)entry: the full loaded history,
+  /// except everything before the latest clear-chat system line.
+  static List<ChatMessage> visibleRoomChat(List<ChatMessage> messages) {
+    final ordered = dedupeEntrances(messages);
+    final clearIndex = ordered.lastIndexWhere(
+      (m) => m.isSystem && m.text.endsWith(' cleared the room chat'),
+    );
+    return clearIndex < 0 ? ordered : ordered.sublist(clearIndex);
+  }
+
   void enterRoomModel(RoomModel room) {
     if (isSuspended) {
       backendError = suspensionMessage;
@@ -962,12 +973,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         await roomService.leaveRoom(room.id, authUid!);
         return;
       }
-      await voiceService.start(room.id, authUid!);
-      if (currentRoom?.id != room.id || session != _roomSession) {
-        if (voiceService.roomId == room.id) await voiceService.stop();
-        await roomService.leaveRoom(room.id, authUid!);
-        return;
-      }
+      // Subscribe to members/chat history before starting voice, so a
+      // slow or failed voice start never blocks previous room chat from
+      // loading when re-entering a room.
       final roomRef = FirebaseFirestore.instance
           .collection('rooms')
           .doc(room.id);
@@ -1104,12 +1112,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
                 lastEntranceAvatarUrl = entrance.avatarUrl;
                 entranceCounter++;
               }
-              final clearIndex = ordered.lastIndexWhere(
-                (m) => m.isSystem && m.text.endsWith(' cleared the room chat'),
-              );
-              final visible = clearIndex < 0
-                  ? ordered
-                  : ordered.sublist(clearIndex);
+              final visible = visibleRoomChat(ordered);
               roomChat = [
                 ChatMessage(
                   sender: '',
@@ -1133,6 +1136,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
               notifyListeners();
             },
           );
+      await voiceService.start(room.id, authUid!);
+      if (currentRoom?.id != room.id || session != _roomSession) {
+        if (voiceService.roomId == room.id) await voiceService.stop();
+        await roomService.leaveRoom(room.id, authUid!);
+        return;
+      }
       backendError = null;
       notifyListeners();
     } catch (error) {
@@ -1159,6 +1168,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       avatarPreset: member.avatarPreset,
       lastSeenAt: member.lastSeenAt,
       seatSinceAt: member.seatSinceAt,
+      reactionEmoji: member.reactionEmoji,
+      reactionAt: member.reactionAt,
     );
   }
 
@@ -1289,6 +1300,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           equippedVehicleId: member.equippedVehicleId,
           avatarUrl: member.avatarUrl,
           avatarPreset: member.avatarPreset,
+          reactionEmoji: member.reactionEmoji,
+          reactionAt: member.reactionAt,
         );
       }
     }
@@ -1303,6 +1316,34 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       localMuted: muted,
     );
     notifyListeners();
+  }
+
+  /// Send an emoji reaction above my seat. Returns an error message to
+  /// show, or null on success. Seated users only.
+  Future<String?> sendEmojiReaction(String emoji) async {
+    final room = currentRoom;
+    if (room == null || authUid == null) return 'Join a room first.';
+    if (micIndex < 0) {
+      return 'Take a mic seat first, then send a reaction.';
+    }
+    if (!EmojiReactions.isValid(emoji)) return 'Unknown emoji.';
+    final now = DateTime.now();
+    final seat = seats[micIndex];
+    if (seat != null) {
+      seats[micIndex] = seat.copyWith(reactionEmoji: emoji, reactionAt: now);
+      notifyListeners();
+    }
+    if (!room.isReal || Firebase.apps.isEmpty) return null;
+    try {
+      await roomService.sendReaction(
+        roomId: room.id,
+        uid: authUid!,
+        emoji: emoji,
+      );
+      return null;
+    } catch (error) {
+      return friendlyErrorText('Reaction could not send', error);
+    }
   }
 
   void _forceLeaveSeat(String message) {

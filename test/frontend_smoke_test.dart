@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +13,7 @@ import 'package:zomeo/services/phase2_service.dart';
 import 'package:zomeo/services/error_text.dart';
 import 'package:zomeo/services/voice_service.dart';
 import 'package:zomeo/data/economy_catalog.dart';
+import 'package:zomeo/data/emoji_reactions.dart';
 import 'package:zomeo/models/wallet_model.dart';
 import 'package:zomeo/models/admin_user.dart';
 import 'package:zomeo/models/moderation_status.dart';
@@ -766,6 +766,50 @@ void main() {
     ]);
     expect(deduped.where((m) => m.isEntrance).length, 3);
     expect(deduped.length, 4);
+  });
+
+  test('emoji reactions expire and catalog matches rules', () {
+    final t = DateTime(2026, 12, 15, 14, 0);
+    expect(EmojiReactions.activeEmoji(emoji: '🔥', at: t, now: t), '🔥');
+    expect(
+      EmojiReactions.activeEmoji(
+        emoji: '🔥',
+        at: t,
+        now: t.add(const Duration(seconds: 5)),
+      ),
+      '',
+    );
+    expect(EmojiReactions.isValid('not-emoji'), isFalse);
+    expect(EmojiReactions.categories.length, greaterThanOrEqualTo(4));
+    final rules = File('firestore.rules').readAsStringSync();
+    for (final emoji in EmojiReactions.all) {
+      expect(rules, contains("'$emoji'"), reason: emoji);
+    }
+    expect(rules, contains('validReactionFields'));
+  });
+
+  test('room chat history survives re-entry, clear hides older', () {
+    final t = DateTime(2026, 12, 15, 14, 0);
+    ChatMessage msg(String text, int seconds, {bool system = false}) =>
+        ChatMessage(
+          senderUid: 'u1',
+          sender: 'Haroon',
+          text: text,
+          isSystem: system,
+          createdAt: t.add(Duration(seconds: seconds)),
+        );
+    final history = [
+      msg('old hello', 0),
+      msg('Haroon cleared the room chat', 10, system: true),
+      msg('after clear', 20),
+      msg('still here on rejoin', 30),
+    ];
+    expect(AppState.visibleRoomChat(history).map((m) => m.text), [
+      'Haroon cleared the room chat',
+      'after clear',
+      'still here on rejoin',
+    ]);
+    expect(AppState.visibleRoomChat([msg('a', 0), msg('b', 1)]).length, 2);
   });
 
   testWidgets('room chat input dismisses on tap above and back', (

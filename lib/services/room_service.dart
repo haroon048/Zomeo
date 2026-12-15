@@ -5,6 +5,7 @@ import '../models/chat_message.dart';
 import '../models/room_member.dart';
 import '../models/room_model.dart';
 import '../data/economy_catalog.dart';
+import '../data/emoji_reactions.dart';
 import '../models/user_profile.dart';
 import 'phase2_service.dart';
 
@@ -173,6 +174,20 @@ class RoomService {
             wasOnline && inviteFrom is String && inviteFrom.length <= 128
             ? inviteFrom
             : '',
+        'reactionEmoji':
+            wasOnline &&
+                EmojiReactions.isValid(
+                  existing['reactionEmoji'] as String? ?? '',
+                )
+            ? existing['reactionEmoji']
+            : '',
+        'reactionAt':
+            wasOnline &&
+                EmojiReactions.isValid(
+                  existing['reactionEmoji'] as String? ?? '',
+                )
+            ? existing['reactionAt']
+            : null,
       }, SetOptions(merge: true));
       if (!wasOnline) {
         final current =
@@ -230,6 +245,8 @@ class RoomService {
         'seatRequestIndex': -1,
         'seatInviteIndex': -1,
         'seatInviteFromUid': '',
+        'reactionEmoji': '',
+        'reactionAt': null,
         'lastSeenAt': FieldValue.serverTimestamp(),
       });
       if (roomSnapshot.exists) {
@@ -291,6 +308,8 @@ class RoomService {
         'seatRequestIndex': -1,
         'seatInviteIndex': -1,
         'seatInviteFromUid': '',
+        'reactionEmoji': '',
+        'reactionAt': null,
       });
       if (roomSnapshot.exists) {
         final current =
@@ -302,6 +321,24 @@ class RoomService {
           'updatedAt': FieldValue.serverTimestamp(),
         });
       }
+    });
+  }
+
+  /// Realtime emoji reaction shown above the sender's seat. Stored on the
+  /// member doc so every client sees it from the members stream; clients
+  /// hide it after EmojiReactions.visibleFor.
+  Future<void> sendReaction({
+    required String roomId,
+    required String uid,
+    required String emoji,
+  }) {
+    if (!EmojiReactions.isValid(emoji)) {
+      throw ArgumentError.value(emoji, 'emoji', 'Unknown reaction');
+    }
+    return _rooms.doc(roomId).collection('members').doc(uid).update({
+      'reactionEmoji': emoji,
+      'reactionAt': FieldValue.serverTimestamp(),
+      'lastSeenAt': FieldValue.serverTimestamp(),
     });
   }
 

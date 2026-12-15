@@ -44,6 +44,22 @@ service cloud.firestore {
         && memberString(data, 'seatInviteFromUid').size() <= 128;
     }
 
+    function validReactionFields(data) {
+      return memberString(data, 'reactionEmoji') in ['', '😀', '😂', '🤣', '😍', '🥰', '😘', '😎', '🤩', '😜', '😭', '🥺', '😴', '🤔', '😱', '🥳', '😇', '❤️', '💖', '💕', '💘', '💝', '🌹', '😻', '🫶', '💋', '🌸', '🦋', '✨', '⭐', '🌙', '☀️', '🌈', '🔥', '🎉', '👏', '🙌', '👍', '💯', '👑', '🎁', '🎤', '🎵', '💃', '🕺', '🍰', '☕', '⚽', '🏆', '🙏', '🤝', '👋', '✌️', '🤟', '👌', '💪', '🫡', '🤗', '😏', '🙈', '💤', '👀', '🗣️', '📣', '🔔']
+        && (
+          (
+            memberString(data, 'reactionEmoji') == ''
+            && (!('reactionAt' in data) || data.reactionAt == null)
+          )
+          || (
+            memberString(data, 'reactionEmoji') != ''
+            && 'reactionAt' in data
+            && data.reactionAt is timestamp
+            && data.reactionAt <= request.time
+          )
+        );
+    }
+
     function isAdmin() {
       return signedIn()
         && exists(/databases/$(database)/documents/adminUsers/$(request.auth.uid))
@@ -412,9 +428,10 @@ service cloud.firestore {
             'online', 'joinedAt', 'lastSeenAt', 'seatSinceAt', 'equippedFrameId',
             'equippedSeatFrameId', 'equippedMicWaveId', 'equippedVehicleId',
             'avatarUrl', 'avatarPreset', 'seatRequestIndex',
-            'seatInviteIndex', 'seatInviteFromUid'
+            'seatInviteIndex', 'seatInviteFromUid', 'reactionEmoji', 'reactionAt'
           ])
           && validSeatFields(request.resource.data)
+          && validReactionFields(request.resource.data)
           && validAvatarField(request.resource.data, 'avatarUrl')
           && validEquippedId(request.resource.data, 'equippedFrameId')
           && validEquippedId(request.resource.data, 'equippedSeatFrameId')
@@ -435,7 +452,8 @@ service cloud.firestore {
               'joinedAt', 'lastSeenAt', 'seatSinceAt', 'equippedFrameId',
               'equippedSeatFrameId', 'equippedMicWaveId', 'equippedVehicleId',
               'avatarUrl', 'avatarPreset', 'seatRequestIndex',
-              'seatInviteIndex', 'seatInviteFromUid'
+              'seatInviteIndex', 'seatInviteFromUid', 'reactionEmoji',
+              'reactionAt'
             ])
             && request.resource.data.role == resource.data.role
             && request.resource.data.seatIndex is int
@@ -443,6 +461,7 @@ service cloud.firestore {
             && request.resource.data.seatIndex < 15
             && request.resource.data.muted is bool
             && validSeatFields(request.resource.data)
+            && validReactionFields(request.resource.data)
             && (
               (
                 memberInt(request.resource.data, 'seatInviteIndex')
@@ -492,7 +511,8 @@ service cloud.firestore {
             )
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
               'online', 'seatIndex', 'muted', 'seatSinceAt',
-              'seatRequestIndex', 'seatInviteIndex', 'seatInviteFromUid'
+              'seatRequestIndex', 'seatInviteIndex', 'seatInviteFromUid',
+              'reactionEmoji', 'reactionAt'
             ])
             && request.resource.data.online == false
             && request.resource.data.seatIndex == -1
@@ -501,6 +521,8 @@ service cloud.firestore {
             && memberInt(request.resource.data, 'seatRequestIndex') == -1
             && memberInt(request.resource.data, 'seatInviteIndex') == -1
             && memberString(request.resource.data, 'seatInviteFromUid') == ''
+            && memberString(request.resource.data, 'reactionEmoji') == ''
+            && request.resource.data.reactionAt == null
           );
 
         allow delete: if isSelf(uid) || isRoomHost(roomId);
