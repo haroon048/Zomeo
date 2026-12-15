@@ -218,8 +218,11 @@ service cloud.firestore {
           'email', 'nickname', 'nicknameLower', 'gender', 'country', 'bio',
           'isAnonymous', 'avatarUrl', 'familyId', 'equippedFrameId',
           'equippedSeatFrameId', 'equippedMicWaveId', 'equippedVehicleId',
-          'avatarPreset', 'updatedAt'
+          'avatarPreset', 'currentRoomId', 'updatedAt'
         ])
+        && (!('currentRoomId' in request.resource.data)
+          || (request.resource.data.currentRoomId is string
+            && request.resource.data.currentRoomId.size() <= 128))
         && !('email' in request.resource.data)
         && request.resource.data.nickname is string
         && request.resource.data.nickname.size() <= 40
@@ -318,7 +321,7 @@ service cloud.firestore {
       }
     }
 
-    // Track lookup: find a user's current room via collection-group query.
+    // Track lookup reads member docs directly; no collection-group index needed.
     match /{path=**}/members/{uid} {
       allow read: if signedIn();
     }

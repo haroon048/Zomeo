@@ -797,6 +797,17 @@ void main() {
     expect(join, isNot(contains("'reactionAt':")));
   });
 
+  test('track lookup needs no collection-group index', () {
+    final service = File('lib/services/room_service.dart').readAsStringSync();
+    // collectionGroup on members failed-precondition on device: Firestore
+    // needs a manually created collection-group index for it. Track must
+    // stay on plain document gets + the currentRoomId pointer.
+    expect(service, isNot(contains('collectionGroup')));
+    expect(service, contains("'currentRoomId'"));
+    final rules = File('firestore.rules').readAsStringSync();
+    expect(rules, contains("'currentRoomId'"));
+  });
+
   test('room chat history survives re-entry, clear hides older', () {
     final t = DateTime(2026, 12, 15, 14, 0);
     ChatMessage msg(String text, int seconds, {bool system = false}) =>

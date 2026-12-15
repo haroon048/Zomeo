@@ -192,6 +192,16 @@ class RoomService {
         });
       }
     });
+    // Best-effort Track pointer on the profile. Separate write, never part
+    // of the join transaction: if published rules do not know the field yet
+    // this fails quietly and room entry still works. Track falls back to
+    // scanning rooms, so a missing pointer is not fatal.
+    try {
+      await firestore.collection('users').doc(profile.uid).update({
+        'currentRoomId': room.id,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } catch (_) {}
     if (!wasOnline) {
       // Entrance is written after the member doc commits as online, because
       // message rules check committed membership; writing it in the same
@@ -222,35 +232,72 @@ class RoomService {
     }
   }
 
-  /// Track: find the room a user is currently sitting in, using their
-  /// online member doc + fresh heartbeat. Returns null when they are not
-  /// in any room (or their presence went stale after an app kill).
+  /// Track: find the room a user is currently sitting in.
+  ///
+  /// No collection-group query: that needs a manually created Firestore
+  /// collection-group index and failed with failed-precondition on device.
+  /// Instead read the currentRoomId pointer written on join, verify the
+  /// member doc is online with a fresh heartbeat, and fall back to scanning
+  /// recent rooms' member docs (covers presence from before the pointer
+  /// existed). All reads are plain document gets / a single-field rooms
+  /// query, so no composite or collection-group index is required.
   Future<RoomModel?> findUserRoom(String uid) async {
     if (!isReady || uid.isEmpty) return null;
-    final snapshot = await firestore
-        .collectionGroup('members')
-        .where('uid', isEqualTo: uid)
-        .limit(20)
-        .get();
-    final now = DateTime.now();
-    for (final doc in snapshot.docs) {
-      final data = doc.data();
-      if (data['online'] != true) continue;
-      final seen = data['lastSeenAt'];
-      if (seen is Timestamp &&
-          now.difference(seen.toDate()) > RoomMember.staleAfter) {
-        continue;
+    try {
+      final user = await firestore.collection('users').doc(uid).get();
+      final pointed = user.data()?['currentRoomId'];
+      if (pointed is String && pointed.isNotEmpty) {
+        final room = await _roomIfMemberPresent(pointed, uid);
+        if (room != null) return room;
       }
-      final roomRef = doc.reference.parent.parent;
-      if (roomRef == null) continue;
-      final roomSnapshot = await roomRef.get();
-      if (!roomSnapshot.exists) continue;
-      final roomData = Map<String, dynamic>.from(roomSnapshot.data()!);
-      final created = roomData['createdAt'];
-      if (created is Timestamp) roomData['createdAt'] = created.toDate();
-      return RoomModel.fromMap(roomSnapshot.id, roomData);
+    } catch (_) {}
+    final rooms = await _rooms
+        .orderBy('createdAt', descending: true)
+        .limit(100)
+        .get();
+    final checks = await Future.wait(
+      rooms.docs.map((doc) async {
+        try {
+          final member = await doc.reference
+              .collection('members')
+              .doc(uid)
+              .get();
+          return _isPresent(member.data()) ? doc : null;
+        } catch (_) {
+          return null;
+        }
+      }),
+    );
+    for (final doc in checks) {
+      if (doc == null) continue;
+      final data = Map<String, dynamic>.from(doc.data());
+      final created = data['createdAt'];
+      if (created is Timestamp) data['createdAt'] = created.toDate();
+      return RoomModel.fromMap(doc.id, data);
     }
     return null;
+  }
+
+  bool _isPresent(Map<String, dynamic>? data) {
+    if (data == null || data['online'] != true) return false;
+    final seen = data['lastSeenAt'];
+    if (seen is Timestamp &&
+        DateTime.now().difference(seen.toDate()) > RoomMember.staleAfter) {
+      return false;
+    }
+    return true;
+  }
+
+  Future<RoomModel?> _roomIfMemberPresent(String roomId, String uid) async {
+    final roomRef = _rooms.doc(roomId);
+    final member = await roomRef.collection('members').doc(uid).get();
+    if (!_isPresent(member.data())) return null;
+    final roomSnapshot = await roomRef.get();
+    if (!roomSnapshot.exists) return null;
+    final data = Map<String, dynamic>.from(roomSnapshot.data()!);
+    final created = data['createdAt'];
+    if (created is Timestamp) data['createdAt'] = created.toDate();
+    return RoomModel.fromMap(roomSnapshot.id, data);
   }
 
   Future<void> leaveRoom(String roomId, String uid) async {
@@ -284,6 +331,20 @@ class RoomService {
         });
       }
     });
+    await _clearCurrentRoomPointer(roomId, uid);
+  }
+
+  Future<void> _clearCurrentRoomPointer(String roomId, String uid) async {
+    try {
+      final ref = firestore.collection('users').doc(uid);
+      final user = await ref.get();
+      if (user.data()?['currentRoomId'] == roomId) {
+        await ref.update({
+          'currentRoomId': '',
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+    } catch (_) {}
   }
 
   Stream<List<RoomMember>> membersStream(String roomId) {
