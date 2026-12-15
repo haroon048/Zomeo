@@ -1257,6 +1257,64 @@ void main() {
     state.leaveRoom();
   });
 
+  testWidgets('chat overlay input sends then closes, seated-only bar', (
+    tester,
+  ) async {
+    final state = AppState();
+    addTearDown(() {
+      state.leaveRoom();
+      state.dispose();
+    });
+    state.liveRooms = [
+      RoomModel(
+        id: 'room1',
+        title: 'Chai Room',
+        hostId: 0,
+        hostUid: 'host1',
+        hostName: 'Haroon',
+        category: 'Chat',
+        online: 1,
+      ),
+    ];
+    state.enterRoom('room1');
+    state.roomChat = [
+      ChatMessage(
+        sender: 'Farhan',
+        text: 'sent Rose x1 to Haroon (10 coins)',
+        isGift: true,
+      ),
+    ];
+    await pumpScreen(
+      tester,
+      state,
+      const RoomScreen(),
+      size: const Size(360, 800),
+    );
+    expect(find.text('WIN'), findsOneWidget);
+    expect(find.text('Got'), findsOneWidget);
+    // Unseated: no mute, no emoji in bottom bar.
+    expect(find.byIcon(Icons.emoji_emotions), findsNothing);
+    expect(find.text('Mute'), findsNothing);
+    await tester.tap(find.byIcon(Icons.chat_bubble));
+    await tester.pump();
+    expect(find.text('Say hi~'), findsOneWidget);
+    expect(find.byIcon(Icons.add_photo_alternate_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.arrow_drop_down), findsOneWidget);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    await tester.enterText(find.byType(TextField), 'hello overlay');
+    await tester.tap(find.byIcon(Icons.send));
+    await tester.pump();
+    // Send closes input/keyboard, room back to normal.
+    expect(find.byType(TextField), findsNothing);
+    expect(state.roomChat.last.text, 'hello overlay');
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    state.leaveRoom();
+  });
+
   test('host live time and gift diamond aggregation', () {
     expect(HostStatsCalc.diamondsForCoins(100), 70);
     expect(HostStatsCalc.diamondsForCoins(10), 7);

@@ -1998,6 +1998,34 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  void sendRoomChatImage(String imageUrl) {
+    if (imageUrl.isEmpty || currentRoom == null) return;
+    final room = currentRoom!;
+    if (room.isReal && myProfile != null && Firebase.apps.isNotEmpty) {
+      roomService
+          .sendImageMessage(
+            roomId: room.id,
+            sender: myProfile!,
+            imageUrl: imageUrl,
+            hostUid: room.hostUid,
+          )
+          .catchError((Object error) {
+            backendError = friendlyErrorText('Image could not send', error);
+            notifyListeners();
+          });
+      return;
+    }
+    roomChat.add(
+      ChatMessage(
+        sender: me.name,
+        text: '[Image]',
+        isMe: true,
+        imageUrl: imageUrl,
+      ),
+    );
+    notifyListeners();
+  }
+
   void addRoomChat(ChatMessage m) {
     roomChat.add(m);
     notifyListeners();

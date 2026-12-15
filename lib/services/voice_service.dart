@@ -677,13 +677,14 @@ class VoiceService {
   }
 
   Future<void> _pollSpeaking() async {
-    if (_peers.isEmpty) {
-      onSpeaking?.call({});
-      onSpeakingLevels?.call({});
-      return;
-    }
     final speaking = <String>{};
     final levels = <String, double>{};
+    // Self must glow even when alone in the room (no peers yet): seated +
+    // unmuted means the mic is live. Peer stats below refine the level.
+    if (_myUid != null && _localSeated && !_localMuted) {
+      speaking.add(_myUid!);
+      levels[_myUid!] = 0.55;
+    }
     for (final entry in _peers.entries) {
       try {
         final reports = await entry.value.getStats();
@@ -692,7 +693,7 @@ class VoiceService {
           final numeric = level is num
               ? level.toDouble()
               : double.tryParse('$level') ?? 0;
-          if (numeric <= 0.02) continue;
+          if (numeric <= 0.005) continue;
           final kind = report.values['kind'] ?? report.values['mediaType'];
           if (kind != null && kind != 'audio') continue;
           if (report.type == 'inbound-rtp') {

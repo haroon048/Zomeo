@@ -553,7 +553,7 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly([
             'senderUid', 'senderName', 'senderCountry', 'senderLevel',
             'text', 'type', 'createdAt', 'equippedFrameId',
-            'equippedMicWaveId', 'equippedVehicleId', 'avatarUrl'
+            'equippedMicWaveId', 'equippedVehicleId', 'avatarUrl', 'imageUrl'
           ])
           && request.resource.data.senderUid == request.auth.uid
           && request.resource.data.text is string
@@ -561,6 +561,12 @@ service cloud.firestore {
           && request.resource.data.text.size() <= 500
           && (
             request.resource.data.type == 'text'
+            || (
+              request.resource.data.type == 'image'
+              && request.resource.data.text == '[Image]'
+              && validAvatarField(request.resource.data, 'imageUrl')
+              && request.resource.data.imageUrl.size() >= 1
+            )
             || (
               request.resource.data.type == 'system'
               && request.resource.data.text ==

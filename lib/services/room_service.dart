@@ -551,6 +551,7 @@ class RoomService {
               equippedMicWaveId: data['equippedMicWaveId'] as String? ?? '',
               equippedVehicleId: data['equippedVehicleId'] as String? ?? '',
               avatarUrl: data['avatarUrl'] as String? ?? '',
+              imageUrl: data['imageUrl'] as String? ?? '',
               isMe: data['senderUid'] == myUid,
               createdAt: created is Timestamp ? created.toDate() : null,
             );
@@ -590,6 +591,40 @@ class RoomService {
       'senderLevel': sender.level,
       'text': clean.length > 500 ? clean.substring(0, 500) : clean,
       'type': 'text',
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Future<void> sendImageMessage({
+    required String roomId,
+    required UserProfile sender,
+    required String imageUrl,
+    String hostUid = '',
+  }) async {
+    final memberRef = _rooms.doc(roomId).collection('members').doc(sender.uid);
+    final member = await memberRef.get();
+    if (!member.exists || member.data()?['online'] != true) {
+      await joinRoom(
+        RoomModel(
+          id: roomId,
+          title: '',
+          hostId: 0,
+          hostUid: hostUid,
+          category: '',
+          country: sender.country,
+          online: 0,
+        ),
+        sender,
+      );
+    }
+    await _rooms.doc(roomId).collection('messages').add({
+      'senderUid': sender.uid,
+      'senderName': Phase2Service.safeName(sender.nickname),
+      'senderCountry': sender.country,
+      'senderLevel': sender.level,
+      'text': '[Image]',
+      'type': 'image',
+      'imageUrl': imageUrl,
       'createdAt': FieldValue.serverTimestamp(),
     });
   }
