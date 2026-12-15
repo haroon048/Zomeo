@@ -318,6 +318,11 @@ service cloud.firestore {
       }
     }
 
+    // Track lookup: find a user's current room via collection-group query.
+    match /{path=**}/members/{uid} {
+      allow read: if signedIn();
+    }
+
     match /rooms/{roomId} {
       allow read: if signedIn();
 
@@ -424,7 +429,7 @@ service cloud.firestore {
 
         allow create: if isSelf(uid) && notSuspended()
           && request.resource.data.keys().hasOnly([
-            'nickname', 'country', 'level', 'role', 'seatIndex', 'muted',
+            'uid', 'nickname', 'country', 'level', 'role', 'seatIndex', 'muted',
             'online', 'joinedAt', 'lastSeenAt', 'seatSinceAt', 'equippedFrameId',
             'equippedSeatFrameId', 'equippedMicWaveId', 'equippedVehicleId',
             'avatarUrl', 'avatarPreset', 'seatRequestIndex',
@@ -448,7 +453,7 @@ service cloud.firestore {
             isSelf(uid)
             && (notSuspended() || request.resource.data.online == false)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-              'nickname', 'country', 'level', 'seatIndex', 'muted', 'online',
+              'uid', 'nickname', 'country', 'level', 'seatIndex', 'muted', 'online',
               'joinedAt', 'lastSeenAt', 'seatSinceAt', 'equippedFrameId',
               'equippedSeatFrameId', 'equippedMicWaveId', 'equippedVehicleId',
               'avatarUrl', 'avatarPreset', 'seatRequestIndex',

@@ -144,6 +144,7 @@ class RoomService {
       // stale) rejoins as a listener: never resurrect their old seat.
       final keptSeat = wasOnline ? seatValue(existing['seatIndex']) : -1;
       transaction.set(memberRef, {
+        'uid': profile.uid,
         'nickname': Phase2Service.safeName(profile.nickname),
         'country': profile.country,
         'level': profile.level,
@@ -219,6 +220,37 @@ class RoomService {
             });
       } catch (_) {}
     }
+  }
+
+  /// Track: find the room a user is currently sitting in, using their
+  /// online member doc + fresh heartbeat. Returns null when they are not
+  /// in any room (or their presence went stale after an app kill).
+  Future<RoomModel?> findUserRoom(String uid) async {
+    if (!isReady || uid.isEmpty) return null;
+    final snapshot = await firestore
+        .collectionGroup('members')
+        .where('uid', isEqualTo: uid)
+        .limit(20)
+        .get();
+    final now = DateTime.now();
+    for (final doc in snapshot.docs) {
+      final data = doc.data();
+      if (data['online'] != true) continue;
+      final seen = data['lastSeenAt'];
+      if (seen is Timestamp &&
+          now.difference(seen.toDate()) > RoomMember.staleAfter) {
+        continue;
+      }
+      final roomRef = doc.reference.parent.parent;
+      if (roomRef == null) continue;
+      final roomSnapshot = await roomRef.get();
+      if (!roomSnapshot.exists) continue;
+      final roomData = Map<String, dynamic>.from(roomSnapshot.data()!);
+      final created = roomData['createdAt'];
+      if (created is Timestamp) roomData['createdAt'] = created.toDate();
+      return RoomModel.fromMap(roomSnapshot.id, roomData);
+    }
+    return null;
   }
 
   Future<void> leaveRoom(String roomId, String uid) async {

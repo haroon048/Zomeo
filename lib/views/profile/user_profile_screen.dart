@@ -9,6 +9,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../widgets/gold_button.dart';
 import '../messages/chat_screen.dart';
+import '../room/room_screen.dart';
 import '../family/family_screen.dart';
 
 class UserProfileScreen extends StatelessWidget {
@@ -308,14 +309,66 @@ class UserProfileScreen extends StatelessWidget {
                   SizedBox(
                     width: double.infinity,
                     child: GoldButton(
-                      label: 'Send a gift',
+                      label: 'Track — go to their room',
                       ghost: true,
-                      onPressed: () =>
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Join their room to send a gift.'),
-                            ),
-                          ),
+                      onPressed:
+                          profile == null || profile!.uid == state.authUid
+                          ? null
+                          : () async {
+                              final messenger = ScaffoldMessenger.of(context);
+                              final navigator = Navigator.of(context);
+                              try {
+                                final room = await state.roomService
+                                    .findUserRoom(profile!.uid);
+                                if (!context.mounted) return;
+                                if (room == null) {
+                                  messenger.showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        '${user.name} abhi kisi room mein nahi hai.',
+                                      ),
+                                    ),
+                                  );
+                                  return;
+                                }
+                                if (room.locked &&
+                                    room.hostUid != state.authUid) {
+                                  messenger.showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Ye room locked hai, host ki invite chahiye.',
+                                      ),
+                                    ),
+                                  );
+                                  return;
+                                }
+                                state.enterRoomModel(room);
+                                if (state.currentRoom?.id == room.id) {
+                                  navigator.push(
+                                    MaterialPageRoute(
+                                      builder: (_) => const RoomScreen(),
+                                    ),
+                                  );
+                                } else {
+                                  messenger.showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        state.backendError ??
+                                            'Room open nahi ho saka.',
+                                      ),
+                                    ),
+                                  );
+                                }
+                              } catch (_) {
+                                if (context.mounted) {
+                                  messenger.showSnackBar(
+                                    const SnackBar(
+                                      content: Text('Track nahi ho saka.'),
+                                    ),
+                                  );
+                                }
+                              }
+                            },
                     ),
                   ),
                 ],

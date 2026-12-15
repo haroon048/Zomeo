@@ -550,7 +550,7 @@ void main() {
     final state = AppState();
     addTearDown(state.dispose);
     await pumpScreen(tester, state, const MessagesScreen());
-    await tester.tap(find.byIcon(Icons.notifications_none));
+    await tester.tap(find.byTooltip('Notifications'));
     await tester.pumpAndSettle();
     expect(find.text('Updates'), findsOneWidget);
     expect(tester.takeException(), isNull);
