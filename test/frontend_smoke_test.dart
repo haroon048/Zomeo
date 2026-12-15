@@ -724,6 +724,69 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     state.leaveRoom();
   });
+  test('entrance lines dedupe inside a short window', () {
+    final t = DateTime(2026, 12, 15, 14, 0);
+    ChatMessage entrance(String uid, int seconds) => ChatMessage(
+      senderUid: uid,
+      sender: 'Haroon',
+      text: 'Haroon entered the room',
+      isSystem: true,
+      isEntrance: true,
+      createdAt: t.add(Duration(seconds: seconds)),
+    );
+    final deduped = AppState.dedupeEntrances([
+      entrance('u1', 0),
+      entrance('u1', 5),
+      entrance('u1', 40),
+      entrance('u2', 45),
+      ChatMessage(sender: 'Haroon', text: 'hi', createdAt: t),
+      entrance('u1', 300),
+    ]);
+    expect(deduped.where((m) => m.isEntrance).length, 3);
+    expect(deduped.length, 4);
+  });
+
+  testWidgets('room chat input dismisses on tap above and back', (
+    tester,
+  ) async {
+    final state = AppState();
+    addTearDown(() {
+      state.leaveRoom();
+      state.dispose();
+    });
+    state.liveRooms = [
+      RoomModel(
+        id: 'room1',
+        title: 'Chai Room',
+        hostId: 0,
+        hostUid: 'host1',
+        hostName: 'Haroon',
+        category: 'Chat',
+        online: 1,
+      ),
+    ];
+    state.enterRoom('room1');
+    await pumpScreen(tester, state, const RoomScreen());
+    await tester.tap(find.byIcon(Icons.chat_bubble).last);
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
+    // Tap above the input bar (seat area) closes the chat bar.
+    await tester.tapAt(const Offset(180, 220));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    // Reopen, then system back closes input before leaving the room.
+    await tester.tap(find.byIcon(Icons.chat_bubble).last);
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('Chai Room'), findsWidgets);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    state.leaveRoom();
+  });
+
   testWidgets('video order for profile settings home and room tools', (
     tester,
   ) async {

@@ -13,6 +13,8 @@ class RoomService {
 
   final FirebaseFirestore? _firestore;
 
+  final Map<String, Future<void>> _joinInFlight = {};
+
   FirebaseFirestore get firestore => _firestore ?? FirebaseFirestore.instance;
 
   bool get isReady => Firebase.apps.isNotEmpty;
@@ -110,7 +112,16 @@ class RoomService {
     return EconomyCatalog.storeItemById(id) == null ? '' : id;
   }
 
-  Future<void> joinRoom(RoomModel room, UserProfile profile) async {
+  Future<void> joinRoom(RoomModel room, UserProfile profile) {
+    final key = '${room.id}_${profile.uid}';
+    final running = _joinInFlight[key];
+    if (running != null) return running;
+    final future = _joinRoom(room, profile);
+    _joinInFlight[key] = future;
+    return future.whenComplete(() => _joinInFlight.remove(key));
+  }
+
+  Future<void> _joinRoom(RoomModel room, UserProfile profile) async {
     final roomRef = _rooms.doc(room.id);
     final memberRef = roomRef.collection('members').doc(profile.uid);
     var wasOnline = false;
@@ -178,20 +189,27 @@ class RoomService {
       // message rules check committed membership; writing it in the same
       // transaction as the join made first/re-join fail permission-denied.
       try {
-        await roomRef.collection('messages').add({
-          'senderUid': profile.uid,
-          'senderName': Phase2Service.safeName(profile.nickname),
-          'senderCountry': profile.country,
-          'senderLevel': profile.level,
-          'text':
-              '${Phase2Service.safeName(profile.nickname)} entered the room',
-          'type': 'entrance',
-          'equippedFrameId': safeEquippedId(profile.equippedFrameId),
-          'equippedMicWaveId': safeEquippedId(profile.equippedMicWaveId),
-          'equippedVehicleId': safeEquippedId(profile.equippedVehicleId),
-          'avatarUrl': Phase2Service.safeAvatarUrl(profile.avatarUrl),
-          'createdAt': FieldValue.serverTimestamp(),
-        });
+        // Deterministic id per 5-minute window: a rejoin/minimise/heartbeat
+        // reconnect inside the window targets the same doc, and message
+        // update is denied by rules, so no duplicate entrance line is made.
+        final window = DateTime.now().millisecondsSinceEpoch ~/ (5 * 60 * 1000);
+        await roomRef
+            .collection('messages')
+            .doc('entrance_${profile.uid}_$window')
+            .set({
+              'senderUid': profile.uid,
+              'senderName': Phase2Service.safeName(profile.nickname),
+              'senderCountry': profile.country,
+              'senderLevel': profile.level,
+              'text':
+                  '${Phase2Service.safeName(profile.nickname)} entered the room',
+              'type': 'entrance',
+              'equippedFrameId': safeEquippedId(profile.equippedFrameId),
+              'equippedMicWaveId': safeEquippedId(profile.equippedMicWaveId),
+              'equippedVehicleId': safeEquippedId(profile.equippedVehicleId),
+              'avatarUrl': Phase2Service.safeAvatarUrl(profile.avatarUrl),
+              'createdAt': FieldValue.serverTimestamp(),
+            });
       } catch (_) {}
     }
   }

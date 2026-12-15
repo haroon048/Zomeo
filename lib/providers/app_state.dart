@@ -850,6 +850,28 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     enterRoomModel(room);
   }
 
+  /// Collapse repeated entrance lines from the same user inside a short
+  /// window (rejoin, minimise/resume, heartbeat reconnect, parallel join
+  /// calls) so chat never shows "X entered the room" three times in a row.
+  static List<ChatMessage> dedupeEntrances(List<ChatMessage> messages) {
+    final result = <ChatMessage>[];
+    final lastEntranceAt = <String, DateTime>{};
+    for (final message in messages) {
+      if (message.isEntrance && message.senderUid.isNotEmpty) {
+        final at = message.createdAt;
+        final previous = lastEntranceAt[message.senderUid];
+        if (at != null &&
+            previous != null &&
+            at.difference(previous).inSeconds.abs() < 120) {
+          continue;
+        }
+        if (at != null) lastEntranceAt[message.senderUid] = at;
+      }
+      result.add(message);
+    }
+    return result;
+  }
+
   void enterRoomModel(RoomModel room) {
     if (isSuspended) {
       backendError = suspensionMessage;
@@ -1054,7 +1076,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
                   createdAt: created is Timestamp ? created.toDate() : null,
                 );
               }).toList();
-              final ordered = messages.reversed.toList();
+              final ordered = dedupeEntrances(messages.reversed.toList());
               final entrances = ordered.where((m) => m.isEntrance).toList();
               if (!_entranceBaselineDone) {
                 _entranceBaselineDone = true;
