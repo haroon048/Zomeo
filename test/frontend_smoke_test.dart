@@ -1054,7 +1054,7 @@ void main() {
     ];
     state.enterRoom('room1');
     await pumpScreen(tester, state, const RoomScreen());
-    await tester.tap(find.byIcon(Icons.chat_bubble_outline));
+    await tester.tap(find.byIcon(Icons.chat_bubble));
     await tester.pump();
     expect(find.byType(TextField), findsOneWidget);
     tester.view.viewInsets = const FakeViewPadding(bottom: 320);
@@ -1168,7 +1168,7 @@ void main() {
         expect(tester.takeException(), isNull, reason: '${entry.key} at $size');
       }
       await pumpScreen(tester, state, const RoomScreen(), size: size);
-      await tester.tap(find.byIcon(Icons.chat_bubble_outline));
+      await tester.tap(find.byIcon(Icons.chat_bubble));
       await tester.pump();
       tester.view.viewInsets = const FakeViewPadding(bottom: 300);
       await tester.pump();

@@ -79,7 +79,7 @@ class RoomService {
       'heat': 0,
       'giftCoinsTotal': 0,
       'lastGiftTransactionId': '',
-      'seatLocks': List<bool>.filled(12, false),
+      'seatLocks': List<bool>.filled(15, false),
       'announcement': 'Welcome! Tell people what your room is about.',
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
@@ -124,7 +124,7 @@ class RoomService {
       wasOnline = member.exists && existing['online'] == true;
       int seatValue(Object? value) {
         final parsed = value is num ? value.toInt() : -1;
-        return parsed >= -1 && parsed < 12 ? parsed : -1;
+        return parsed >= -1 && parsed < 15 ? parsed : -1;
       }
 
       final inviteFrom = existing['seatInviteFromUid'];

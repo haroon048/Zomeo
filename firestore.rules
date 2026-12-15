@@ -36,10 +36,10 @@ service cloud.firestore {
     function validSeatFields(data) {
       return memberInt(data, 'seatRequestIndex') is int
         && memberInt(data, 'seatRequestIndex') >= -1
-        && memberInt(data, 'seatRequestIndex') < 12
+        && memberInt(data, 'seatRequestIndex') < 15
         && memberInt(data, 'seatInviteIndex') is int
         && memberInt(data, 'seatInviteIndex') >= -1
-        && memberInt(data, 'seatInviteIndex') < 12
+        && memberInt(data, 'seatInviteIndex') < 15
         && memberString(data, 'seatInviteFromUid') is string
         && memberString(data, 'seatInviteFromUid').size() <= 128;
     }
@@ -320,7 +320,7 @@ service cloud.firestore {
         && request.resource.data.titleLower == request.resource.data.title.lower()
         && request.resource.data.onlineCount == 0
         && request.resource.data.heat == 0
-        && request.resource.data.seatLocks.size() == 12
+        && request.resource.data.seatLocks.size() == 15
         && request.resource.data.giftCoinsTotal == 0
         && request.resource.data.lastGiftTransactionId == ''
         && validAvatarField(request.resource.data, 'themeImageUrl');
@@ -335,7 +335,7 @@ service cloud.firestore {
             'pkStartedAt', 'pkEndsAt'
           ])
           && request.resource.data.titleLower == request.resource.data.title.lower()
-          && request.resource.data.seatLocks.size() == 12
+          && (request.resource.data.seatLocks.size() == 12 || request.resource.data.seatLocks.size() == 15)
           && validAvatarField(request.resource.data, 'themeImageUrl')
           && (
             !request.resource.data.diff(resource.data).affectedKeys().hasAny([
@@ -421,7 +421,7 @@ service cloud.firestore {
           && validEquippedId(request.resource.data, 'equippedMicWaveId')
           && validEquippedId(request.resource.data, 'equippedVehicleId')
           && request.resource.data.seatIndex >= -1
-          && request.resource.data.seatIndex < 12
+          && request.resource.data.seatIndex < 15
           && (
             (roomData(roomId).hostUid == uid && request.resource.data.role == 'host')
             || (roomData(roomId).hostUid != uid && request.resource.data.role == 'member')
@@ -440,7 +440,7 @@ service cloud.firestore {
             && request.resource.data.role == resource.data.role
             && request.resource.data.seatIndex is int
             && request.resource.data.seatIndex >= -1
-            && request.resource.data.seatIndex < 12
+            && request.resource.data.seatIndex < 15
             && request.resource.data.muted is bool
             && validSeatFields(request.resource.data)
             && (
@@ -469,7 +469,7 @@ service cloud.firestore {
             ])
             && request.resource.data.seatIndex is int
             && request.resource.data.seatIndex >= -1
-            && request.resource.data.seatIndex < 12
+            && request.resource.data.seatIndex < 15
             && request.resource.data.muted is bool
             && validSeatFields(request.resource.data)
             && (

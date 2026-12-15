@@ -374,8 +374,8 @@ class AppState extends ChangeNotifier {
   int unreadNotifications = 0;
   final Set<String> unlockedRooms = {};
   RoomModel? currentRoom;
-  List<AppUser?> seats = List.filled(12, null);
-  List<bool> seatLocked = List.filled(12, false);
+  List<AppUser?> seats = List.filled(15, null);
+  List<bool> seatLocked = List.filled(15, false);
   int micIndex = -1;
   bool muted = true;
   bool roomLocked = false;
@@ -803,9 +803,9 @@ class AppState extends ChangeNotifier {
     leaveRoom(silent: true);
     _roomSession++;
     currentRoom = room;
-    seats = List.filled(12, null);
+    seats = List.filled(15, null);
     seatLocked = List<bool>.generate(
-      12,
+      15,
       (index) => index < room.seatLocks.length && room.seatLocks[index],
     );
     micIndex = -1;
@@ -891,7 +891,7 @@ class AppState extends ChangeNotifier {
           final locks = data['seatLocks'];
           if (locks is List) {
             seatLocked = List<bool>.generate(
-              12,
+              15,
               (index) => index < locks.length && locks[index] == true,
             );
           }
@@ -1091,7 +1091,7 @@ class AppState extends ChangeNotifier {
     assert(currentUids.isNotEmpty || rawMembers.isEmpty);
     final bySeat = <int, List<RoomMember>>{};
     for (final member in rawMembers) {
-      if (member.seatIndex >= 0 && member.seatIndex < 12) {
+      if (member.seatIndex >= 0 && member.seatIndex < 15) {
         bySeat.putIfAbsent(member.seatIndex, () => []).add(member);
       }
     }
@@ -1158,9 +1158,9 @@ class AppState extends ChangeNotifier {
       }
     }
     roomMembers = members;
-    final nextSeats = List<AppUser?>.filled(12, null);
+    final nextSeats = List<AppUser?>.filled(15, null);
     for (final member in members) {
-      if (member.seatIndex >= 0 && member.seatIndex < 12) {
+      if (member.seatIndex >= 0 && member.seatIndex < 15) {
         nextSeats[member.seatIndex] = AppUser(
           id: member.uid.hashCode.abs() % 100000,
           uid: member.uid,
@@ -1641,7 +1641,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> requestSeat(int index) async {
-    if (authUid == null || micIndex >= 0 || index < 0 || index > 11) return;
+    if (authUid == null || micIndex >= 0 || index < 0 || index > 14) return;
     await _updateMemberFields(authUid!, {'seatRequestIndex': index});
   }
 
@@ -1653,7 +1653,7 @@ class AppState extends ChangeNotifier {
   Future<void> approveSeatRequest(RoomMember member) async {
     if (!_isRoomHost) return;
     final index = seatRequestByUid[member.uid] ?? -1;
-    if (index < 0 || index > 11) return;
+    if (index < 0 || index > 14) return;
     if (seats[index] != null || seatLocked[index]) {
       backendError = seatLocked[index]
           ? 'Unlock that seat before approving.'
@@ -1675,7 +1675,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> inviteToSeat(RoomMember member, int index) async {
     if (!_isRoomHost || member.seatIndex >= 0) return;
-    if (index < 0 || index > 11 || seats[index] != null || seatLocked[index]) {
+    if (index < 0 || index > 14 || seats[index] != null || seatLocked[index]) {
       return;
     }
     await _updateMemberFields(member.uid, {
@@ -1691,7 +1691,7 @@ class AppState extends ChangeNotifier {
       'seatInviteIndex': -1,
       'seatInviteFromUid': '',
     });
-    if (index > 11 || seats[index] != null || seatLocked[index]) {
+    if (index > 14 || seats[index] != null || seatLocked[index]) {
       backendError = 'That invited seat is no longer free.';
       notifyListeners();
       return;
