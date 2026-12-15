@@ -681,14 +681,15 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _countryChips(AppState state) {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
       child: Row(
         children: [
           ...AppCatalog.countries.map((c) {
             final name = c.name;
             final selected = state.homeCountry == name;
+            final label = name == 'Saudi Arabia' ? 'Saudi' : name;
             return Padding(
-              padding: const EdgeInsets.only(right: 8),
+              padding: const EdgeInsets.only(right: 10),
               child: Material(
                 color: Colors.transparent,
                 borderRadius: BorderRadius.circular(999),
@@ -697,43 +698,50 @@ class _HomeScreenState extends State<HomeScreen> {
                   borderRadius: BorderRadius.circular(999),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 9,
-                    ),
+                    height: 44,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
                     decoration: BoxDecoration(
-                      gradient: selected ? AppTheme.brandGradient : null,
-                      color: selected ? null : Colors.white,
+                      color: Colors.white,
                       border: Border.all(
-                        color: selected ? Colors.transparent : AppTheme.line,
+                        color: selected
+                            ? const Color(0xFF14B8A6)
+                            : const Color(0xFFE7E2D9),
+                        width: selected ? 1.8 : 1.2,
                       ),
                       borderRadius: BorderRadius.circular(999),
-                      boxShadow: selected ? AppTheme.cardShadow : const [],
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x14000000),
+                          blurRadius: 8,
+                          offset: Offset(0, 3),
+                        ),
+                      ],
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         if (c.isHot)
-                          Icon(
-                            Icons.local_fire_department,
-                            size: 16,
-                            color: selected ? AppTheme.gold2 : AppTheme.orange,
-                          )
+                          const _FlameIcon()
                         else
-                          Text(
-                            c.flag.isEmpty ? '🌍' : c.flag,
-                            style: const TextStyle(fontSize: 14),
-                          ),
-                        const SizedBox(width: 6),
+                          _FlagIcon(country: name),
+                        const SizedBox(width: 8),
                         Text(
-                          name,
+                          label,
                           maxLines: 1,
                           style: AppTheme.body(
-                            13,
+                            15,
                             weight: FontWeight.w800,
-                            color: selected ? Colors.white : AppTheme.muted,
+                            color: const Color(0xFF2B2118),
                           ),
                         ),
+                        if (name == 'Saudi Arabia') ...[
+                          const SizedBox(width: 4),
+                          const Icon(
+                            Icons.keyboard_arrow_down,
+                            size: 20,
+                            color: Color(0xFF2B2118),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -743,17 +751,19 @@ class _HomeScreenState extends State<HomeScreen> {
           }),
           Material(
             color: Colors.white,
-            shape: const CircleBorder(side: BorderSide(color: AppTheme.line)),
+            shape: const CircleBorder(
+              side: BorderSide(color: Color(0xFFE7E2D9), width: 1.2),
+            ),
             child: InkWell(
               onTap: () => _countryMenu(context, state),
               customBorder: const CircleBorder(),
               child: const SizedBox(
-                width: 38,
-                height: 38,
+                width: 44,
+                height: 44,
                 child: Icon(
                   Icons.keyboard_arrow_down,
-                  size: 19,
-                  color: AppTheme.muted,
+                  size: 22,
+                  color: Color(0xFF2B2118),
                 ),
               ),
             ),
@@ -945,4 +955,146 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
+}
+
+class _FlameIcon extends StatelessWidget {
+  const _FlameIcon();
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(size: const Size(22, 24), painter: _FlamePainter());
+  }
+}
+
+class _FlamePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final outer = Path()
+      ..moveTo(w * 0.52, 0)
+      ..quadraticBezierTo(w * 0.58, h * 0.3, w * 0.82, h * 0.48)
+      ..quadraticBezierTo(w * 1.02, h * 0.72, w * 0.82, h * 0.9)
+      ..quadraticBezierTo(w * 0.66, h * 1.02, w * 0.46, h * 0.98)
+      ..quadraticBezierTo(w * 0.14, h * 0.92, w * 0.16, h * 0.62)
+      ..quadraticBezierTo(w * 0.18, h * 0.42, w * 0.38, h * 0.28)
+      ..quadraticBezierTo(w * 0.36, h * 0.48, w * 0.48, h * 0.52)
+      ..quadraticBezierTo(w * 0.44, h * 0.26, w * 0.52, 0)
+      ..close();
+    canvas.drawPath(
+      outer,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFFFC94D), Color(0xFFFF7A2F), Color(0xFFE51B23)],
+        ).createShader(Offset.zero & size),
+    );
+    final inner = Path()
+      ..moveTo(w * 0.5, h * 0.46)
+      ..quadraticBezierTo(w * 0.72, h * 0.64, w * 0.66, h * 0.84)
+      ..quadraticBezierTo(w * 0.58, h * 0.97, w * 0.44, h * 0.94)
+      ..quadraticBezierTo(w * 0.28, h * 0.88, w * 0.34, h * 0.68)
+      ..quadraticBezierTo(w * 0.4, h * 0.56, w * 0.5, h * 0.46)
+      ..close();
+    canvas.drawPath(inner, Paint()..color = const Color(0xFFFFE082));
+  }
+
+  @override
+  bool shouldRepaint(_FlamePainter old) => false;
+}
+
+class _FlagIcon extends StatelessWidget {
+  final String country;
+  const _FlagIcon({required this.country});
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(4),
+      child: CustomPaint(
+        size: const Size(28, 20),
+        painter: _FlagPainter(country),
+      ),
+    );
+  }
+}
+
+class _FlagPainter extends CustomPainter {
+  final String country;
+  const _FlagPainter(this.country);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    void rect(double x, double y, double rw, double rh, Color color) {
+      canvas.drawRect(
+        Rect.fromLTWH(w * x, h * y, w * rw, h * rh),
+        Paint()..color = color,
+      );
+    }
+
+    switch (country) {
+      case 'Pakistan':
+        rect(0, 0, 1, 1, const Color(0xFF01411C));
+        rect(0, 0, 0.25, 1, Colors.white);
+        canvas.drawCircle(
+          Offset(w * 0.64, h * 0.5),
+          h * 0.3,
+          Paint()..color = Colors.white,
+        );
+        canvas.drawCircle(
+          Offset(w * 0.71, h * 0.44),
+          h * 0.26,
+          Paint()..color = const Color(0xFF01411C),
+        );
+        canvas.drawCircle(
+          Offset(w * 0.8, h * 0.3),
+          h * 0.09,
+          Paint()..color = Colors.white,
+        );
+      case 'UAE':
+        rect(0, 0, 1, 0.34, const Color(0xFF00732F));
+        rect(0, 0.34, 1, 0.33, Colors.white);
+        rect(0, 0.67, 1, 0.33, Colors.black);
+        rect(0, 0, 0.3, 1, const Color(0xFFFF0000));
+      case 'Saudi Arabia':
+        rect(0, 0, 1, 1, const Color(0xFF165D31));
+        final line = Paint()
+          ..color = Colors.white
+          ..strokeWidth = 1.6
+          ..strokeCap = StrokeCap.round;
+        canvas.drawLine(
+          Offset(w * 0.22, h * 0.38),
+          Offset(w * 0.78, h * 0.38),
+          line,
+        );
+        canvas.drawLine(
+          Offset(w * 0.3, h * 0.68),
+          Offset(w * 0.72, h * 0.68),
+          line,
+        );
+      case 'Afghanistan':
+        rect(0, 0, 0.34, 1, Colors.black);
+        rect(0.34, 0, 0.33, 1, const Color(0xFFD32011));
+        rect(0.67, 0, 0.33, 1, const Color(0xFF007A36));
+        canvas.drawCircle(
+          Offset(w * 0.5, h * 0.5),
+          h * 0.18,
+          Paint()..color = Colors.white,
+        );
+      default:
+        rect(0, 0, 1, 1, const Color(0xFF14B8A6));
+    }
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..color = Colors.black.withValues(alpha: 0.08)
+        ..style = PaintingStyle.stroke,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_FlagPainter old) => old.country != country;
 }
