@@ -8,23 +8,17 @@ import 'entry_effect.dart';
 
 /// Premium decoration system for the Zomeo earning platform.
 ///
-/// Design language: mature luxury only — metallic gold, diamond,
-/// ruby, emerald, platinum, crystal and phoenix fire. No cartoon
-/// motifs (no butterflies, flowers or hearts). Every item is drawn
-/// in code with layered metal gradients, faceted gems, laurel and
-/// a slow moving shine, so it reads as a paid platform cosmetic
-/// at both store-preview size and small room-seat size.
+/// Avatar frames are ONLY the supplied real artworks in
+/// assets/frames (8 client frames in the store; ADMIN + official
+/// frames are grant-only and never sold). Seat frames, mic waves
+/// and car previews have no supplied artwork, so they are drawn as
+/// premium metallic/glass cosmetics — beveled metal rings, glass
+/// capsules and distinct vehicle silhouettes, no cartoon motifs.
 class DecorationAnimations {
   static bool enabled = true;
 }
 
 enum DecorationMotif {
-  crown, // Imperial Gold — crown + laurel
-  rose, // Ruby Crystal — faceted ruby ring
-  wings, // Royal Amethyst — crown + swept metal wings
-  star, // Neon Elite — diamond neon ring
-  moon, // Platinum Swan — platinum ring, swan crest
-  cherry, // Phoenix Fire — flame wings
   goldSeat, // Imperial Gold Seat
   throne, // Ruby Throne
   ocean, // Emerald Crystal Seat
@@ -119,14 +113,6 @@ const _ruby = _Pal(
   Color(0xFFC21847),
   Color(0xFFFF5C7A),
   Color(0xFFFFD6DE),
-  Color(0xFFF5D76E),
-);
-const _amethyst = _Pal(
-  Color(0xFF160B33),
-  Color(0xFF3B1D7A),
-  Color(0xFF7C4DFF),
-  Color(0xFFB388FF),
-  Color(0xFFE6DBFF),
   Color(0xFFF5D76E),
 );
 const _neon = _Pal(
@@ -236,14 +222,11 @@ const _warrior = _Pal(
 );
 
 _Pal _palFor(DecorationMotif motif) => switch (motif) {
-  DecorationMotif.crown ||
-  DecorationMotif.goldSeat ||
-  DecorationMotif.goldWave => _gold,
-  DecorationMotif.rose || DecorationMotif.throne => _ruby,
-  DecorationMotif.wings => _amethyst,
-  DecorationMotif.star || DecorationMotif.rainbow => _neon,
-  DecorationMotif.moon || DecorationMotif.flower => _platinum,
-  DecorationMotif.cherry || DecorationMotif.fire => _phoenix,
+  DecorationMotif.goldSeat || DecorationMotif.goldWave => _gold,
+  DecorationMotif.throne => _ruby,
+  DecorationMotif.rainbow => _neon,
+  DecorationMotif.flower => _platinum,
+  DecorationMotif.fire => _phoenix,
   DecorationMotif.ocean => _emerald,
   DecorationMotif.ice => _crystal,
   DecorationMotif.iceDragon => _iceDragon,
@@ -332,7 +315,8 @@ class _AnimatedDecorationState extends State<_AnimatedDecoration>
 // Public widgets
 // ---------------------------------------------------------------------------
 
-/// Avatar frame using ONLY the nine supplied frame artworks.
+/// Avatar frame using ONLY the thirteen supplied frame artworks
+/// (8 client frames + ADMIN + 4 official grant-only frames).
 /// Each asset keeps its full original art; the per-frame geometry
 /// below is the measured hole centre/radius inside that asset, so
 /// the avatar sits exactly in the hole (also for asymmetric frames
@@ -833,121 +817,13 @@ void _gem(Canvas canvas, Offset c, double s, Color color, Color light) {
   );
 }
 
-/// Four-point diamond sparkle.
-void _sparkle(Canvas canvas, Offset c, double s, Color color, double alpha) {
-  if (alpha <= 0.02) return;
-  final p = Path()
-    ..moveTo(c.dx, c.dy - s)
-    ..quadraticBezierTo(c.dx, c.dy, c.dx + s, c.dy)
-    ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy + s)
-    ..quadraticBezierTo(c.dx, c.dy, c.dx - s, c.dy)
-    ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy - s)
-    ..close();
-  canvas.drawPath(p, Paint()..color = color.withValues(alpha: alpha));
-}
-
-/// Laurel branch: tapered metal leaves along an arc.
-void _laurel(
-  Canvas canvas,
-  Offset c,
-  double r,
-  double startDeg,
-  double endDeg,
-  _Pal pal,
-  double leaf,
-) {
-  const count = 7;
-  for (var i = 0; i < count; i++) {
-    final f = i / (count - 1);
-    final a = (startDeg + (endDeg - startDeg) * f) * math.pi / 180;
-    final pos = c + Offset(math.cos(a), math.sin(a)) * r;
-    final scale = 0.65 + 0.5 * math.sin(f * math.pi);
-    canvas.save();
-    canvas.translate(pos.dx, pos.dy);
-    canvas.rotate(a + math.pi / 2.6);
-    final p = Path()
-      ..moveTo(0, -leaf * scale)
-      ..quadraticBezierTo(
-        leaf * 0.42 * scale,
-        -leaf * 0.2 * scale,
-        0,
-        leaf * scale,
-      )
-      ..quadraticBezierTo(
-        -leaf * 0.42 * scale,
-        -leaf * 0.2 * scale,
-        0,
-        -leaf * scale,
-      )
-      ..close();
-    canvas.drawPath(
-      p,
-      Paint()
-        ..shader =
-            LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [pal.light, pal.primary, pal.dark],
-            ).createShader(
-              Rect.fromLTWH(-leaf, -leaf * scale, leaf * 2, leaf * 2 * scale),
-            ),
-    );
-    canvas.restore();
-  }
-}
-
-/// Elegant crown crest with three points and gems.
-void _crown(Canvas canvas, Offset c, double w, _Pal pal) {
-  final h = w * 0.62;
-  final p = Path()
-    ..moveTo(c.dx - w / 2, c.dy + h / 2)
-    ..lineTo(c.dx - w / 2, c.dy - h * 0.18)
-    ..lineTo(c.dx - w * 0.24, c.dy + h * 0.08)
-    ..lineTo(c.dx, c.dy - h / 2)
-    ..lineTo(c.dx + w * 0.24, c.dy + h * 0.08)
-    ..lineTo(c.dx + w / 2, c.dy - h * 0.18)
-    ..lineTo(c.dx + w / 2, c.dy + h / 2)
-    ..close();
-  canvas.drawPath(
-    p,
-    Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [pal.light, pal.primary, pal.dark],
-      ).createShader(Rect.fromCenter(center: c, width: w, height: h)),
-  );
-  canvas.drawRRect(
-    RRect.fromRectAndRadius(
-      Rect.fromCenter(
-        center: Offset(c.dx, c.dy + h * 0.42),
-        width: w * 1.04,
-        height: h * 0.24,
-      ),
-      Radius.circular(h * 0.12),
-    ),
-    Paint()..color = pal.dark,
-  );
-  _gem(canvas, Offset(c.dx, c.dy + h * 0.08), w * 0.11, pal.accent, pal.light);
-  for (final dx in [-0.32, 0.32]) {
-    canvas.drawCircle(
-      Offset(c.dx + w * dx, c.dy + h * 0.14),
-      w * 0.045,
-      Paint()..color = pal.light,
-    );
-  }
-  for (final dx in [-0.5, 0.0, 0.5]) {
-    final y = dx == 0 ? c.dy - h / 2 : c.dy - h * 0.18;
-    canvas.drawCircle(
-      Offset(c.dx + w * dx, y - w * 0.05),
-      w * 0.055,
-      Paint()..color = pal.secondary,
-    );
-  }
-}
-
 // ---------------------------------------------------------------------------
-// Seat frame painter
+// Seat frame painter — beveled metal ring, no cartoon crest/pedestal.
+// The avatar sits inside a polished ring: dark enamel seat, rotating
+// metallic sweep, inner bevel light/shadow, knurled outer ticks and a
+// small polished nameplate at the bottom. Variants differ by metal
+// and ring construction (double ring / gem studs / hairlines), the
+// way real platform seat frames differ.
 // ---------------------------------------------------------------------------
 
 class _SeatPainter extends CustomPainter {
@@ -967,114 +843,180 @@ class _SeatPainter extends CustomPainter {
     final pal = _palFor(style.motif);
     final c = Offset(size.width / 2, size.height / 2 - 3);
     final r = size.width * 0.40;
+    final ringW = size.width * 0.062;
 
     if (!front) {
-      // Throne back for the ruby seat: tall arch behind the avatar.
-      if (style.motif == DecorationMotif.throne) {
-        final arch = RRect.fromRectAndRadius(
-          Rect.fromCenter(
-            center: Offset(c.dx, c.dy - r * 0.18),
-            width: r * 1.72,
-            height: r * 2.05,
-          ),
-          Radius.circular(r * 0.86),
-        );
-        canvas.drawRRect(
-          arch,
-          Paint()
-            ..shader = LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [pal.dark, pal.deep],
-            ).createShader(arch.outerRect),
-        );
-        canvas.drawRRect(
-          arch,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2.2
-            ..shader = _metalSweep(arch.outerRect, pal, t),
-        );
-      }
-      // Jewel disc.
+      // Soft contact shadow + speaking glow behind the ring.
       canvas.drawCircle(
-        c,
-        r * 1.08,
-        Paint()
-          ..shader = RadialGradient(
-            center: const Alignment(-0.35, -0.45),
-            colors: [pal.dark, pal.deep],
-          ).createShader(Rect.fromCircle(center: c, radius: r * 1.08)),
-      );
-      canvas.drawCircle(
-        c,
-        r * 1.22,
+        c + const Offset(0, 2),
+        r * 1.16,
         Paint()
           ..shader = RadialGradient(
             colors: [
-              pal.primary.withValues(alpha: speaking ? 0.42 : 0.24),
+              Colors.black.withValues(alpha: 0.45),
+              Colors.black.withValues(alpha: 0),
+            ],
+          ).createShader(Rect.fromCircle(center: c, radius: r * 1.16)),
+      );
+      canvas.drawCircle(
+        c,
+        r * 1.30,
+        Paint()
+          ..shader = RadialGradient(
+            colors: [
+              pal.primary.withValues(alpha: speaking ? 0.40 : 0.16),
               pal.primary.withValues(alpha: 0),
             ],
-          ).createShader(Rect.fromCircle(center: c, radius: r * 1.22)),
+          ).createShader(Rect.fromCircle(center: c, radius: r * 1.30)),
       );
-      _laurel(canvas, c, r * 1.02, 122, 192, pal, size.width * 0.055);
-      _laurel(canvas, c, r * 1.02, 58, -12, pal, size.width * 0.055);
-      // Pedestal platform.
-      final baseY = c.dy + r * 1.02;
-      final pedestal = Path()
-        ..moveTo(c.dx - r * 0.78, baseY)
-        ..lineTo(c.dx + r * 0.78, baseY)
-        ..lineTo(c.dx + r * 0.58, baseY + size.height * 0.13)
-        ..lineTo(c.dx - r * 0.58, baseY + size.height * 0.13)
-        ..close();
-      canvas.drawPath(
-        pedestal,
+      // Dark glass disc the avatar rests on.
+      canvas.drawCircle(
+        c,
+        r * 0.99,
         Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [pal.secondary, pal.primary, pal.dark],
-          ).createShader(pedestal.getBounds()),
-      );
-      _gem(
-        canvas,
-        Offset(c.dx, baseY + size.height * 0.065),
-        size.width * 0.045,
-        pal.accent,
-        pal.light,
+          ..shader = RadialGradient(
+            center: const Alignment(-0.4, -0.5),
+            colors: [pal.dark, pal.deep],
+          ).createShader(Rect.fromCircle(center: c, radius: r)),
       );
       return;
     }
 
-    _ring(canvas, c, r, size.width * 0.055, pal, t);
-    for (var i = 0; i < 6; i++) {
-      final a = i * math.pi / 3 + math.pi / 6;
-      _gem(
-        canvas,
-        c + Offset(math.cos(a), math.sin(a)) * r,
-        size.width * 0.034,
-        i.isEven ? pal.accent : pal.secondary,
-        pal.light,
+    // Knurled outer edge: fine machined ticks around the ring.
+    final tickPaint = Paint()
+      ..strokeWidth = math.max(0.8, size.width * 0.016)
+      ..strokeCap = StrokeCap.round
+      ..color = pal.secondary.withValues(alpha: 0.55);
+    for (var i = 0; i < 48; i++) {
+      final a = i * math.pi / 24;
+      final dir = Offset(math.cos(a), math.sin(a));
+      canvas.drawLine(
+        c + dir * (r + ringW * 0.62),
+        c + dir * (r + ringW * 0.95),
+        tickPaint,
       );
     }
-    final crest = Offset(c.dx, c.dy - r - 2);
-    if (style.motif == DecorationMotif.throne ||
-        style.motif == DecorationMotif.goldSeat) {
-      _crown(canvas, crest, size.width * 0.34, pal);
-    } else {
-      _gem(canvas, crest, size.width * 0.065, pal.accent, pal.light);
+
+    _ring(canvas, c, r, ringW, pal, t);
+
+    // Variant construction.
+    switch (style.motif) {
+      case DecorationMotif.goldSeat:
+        // Double polished ring.
+        _ring(canvas, c, r - ringW * 1.15, ringW * 0.34, pal, -t);
+      case DecorationMotif.throne:
+        // Faceted ruby studs set into the metal.
+        for (var i = 0; i < 8; i++) {
+          final a = i * math.pi / 4 + math.pi / 8;
+          _gem(
+            canvas,
+            c + Offset(math.cos(a), math.sin(a)) * r,
+            size.width * 0.030,
+            pal.accent,
+            pal.light,
+          );
+        }
+      case DecorationMotif.flower:
+        // Platinum: twin hairlines inside the main ring.
+        for (final f in [0.95, 1.45]) {
+          canvas.drawCircle(
+            c,
+            r - ringW * f,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = math.max(0.7, size.width * 0.014)
+              ..color = pal.light.withValues(alpha: 0.65),
+          );
+        }
+      default:
+        break;
     }
-    final cometA = t * math.pi * 2 - math.pi / 2;
+
+    // Glass sheen across the top-left of the avatar.
+    canvas.save();
+    canvas.clipPath(
+      Path()..addOval(Rect.fromCircle(center: c, radius: r - ringW * 0.4)),
+    );
+    final sheen = Path()
+      ..moveTo(c.dx - r, c.dy - r * 0.25)
+      ..quadraticBezierTo(
+        c.dx - r * 0.1,
+        c.dy - r * 1.05,
+        c.dx + r * 0.75,
+        c.dy - r * 0.72,
+      )
+      ..quadraticBezierTo(
+        c.dx - r * 0.05,
+        c.dy - r * 0.55,
+        c.dx - r,
+        c.dy + r * 0.28,
+      )
+      ..close();
+    canvas.drawPath(
+      sheen,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Colors.white.withValues(alpha: 0.20),
+            Colors.white.withValues(alpha: 0),
+          ],
+        ).createShader(Rect.fromCircle(center: c, radius: r)),
+    );
+    canvas.restore();
+
+    // Polished nameplate at the bottom of the ring.
+    final plateW = size.width * 0.40;
+    final plateH = size.height * 0.115;
+    final plate = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: Offset(c.dx, c.dy + r + ringW * 0.15),
+        width: plateW,
+        height: plateH,
+      ),
+      Radius.circular(plateH / 2),
+    );
+    canvas.drawRRect(
+      plate.shift(const Offset(0, 1.2)),
+      Paint()..color = Colors.black.withValues(alpha: 0.35),
+    );
+    canvas.drawRRect(
+      plate,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [pal.light, pal.primary, pal.dark],
+          stops: const [0, 0.45, 1],
+        ).createShader(plate.outerRect),
+    );
+    canvas.drawRRect(
+      plate,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.8
+        ..color = pal.deep.withValues(alpha: 0.65),
+    );
+    _gem(
+      canvas,
+      Offset(c.dx, c.dy + r + ringW * 0.15),
+      plateH * 0.34,
+      pal.accent,
+      pal.light,
+    );
+
+    // Travelling specular arc on the metal.
     canvas.drawArc(
       Rect.fromCircle(center: c, radius: r),
-      cometA,
-      0.8,
+      t * math.pi * 2 - math.pi / 2,
+      0.85,
       false,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = size.width * 0.03
+        ..strokeWidth = ringW * 0.42
         ..strokeCap = StrokeCap.round
-        ..color = Colors.white.withValues(alpha: 0.5),
+        ..color = Colors.white.withValues(alpha: 0.45),
     );
   }
 
@@ -1087,7 +1029,8 @@ class _SeatPainter extends CustomPainter {
 }
 
 // ---------------------------------------------------------------------------
-// Mic wave painters
+// Mic wave painters — dark glass capsule, glowing gradient bars with a
+// mirrored reflection; speaking rings are thin metallic sweeps.
 // ---------------------------------------------------------------------------
 
 class _MicWavePainter extends CustomPainter {
@@ -1103,24 +1046,65 @@ class _MicWavePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final pal = _palFor(style.motif);
-    const bars = 11;
-    final barW = size.width / (bars * 1.9);
+    // Glass capsule behind the bars.
+    final capsule = RRect.fromRectAndRadius(
+      Rect.fromLTWH(0.5, 0.5, size.width - 1, size.height - 1),
+      Radius.circular(size.height / 2),
+    );
+    canvas.drawRRect(
+      capsule,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color.alphaBlend(
+              pal.primary.withValues(alpha: 0.28),
+              const Color(0xFF14101F),
+            ),
+            const Color(0xFF0B0914),
+          ],
+        ).createShader(capsule.outerRect),
+    );
+    canvas.drawRRect(
+      capsule,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..shader = _metalSweep(capsule.outerRect, pal, t),
+    );
+    // Specular streak along the top of the glass.
+    canvas.drawLine(
+      Offset(size.width * 0.16, size.height * 0.20),
+      Offset(size.width * 0.62, size.height * 0.20),
+      Paint()
+        ..strokeWidth = math.max(0.8, size.height * 0.05)
+        ..strokeCap = StrokeCap.round
+        ..color = Colors.white.withValues(alpha: 0.28),
+    );
+
+    const bars = 13;
+    final barW = size.width / (bars * 2.1);
+    final midY = size.height * 0.52;
     for (var i = 0; i < bars; i++) {
       final f = i / (bars - 1);
       final envelope = math.sin(f * math.pi);
       final wave = speaking
-          ? 0.35 +
-                0.65 * (0.5 + 0.5 * math.sin((t * 2.2 + f * 1.6) * math.pi * 2))
-          : 0.30;
-      final h = size.height * (0.18 + 0.82 * envelope * wave);
-      final x = size.width * (0.06 + 0.88 * f);
+          ? 0.30 +
+                0.70 * (0.5 + 0.5 * math.sin((t * 2.4 + f * 1.7) * math.pi * 2))
+          : 0.26;
+      final h = size.height * (0.14 + 0.68 * envelope * wave);
+      final x = size.width * (0.10 + 0.80 * f);
       final rect = RRect.fromRectAndRadius(
-        Rect.fromCenter(
-          center: Offset(x, size.height / 2),
-          width: barW,
-          height: h,
-        ),
+        Rect.fromCenter(center: Offset(x, midY), width: barW, height: h),
         Radius.circular(barW / 2),
+      );
+      // Glow under the bar, then the bar, then its reflection.
+      canvas.drawRRect(
+        rect,
+        Paint()
+          ..color = pal.primary.withValues(alpha: speaking ? 0.55 : 0.25)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.4),
       );
       canvas.drawRRect(
         rect,
@@ -1129,7 +1113,20 @@ class _MicWavePainter extends CustomPainter {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [pal.light, pal.primary, pal.dark],
+            stops: const [0, 0.55, 1],
           ).createShader(rect.outerRect),
+      );
+      final refl = RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: Offset(x, midY + h / 2 + size.height * 0.10),
+          width: barW,
+          height: h * 0.28,
+        ),
+        Radius.circular(barW / 2),
+      );
+      canvas.drawRRect(
+        refl,
+        Paint()..color = pal.primary.withValues(alpha: 0.16),
       );
     }
   }
@@ -1156,26 +1153,24 @@ class _RingPainter extends CustomPainter {
     final maxR = math.min(size.width, size.height) / 2;
     for (var i = 0; i < 3; i++) {
       final phase = (t + i / 3) % 1.0;
-      final r = maxR * (0.52 + 0.48 * phase);
-      final alpha = (speaking ? 0.75 : 0.30) * (1 - phase);
+      final r = maxR * (0.54 + 0.46 * phase);
+      final alpha = (speaking ? 0.85 : 0.32) * (1 - phase);
+      final rect = Rect.fromCircle(center: c, radius: r);
+      // Metallic sweep stroke, fading as the ring expands.
+      canvas.saveLayer(
+        rect.inflate(4),
+        Paint()..color = Colors.white.withValues(alpha: alpha),
+      );
       canvas.drawCircle(
         c,
         r,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.4 - phase * 1.2
-          ..color = pal.primary.withValues(alpha: alpha),
+          ..strokeWidth = 2.6 - phase * 1.5
+          ..shader = _metalSweep(rect, pal, t + i * 0.2),
       );
+      canvas.restore();
     }
-    // Orbiting diamond on the outer ring.
-    final a = t * math.pi * 2;
-    _gem(
-      canvas,
-      c + Offset(math.cos(a), math.sin(a)) * maxR * 0.86,
-      maxR * 0.09,
-      pal.accent,
-      pal.light,
-    );
   }
 
   @override
@@ -1184,7 +1179,11 @@ class _RingPainter extends CustomPainter {
 }
 
 // ---------------------------------------------------------------------------
-// Preview painter — luxury car / special card / unique ID shield
+// Preview painter — showroom plaque for Car / Special / Unique ID.
+// Every car id gets its own silhouette (SUV, fastback, sedan, coupe,
+// wedge supercar, lamp, swan, starship) in metallic paint with glass,
+// chrome trim, detailed wheels, headlight glow and a floor reflection,
+// instead of one cartoon sedan recoloured nine times.
 // ---------------------------------------------------------------------------
 
 class _PreviewPainter extends CustomPainter {
@@ -1195,8 +1194,6 @@ class _PreviewPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final motif = DecorationStyle.forItem(item).motif;
-    // Cars / special / ID items carry their own jewel colours so each
-    // entrance looks distinct instead of all-gold.
     final pal = motif == DecorationMotif.generic
         ? _Pal(
             Color.alphaBlend(
@@ -1210,211 +1207,719 @@ class _PreviewPainter extends CustomPainter {
             const Color(0xFFD4AF37),
           )
         : _palFor(motif);
-    final c = Offset(size.width / 2, size.height / 2);
-    // Dark jewel backdrop disc.
-    canvas.drawCircle(
-      c,
-      size.height * 0.46,
-      Paint()
-        ..shader = RadialGradient(
-          center: const Alignment(-0.3, -0.4),
-          colors: [pal.dark, pal.deep],
-        ).createShader(Rect.fromCircle(center: c, radius: size.height * 0.46)),
+    final plaque = RRect.fromRectAndRadius(
+      Rect.fromLTWH(1, 1, size.width - 2, size.height - 2),
+      const Radius.circular(14),
     );
-    _ring(canvas, c, size.height * 0.44, 2.6, pal, t, alpha: 0.9);
-
+    _plaque(canvas, plaque, pal);
+    canvas.save();
+    canvas.clipRRect(plaque);
     switch (item.category) {
       case 'Car':
-        _car(canvas, size, pal);
+        _vehicle(canvas, size, pal);
       case 'Unique ID':
-        _shield(canvas, c, size.height * 0.30, pal);
+        _idPlate(canvas, size, pal);
       default:
         _relationCard(canvas, size, pal);
     }
-    final tw = 0.4 + 0.6 * (0.5 + 0.5 * math.sin(t * math.pi * 4));
-    _sparkle(
-      canvas,
-      Offset(size.width * 0.82, size.height * 0.18),
-      7,
-      pal.light,
-      tw,
-    );
-    _sparkle(
-      canvas,
-      Offset(size.width * 0.16, size.height * 0.26),
-      5,
-      pal.light,
-      1 - tw * 0.6,
+    canvas.restore();
+    canvas.drawRRect(
+      plaque,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4
+        ..shader = _metalSweep(plaque.outerRect, pal, t),
     );
   }
 
-  void _car(Canvas canvas, Size size, _Pal pal) {
-    final w = size.width;
-    final h = size.height;
-    final groundY = h * 0.74;
-    // Sleek luxury sedan silhouette.
-    final body = Path()
-      ..moveTo(w * 0.08, groundY - h * 0.10)
-      ..quadraticBezierTo(
-        w * 0.10,
-        groundY - h * 0.22,
-        w * 0.24,
-        groundY - h * 0.26,
-      )
-      ..quadraticBezierTo(
-        w * 0.34,
-        groundY - h * 0.46,
-        w * 0.50,
-        groundY - h * 0.47,
-      )
-      ..quadraticBezierTo(
-        w * 0.68,
-        groundY - h * 0.47,
-        w * 0.78,
-        groundY - h * 0.30,
-      )
-      ..quadraticBezierTo(
-        w * 0.92,
-        groundY - h * 0.26,
-        w * 0.93,
-        groundY - h * 0.14,
-      )
-      ..lineTo(w * 0.93, groundY - h * 0.06)
-      ..lineTo(w * 0.08, groundY - h * 0.06)
+  /// Dark showroom glass with a spotlight and top specular streak.
+  void _plaque(Canvas canvas, RRect plaque, _Pal pal) {
+    canvas.drawRRect(
+      plaque.shift(const Offset(0, 2)),
+      Paint()..color = Colors.black.withValues(alpha: 0.35),
+    );
+    canvas.drawRRect(
+      plaque,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(0, -0.55),
+          radius: 1.15,
+          colors: [
+            Color.alphaBlend(
+              pal.primary.withValues(alpha: 0.34),
+              const Color(0xFF1B1630),
+            ),
+            const Color(0xFF0C0A18),
+          ],
+        ).createShader(plaque.outerRect),
+    );
+    final streak = Path()
+      ..moveTo(plaque.left + plaque.width * 0.08, plaque.top)
+      ..lineTo(plaque.left + plaque.width * 0.42, plaque.top)
+      ..lineTo(plaque.left + plaque.width * 0.20, plaque.bottom)
+      ..lineTo(plaque.left + plaque.width * 0.02, plaque.bottom)
       ..close();
+    canvas.save();
+    canvas.clipRRect(plaque);
     canvas.drawPath(
-      body,
+      streak,
       Paint()
         ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [pal.secondary, pal.primary, pal.dark],
-        ).createShader(body.getBounds()),
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Colors.white.withValues(alpha: 0.10),
+            Colors.white.withValues(alpha: 0),
+          ],
+        ).createShader(plaque.outerRect),
     );
-    // Glass cabin.
-    final glass = Path()
-      ..moveTo(w * 0.32, groundY - h * 0.28)
-      ..quadraticBezierTo(
-        w * 0.40,
-        groundY - h * 0.43,
-        w * 0.50,
-        groundY - h * 0.43,
-      )
-      ..quadraticBezierTo(
-        w * 0.63,
-        groundY - h * 0.43,
-        w * 0.72,
-        groundY - h * 0.28,
-      )
-      ..close();
-    canvas.drawPath(glass, Paint()..color = const Color(0xFF0B1220));
-    canvas.drawLine(
-      Offset(w * 0.52, groundY - h * 0.43),
-      Offset(w * 0.52, groundY - h * 0.28),
+    canvas.restore();
+  }
+
+  void _floor(Canvas canvas, Size size, _Pal pal, double groundY) {
+    // Contact shadow + polished floor line.
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(size.width / 2, groundY + size.height * 0.035),
+        width: size.width * 0.82,
+        height: size.height * 0.07,
+      ),
       Paint()
-        ..strokeWidth = 2
-        ..color = pal.dark,
+        ..color = Colors.black.withValues(alpha: 0.55)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
     );
-    // Gold side line + headlight.
     canvas.drawLine(
-      Offset(w * 0.12, groundY - h * 0.16),
-      Offset(w * 0.90, groundY - h * 0.16),
+      Offset(size.width * 0.07, groundY + size.height * 0.055),
+      Offset(size.width * 0.93, groundY + size.height * 0.055),
       Paint()
-        ..strokeWidth = 1.8
-        ..color = pal.light.withValues(alpha: 0.85),
-    );
-    canvas.drawCircle(
-      Offset(w * 0.90, groundY - h * 0.20),
-      3.2,
-      Paint()..color = const Color(0xFFFFF7CC),
-    );
-    // Wheels with gold rims.
-    for (final fx in [0.26, 0.74]) {
-      final wc = Offset(w * fx, groundY - h * 0.05);
-      canvas.drawCircle(
-        wc,
-        h * 0.105,
-        Paint()..color = const Color(0xFF0B0B10),
-      );
-      canvas.drawCircle(
-        wc,
-        h * 0.062,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.4
-          ..color = pal.secondary,
-      );
-      for (var i = 0; i < 5; i++) {
-        final a = i * math.pi * 2 / 5 + t * math.pi * 2;
-        canvas.drawLine(
-          wc,
-          wc + Offset(math.cos(a), math.sin(a)) * h * 0.058,
-          Paint()
-            ..strokeWidth = 1.6
-            ..color = pal.light,
-        );
-      }
-    }
-    // Road glow.
-    canvas.drawLine(
-      Offset(w * 0.06, groundY + h * 0.07),
-      Offset(w * 0.94, groundY + h * 0.07),
-      Paint()
-        ..strokeWidth = 2.6
+        ..strokeWidth = 1.6
         ..strokeCap = StrokeCap.round
         ..shader = LinearGradient(
           colors: [
             pal.primary.withValues(alpha: 0),
-            pal.secondary,
+            pal.secondary.withValues(alpha: 0.8),
             pal.primary.withValues(alpha: 0),
           ],
-        ).createShader(Rect.fromLTWH(0, groundY, w, 4)),
+        ).createShader(Rect.fromLTWH(0, groundY, size.width, 3)),
     );
   }
 
-  void _shield(Canvas canvas, Offset c, double s, _Pal pal) {
-    final p = Path()
-      ..moveTo(c.dx - s * 0.72, c.dy - s * 0.85)
-      ..lineTo(c.dx + s * 0.72, c.dy - s * 0.85)
-      ..lineTo(c.dx + s * 0.72, c.dy + s * 0.1)
-      ..quadraticBezierTo(c.dx + s * 0.72, c.dy + s * 0.72, c.dx, c.dy + s)
-      ..quadraticBezierTo(
-        c.dx - s * 0.72,
-        c.dy + s * 0.72,
-        c.dx - s * 0.72,
-        c.dy + s * 0.1,
-      )
+  Paint _paintMetal(Rect bounds, _Pal pal) => Paint()
+    ..shader = LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [pal.light, pal.secondary, pal.primary, pal.dark, pal.primary],
+      stops: const [0, 0.22, 0.48, 0.82, 1],
+    ).createShader(bounds);
+
+  void _glass(Canvas canvas, Path glass, _Pal pal) {
+    canvas.drawPath(
+      glass,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF3D5A78), Color(0xFF0A1420), Color(0xFF1C2E44)],
+          stops: [0, 0.55, 1],
+        ).createShader(glass.getBounds()),
+    );
+    canvas.save();
+    canvas.clipPath(glass);
+    final b = glass.getBounds();
+    final streak = Path()
+      ..moveTo(b.left + b.width * 0.18, b.bottom)
+      ..lineTo(b.left + b.width * 0.45, b.top)
+      ..lineTo(b.left + b.width * 0.62, b.top)
+      ..lineTo(b.left + b.width * 0.38, b.bottom)
       ..close();
     canvas.drawPath(
-      p,
+      streak,
+      Paint()..color = Colors.white.withValues(alpha: 0.30),
+    );
+    canvas.restore();
+    canvas.drawPath(
+      glass,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = pal.light.withValues(alpha: 0.55),
+    );
+  }
+
+  void _wheel(Canvas canvas, Offset c, double r, _Pal pal) {
+    canvas.drawCircle(c, r, Paint()..color = const Color(0xFF0A0A0E));
+    canvas.drawCircle(
+      c,
+      r * 0.97,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = r * 0.10
+        ..color = const Color(0xFF26262E),
+    );
+    canvas.drawCircle(
+      c,
+      r * 0.62,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(-0.35, -0.4),
+          colors: [pal.light, pal.primary, pal.dark],
+        ).createShader(Rect.fromCircle(center: c, radius: r * 0.62)),
+    );
+    for (var i = 0; i < 5; i++) {
+      final a = i * math.pi * 2 / 5 + t * math.pi * 2;
+      canvas.drawLine(
+        c,
+        c + Offset(math.cos(a), math.sin(a)) * r * 0.56,
+        Paint()
+          ..strokeWidth = r * 0.16
+          ..strokeCap = StrokeCap.round
+          ..color = const Color(0xFF14141A),
+      );
+    }
+    canvas.drawCircle(c, r * 0.20, Paint()..color = pal.dark);
+    canvas.drawCircle(
+      c - Offset(r * 0.06, r * 0.06),
+      r * 0.07,
+      Paint()..color = pal.light,
+    );
+  }
+
+  void _vehicle(Canvas canvas, Size size, _Pal pal) {
+    final w = size.width;
+    final h = size.height;
+    final groundY = h * 0.76;
+    _floor(canvas, size, pal, groundY);
+    switch (item.id) {
+      case 'magic-lamp':
+        _lamp(canvas, size, pal, groundY);
+        return;
+      case 'cp-swan':
+        _swan(canvas, size, pal, groundY);
+        return;
+      case 'spaceship':
+        _starship(canvas, size, pal, groundY);
+        return;
+      default:
+        break;
+    }
+    // Body profiles: (roofY, hoodY, noseY, cabinFrontX, cabinRearX,
+    // wheelR, spoiler) as fractions — each id reads differently.
+    final p = switch (item.id) {
+      'golden-suv' => (0.30, 0.44, 0.52, 0.72, 0.20, 0.125, false),
+      'bomber' => (0.40, 0.50, 0.58, 0.66, 0.30, 0.105, true),
+      'golden-lambor' => (0.42, 0.54, 0.62, 0.62, 0.34, 0.115, true),
+      'queen-descends' => (0.36, 0.48, 0.56, 0.68, 0.26, 0.105, false),
+      'hero-descends' => (0.38, 0.50, 0.57, 0.64, 0.30, 0.11, false),
+      _ => (0.35, 0.47, 0.55, 0.70, 0.24, 0.11, false), // knight sedan
+    };
+    final (roofY, hoodY, noseY, cabF, cabR, wheelRf, spoiler) = p;
+    final wheelR = h * wheelRf;
+    final rearWheel = Offset(w * 0.27, groundY - wheelR * 0.92);
+    final frontWheel = Offset(w * 0.75, groundY - wheelR * 0.92);
+
+    final body = Path()
+      ..moveTo(w * 0.07, groundY - h * 0.06)
+      ..quadraticBezierTo(w * 0.06, h * (noseY + 0.10), w * 0.10, h * noseY)
+      ..quadraticBezierTo(w * 0.16, h * (hoodY + 0.03), w * 0.30, h * hoodY)
+      ..quadraticBezierTo(
+        w * (cabR + 0.04),
+        h * roofY,
+        w * ((cabR + cabF) / 2),
+        h * (roofY - 0.015),
+      )
+      ..quadraticBezierTo(
+        w * (cabF - 0.02),
+        h * roofY,
+        w * (cabF + 0.10),
+        h * hoodY,
+      )
+      ..quadraticBezierTo(w * 0.90, h * (hoodY + 0.02), w * 0.94, h * noseY)
+      ..quadraticBezierTo(
+        w * 0.96,
+        groundY - h * 0.10,
+        w * 0.94,
+        groundY - h * 0.05,
+      )
+      ..lineTo(w * 0.07, groundY - h * 0.05)
+      ..close();
+    canvas.drawPath(body, _paintMetal(body.getBounds(), pal));
+    // Lower-body shading + top highlight band, clipped to the body.
+    canvas.save();
+    canvas.clipPath(body);
+    canvas.drawRect(
+      Rect.fromLTWH(0, groundY - h * 0.20, w, h * 0.20),
       Paint()
         ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [pal.secondary, pal.primary, pal.dark],
-        ).createShader(p.getBounds()),
+          colors: [
+            Colors.black.withValues(alpha: 0),
+            Colors.black.withValues(alpha: 0.38),
+          ],
+        ).createShader(Rect.fromLTWH(0, groundY - h * 0.20, w, h * 0.20)),
     );
-    canvas.drawPath(
-      p,
+    canvas.drawLine(
+      Offset(w * 0.10, h * (hoodY + 0.055)),
+      Offset(w * 0.92, h * (hoodY + 0.055)),
+      Paint()
+        ..strokeWidth = 1.6
+        ..color = Colors.white.withValues(alpha: 0.55),
+    );
+    canvas.restore();
+
+    // Glass cabin with B-pillar.
+    final glass = Path()
+      ..moveTo(w * (cabR + 0.05), h * (hoodY - 0.01))
+      ..quadraticBezierTo(
+        w * (cabR + 0.09),
+        h * (roofY + 0.025),
+        w * ((cabR + cabF) / 2),
+        h * (roofY + 0.018),
+      )
+      ..quadraticBezierTo(
+        w * (cabF - 0.05),
+        h * (roofY + 0.025),
+        w * (cabF + 0.04),
+        h * (hoodY - 0.01),
+      )
+      ..close();
+    _glass(canvas, glass, pal);
+    canvas.drawLine(
+      Offset(w * ((cabR + cabF) / 2 + 0.03), h * (roofY + 0.02)),
+      Offset(w * ((cabR + cabF) / 2 + 0.03), h * (hoodY - 0.01)),
+      Paint()
+        ..strokeWidth = 2.2
+        ..color = pal.dark,
+    );
+    if (item.id == 'golden-suv') {
+      // Roof rails.
+      canvas.drawLine(
+        Offset(w * (cabR + 0.09), h * (roofY - 0.018)),
+        Offset(w * (cabF - 0.07), h * (roofY - 0.018)),
+        Paint()
+          ..strokeWidth = 2.4
+          ..strokeCap = StrokeCap.round
+          ..color = pal.light,
+      );
+    }
+    if (spoiler) {
+      final wing = Path()
+        ..moveTo(w * 0.05, h * (hoodY - 0.045))
+        ..lineTo(w * 0.20, h * (hoodY - 0.075))
+        ..lineTo(w * 0.21, h * (hoodY - 0.045))
+        ..lineTo(w * 0.10, h * (hoodY - 0.01))
+        ..close();
+      canvas.drawPath(wing, _paintMetal(wing.getBounds(), pal));
+    }
+
+    // Door shut-line + handle, chrome side trim.
+    canvas.drawArc(
+      Rect.fromCenter(
+        center: Offset(w * 0.50, h * (hoodY + 0.10)),
+        width: w * 0.30,
+        height: h * 0.30,
+      ),
+      -0.4,
+      1.9,
+      false,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..color = pal.light.withValues(alpha: 0.8),
+        ..strokeWidth = 1
+        ..color = Colors.black.withValues(alpha: 0.28),
     );
-    _gem(canvas, c, s * 0.34, pal.accent, pal.light);
-    _crown(canvas, Offset(c.dx, c.dy - s * 1.08), s * 0.9, pal);
+    canvas.drawLine(
+      Offset(w * 0.55, h * (hoodY + 0.045)),
+      Offset(w * 0.61, h * (hoodY + 0.045)),
+      Paint()
+        ..strokeWidth = 2
+        ..strokeCap = StrokeCap.round
+        ..color = pal.light.withValues(alpha: 0.9),
+    );
+    canvas.drawLine(
+      Offset(w * 0.12, groundY - h * 0.115),
+      Offset(w * 0.90, groundY - h * 0.115),
+      Paint()
+        ..strokeWidth = 1.4
+        ..color = pal.light.withValues(alpha: 0.65),
+    );
+
+    // Headlight with glow + taillight.
+    final head = Offset(w * 0.915, h * (noseY + 0.035));
+    canvas.drawCircle(
+      head,
+      h * 0.055,
+      Paint()
+        ..color = const Color(0xFFFFF2B0).withValues(alpha: 0.45)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+    );
+    canvas.drawOval(
+      Rect.fromCenter(center: head, width: w * 0.055, height: h * 0.045),
+      Paint()..color = const Color(0xFFFFF7CC),
+    );
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(w * 0.085, h * (noseY + 0.04)),
+        width: w * 0.04,
+        height: h * 0.04,
+      ),
+      Paint()..color = const Color(0xFFE53935),
+    );
+
+    // Wheel arches, then detailed wheels.
+    for (final wc in [rearWheel, frontWheel]) {
+      canvas.drawCircle(
+        wc,
+        wheelR * 1.18,
+        Paint()..color = const Color(0xFF0B0B10),
+      );
+      _wheel(canvas, wc, wheelR, pal);
+    }
   }
 
+  void _lamp(Canvas canvas, Size size, _Pal pal, double groundY) {
+    final w = size.width;
+    final h = size.height;
+    final c = Offset(w * 0.50, groundY - h * 0.16);
+    // Smoke swirl rising from the spout.
+    for (var i = 0; i < 3; i++) {
+      final f = i / 2;
+      canvas.drawArc(
+        Rect.fromCenter(
+          center: Offset(w * (0.20 + f * 0.05), h * (0.42 - f * 0.13)),
+          width: w * (0.16 + f * 0.10),
+          height: h * (0.14 + f * 0.08),
+        ),
+        math.pi * (0.9 + f * 0.4),
+        math.pi * 1.15,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3.2 - f * 1.4
+          ..strokeCap = StrokeCap.round
+          ..color = pal.secondary.withValues(alpha: 0.55 - f * 0.16),
+      );
+    }
+    // Handle.
+    canvas.drawArc(
+      Rect.fromCenter(
+        center: Offset(w * 0.74, c.dy - h * 0.02),
+        width: w * 0.22,
+        height: h * 0.30,
+      ),
+      -math.pi * 0.55,
+      math.pi * 1.1,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = h * 0.045
+        ..strokeCap = StrokeCap.round
+        ..shader = LinearGradient(colors: [pal.light, pal.primary, pal.dark])
+            .createShader(
+              Rect.fromLTWH(w * 0.6, c.dy - h * 0.2, w * 0.3, h * 0.4),
+            ),
+    );
+    // Body with long spout.
+    final body = Path()
+      ..moveTo(w * 0.13, c.dy - h * 0.10)
+      ..quadraticBezierTo(w * 0.30, c.dy - h * 0.05, w * 0.38, c.dy - h * 0.10)
+      ..quadraticBezierTo(w * 0.50, c.dy - h * 0.17, w * 0.64, c.dy - h * 0.10)
+      ..quadraticBezierTo(w * 0.78, c.dy - h * 0.02, w * 0.74, c.dy + h * 0.07)
+      ..quadraticBezierTo(w * 0.62, c.dy + h * 0.15, w * 0.48, c.dy + h * 0.14)
+      ..quadraticBezierTo(w * 0.30, c.dy + h * 0.12, w * 0.24, c.dy + h * 0.02)
+      ..quadraticBezierTo(w * 0.17, c.dy - h * 0.03, w * 0.13, c.dy - h * 0.10)
+      ..close();
+    canvas.drawPath(body, _paintMetal(body.getBounds(), pal));
+    canvas.save();
+    canvas.clipPath(body);
+    canvas.drawLine(
+      Offset(w * 0.26, c.dy - h * 0.055),
+      Offset(w * 0.70, c.dy - h * 0.055),
+      Paint()
+        ..strokeWidth = 1.6
+        ..color = Colors.white.withValues(alpha: 0.55),
+    );
+    canvas.restore();
+    // Lid dome + knob gem, foot.
+    final lid = Path()
+      ..moveTo(w * 0.40, c.dy - h * 0.115)
+      ..quadraticBezierTo(w * 0.50, c.dy - h * 0.24, w * 0.60, c.dy - h * 0.115)
+      ..close();
+    canvas.drawPath(lid, _paintMetal(lid.getBounds(), pal));
+    _gem(
+      canvas,
+      Offset(w * 0.50, c.dy - h * 0.245),
+      h * 0.045,
+      pal.accent,
+      pal.light,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: Offset(w * 0.50, groundY - h * 0.015),
+          width: w * 0.30,
+          height: h * 0.045,
+        ),
+        Radius.circular(h * 0.02),
+      ),
+      _paintMetal(
+        Rect.fromLTWH(w * 0.35, groundY - h * 0.04, w * 0.3, h * 0.05),
+        pal,
+      ),
+    );
+  }
+
+  void _swan(Canvas canvas, Size size, _Pal pal, double groundY) {
+    final w = size.width;
+    final h = size.height;
+    // Water ripples.
+    for (var i = 0; i < 3; i++) {
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(w * 0.50, groundY - h * 0.01 + i * h * 0.035),
+          width: w * (0.52 + i * 0.16),
+          height: h * 0.055,
+        ),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2
+          ..color = pal.secondary.withValues(alpha: 0.5 - i * 0.13),
+      );
+    }
+    // Body.
+    final body = Path()
+      ..moveTo(w * 0.24, groundY - h * 0.10)
+      ..quadraticBezierTo(
+        w * 0.30,
+        groundY - h * 0.30,
+        w * 0.52,
+        groundY - h * 0.32,
+      )
+      ..quadraticBezierTo(
+        w * 0.74,
+        groundY - h * 0.32,
+        w * 0.80,
+        groundY - h * 0.16,
+      )
+      ..quadraticBezierTo(
+        w * 0.70,
+        groundY - h * 0.04,
+        w * 0.50,
+        groundY - h * 0.04,
+      )
+      ..quadraticBezierTo(
+        w * 0.32,
+        groundY - h * 0.04,
+        w * 0.24,
+        groundY - h * 0.10,
+      )
+      ..close();
+    canvas.drawPath(body, _paintMetal(body.getBounds(), pal));
+    // Layered wing arcs.
+    for (var i = 0; i < 3; i++) {
+      canvas.drawArc(
+        Rect.fromCenter(
+          center: Offset(
+            w * (0.52 - i * 0.035),
+            groundY - h * (0.17 + i * 0.012),
+          ),
+          width: w * (0.42 - i * 0.09),
+          height: h * (0.24 - i * 0.04),
+        ),
+        math.pi * 1.05,
+        math.pi * 0.85,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6
+          ..color = pal.deep.withValues(alpha: 0.35),
+      );
+    }
+    // S-neck as a tapered metallic stroke, head + gold beak.
+    final neck = Path()
+      ..moveTo(w * 0.72, groundY - h * 0.24)
+      ..cubicTo(
+        w * 0.86,
+        groundY - h * 0.38,
+        w * 0.66,
+        groundY - h * 0.46,
+        w * 0.74,
+        groundY - h * 0.62,
+      );
+    canvas.drawPath(
+      neck,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = h * 0.085
+        ..strokeCap = StrokeCap.round
+        ..shader = LinearGradient(
+          begin: Alignment.bottomCenter,
+          end: Alignment.topCenter,
+          colors: [pal.primary, pal.light],
+        ).createShader(Rect.fromLTWH(w * 0.6, h * 0.1, w * 0.3, h * 0.6)),
+    );
+    final head = Offset(w * 0.76, groundY - h * 0.635);
+    canvas.drawOval(
+      Rect.fromCenter(center: head, width: w * 0.11, height: h * 0.085),
+      _paintMetal(Rect.fromCircle(center: head, radius: h * 0.06), pal),
+    );
+    final beak = Path()
+      ..moveTo(head.dx + w * 0.045, head.dy - h * 0.01)
+      ..lineTo(head.dx + w * 0.13, head.dy + h * 0.015)
+      ..lineTo(head.dx + w * 0.04, head.dy + h * 0.03)
+      ..close();
+    canvas.drawPath(beak, Paint()..color = const Color(0xFFD4AF37));
+    canvas.drawCircle(
+      head + Offset(w * 0.015, -h * 0.012),
+      1.6,
+      Paint()..color = pal.deep,
+    );
+  }
+
+  void _starship(Canvas canvas, Size size, _Pal pal, double groundY) {
+    final w = size.width;
+    final h = size.height;
+    final cy = h * 0.46;
+    // Engine flame.
+    final flame = Path()
+      ..moveTo(w * 0.20, cy - h * 0.07)
+      ..quadraticBezierTo(w * 0.06, cy, w * 0.20, cy + h * 0.07)
+      ..close();
+    canvas.drawPath(
+      flame,
+      Paint()
+        ..shader = LinearGradient(
+          colors: [
+            const Color(0xFF7DD3FC).withValues(alpha: 0),
+            const Color(0xFF38BDF8),
+            Colors.white,
+          ],
+        ).createShader(flame.getBounds())
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2),
+    );
+    // Fins.
+    for (final s in [-1, 1]) {
+      final fin = Path()
+        ..moveTo(w * 0.26, cy + s * h * 0.06)
+        ..lineTo(w * 0.16, cy + s * h * 0.24)
+        ..lineTo(w * 0.36, cy + s * h * 0.10)
+        ..close();
+      canvas.drawPath(fin, _paintMetal(fin.getBounds(), pal));
+    }
+    // Hull.
+    final hull = Path()
+      ..moveTo(w * 0.20, cy - h * 0.11)
+      ..quadraticBezierTo(w * 0.55, cy - h * 0.20, w * 0.94, cy)
+      ..quadraticBezierTo(w * 0.55, cy + h * 0.20, w * 0.20, cy + h * 0.11)
+      ..quadraticBezierTo(w * 0.15, cy, w * 0.20, cy - h * 0.11)
+      ..close();
+    canvas.drawPath(hull, _paintMetal(hull.getBounds(), pal));
+    canvas.save();
+    canvas.clipPath(hull);
+    canvas.drawLine(
+      Offset(w * 0.24, cy + h * 0.055),
+      Offset(w * 0.88, cy + h * 0.02),
+      Paint()
+        ..strokeWidth = 2
+        ..color = pal.accent.withValues(alpha: 0.85),
+    );
+    canvas.drawLine(
+      Offset(w * 0.30, cy - h * 0.115),
+      Offset(w * 0.80, cy - h * 0.045),
+      Paint()
+        ..strokeWidth = 1.6
+        ..color = Colors.white.withValues(alpha: 0.6),
+    );
+    canvas.restore();
+    // Canopy + portholes.
+    final canopy = Path()
+      ..moveTo(w * 0.52, cy - h * 0.085)
+      ..quadraticBezierTo(w * 0.66, cy - h * 0.17, w * 0.82, cy - h * 0.03)
+      ..quadraticBezierTo(w * 0.66, cy + h * 0.01, w * 0.52, cy - h * 0.085)
+      ..close();
+    _glass(canvas, canopy, pal);
+    for (var i = 0; i < 3; i++) {
+      canvas.drawCircle(
+        Offset(w * (0.34 + i * 0.09), cy + h * 0.01),
+        h * 0.028,
+        Paint()..color = const Color(0xFFBAE6FD),
+      );
+    }
+  }
+
+  /// Polished metal ID plate with the engraved number from the name.
+  void _idPlate(Canvas canvas, Size size, _Pal pal) {
+    final c = Offset(size.width / 2, size.height / 2);
+    final plate = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: c,
+        width: size.width * 0.72,
+        height: size.height * 0.52,
+      ),
+      const Radius.circular(10),
+    );
+    canvas.drawRRect(
+      plate.shift(const Offset(0, 2)),
+      Paint()..color = Colors.black.withValues(alpha: 0.4),
+    );
+    canvas.drawRRect(plate, _paintMetal(plate.outerRect, pal));
+    canvas.drawRRect(
+      plate.deflate(4),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = pal.deep.withValues(alpha: 0.55),
+    );
+    // Screws in the corners.
+    for (final dx in [-0.31, 0.31]) {
+      for (final dy in [-0.19, 0.19]) {
+        final s = c + Offset(size.width * dx, size.height * dy);
+        canvas.drawCircle(s, 2.6, Paint()..color = pal.dark);
+        canvas.drawLine(
+          s + const Offset(-1.6, 0),
+          s + const Offset(1.6, 0),
+          Paint()
+            ..strokeWidth = 0.9
+            ..color = pal.light,
+        );
+      }
+    }
+    final digits = item.name.replaceAll(RegExp(r'[^0-9]'), '');
+    final painter = TextPainter(
+      text: TextSpan(
+        text: digits.isEmpty ? 'ID' : digits,
+        style: TextStyle(
+          fontSize: size.height * 0.30,
+          fontWeight: FontWeight.w900,
+          letterSpacing: 3,
+          color: pal.deep,
+          shadows: [
+            Shadow(
+              color: Colors.white.withValues(alpha: 0.45),
+              offset: const Offset(0, 1),
+            ),
+          ],
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    painter.paint(canvas, c - Offset(painter.width / 2, painter.height / 2));
+  }
+
+  /// Two glass relation cards with interlocked metal rings.
   void _relationCard(Canvas canvas, Size size, _Pal pal) {
     final c = Offset(size.width / 2, size.height / 2);
     for (var i = 1; i >= 0; i--) {
       final rect = RRect.fromRectAndRadius(
         Rect.fromCenter(
-          center: c + Offset(i * 7.0, -i * 5.0),
-          width: size.width * 0.56,
-          height: size.height * 0.62,
+          center: c + Offset(i * 8.0, -i * 6.0),
+          width: size.width * 0.58,
+          height: size.height * 0.64,
         ),
         const Radius.circular(10),
+      );
+      canvas.drawRRect(
+        rect.shift(const Offset(0, 2)),
+        Paint()..color = Colors.black.withValues(alpha: 0.35),
       );
       canvas.drawRRect(
         rect,
@@ -1429,13 +1934,23 @@ class _PreviewPainter extends CustomPainter {
         rect,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.8
-          ..color = pal.secondary.withValues(alpha: 0.9),
+          ..strokeWidth = 1.4
+          ..shader = _metalSweep(rect.outerRect, pal, t),
       );
     }
-    _gem(canvas, c, size.height * 0.16, pal.accent, pal.light);
-    _laurel(canvas, c, size.height * 0.30, 125, 195, pal, 7);
-    _laurel(canvas, c, size.height * 0.30, 55, -15, pal, 7);
+    // Interlocked rings.
+    final ringR = size.height * 0.17;
+    for (final dx in [-0.085, 0.085]) {
+      final rc = c + Offset(size.width * dx, -size.height * 0.02);
+      _ring(canvas, rc, ringR, size.height * 0.045, pal, t + dx * 4);
+    }
+    _gem(
+      canvas,
+      c + Offset(0, -size.height * 0.02 - ringR),
+      size.height * 0.055,
+      pal.accent,
+      pal.light,
+    );
   }
 
   @override

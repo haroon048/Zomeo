@@ -118,16 +118,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
             _plainRow(
               'Clean Cache',
               trailing: Text(
-                _cacheCleaned ? '0.00 M' : '57.60 M',
+                _cacheCleaned ? 'Cleaned' : 'Images',
                 style: AppTheme.body(13, color: AppTheme.muted),
               ),
               onTap: () {
                 if (_cacheCleaned) {
-                  _message('Cache is already clean');
+                  _message('Image cache is already clean');
                   return;
                 }
+                // Real clean: drop decoded/cached network images.
+                PaintingBinding.instance.imageCache.clear();
+                PaintingBinding.instance.imageCache.clearLiveImages();
                 setState(() => _cacheCleaned = true);
-                _message('Cache cleaned');
+                _message('Image cache cleaned');
               },
             ),
             _plainRow(
@@ -721,6 +724,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _uploadLogs(BuildContext context) async {
+    final state = context.read<AppState>();
+    final profile = state.myProfile;
+    if (profile == null) {
+      _message('Sign in first so the team can check your sound issue.');
+      return;
+    }
     showDialog<void>(
       context: context,
       barrierDismissible: false,
@@ -732,7 +741,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             SizedBox(width: 16),
             Expanded(
               child: Text(
-                'Uploading sound logs...',
+                'Sending sound report...',
                 style: TextStyle(
                   fontFamily: AppTheme.bodyFont,
                   fontWeight: FontWeight.w700,
@@ -743,10 +752,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       ),
     );
-    await Future<void>.delayed(const Duration(milliseconds: 800));
-    if (!context.mounted) return;
-    Navigator.of(context).pop();
-    _message('Sound logs uploaded');
+    try {
+      // No raw log file exists on device; send the current voice status
+      // as a support report the team can actually see in the panel.
+      await state.phase2Service.sendSupportMessage(
+        sender: profile,
+        team: 'Sound logs',
+        category: 'Support',
+        message:
+            'Sound log report. Voice status: ${state.voiceStatus.name}. '
+            'In room: ${state.inRoom}. '
+            'Diagnostic: ${state.voiceDiagnostic}',
+      );
+      if (!context.mounted) return;
+      Navigator.of(context).pop();
+      _message('Sound report sent to the Zomeo team');
+    } catch (error) {
+      if (!context.mounted) return;
+      Navigator.of(context).pop();
+      _message('Sound report could not send. Check internet and try again.');
+    }
   }
 
   void _about(BuildContext context) {

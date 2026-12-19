@@ -248,12 +248,16 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                         color: Color(0xFFFF7A2F),
                       ),
                       const SizedBox(width: 4),
-                      Text(
-                        'Birthday not set',
-                        style: AppTheme.body(
-                          13,
-                          weight: FontWeight.w700,
-                          color: const Color(0xFFFF7A2F),
+                      Flexible(
+                        child: Text(
+                          'Birthday not set',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTheme.body(
+                            13,
+                            weight: FontWeight.w700,
+                            color: const Color(0xFFFF7A2F),
+                          ),
                         ),
                       ),
                     ],
@@ -561,7 +565,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
             stream: Firebase.apps.isEmpty
                 ? null
                 : SocialService().followingCountStream(profile!.uid),
-            builder: (_, snapshot) => cell('${snapshot.data ?? 0}', 'Follow'),
+            builder: (_, snapshot) => cell(
+              snapshot.hasError ? '—' : '${snapshot.data ?? 0}',
+              'Follow',
+            ),
           );
     final fansCell = profile == null
         ? cell('0', 'Fans')
@@ -569,7 +576,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
             stream: Firebase.apps.isEmpty
                 ? null
                 : SocialService().followersCountStream(profile!.uid),
-            builder: (_, snapshot) => cell('${snapshot.data ?? 0}', 'Fans'),
+            builder: (_, snapshot) =>
+                cell(snapshot.hasError ? '—' : '${snapshot.data ?? 0}', 'Fans'),
           );
     final walletCells = profile == null
         ? [cell('0', 'Sent'), cell('0', 'Received')]
@@ -579,7 +587,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                   ? null
                   : state.economyService.walletStream(profile!.uid),
               builder: (_, snapshot) => cell(
-                state.formatCompact(snapshot.data?.totalGiftSent ?? 0),
+                snapshot.hasError
+                    ? '—'
+                    : state.formatCompact(snapshot.data?.totalGiftSent ?? 0),
                 'Sent',
               ),
             ),
@@ -588,7 +598,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                   ? null
                   : state.economyService.walletStream(profile!.uid),
               builder: (_, snapshot) => cell(
-                state.formatCompact(snapshot.data?.totalGiftReceived ?? 0),
+                snapshot.hasError
+                    ? '—'
+                    : state.formatCompact(
+                        snapshot.data?.totalGiftReceived ?? 0,
+                      ),
                 'Received',
               ),
             ),
@@ -680,7 +694,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               constraints: const BoxConstraints(minHeight: 220),
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
               child: switch (_tab) {
-                0 => _postsTab(posts, snapshot.connectionState),
+                0 => _postsTab(
+                  posts,
+                  snapshot.connectionState,
+                  snapshot.hasError,
+                ),
                 1 => _dressTab(context, isOwn),
                 2 => _medalTab(context, user, isOwn),
                 _ => _relationTab(context, state, user, isOwn),
@@ -707,13 +725,20 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     );
   }
 
-  Widget _postsTab(List<MomentModel> posts, ConnectionState connection) {
+  Widget _postsTab(
+    List<MomentModel> posts,
+    ConnectionState connection,
+    bool hasError,
+  ) {
     if (profile == null) return _emptyTab('No posts yet.');
     if (connection == ConnectionState.waiting && posts.isEmpty) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 42),
         child: Center(child: CircularProgressIndicator()),
       );
+    }
+    if (hasError && posts.isEmpty) {
+      return _emptyTab('Posts could not load. Check internet and try again.');
     }
     if (posts.isEmpty) return _emptyTab('No posts yet.');
     return Column(

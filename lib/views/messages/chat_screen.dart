@@ -340,12 +340,16 @@ class _ChatScreenState extends State<ChatScreen> {
         children: [
           Icon(icon, size: 13, color: Colors.white),
           const SizedBox(width: 4),
-          Text(
-            label,
-            style: AppTheme.body(
-              12,
-              weight: FontWeight.w800,
-              color: Colors.white,
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTheme.body(
+                12,
+                weight: FontWeight.w800,
+                color: Colors.white,
+              ),
             ),
           ),
         ],

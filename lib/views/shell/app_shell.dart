@@ -57,7 +57,8 @@ class _AppShellState extends State<AppShell> {
       backgroundColor: AppTheme.bg,
       body: Stack(
         children: [
-          pages[_index],
+          // IndexedStack keeps each tab's scroll/state alive on switch.
+          IndexedStack(index: _index, children: pages),
           if (state.roomMinimised && state.currentRoom != null)
             Positioned(
               left: 12,

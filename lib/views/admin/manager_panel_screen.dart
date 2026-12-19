@@ -724,6 +724,12 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
       StreamBuilder<List<Map<String, dynamic>>>(
         stream: _service.auditStream(),
         builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return const Text(
+              'History load nahi hui. Rules publish check karo.',
+              style: TextStyle(color: Colors.white60, fontSize: 12),
+            );
+          }
           final logs = snapshot.data ?? const <Map<String, dynamic>>[];
           if (logs.isEmpty) {
             return const Text(

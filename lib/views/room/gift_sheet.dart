@@ -408,6 +408,7 @@ class _GiftSheetState extends State<GiftSheet> {
                 backgroundImage: avatarUrl.isEmpty
                     ? null
                     : NetworkImage(avatarUrl),
+                onBackgroundImageError: avatarUrl.isEmpty ? null : (_, _) {},
                 child: avatarUrl.isEmpty
                     ? Text(
                         name.isEmpty ? '?' : name.characters.first,

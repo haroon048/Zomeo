@@ -65,6 +65,16 @@ class RoomInformationScreen extends StatelessWidget {
                       width: 58,
                       height: 58,
                       fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => Container(
+                        width: 58,
+                        height: 58,
+                        color: const Color(0xFF4C1D95),
+                        alignment: Alignment.center,
+                        child: Text(
+                          room.title.isEmpty ? 'Z' : room.title[0],
+                          style: AppTheme.display(24, color: Colors.white),
+                        ),
+                      ),
                     )
                   : Container(
                       width: 58,
@@ -100,6 +110,10 @@ class RoomInformationScreen extends StatelessWidget {
               leading: CircleAvatar(
                 backgroundImage: CloudinaryService.isValidAvatarUrl(m.avatarUrl)
                     ? NetworkImage(m.avatarUrl)
+                    : null,
+                onBackgroundImageError:
+                    CloudinaryService.isValidAvatarUrl(m.avatarUrl)
+                    ? (_, _) {}
                     : null,
                 child: CloudinaryService.isValidAvatarUrl(m.avatarUrl)
                     ? null

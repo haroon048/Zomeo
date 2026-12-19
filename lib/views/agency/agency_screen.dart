@@ -42,6 +42,12 @@ class AgencyScreen extends StatelessWidget {
                       profile.uid,
                     ),
                     builder: (context, snapshot) {
+                      if (snapshot.hasError) {
+                        return Text(
+                          'Agency status could not load. Check internet and try again.',
+                          style: AppTheme.body(14, color: AppTheme.muted),
+                        );
+                      }
                       final items = (snapshot.data ?? [])
                           .where((item) => item.type == 'agency')
                           .toList();

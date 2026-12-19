@@ -657,6 +657,42 @@ class EconomyCatalog {
       icon: Icons.crop_portrait,
       colors: [Color(0xFFF3E9D7), Color(0xFFFF6D00)],
     ),
+
+    StoreItem(
+      id: 'dragon-snake-frame',
+      name: 'Dragon Snake',
+      price: 5555,
+      category: 'Frame',
+      icon: Icons.crop_portrait,
+      colors: [Color(0xFF12B981), Color(0xFF0B5C3F)],
+    ),
+    StoreItem(
+      id: 'pagoda-girl-frame',
+      name: 'Pagoda Girl',
+      price: 4999,
+      category: 'Frame',
+      icon: Icons.crop_portrait,
+      colors: [Color(0xFFE8A0BF), Color(0xFF5C2A4A)],
+    ),
+    StoreItem(
+      id: 'twin-dragon-frame',
+      name: 'Twin Dragon',
+      price: 7888,
+      category: 'Frame',
+      icon: Icons.crop_portrait,
+      colors: [Color(0xFFF5F7FA), Color(0xFF23232E)],
+    ),
+    StoreItem(
+      id: 'warrior-queen-frame',
+      name: 'Warrior Queen',
+      price: 6888,
+      category: 'Frame',
+      icon: Icons.crop_portrait,
+      colors: [Color(0xFFC98A3D), Color(0xFF6D1F16)],
+    ),
+    // Grant-only frames: real supplied artwork, assigned by
+    // managers/admins only. storeItemsFor() excludes these, so
+    // they never appear in the store or My Dress.
     StoreItem(
       id: 'admin-dragon-frame',
       name: 'ADMIN Dragon',
@@ -665,7 +701,6 @@ class EconomyCatalog {
       icon: Icons.crop_portrait,
       colors: [Color(0xFFD4AF37), Color(0xFF0A0906)],
     ),
-
     StoreItem(
       id: 'official-cs-team-frame',
       name: 'CS TEAM',
@@ -701,38 +736,6 @@ class EconomyCatalog {
       icon: Icons.shield,
       colors: [Color(0xFF2196F3), Color(0xFFD4AF37)],
       perDay: false,
-    ),
-    StoreItem(
-      id: 'dragon-snake-frame',
-      name: 'Dragon Snake',
-      price: 5555,
-      category: 'Frame',
-      icon: Icons.crop_portrait,
-      colors: [Color(0xFF12B981), Color(0xFF0B5C3F)],
-    ),
-    StoreItem(
-      id: 'pagoda-girl-frame',
-      name: 'Pagoda Girl',
-      price: 4999,
-      category: 'Frame',
-      icon: Icons.crop_portrait,
-      colors: [Color(0xFFE8A0BF), Color(0xFF5C2A4A)],
-    ),
-    StoreItem(
-      id: 'twin-dragon-frame',
-      name: 'Twin Dragon',
-      price: 7888,
-      category: 'Frame',
-      icon: Icons.crop_portrait,
-      colors: [Color(0xFFF5F7FA), Color(0xFF23232E)],
-    ),
-    StoreItem(
-      id: 'warrior-queen-frame',
-      name: 'Warrior Queen',
-      price: 6888,
-      category: 'Frame',
-      icon: Icons.crop_portrait,
-      colors: [Color(0xFFC98A3D), Color(0xFF6D1F16)],
     ),
     StoreItem(
       id: 'gold-seat',
@@ -919,6 +922,9 @@ class EconomyCatalog {
     ),
   ];
 
+  /// Items shown in the store / My Dress for [category]. Frame
+  /// shows ONLY the 8 client-supplied asset frames; the ADMIN and
+  /// official frames stay grant-only via the manager panel.
   static List<StoreItem> storeItemsFor(String category) => storeItems
       .where(
         (item) =>

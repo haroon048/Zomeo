@@ -320,6 +320,15 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
               state.authUid ?? '',
             ),
             builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return Center(
+                  child: Text(
+                    'Messages could not load. Check internet and try again.',
+                    textAlign: TextAlign.center,
+                    style: AppTheme.body(13, color: AppTheme.muted),
+                  ),
+                );
+              }
               final items = snapshot.data ?? const <SupportMessage>[];
               if (items.isEmpty) {
                 return Center(

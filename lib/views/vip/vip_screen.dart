@@ -551,11 +551,14 @@ class _VipScreenState extends State<VipScreen>
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: items.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 3,
               mainAxisSpacing: 12,
               crossAxisSpacing: 12,
-              childAspectRatio: 0.92,
+              // Taller cells at large text scale so labels never overflow.
+              childAspectRatio:
+                  0.92 /
+                  MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.3),
             ),
             itemBuilder: (context, i) => Container(
               decoration: BoxDecoration(
@@ -570,6 +573,9 @@ class _VipScreenState extends State<VipScreen>
                   const SizedBox(height: 6),
                   Text(
                     items[i].$1,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
                     style: AppTheme.body(
                       12,
                       weight: FontWeight.w700,

@@ -269,6 +269,7 @@ class _EditRoomScreenState extends State<EditRoomScreen> {
                         CloudinaryService.isValidAvatarUrl(room.themeImageUrl)
                         ? DecorationImage(
                             image: NetworkImage(room.themeImageUrl),
+                            onError: (_, _) {},
                             fit: BoxFit.cover,
                             colorFilter: ColorFilter.mode(
                               Colors.black.withValues(alpha: 0.35),

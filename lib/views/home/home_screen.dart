@@ -961,6 +961,9 @@ class _HomeScreenState extends State<HomeScreen>
                       color: AppTheme.violet,
                       backgroundColor: Colors.white,
                       onRefresh: () async {
+                        // Real refresh: resubscribe the live room/profile
+                        // streams instead of only showing a spinner.
+                        state.startBackendSync();
                         await Future.delayed(const Duration(milliseconds: 600));
                         if (mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(

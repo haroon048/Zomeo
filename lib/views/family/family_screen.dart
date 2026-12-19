@@ -158,6 +158,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
             image: CloudinaryService.isValidAvatarUrl(family.backgroundImageUrl)
                 ? DecorationImage(
                     image: NetworkImage(family.backgroundImageUrl),
+                    onError: (_, _) {},
                     fit: BoxFit.cover,
                     colorFilter: ColorFilter.mode(
                       Colors.black.withValues(alpha: 0.42),
