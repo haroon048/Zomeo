@@ -354,38 +354,147 @@ class AnimatedDecorationFrame extends StatelessWidget {
     this.animate = true,
   });
 
+  static const _assetFrames = {
+    'ice-dragon-frame',
+    'royal-crown-frame',
+    'pagoda-dragon-frame',
+    'white-fire-dragon-frame',
+    'admin-dragon-frame',
+    'dragon-snake-frame',
+    'pagoda-girl-frame',
+    'twin-dragon-frame',
+    'warrior-queen-frame',
+  };
+
   @override
   Widget build(BuildContext context) {
     final style = DecorationStyle.forId(frameId);
     final outer = size * 1.34;
+    Widget drawn(double t) => Stack(
+      alignment: Alignment.center,
+      clipBehavior: Clip.none,
+      children: [
+        Positioned.fill(
+          child: CustomPaint(
+            painter: _FramePainter(style: style, t: t, front: false),
+          ),
+        ),
+        child,
+        Positioned.fill(
+          child: IgnorePointer(
+            child: CustomPaint(
+              painter: _FramePainter(style: style, t: t, front: true),
+            ),
+          ),
+        ),
+      ],
+    );
     return SizedBox(
       width: outer,
       height: outer,
       child: _AnimatedDecoration(
         duration: const Duration(seconds: 7),
         animate: animate,
-        builder: (_, t) => Stack(
-          alignment: Alignment.center,
-          clipBehavior: Clip.none,
-          children: [
-            Positioned.fill(
-              child: CustomPaint(
-                painter: _FramePainter(style: style, t: t, front: false),
-              ),
-            ),
-            child,
-            Positioned.fill(
-              child: IgnorePointer(
-                child: CustomPaint(
-                  painter: _FramePainter(style: style, t: t, front: true),
+        builder: (_, t) {
+          if (!_assetFrames.contains(frameId)) return drawn(t);
+          final art = size * 1.9;
+          return Stack(
+            alignment: Alignment.center,
+            clipBehavior: Clip.none,
+            children: [
+              child,
+              IgnorePointer(
+                child: OverflowBox(
+                  maxWidth: art,
+                  maxHeight: art,
+                  child: SizedBox(
+                    width: art,
+                    height: art,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Image.asset(
+                          'assets/frames/$frameId.png',
+                          fit: BoxFit.contain,
+                          filterQuality: FilterQuality.medium,
+                          errorBuilder: (_, _, _) => drawn(t),
+                        ),
+                        CustomPaint(
+                          painter: _AssetSparklePainter(
+                            t: t,
+                            colors: style.colors,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
+            ],
+          );
+        },
       ),
     );
   }
+}
+
+/// Animated shine + sparkles over an asset frame, so the supplied
+/// artwork still glows/moves like the animated previews.
+class _AssetSparklePainter extends CustomPainter {
+  final double t;
+  final List<Color> colors;
+  const _AssetSparklePainter({required this.t, required this.colors});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final ringR = size.width * 0.285;
+    final shine = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = size.width * 0.012
+      ..strokeCap = StrokeCap.round
+      ..color = Colors.white.withValues(alpha: 0.55);
+    final start = t * math.pi * 2;
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: ringR),
+      start,
+      0.7,
+      false,
+      shine,
+    );
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: ringR),
+      start + math.pi,
+      0.45,
+      false,
+      shine..color = colors.first.withValues(alpha: 0.7),
+    );
+    for (var i = 0; i < 8; i++) {
+      final phase = (t + i / 8) % 1;
+      final twinkle = math.sin(phase * math.pi);
+      if (twinkle <= 0.15) continue;
+      final angle = i * math.pi / 4 + 0.4;
+      final r = ringR * (1.12 + (i % 3) * 0.16);
+      final p = center + Offset(math.cos(angle) * r, math.sin(angle) * r);
+      final s = size.width * 0.02 * twinkle;
+      final paint = Paint()
+        ..color = (i.isEven ? Colors.white : colors.first).withValues(
+          alpha: 0.85 * twinkle,
+        );
+      final path = Path()
+        ..moveTo(p.dx, p.dy - s)
+        ..quadraticBezierTo(p.dx, p.dy, p.dx + s, p.dy)
+        ..quadraticBezierTo(p.dx, p.dy, p.dx, p.dy + s)
+        ..quadraticBezierTo(p.dx, p.dy, p.dx - s, p.dy)
+        ..quadraticBezierTo(p.dx, p.dy, p.dx, p.dy - s)
+        ..close();
+      canvas.drawPath(path, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_AssetSparklePainter old) =>
+      old.t != t || old.colors != colors;
 }
 
 /// Seat decoration: dark jewel disc + metal ring + pedestal.
