@@ -158,10 +158,30 @@ class VoiceService {
     _limitReached = false;
     _setStatus(VoiceStatus.idle);
     _statsTimer = Timer.periodic(
-      const Duration(milliseconds: 250),
+      const Duration(milliseconds: 400),
       (_) => _pollSpeaking(),
     );
     await setSpeakerphone(_speakerOn);
+    // Prewarm: if mic permission is already granted, open the mic now
+    // (track disabled) so taking a seat does not wait for audio init.
+    unawaited(_prewarmLocalStream());
+  }
+
+  Future<void> _prewarmLocalStream() async {
+    if (_localStream != null) return;
+    try {
+      final permission = await Permission.microphone.status;
+      if (!permission.isGranted) return;
+      _localStream = await navigator.mediaDevices.getUserMedia({
+        'audio': {
+          'echoCancellation': true,
+          'noiseSuppression': true,
+          'autoGainControl': true,
+        },
+        'video': false,
+      });
+      _setLocalTrackEnabled(_localSeated && !_localMuted);
+    } catch (_) {}
   }
 
   Future<bool> updateMembers(
@@ -209,7 +229,9 @@ class VoiceService {
       streamOk = await _ensureLocalStream(requestPermission: requestPermission);
       if (streamOk) _setLocalTrackEnabled(true);
     } else if (!localSeated) {
-      await _disposeLocalStream();
+      // Keep the prewarmed stream (disabled) for instant seat-taking;
+      // it is disposed on room leave/stop.
+      _setLocalTrackEnabled(false);
     } else {
       _setLocalTrackEnabled(false);
     }
@@ -229,9 +251,13 @@ class VoiceService {
     final stale = _peers.keys
         .where((uid) => !desired.containsKey(uid))
         .toList();
-    for (final uid in stale) {
-      await _closePeer(uid, deleteSignal: true);
-    }
+    // Parallel: sequential peer setup added seconds per seated user
+    // (each create awaits Firestore signaling), so voice took very long
+    // to start in a room with several speakers.
+    await Future.wait([
+      for (final uid in stale) _closePeer(uid, deleteSignal: true),
+    ]);
+    final toCreate = <MapEntry<String, RoomMember>>[];
     for (final entry in desired.entries) {
       final remotePublishing = isPublishingMember(entry.value, allowed);
       final signature = signatureFor(
@@ -242,12 +268,25 @@ class VoiceService {
           _peerSignatures[entry.key] == signature) {
         continue;
       }
-      if (_peers.containsKey(entry.key)) {
-        await _closePeer(entry.key, deleteSignal: false);
-      }
-      _restartAttempts.remove(entry.key);
-      await _createPeer(entry.key, signature, localPublishing: localPublishing);
+      toCreate.add(entry);
     }
+    await Future.wait([
+      for (final entry in toCreate)
+        () async {
+          if (_peers.containsKey(entry.key)) {
+            await _closePeer(entry.key, deleteSignal: false);
+          }
+          _restartAttempts.remove(entry.key);
+          await _createPeer(
+            entry.key,
+            signatureFor(
+              localPublishing: localPublishing,
+              remotePublishing: isPublishingMember(entry.value, allowed),
+            ),
+            localPublishing: localPublishing,
+          );
+        }(),
+    ]);
     _refreshStatus();
     return !wantsPublish || (_localAllowed && streamOk);
   }
@@ -344,6 +383,12 @@ class VoiceService {
           },
         ],
         'sdpSemantics': 'unified-plan',
+        // Fast connect: pre-gather candidates, single bundled transport.
+        // Trickle ICE is already used (candidates sent as they arrive,
+        // host/srflx first by ICE priority, TURN relay only as fallback).
+        'iceCandidatePoolSize': 4,
+        'bundlePolicy': 'max-bundle',
+        'rtcpMuxPolicy': 'require',
       });
       if (generation != _generation || _myUid != myUid) {
         try {
@@ -380,10 +425,10 @@ class VoiceService {
             state == RTCPeerConnectionState.RTCPeerConnectionStateClosed) {
           _connectedPeers.remove(otherUid);
           if (state == RTCPeerConnectionState.RTCPeerConnectionStateFailed) {
-            _scheduleRestart(otherUid, const Duration(seconds: 1));
+            _scheduleRestart(otherUid, const Duration(milliseconds: 300));
           } else if (state ==
               RTCPeerConnectionState.RTCPeerConnectionStateDisconnected) {
-            _scheduleRestart(otherUid, const Duration(seconds: 8));
+            _scheduleRestart(otherUid, const Duration(seconds: 3));
           }
         }
         _refreshStatus();
@@ -401,10 +446,10 @@ class VoiceService {
             state == RTCIceConnectionState.RTCIceConnectionStateClosed) {
           _connectedPeers.remove(otherUid);
           if (state == RTCIceConnectionState.RTCIceConnectionStateFailed) {
-            _scheduleRestart(otherUid, const Duration(seconds: 1));
+            _scheduleRestart(otherUid, const Duration(milliseconds: 300));
           } else if (state ==
               RTCIceConnectionState.RTCIceConnectionStateDisconnected) {
-            _scheduleRestart(otherUid, const Duration(seconds: 8));
+            _scheduleRestart(otherUid, const Duration(seconds: 3));
           }
         }
         _refreshStatus();
@@ -437,7 +482,7 @@ class VoiceService {
         await pc.setLocalDescription(offer);
         if (_peers[otherUid] != pc || generation != _generation) return;
         final ids = [myUid, otherUid]..sort();
-        await _signalRef(otherUid).set({
+        final signalWrite = _signalRef(otherUid).set({
           'participants': ids,
           'participantA': ids[0],
           'participantB': ids[1],
@@ -449,7 +494,9 @@ class VoiceService {
           'createdAt': FieldValue.serverTimestamp(),
           'updatedAt': FieldValue.serverTimestamp(),
         });
-        await _flushPendingCandidates(otherUid);
+        // Candidates trickle in parallel with the offer write instead of
+        // waiting for it, so the other side can start ICE checks sooner.
+        await Future.wait([signalWrite, _flushPendingCandidates(otherUid)]);
       }
     } catch (_) {
       await _closePeer(otherUid, deleteSignal: false);
@@ -546,12 +593,14 @@ class VoiceService {
         'offerToReceiveVideo': false,
       });
       await pc.setLocalDescription(answer);
-      await _signalRef(otherUid).update({
-        'answerSdp': answer.sdp ?? '',
-        'answerFrom': _myUid,
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
-      await _flushPendingCandidates(otherUid);
+      await Future.wait([
+        _signalRef(otherUid).update({
+          'answerSdp': answer.sdp ?? '',
+          'answerFrom': _myUid,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }),
+        _flushPendingCandidates(otherUid),
+      ]);
     } catch (_) {
       _setStatus(VoiceStatus.error, 'Voice signaling failed.');
     }
@@ -600,11 +649,10 @@ class VoiceService {
     _queuedRemoteCandidates[otherUid] = [];
     final pc = _peers[otherUid];
     if (pc == null) return;
-    for (final candidate in queued) {
-      try {
-        await pc.addCandidate(candidate);
-      } catch (_) {}
-    }
+    await Future.wait([
+      for (final candidate in queued)
+        pc.addCandidate(candidate).catchError((Object _) {}),
+    ]);
   }
 
   Future<void> _sendCandidate(
@@ -634,9 +682,9 @@ class VoiceService {
       _pendingCandidates[otherUid] ?? [],
     );
     _pendingCandidates[otherUid] = [];
-    for (final candidate in pending) {
-      await _sendCandidate(otherUid, candidate);
-    }
+    await Future.wait([
+      for (final candidate in pending) _sendCandidate(otherUid, candidate),
+    ]);
   }
 
   void _scheduleRestart(String otherUid, Duration delay) {
