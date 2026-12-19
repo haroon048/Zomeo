@@ -63,7 +63,7 @@ service cloud.firestore {
     function isAdmin() {
       return signedIn()
         && exists(/databases/$(database)/documents/adminUsers/$(request.auth.uid))
-        && get(/databases/$(database)/documents/adminUsers/$(request.auth.uid)).data.get('role', '') in ['admin', 'moderator'];
+        && get(/databases/$(database)/documents/adminUsers/$(request.auth.uid)).data.get('role', '') in ['admin', 'moderator', 'superadmin', 'globalmanager', 'cs', 'csleader'];
     }
 
     function managerData() { return get(/databases/$(database)/documents/adminUsers/$(request.auth.uid)).data; }
@@ -1551,8 +1551,49 @@ service cloud.firestore {
 
 
     match /adminUsers/{uid} {
-      allow read: if isSelf(uid);
-      allow create, update, delete: if false;
+      allow read: if isSelf(uid) || isGlobalManager();
+      allow create, update: if isGlobalManager()
+        && uid != request.auth.uid
+        && request.resource.data.keys().hasOnly([
+          'role', 'country', 'global', 'email', 'nickname', 'grantedBy',
+          'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.role in [
+          'admin', 'moderator', 'superadmin', 'globalmanager', 'cs',
+          'csleader', 'agency', 'bd'
+        ]
+        && request.resource.data.get('country', '') is string
+        && request.resource.data.get('country', '').size() <= 8
+        && request.resource.data.get('global', false)
+          == (request.resource.data.role in ['superadmin', 'globalmanager'])
+        && (request.resource.data.role in ['superadmin', 'globalmanager']
+          || request.resource.data.get('country', '').size() > 0)
+        && request.resource.data.get('grantedBy', '') == request.auth.uid;
+      allow delete: if isGlobalManager() && uid != request.auth.uid;
+    }
+
+    match /adminAuditLog/{logId} {
+      allow read: if isGlobalManager();
+      allow create: if isGlobalManager()
+        && request.resource.data.keys().hasOnly([
+          'action', 'actorUid', 'targetUid', 'targetNickname', 'role',
+          'country', 'createdAt'
+        ])
+        && request.resource.data.action in ['grant_role', 'revoke_role']
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.targetUid != request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /emailIndex/{indexId} {
+      allow read: if isGlobalManager()
+        || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create, update: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'updatedAt'])
+        && request.resource.data.uid == request.auth.uid
+        && 'email' in request.auth.token
+        && request.resource.data.email == request.auth.token.email.lower();
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
     }
 
     match /moderation/{uid} {

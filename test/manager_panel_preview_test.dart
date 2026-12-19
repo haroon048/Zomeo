@@ -62,6 +62,21 @@ void main() {
     );
     await tester.pump();
     expect(find.textContaining('Global Manager Panel'), findsOneWidget);
+    expect(find.textContaining('Panel Access'), findsOneWidget);
+    await tester.runAsync(() async {
+      final boundary =
+          key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final image = await boundary.toImage(pixelRatio: 1);
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      await File(
+        '/home/hatch/workspace/zomeo-panel-access-preview.png',
+      ).writeAsBytes(bytes!.buffer.asUint8List());
+    });
+    await tester.scrollUntilVisible(
+      find.textContaining('Send Frame'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.textContaining('Send Frame'), findsOneWidget);
     await tester.runAsync(() async {
       final boundary =

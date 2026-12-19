@@ -3,15 +3,18 @@ class AdminUser {
   final String role;
   final String country;
   final bool global;
+  final String email;
+  final String nickname;
   const AdminUser({
     required this.uid,
     required this.role,
     this.country = '',
     this.global = false,
+    this.email = '',
+    this.nickname = '',
   });
-  bool get isSuperAdmin => role == 'superadmin' || global;
-  bool get isGlobalManager => isSuperAdmin || role == 'globalmanager';
-  bool get isManager => [
+
+  static const List<String> managerRoles = [
     'admin',
     'moderator',
     'superadmin',
@@ -20,21 +23,56 @@ class AdminUser {
     'csleader',
     'agency',
     'bd',
-  ].contains(role);
+  ];
+
+  static const Map<String, String> roleLabels = {
+    'superadmin': 'Super Admin (all countries)',
+    'globalmanager': 'Global Manager (all countries)',
+    'admin': 'Admin (country)',
+    'moderator': 'Moderator (country)',
+    'csleader': 'CS Leader (country)',
+    'cs': 'CS (country)',
+    'agency': 'Agency Manager (country)',
+    'bd': 'BD Manager (country)',
+  };
+
+  static const Map<String, String> countryLabels = {
+    'PK': 'Pakistan',
+    'AE': 'UAE',
+    'SA': 'Saudi Arabia',
+    'AF': 'Afghanistan',
+  };
+
+  static String normalizeRole(String? role) =>
+      (role ?? '').toLowerCase().replaceAll(' ', '').replaceAll('_', '');
+
+  static String labelForRole(String? role) =>
+      roleLabels[normalizeRole(role)] ?? normalizeRole(role);
+
+  static bool isGlobalRole(String? role) =>
+      ['superadmin', 'globalmanager'].contains(normalizeRole(role));
+
+  bool get isSuperAdmin => role == 'superadmin' || global;
+  bool get isGlobalManager => isSuperAdmin || role == 'globalmanager';
+  bool get isManager => managerRoles.contains(role);
   bool get isAdmin => isManager;
+  String get roleLabel => labelForRole(role);
   bool canManageCountry(String c) =>
       isGlobalManager || country.isEmpty || country == c;
   factory AdminUser.fromMap(String uid, Map<String, dynamic> data) => AdminUser(
     uid: uid,
-    role: (data['role'] as String? ?? '').toLowerCase().replaceAll(' ', ''),
+    role: normalizeRole(data['role'] as String?),
     country: data['country'] as String? ?? '',
     global: data['global'] == true,
+    email: data['email'] as String? ?? '',
+    nickname: data['nickname'] as String? ?? '',
   );
   static bool roleCanModerate(String? role) => [
     'admin',
     'moderator',
     'superadmin',
+    'globalmanager',
     'cs',
     'csleader',
-  ].contains((role ?? '').toLowerCase());
+  ].contains(normalizeRole(role));
 }

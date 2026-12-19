@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 
 import '../models/user_profile.dart';
+import 'email_index.dart';
 
 class AuthService {
   AuthService({FirebaseAuth? auth, FirebaseFirestore? firestore})
@@ -52,6 +53,7 @@ class AuthService {
   }
 
   Future<UserProfile> loadOrCreateProfile(User user) async {
+    await writeEmailIndex(firestore, user);
     final ref = firestore.collection('users').doc(user.uid);
     final snapshot = await ref.get();
     if (snapshot.exists && snapshot.data() != null) {

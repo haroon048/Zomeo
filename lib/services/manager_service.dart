@@ -1,8 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
 import '../data/economy_catalog.dart';
 import '../models/admin_user.dart';
 import '../models/store_item.dart';
 import '../models/user_profile.dart';
+import 'email_index.dart';
 
 class ManagerService {
   FirebaseFirestore get _db => FirebaseFirestore.instance;
@@ -10,6 +12,19 @@ class ManagerService {
   Future<UserProfile?> findUser(String query) async {
     final q = query.trim();
     if (q.isEmpty) return null;
+    if (q.contains('@')) {
+      final index = await _db
+          .collection('emailIndex')
+          .doc(emailIndexId(q))
+          .get();
+      final uid = index.data()?['uid'] as String? ?? '';
+      if (uid.isEmpty) return null;
+      final snap = await _db.collection('users').doc(uid).get();
+      if (!snap.exists) return null;
+      final data = Map<String, dynamic>.from(snap.data()!);
+      data['email'] = q.toLowerCase();
+      return UserProfile.fromMap(snap.id, data);
+    }
     var snap = await _db.collection('users').doc(q).get();
     if (snap.exists) return UserProfile.fromMap(snap.id, snap.data()!);
     var qs = await _db
@@ -174,5 +189,101 @@ class ManagerService {
       field: value.trim(),
       'updatedAt': FieldValue.serverTimestamp(),
     });
+  }
+
+  Stream<List<AdminUser>> panelUsersStream() {
+    if (Firebase.apps.isEmpty) return Stream.value(const []);
+    return _db.collection('adminUsers').snapshots().map((snap) {
+      final users = snap.docs
+          .map((d) => AdminUser.fromMap(d.id, d.data()))
+          .where((u) => u.isManager)
+          .toList();
+      users.sort((a, b) => a.roleLabel.compareTo(b.roleLabel));
+      return users;
+    });
+  }
+
+  Stream<List<Map<String, dynamic>>> auditStream() {
+    if (Firebase.apps.isEmpty) return Stream.value(const []);
+    return _db
+        .collection('adminAuditLog')
+        .orderBy('createdAt', descending: true)
+        .limit(20)
+        .snapshots()
+        .map((snap) => snap.docs.map((d) => d.data()).toList());
+  }
+
+  Future<void> grantRole({
+    required AdminUser manager,
+    required UserProfile target,
+    required String role,
+    required String country,
+  }) async {
+    if (!manager.isGlobalManager) {
+      throw Exception(
+        'Only Super Admin / Global Manager can give panel access.',
+      );
+    }
+    if (target.uid == manager.uid) {
+      throw Exception('You cannot change your own panel access.');
+    }
+    final cleanRole = AdminUser.normalizeRole(role);
+    if (!AdminUser.managerRoles.contains(cleanRole)) {
+      throw Exception('Select a valid role.');
+    }
+    final isGlobal = AdminUser.isGlobalRole(cleanRole);
+    final cleanCountry = isGlobal
+        ? ''
+        : (country.trim().isEmpty ? target.country : country.trim());
+    if (!isGlobal && cleanCountry.isEmpty) {
+      throw Exception('Select a country for this role.');
+    }
+    final batch = _db.batch();
+    batch.set(_db.collection('adminUsers').doc(target.uid), {
+      'role': cleanRole,
+      'country': cleanCountry,
+      'global': isGlobal,
+      'email': target.email.trim().toLowerCase(),
+      'nickname': target.nickname,
+      'grantedBy': manager.uid,
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+    batch.set(_db.collection('adminAuditLog').doc(), {
+      'action': 'grant_role',
+      'actorUid': manager.uid,
+      'targetUid': target.uid,
+      'targetNickname': target.nickname,
+      'role': cleanRole,
+      'country': cleanCountry,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    await batch.commit();
+  }
+
+  Future<void> revokeRole({
+    required AdminUser manager,
+    required String targetUid,
+    String targetNickname = '',
+  }) async {
+    if (!manager.isGlobalManager) {
+      throw Exception(
+        'Only Super Admin / Global Manager can remove panel access.',
+      );
+    }
+    if (targetUid == manager.uid) {
+      throw Exception('You cannot remove your own panel access.');
+    }
+    final batch = _db.batch();
+    batch.delete(_db.collection('adminUsers').doc(targetUid));
+    batch.set(_db.collection('adminAuditLog').doc(), {
+      'action': 'revoke_role',
+      'actorUid': manager.uid,
+      'targetUid': targetUid,
+      'targetNickname': targetNickname,
+      'role': '',
+      'country': '',
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    await batch.commit();
   }
 }

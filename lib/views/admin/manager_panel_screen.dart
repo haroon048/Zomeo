@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../data/economy_catalog.dart';
+import '../../models/admin_user.dart';
 import '../../models/store_item.dart';
 import '../../models/user_profile.dart';
 import '../../providers/app_state.dart';
@@ -26,6 +27,8 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
   final Set<String> _tags = {};
   StoreItem? _selectedItem;
   bool _busy = false;
+  String _role = 'agency';
+  String _roleCountry = 'PK';
   static const _allTags = [
     'Host',
     'Agency',
@@ -75,6 +78,9 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
       _agencyCtrl.text = user.agencyId;
       _bdCtrl.text = user.bdId;
       _newIdCtrl.text = user.zomeoId;
+      if (AdminUser.countryLabels.containsKey(user.country)) {
+        _roleCountry = user.country;
+      }
     });
   }, 'User loaded.');
 
@@ -109,8 +115,8 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          _card('Find User by ID', [
-            _field(_idCtrl, 'User Short ID / UID / nickname'),
+          _card('Find User by Email / ID', [
+            _field(_idCtrl, 'Email / User Short ID / UID / nickname'),
             const SizedBox(height: 10),
             _goldButton('Search ID', _busy ? null : () => _find(state)),
             if (_target != null) ...[
@@ -129,6 +135,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
               ),
             ],
           ]),
+          if (manager.isGlobalManager) _panelAccessCard(manager),
           _card('Tag & Frame Powers (Up to 3 Tags + Frames)', [
             Wrap(
               spacing: 8,
@@ -510,6 +517,239 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
         ],
       ),
     );
+  }
+
+  Future<bool> _confirm(String title, String message) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Confirm'),
+          ),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
+  Widget _panelAccessCard(AdminUser manager) {
+    final isGlobalRole = AdminUser.isGlobalRole(_role);
+    return _card('Panel Access — Roles (Super Admin)', [
+      const Text(
+        'Firebase mein har dafa manual nahi karna. User ko upar email / ID se search karo, role aur country select karke access do. '
+        'Email search ke liye user ka ek dafa app mein login hona zaroori hai. Apni khud ki access yahan se change nahi hoti.',
+        style: TextStyle(color: Colors.white70, fontSize: 12),
+      ),
+      const SizedBox(height: 12),
+      const Text(
+        'Role select karo',
+        style: TextStyle(color: Color(0xFFFFD76A), fontWeight: FontWeight.w800),
+      ),
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final entry in AdminUser.roleLabels.entries)
+            ChoiceChip(
+              label: Text(entry.value),
+              selected: _role == entry.key,
+              selectedColor: const Color(0xFFFFC400),
+              onSelected: (_) => setState(() => _role = entry.key),
+            ),
+        ],
+      ),
+      const SizedBox(height: 12),
+      Text(
+        isGlobalRole ? 'Country: all countries' : 'Country select karo',
+        style: const TextStyle(
+          color: Color(0xFFFFD76A),
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final entry in AdminUser.countryLabels.entries)
+            ChoiceChip(
+              label: Text('${entry.value} (${entry.key})'),
+              selected: !isGlobalRole && _roleCountry == entry.key,
+              selectedColor: const Color(0xFFFFC400),
+              onSelected: isGlobalRole
+                  ? null
+                  : (_) => setState(() => _roleCountry = entry.key),
+            ),
+        ],
+      ),
+      const SizedBox(height: 12),
+      Row(
+        children: [
+          Expanded(
+            child: _goldButton(
+              _target == null ? 'Pehle user search karo' : 'Give Panel Access',
+              _target == null || _busy || _target!.uid == manager.uid
+                  ? null
+                  : () async {
+                      final ok = await _confirm(
+                        'Give panel access?',
+                        '${_target!.nickname} ko ${AdminUser.labelForRole(_role)}'
+                            '${isGlobalRole ? '' : ' (${AdminUser.countryLabels[_roleCountry]})'} access milegi.',
+                      );
+                      if (!ok || !mounted) return;
+                      await _run(
+                        () => _service.grantRole(
+                          manager: manager,
+                          target: _target!,
+                          role: _role,
+                          country: _roleCountry,
+                        ),
+                        'Panel access de di gayi. User app dobara khole to panel dikhega.',
+                      );
+                    },
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: _redButton(
+              'Remove Access',
+              _target == null || _busy || _target!.uid == manager.uid
+                  ? null
+                  : () async {
+                      final ok = await _confirm(
+                        'Remove panel access?',
+                        '${_target!.nickname} ki panel access khatam ho jayegi.',
+                      );
+                      if (!ok || !mounted) return;
+                      await _run(
+                        () => _service.revokeRole(
+                          manager: manager,
+                          targetUid: _target!.uid,
+                          targetNickname: _target!.nickname,
+                        ),
+                        'Panel access remove kar di.',
+                      );
+                    },
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 16),
+      const Text(
+        'Current panel users',
+        style: TextStyle(color: Color(0xFFFFD76A), fontWeight: FontWeight.w800),
+      ),
+      const SizedBox(height: 8),
+      StreamBuilder<List<AdminUser>>(
+        stream: _service.panelUsersStream(),
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return const Text(
+              'Panel users load nahi hue. Rules publish check karo.',
+              style: TextStyle(color: Colors.white60, fontSize: 12),
+            );
+          }
+          final users = snapshot.data ?? const <AdminUser>[];
+          if (users.isEmpty) {
+            return const Text(
+              'Abhi koi panel user nahi.',
+              style: TextStyle(color: Colors.white60, fontSize: 12),
+            );
+          }
+          return Column(
+            children: [
+              for (final user in users)
+                ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(
+                    Icons.admin_panel_settings_outlined,
+                    color: Color(0xFFFFD76A),
+                  ),
+                  title: Text(
+                    user.nickname.isEmpty ? user.uid : user.nickname,
+                    style: const TextStyle(color: Colors.white),
+                  ),
+                  subtitle: Text(
+                    '${user.roleLabel}${user.country.isEmpty ? '' : ' • ${user.country}'}'
+                    '${user.email.isEmpty ? '' : '\n${user.email}'}',
+                    style: const TextStyle(color: Colors.white60),
+                  ),
+                  trailing: user.uid == manager.uid
+                      ? const Chip(label: Text('You'))
+                      : IconButton(
+                          icon: const Icon(
+                            Icons.person_remove_outlined,
+                            color: Colors.redAccent,
+                          ),
+                          tooltip: 'Remove access',
+                          onPressed: _busy
+                              ? null
+                              : () async {
+                                  final ok = await _confirm(
+                                    'Remove panel access?',
+                                    '${user.nickname.isEmpty ? user.uid : user.nickname} ki panel access khatam ho jayegi.',
+                                  );
+                                  if (!ok || !mounted) return;
+                                  await _run(
+                                    () => _service.revokeRole(
+                                      manager: manager,
+                                      targetUid: user.uid,
+                                      targetNickname: user.nickname,
+                                    ),
+                                    'Panel access remove kar di.',
+                                  );
+                                },
+                        ),
+                ),
+            ],
+          );
+        },
+      ),
+      const SizedBox(height: 12),
+      const Text(
+        'Recent access history',
+        style: TextStyle(color: Color(0xFFFFD76A), fontWeight: FontWeight.w800),
+      ),
+      const SizedBox(height: 8),
+      StreamBuilder<List<Map<String, dynamic>>>(
+        stream: _service.auditStream(),
+        builder: (context, snapshot) {
+          final logs = snapshot.data ?? const <Map<String, dynamic>>[];
+          if (logs.isEmpty) {
+            return const Text(
+              'Abhi koi history nahi.',
+              style: TextStyle(color: Colors.white60, fontSize: 12),
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final log in logs.take(8))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text(
+                    '${log['action'] == 'grant_role' ? 'Access di' : 'Access remove'}: '
+                    '${log['targetNickname'] ?? log['targetUid'] ?? ''}'
+                    '${(log['role'] as String? ?? '').isEmpty ? '' : ' • ${AdminUser.labelForRole(log['role'] as String?)}'}'
+                    '${(log['country'] as String? ?? '').isEmpty ? '' : ' • ${log['country']}'}',
+                    style: const TextStyle(color: Colors.white60, fontSize: 12),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    ]);
   }
 
   Widget _card(String title, List<Widget> children) => Container(
