@@ -13,6 +13,7 @@ import 'package:zomeo/services/phase2_service.dart';
 import 'package:zomeo/services/room_service.dart';
 import 'package:zomeo/services/error_text.dart';
 import 'package:zomeo/services/voice_service.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart' show StatsReport;
 import 'package:zomeo/data/app_catalog.dart';
 import 'package:zomeo/data/economy_catalog.dart';
 import 'package:zomeo/data/emoji_reactions.dart';
@@ -1639,6 +1640,24 @@ void main() {
     expect(VoiceService.isAudibleLevel(0.01), isFalse);
     expect(VoiceService.isAudibleLevel(0.02), isTrue);
     expect(VoiceService.isAudibleLevel(0.2), isTrue);
+    // Local loopback meter reports: self level is read from
+    // media-source/inbound stats, silence stays zero.
+    final silent = [
+      StatsReport('a', 'media-source', 0, {'kind': 'audio', 'audioLevel': 0}),
+    ];
+    final speaking = [
+      StatsReport('a', 'media-source', 0, {
+        'kind': 'audio',
+        'audioLevel': 0.35,
+      }),
+      StatsReport('b', 'inbound-rtp', 0, {'kind': 'video', 'audioLevel': 0.9}),
+    ];
+    expect(VoiceService.audioLevelFromReports(silent, {'media-source'}), 0);
+    expect(
+      VoiceService.audioLevelFromReports(speaking, {'media-source'}),
+      0.35,
+    );
+    expect(VoiceService.audioLevelFromReports(speaking, {'inbound-rtp'}), 0);
     expect(AppCatalog.defaultRoomThemeIndex, 6);
     expect(AppCatalog.roomThemes[6].name, 'Diamond Stage');
     expect(AppCatalog.roomThemes[4].name, isNot('Golden Palace'));

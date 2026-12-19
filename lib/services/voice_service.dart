@@ -69,6 +69,14 @@ class VoiceService {
   List<RoomMember> _lastMembers = [];
   final Map<String, DateTime> _lastAudibleAt = {};
   final Map<String, double> _lastAudibleLevels = {};
+  // Local loopback meter: a private peer pair on this device that
+  // carries the mic track to itself so stats report the real local
+  // audioLevel even when alone in the room (no remote peer exists in
+  // a personal room, so peer stats alone never showed self speaking).
+  RTCPeerConnection? _meterSender;
+  RTCPeerConnection? _meterReceiver;
+  bool _meterStarting = false;
+  int _meterGeneration = 0;
 
   VoiceStatus get status => _status;
   String? get roomId => _roomId;
@@ -172,7 +180,7 @@ class VoiceService {
     _limitReached = false;
     _setStatus(VoiceStatus.idle);
     _statsTimer = Timer.periodic(
-      const Duration(milliseconds: 400),
+      const Duration(milliseconds: 250),
       (_) => _pollSpeaking(),
     );
     await setSpeakerphone(_speakerOn);
@@ -338,6 +346,7 @@ class VoiceService {
     _setLocalTrackEnabled(
       localSeated && streamOk && !localMuted && !_limitReached,
     );
+    _syncMeter();
     return !localSeated || streamOk;
   }
 
@@ -382,6 +391,8 @@ class VoiceService {
     _localMuted = muted;
     _setLocalTrackEnabled(_localSeated && !muted && !_limitReached);
     _refreshStatus();
+    _syncMeter();
+    if (muted) unawaited(_pollSpeaking());
   }
 
   DocumentReference<Map<String, dynamic>> _signalRef(String otherUid) {
@@ -805,12 +816,196 @@ class VoiceService {
     }
   }
 
+  bool get _wantsMeter =>
+      _localSeated && !_localMuted && !_limitReached && _localStream != null;
+
+  void _syncMeter() {
+    if (_wantsMeter) {
+      unawaited(_startMeter());
+    } else {
+      unawaited(_stopMeter());
+    }
+  }
+
+  Future<void> _startMeter() async {
+    if (_meterSender != null || _meterStarting) return;
+    final stream = _localStream;
+    if (stream == null) return;
+    _meterStarting = true;
+    final generation = ++_meterGeneration;
+    RTCPeerConnection? sender;
+    RTCPeerConnection? receiver;
+    try {
+      const config = {
+        'iceServers': <dynamic>[],
+        'sdpSemantics': 'unified-plan',
+        'bundlePolicy': 'max-bundle',
+        'rtcpMuxPolicy': 'require',
+      };
+      sender = await createPeerConnection(config);
+      receiver = await createPeerConnection(config);
+      final pendingForReceiver = <RTCIceCandidate>[];
+      final pendingForSender = <RTCIceCandidate>[];
+      var receiverReady = false;
+      var senderReady = false;
+      sender.onIceCandidate = (candidate) {
+        if (receiverReady) {
+          unawaited(_addCandidateQuiet(receiver, candidate));
+        } else {
+          pendingForReceiver.add(candidate);
+        }
+      };
+      receiver.onIceCandidate = (candidate) {
+        if (senderReady) {
+          unawaited(_addCandidateQuiet(sender, candidate));
+        } else {
+          pendingForSender.add(candidate);
+        }
+      };
+      receiver.onTrack = (event) {
+        // Never play our own mic back: silence the loopback track
+        // before enabling it, stats still report its audioLevel.
+        event.track.enabled = false;
+        Helper.setVolume(0, event.track)
+            .then((_) {
+              event.track.enabled = true;
+            })
+            .catchError((Object _) {});
+      };
+      for (final track in stream.getAudioTracks()) {
+        await sender.addTrack(track, stream);
+      }
+      final offer = await sender.createOffer({
+        'offerToReceiveAudio': false,
+        'offerToReceiveVideo': false,
+      });
+      await sender.setLocalDescription(offer);
+      await receiver.setRemoteDescription(offer);
+      receiverReady = true;
+      for (final candidate in pendingForReceiver) {
+        await _addCandidateQuiet(receiver, candidate);
+      }
+      final answer = await receiver.createAnswer({
+        'offerToReceiveAudio': false,
+        'offerToReceiveVideo': false,
+      });
+      await receiver.setLocalDescription(answer);
+      await sender.setRemoteDescription(answer);
+      senderReady = true;
+      for (final candidate in pendingForSender) {
+        await _addCandidateQuiet(sender, candidate);
+      }
+      if (generation != _meterGeneration || !_wantsMeter) {
+        await sender.close().catchError((Object _) {});
+        await receiver.close().catchError((Object _) {});
+        await sender.dispose().catchError((Object _) {});
+        await receiver.dispose().catchError((Object _) {});
+        return;
+      }
+      _meterSender = sender;
+      _meterReceiver = receiver;
+    } catch (_) {
+      try {
+        await sender?.close();
+      } catch (_) {}
+      try {
+        await receiver?.close();
+      } catch (_) {}
+      try {
+        await sender?.dispose();
+      } catch (_) {}
+      try {
+        await receiver?.dispose();
+      } catch (_) {}
+    } finally {
+      _meterStarting = false;
+      // Seat/mute may have changed while starting; settle to match.
+      if (_wantsMeter && _meterSender == null) {
+        unawaited(_startMeter());
+      } else if (!_wantsMeter && _meterSender != null) {
+        unawaited(_stopMeter());
+      }
+    }
+  }
+
+  Future<void> _addCandidateQuiet(
+    RTCPeerConnection? pc,
+    RTCIceCandidate candidate,
+  ) async {
+    try {
+      await pc?.addCandidate(candidate);
+    } catch (_) {}
+  }
+
+  Future<void> _stopMeter() async {
+    _meterGeneration++;
+    final sender = _meterSender;
+    final receiver = _meterReceiver;
+    _meterSender = null;
+    _meterReceiver = null;
+    try {
+      await sender?.close();
+    } catch (_) {}
+    try {
+      await receiver?.close();
+    } catch (_) {}
+    try {
+      await sender?.dispose();
+    } catch (_) {}
+    try {
+      await receiver?.dispose();
+    } catch (_) {}
+  }
+
+  static double audioLevelFromReports(
+    List<StatsReport> reports,
+    Set<String> types,
+  ) {
+    var best = 0.0;
+    for (final report in reports) {
+      if (!types.contains(report.type)) continue;
+      final kind = report.values['kind'] ?? report.values['mediaType'];
+      if (kind != null && kind != 'audio') continue;
+      final level = report.values['audioLevel'];
+      final numeric = level is num
+          ? level.toDouble()
+          : double.tryParse('$level') ?? 0;
+      if (numeric > best) best = numeric;
+    }
+    return best.clamp(0.0, 1.0);
+  }
+
   Future<void> _pollSpeaking() async {
     final speaking = <String>{};
     final levels = <String, double>{};
     // Glow is voice-reactive only: seated/unmuted alone is not speaking.
     // A uid is added below only when WebRTC stats report an actual
     // audible audioLevel, so silence and mute stay still.
+    // Self level comes from the local loopback meter first, so it
+    // works alone in a personal room with no remote peer at all.
+    if (_myUid != null && _localSeated && !_localMuted) {
+      _syncMeter();
+      var selfLevel = 0.0;
+      try {
+        final sender = _meterSender;
+        if (sender != null) {
+          selfLevel = audioLevelFromReports(await sender.getStats(), {
+            'media-source',
+            'outbound-rtp',
+          });
+        }
+        final receiver = _meterReceiver;
+        if (selfLevel <= 0 && receiver != null) {
+          selfLevel = audioLevelFromReports(await receiver.getStats(), {
+            'inbound-rtp',
+          });
+        }
+      } catch (_) {}
+      if (isAudibleLevel(selfLevel)) {
+        speaking.add(_myUid!);
+        levels[_myUid!] = selfLevel;
+      }
+    }
     for (final entry in _peers.entries) {
       try {
         final reports = await entry.value.getStats();
@@ -841,10 +1036,10 @@ class VoiceService {
       _lastAudibleAt[entry.key] = now;
       _lastAudibleLevels[entry.key] = entry.value;
     }
-    // Brief 300ms hold bridges gaps between stats polls during speech;
+    // Brief hold bridges gaps between stats polls during speech;
     // after that silence removes the glow completely.
     _lastAudibleAt.removeWhere((uid, at) {
-      final stale = now.difference(at) > const Duration(milliseconds: 300);
+      final stale = now.difference(at) > const Duration(milliseconds: 450);
       final selfSilent = uid == _myUid && (!_localSeated || _localMuted);
       if (stale || selfSilent) _lastAudibleLevels.remove(uid);
       return stale || selfSilent;
@@ -895,6 +1090,7 @@ class VoiceService {
   }
 
   Future<void> _disposeLocalStream() async {
+    await _stopMeter();
     _localStreamFuture = null;
     final stream = _localStream;
     _localStream = null;
