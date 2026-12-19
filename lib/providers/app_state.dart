@@ -1106,7 +1106,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
             seats.isNotEmpty &&
             seats[0] == null &&
             !seatLocked[0]) {
-          takeSeat(0, startMuted: true);
+          takeSeat(0);
         }
       }
       if (currentRoom?.id != room.id || session != _roomSession) {

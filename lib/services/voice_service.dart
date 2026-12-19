@@ -42,6 +42,7 @@ class VoiceService {
   MediaStream? _localStream;
   Timer? _statsTimer;
   final Map<String, RTCPeerConnection> _peers = {};
+  final Map<String, MediaStream> _remoteStreams = {};
   final Map<String, String> _peerSignatures = {};
   final Map<String, String> _peerSessions = {};
   final Map<String, StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>>
@@ -267,7 +268,11 @@ class VoiceService {
         return false;
       }
       _localStream = await navigator.mediaDevices.getUserMedia({
-        'audio': true,
+        'audio': {
+          'echoCancellation': true,
+          'noiseSuppression': true,
+          'autoGainControl': true,
+        },
         'video': false,
       });
       await setSpeakerphone(_speakerOn);
@@ -319,6 +324,24 @@ class VoiceService {
         'iceServers': [
           {'urls': 'stun:stun.l.google.com:19302'},
           {'urls': 'stun:stun1.l.google.com:19302'},
+          // Free public TURN relay: STUN alone fails on many mobile-data /
+          // symmetric-NAT combinations, which made APK voice tests silent
+          // across different networks. Replace with own TURN at scale.
+          {
+            'urls': 'turn:openrelay.metered.ca:80',
+            'username': 'openrelayproject',
+            'credential': 'openrelayproject',
+          },
+          {
+            'urls': 'turn:openrelay.metered.ca:443',
+            'username': 'openrelayproject',
+            'credential': 'openrelayproject',
+          },
+          {
+            'urls': 'turn:openrelay.metered.ca:443?transport=tcp',
+            'username': 'openrelayproject',
+            'credential': 'openrelayproject',
+          },
         ],
         'sdpSemantics': 'unified-plan',
       });
@@ -336,6 +359,9 @@ class VoiceService {
       _pendingCandidates[otherUid] = [];
       pc.onTrack = (event) {
         event.track.enabled = true;
+        if (event.streams.isNotEmpty) {
+          _remoteStreams[otherUid] = event.streams.first;
+        }
         setSpeakerphone(_speakerOn);
         Helper.setVolume(1.0, event.track).catchError((Object _) {});
       };
@@ -735,6 +761,7 @@ class VoiceService {
     _restartTimers.remove(otherUid)?.cancel();
     await _signalSubs.remove(otherUid)?.cancel();
     await _candidateSubs.remove(otherUid)?.cancel();
+    _remoteStreams.remove(otherUid);
     final pc = _peers.remove(otherUid);
     _peerSignatures.remove(otherUid);
     _peerSessions.remove(otherUid);
