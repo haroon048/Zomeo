@@ -355,15 +355,15 @@ class AnimatedDecorationFrame extends StatelessWidget {
   // frameId: (holeCx, holeCy, holeRadius, aspect) as fractions of
   // the asset width/height, measured from the supplied artwork.
   static const _geometry = <String, (double, double, double, double)>{
-    'ice-dragon-frame': (0.4612, 0.4841, 0.2925, 1.0435),
-    'royal-crown-frame': (0.5015, 0.5147, 0.2660, 1.0752),
-    'pagoda-dragon-frame': (0.5000, 0.4891, 0.3329, 1.0000),
-    'white-fire-dragon-frame': (0.4913, 0.5164, 0.2915, 0.9758),
+    'ice-dragon-frame': (0.4688, 0.4841, 0.2979, 1.0435),
+    'royal-crown-frame': (0.5015, 0.5384, 0.2614, 1.0752),
+    'pagoda-dragon-frame': (0.5236, 0.5007, 0.3528, 1.0000),
+    'white-fire-dragon-frame': (0.4934, 0.5156, 0.2923, 0.9758),
     'admin-dragon-frame': (0.4938, 0.4286, 0.2820, 1.0084),
-    'dragon-snake-frame': (0.5163, 0.4959, 0.3125, 1.0000),
+    'dragon-snake-frame': (0.5368, 0.5028, 0.3285, 1.0000),
     'pagoda-girl-frame': (0.6122, 0.5003, 0.2721, 1.4035),
-    'twin-dragon-frame': (0.5231, 0.5004, 0.3397, 1.0375),
-    'warrior-queen-frame': (0.7065, 0.5299, 0.2310, 1.0000),
+    'twin-dragon-frame': (0.5530, 0.5000, 0.3600, 1.0375),
+    'warrior-queen-frame': (0.6900, 0.5300, 0.2500, 1.0000),
   };
 
   static bool isSuppliedFrame(String id) => _geometry.containsKey(id);
@@ -383,18 +383,17 @@ class AnimatedDecorationFrame extends StatelessWidget {
     // Reserve real layout space for the art so store cards, seats
     // and profile headers do not clip it or overlap neighbours.
     final outer = size * 1.62;
-    // Scale the art so its hole matches the avatar, capped so the
-    // wide asymmetric frames stay inside a seat/store cell; when
-    // capped, the avatar shrinks to the hole instead of spilling
-    // out from behind the frame.
+    // Scale the art so its hole matches the avatar, but never let
+    // the art leave the reserved box: the hole stays dead centre
+    // and the whole frame (including wide asymmetric art like
+    // Warrior Queen / Pagoda Girl) fits without crop. When capped,
+    // the avatar shrinks to the hole instead of spilling out.
     var frameW = size * 0.98 / (2 * radius);
-    final maxArt = size * 1.74;
-    if (frameW > maxArt) frameW = maxArt;
-    var frameH = frameW / aspect;
-    if (frameH > maxArt) {
-      frameH = maxArt;
-      frameW = frameH * aspect;
-    }
+    final maxByWidth = outer / (2 * (cx > 0.5 ? cx : 1 - cx));
+    final maxByHeight = outer / (2 * (cy > 0.5 ? cy : 1 - cy)) * aspect;
+    if (frameW > maxByWidth) frameW = maxByWidth;
+    if (frameW > maxByHeight) frameW = maxByHeight;
+    final frameH = frameW / aspect;
     final holeD = frameW * 2 * radius;
     final avatarD = holeD * 1.05;
     return SizedBox(
@@ -653,11 +652,27 @@ class DecorationPreview extends StatelessWidget {
   Widget build(BuildContext context) {
     switch (item.category) {
       case 'Frame':
-        return AnimatedDecorationFrame(
-          frameId: item.id,
-          size: 58,
-          animate: animate,
-          child: sampleAvatar,
+        // Store / dress cards show ONLY the frame artwork, fitted
+        // whole and centred — no DP inside, nothing cropped. The
+        // DP overlay is for room seats and profiles.
+        return SizedBox(
+          width: 116,
+          height: 104,
+          child: Padding(
+            padding: const EdgeInsets.all(2),
+            child: Image.asset(
+              'assets/frames/${item.id}.png',
+              fit: BoxFit.contain,
+              alignment: Alignment.center,
+              filterQuality: FilterQuality.medium,
+              errorBuilder: (_, _, _) => AnimatedDecorationFrame(
+                frameId: item.id,
+                size: 58,
+                animate: animate,
+                child: sampleAvatar,
+              ),
+            ),
+          ),
         );
       case 'Seat Frame':
         return Transform.scale(

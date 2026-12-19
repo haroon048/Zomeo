@@ -14,19 +14,18 @@ void main() {
     loader.addFont(rootBundle.load('assets/fonts/Nunito-Bold.ttf'));
     await loader.load();
   });
-  testWidgets('nine premium frames render', (tester) async {
+  testWidgets('store frame grid renders frame only, no admin', (tester) async {
     const ids = [
       'ice-dragon-frame',
       'royal-crown-frame',
       'pagoda-dragon-frame',
       'white-fire-dragon-frame',
-      'admin-dragon-frame',
       'dragon-snake-frame',
       'pagoda-girl-frame',
       'twin-dragon-frame',
       'warrior-queen-frame',
     ];
-    expect(EconomyCatalog.storeItemsFor('Frame').length, 9);
+    expect(EconomyCatalog.storeItemsFor('Frame').length, 8);
     expect(EconomyCatalog.storeItemById('golden-frame'), isNull);
     for (final id in ids) {
       final item = EconomyCatalog.storeItemById(id);
@@ -35,7 +34,7 @@ void main() {
       expect(item.price, greaterThan(0));
     }
     final key = GlobalKey();
-    tester.view.physicalSize = const Size(900, 900);
+    tester.view.physicalSize = const Size(450, 620);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -51,22 +50,10 @@ void main() {
                   Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      AnimatedDecorationFrame(
-                        frameId: id,
-                        size: 100,
+                      DecorationPreview(
+                        item: EconomyCatalog.storeItemById(id)!,
                         animate: false,
-                        child: const CircleAvatar(
-                          radius: 50,
-                          backgroundColor: Color(0xFF3B2A63),
-                          child: Text(
-                            'H',
-                            style: TextStyle(
-                              fontFamily: 'Nunito',
-                              fontSize: 44,
-                              color: Colors.white70,
-                            ),
-                          ),
-                        ),
+                        sampleAvatar: const CircleAvatar(radius: 50),
                       ),
                       Text(
                         EconomyCatalog.storeItemById(id)!.name,
@@ -94,7 +81,7 @@ void main() {
       final image = await boundary.toImage(pixelRatio: 1);
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
       await File(
-        '/home/hatch/workspace/zomeo-premium-frames9-preview.png',
+        '/home/hatch/workspace/zomeo-store-frames-preview.png',
       ).writeAsBytes(bytes!.buffer.asUint8List());
     });
   });
@@ -136,9 +123,9 @@ void main() {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 framed('warrior-queen-frame', 42, 'Seat 42'),
-                framed('pagoda-girl-frame', 58, 'Store 58'),
+                framed('pagoda-girl-frame', 92, 'Profile 92'),
                 framed('ice-dragon-frame', 92, 'Profile 92'),
-                framed('admin-dragon-frame', 58, 'Store 58'),
+                framed('twin-dragon-frame', 42, 'Seat 42'),
               ],
             ),
           ),

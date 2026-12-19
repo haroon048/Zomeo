@@ -53,7 +53,10 @@ class EconomyService {
   }
 
   Future<void> ensureWallet(UserProfile profile) async {
+    // Guest wallets are blocked by rules (coin farming). Never start a
+    // transaction that is guaranteed to end in permission-denied.
     if (!isReady || profile.uid.isEmpty || profile.needsSetup) return;
+    if (profile.isAnonymous) return;
     final walletRef = _walletRef(profile.uid);
     final ledgerId = '${profile.uid}_welcome';
     final ledgerRef = firestore.collection('walletLedger').doc(ledgerId);
@@ -402,6 +405,12 @@ class EconomyService {
     String? label,
   }) async {
     if (!isReady) throw const EconomyException('Wallet is not ready yet.');
+    if (profile.isAnonymous) {
+      throw const EconomyException(
+        'Guest mode mein frame/item nahi khareed sakte. '
+        'Email se login karke try karo.',
+      );
+    }
     await ensureWallet(profile);
     final ledgerId = idempotencyKey;
     final walletRef = _walletRef(profile.uid);
@@ -411,81 +420,218 @@ class EconomyService {
         .collection('inventory')
         .doc(item.id);
     final ledgerRef = firestore.collection('walletLedger').doc(ledgerId);
-    await firestore.runTransaction((transaction) async {
-      final existingLedger = await transaction.get(ledgerRef);
-      if (existingLedger.exists) return;
-      final wallet = await transaction.get(walletRef);
-      final inventory = await transaction.get(inventoryRef);
-      if (!wallet.exists) {
-        throw const EconomyException('Your wallet is not ready yet.');
-      }
-      if (inventory.exists) {
-        final expires = inventory.data()?['expiresAt'];
-        final active =
-            expires == null ||
-            (expires is Timestamp && expires.toDate().isAfter(DateTime.now()));
-        if (active) {
-          throw const EconomyException('You already own this item.');
+    try {
+      await firestore.runTransaction((transaction) async {
+        final existingLedger = await transaction.get(ledgerRef);
+        if (existingLedger.exists) return;
+        final wallet = await transaction.get(walletRef);
+        final inventory = await transaction.get(inventoryRef);
+        if (!wallet.exists) {
+          throw const EconomyException('Your wallet is not ready yet.');
         }
-      }
-      final coins = (wallet.data()?['coins'] as num?)?.toInt() ?? 0;
-      if (coins < item.price) {
+        if (inventory.exists) {
+          final expires = inventory.data()?['expiresAt'];
+          final active =
+              expires == null ||
+              (expires is Timestamp &&
+                  expires.toDate().isAfter(DateTime.now()));
+          if (active) {
+            throw const EconomyException('You already own this item.');
+          }
+        }
+        final coins = (wallet.data()?['coins'] as num?)?.toInt() ?? 0;
+        if (coins < item.price) {
+          throw EconomyException(
+            'Not enough coins. You need ${item.price - coins} more.',
+          );
+        }
+        transaction.update(walletRef, {
+          'coins': coins - item.price,
+          'lastTransactionId': ledgerId,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+        transaction.set(inventoryRef, {
+          'itemId': item.id,
+          'name': item.name,
+          'category': item.category,
+          'price': item.price,
+          'perDay': item.perDay,
+          'lastTransactionId': ledgerId,
+          'acquiredAt': FieldValue.serverTimestamp(),
+          'expiresAt': item.perDay
+              ? Timestamp.fromDate(
+                  DateTime.now().add(
+                    Duration(days: days ?? EconomyCatalog.rentalDays),
+                  ),
+                )
+              : null,
+        });
+        transaction.set(ledgerRef, {
+          'uid': profile.uid,
+          'type': 'store',
+          'label':
+              label ??
+              (item.perDay
+                  ? '${item.name} rented for ${days ?? EconomyCatalog.rentalDays} days'
+                  : '${item.name} bought'),
+          'amountCoins': -item.price,
+          'amountBeans': 0,
+          'relatedId': item.id,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      });
+    } on FirebaseException catch (error) {
+      if (error.code == 'permission-denied') {
         throw EconomyException(
-          'Not enough coins. You need ${item.price - coins} more.',
+          'Purchase permission denied (${item.id}, ${item.price} coins). '
+          'Login dobara karke try karo; phir bhi aye to ye message '
+          'screenshot bhej do.',
         );
       }
-      transaction.update(walletRef, {
-        'coins': coins - item.price,
-        'lastTransactionId': ledgerId,
-        'updatedAt': FieldValue.serverTimestamp(),
+      rethrow;
+    }
+  }
+
+  static const _equippedFields = [
+    'equippedFrameId',
+    'equippedSeatFrameId',
+    'equippedMicWaveId',
+    'equippedVehicleId',
+    'equippedEntryId',
+  ];
+
+  bool _inventoryActive(Map<String, dynamic>? data) {
+    if (data == null) return false;
+    final expires = data['expiresAt'];
+    if (expires == null) return true;
+    if (expires is Timestamp) return expires.toDate().isAfter(DateTime.now());
+    return false;
+  }
+
+  /// Equipped fields (other than [keepField]) whose value is deleted,
+  /// expired, not owned, or the wrong type. Clearing them in the same
+  /// write stops one stale cosmetic from denying every equip.
+  Future<Map<String, dynamic>> _invalidEquippedClears(
+    String uid,
+    Map<String, dynamic> profileData,
+    String keepField,
+  ) async {
+    final clears = <String, dynamic>{};
+    for (final field in _equippedFields) {
+      if (field == keepField) continue;
+      final value = profileData[field];
+      if (value == null || value == '') continue;
+      var valid = false;
+      if (value is String) {
+        final catalogItem = EconomyCatalog.storeItemById(value);
+        if (catalogItem != null && catalogItem.equipField == field) {
+          final inventory = await firestore
+              .collection('users')
+              .doc(uid)
+              .collection('inventory')
+              .doc(value)
+              .get();
+          valid = inventory.exists && _inventoryActive(inventory.data());
+        }
+      }
+      if (!valid) clears[field] = '';
+    }
+    return clears;
+  }
+
+  Future<void> _writeEquipped(
+    UserProfile profile,
+    Map<String, dynamic> minimal,
+    Map<String, dynamic> profileData,
+    String itemLabel,
+  ) async {
+    final ref = firestore.collection('users').doc(profile.uid);
+    try {
+      await ref.update(minimal);
+      return;
+    } on FirebaseException catch (error) {
+      if (error.code != 'permission-denied') rethrow;
+    }
+    // Published rules may still be the older general profile-update rule,
+    // which denies the write when a legacy email field is present or
+    // nicknameLower is stale. Retry once with those repairs included.
+    final nickname = (profileData['nickname'] as String? ?? profile.nickname)
+        .trim();
+    try {
+      await ref.update({
+        ...minimal,
+        'email': FieldValue.delete(),
+        if (nickname.isNotEmpty) 'nickname': nickname,
+        if (nickname.isNotEmpty) 'nicknameLower': nickname.toLowerCase(),
       });
-      transaction.set(inventoryRef, {
-        'itemId': item.id,
-        'name': item.name,
-        'category': item.category,
-        'price': item.price,
-        'perDay': item.perDay,
-        'lastTransactionId': ledgerId,
-        'acquiredAt': FieldValue.serverTimestamp(),
-        'expiresAt': item.perDay
-            ? Timestamp.fromDate(
-                DateTime.now().add(
-                  Duration(days: days ?? EconomyCatalog.rentalDays),
-                ),
-              )
-            : null,
-      });
-      transaction.set(ledgerRef, {
-        'uid': profile.uid,
-        'type': 'store',
-        'label':
-            label ??
-            (item.perDay
-                ? '${item.name} rented for ${days ?? EconomyCatalog.rentalDays} days'
-                : '${item.name} bought'),
-        'amountCoins': -item.price,
-        'amountBeans': 0,
-        'relatedId': item.id,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
-    });
+    } on FirebaseException catch (error) {
+      if (error.code == 'permission-denied') {
+        throw EconomyException(
+          'Permission denied: $itemLabel lag nahi saka '
+          '(${profile.isAnonymous ? 'guest' : 'email'} account). '
+          'Ye message screenshot bhej do.',
+        );
+      }
+      rethrow;
+    }
   }
 
   Future<void> equipItem(UserProfile profile, StoreItem item) async {
     if (!isReady || item.equipField.isEmpty) {
       throw const EconomyException('This item cannot be equipped.');
     }
-    await firestore.collection('users').doc(profile.uid).update({
-      item.equipField: item.id,
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
+    final userRef = firestore.collection('users').doc(profile.uid);
+    final profileSnap = await userRef.get();
+    if (!profileSnap.exists) {
+      throw const EconomyException(
+        'Profile nahi mila. Logout karke dobara login karo.',
+      );
+    }
+    final inventorySnap = await userRef
+        .collection('inventory')
+        .doc(item.id)
+        .get();
+    if (!inventorySnap.exists) {
+      throw EconomyException(
+        '${item.name} owned nahi hai. Pehle Store se purchase karo.',
+      );
+    }
+    if (!_inventoryActive(inventorySnap.data())) {
+      throw EconomyException(
+        '${item.name} expire ho gaya hai. Dobara purchase karo.',
+      );
+    }
+    final profileData = profileSnap.data() ?? {};
+    final clears = await _invalidEquippedClears(
+      profile.uid,
+      profileData,
+      item.equipField,
+    );
+    await _writeEquipped(
+      profile,
+      {
+        item.equipField: item.id,
+        ...clears,
+        'updatedAt': FieldValue.serverTimestamp(),
+      },
+      profileData,
+      item.name,
+    );
   }
 
   Future<void> unequipField(UserProfile profile, String field) async {
     if (!isReady) return;
-    await firestore.collection('users').doc(profile.uid).update({
-      field: '',
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
+    final userRef = firestore.collection('users').doc(profile.uid);
+    final profileSnap = await userRef.get();
+    final profileData = profileSnap.data() ?? {};
+    final clears = profileSnap.exists
+        ? await _invalidEquippedClears(profile.uid, profileData, field)
+        : <String, dynamic>{};
+    await _writeEquipped(
+      profile,
+      {field: '', ...clears, 'updatedAt': FieldValue.serverTimestamp()},
+      profileData,
+      'Frame',
+    );
   }
 }

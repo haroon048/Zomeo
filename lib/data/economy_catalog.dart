@@ -882,8 +882,11 @@ class EconomyCatalog {
     ),
   ];
 
-  static List<StoreItem> storeItemsFor(String category) =>
-      storeItems.where((item) => item.category == category).toList();
+  static List<StoreItem> storeItemsFor(String category) => storeItems
+      .where(
+        (item) => item.category == category && item.id != 'admin-dragon-frame',
+      )
+      .toList();
 
   static const svipPrices = <int>[
     12600,

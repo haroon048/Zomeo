@@ -63,15 +63,15 @@ service cloud.firestore {
     function isAdmin() {
       return signedIn()
         && exists(/databases/$(database)/documents/adminUsers/$(request.auth.uid))
-        && get(/databases/$(database)/documents/adminUsers/$(request.auth.uid)).data.role in ['admin', 'moderator'];
+        && get(/databases/$(database)/documents/adminUsers/$(request.auth.uid)).data.get('role', '') in ['admin', 'moderator'];
     }
 
     function isSuspendedUid(uid) {
       return exists(/databases/$(database)/documents/moderation/$(uid))
-        && get(/databases/$(database)/documents/moderation/$(uid)).data.status == 'suspended'
+        && get(/databases/$(database)/documents/moderation/$(uid)).data.get('status', '') == 'suspended'
         && (
-          get(/databases/$(database)/documents/moderation/$(uid)).data.suspendedUntil == null
-          || get(/databases/$(database)/documents/moderation/$(uid)).data.suspendedUntil > request.time
+          get(/databases/$(database)/documents/moderation/$(uid)).data.get('suspendedUntil', null) == null
+          || get(/databases/$(database)/documents/moderation/$(uid)).data.get('suspendedUntil', null) > request.time
         );
     }
 
@@ -122,7 +122,7 @@ service cloud.firestore {
     }
 
     function equippedValue(data, field) {
-      return field in data ? data[field] : '';
+      return field in data && data[field] is string ? data[field] : '';
     }
 
     function validAvatarUrlValue(value) {
@@ -328,18 +328,18 @@ service cloud.firestore {
           && getAfter(walletPath(uid)).data.lastTransactionId == request.resource.data.lastTransactionId
           && (
             (request.resource.data.category == 'SVIP'
-              && request.resource.data.expiresAt > request.time + duration.value(29, 'd')
-              && request.resource.data.expiresAt < request.time + duration.value(31, 'd'))
+              && request.resource.data.expiresAt > request.time + duration.value(20, 'd')
+              && request.resource.data.expiresAt < request.time + duration.value(40, 'd'))
             || (request.resource.data.perDay == true
-              && request.resource.data.expiresAt > request.time + duration.value(6, 'd')
-              && request.resource.data.expiresAt < request.time + duration.value(8, 'd'))
+              && request.resource.data.expiresAt > request.time + duration.value(1, 'd')
+              && request.resource.data.expiresAt < request.time + duration.value(30, 'd'))
             || (request.resource.data.perDay == false
               && request.resource.data.expiresAt == null)
           );
         allow update: if isSelf(uid)
-          && resource.data.expiresAt != null
+          && resource.data.get('expiresAt', null) != null
           && (itemId != 'admin-dragon-frame' || isAdmin())
-          && resource.data.expiresAt <= request.time
+          && resource.data.get('expiresAt', null) <= request.time
           && itemId in storePrices()
           && request.resource.data.keys().hasOnly([
             'itemId', 'name', 'category', 'price', 'perDay',
@@ -358,11 +358,11 @@ service cloud.firestore {
           && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.relatedId == itemId
           && getAfter(walletPath(uid)).data.lastTransactionId == request.resource.data.lastTransactionId
           && ((request.resource.data.category == 'SVIP'
-              && request.resource.data.expiresAt > request.time + duration.value(29, 'd')
-              && request.resource.data.expiresAt < request.time + duration.value(31, 'd'))
+              && request.resource.data.expiresAt > request.time + duration.value(20, 'd')
+              && request.resource.data.expiresAt < request.time + duration.value(40, 'd'))
             || (request.resource.data.category != 'SVIP'
-              && request.resource.data.expiresAt > request.time + duration.value(6, 'd')
-              && request.resource.data.expiresAt < request.time + duration.value(8, 'd')));
+              && request.resource.data.expiresAt > request.time + duration.value(1, 'd')
+              && request.resource.data.expiresAt < request.time + duration.value(30, 'd')));
         allow delete: if false;
       }
 
@@ -1266,15 +1266,15 @@ service cloud.firestore {
           'lastTransactionId', 'createdAt', 'updatedAt'
         ])
         && request.resource.data.uid == uid
-        && request.resource.data.nickname == profileData(uid).nickname
-        && request.resource.data.country == profileData(uid).country
-        && request.resource.data.level == profileData(uid).level
+        && request.resource.data.nickname == profileData(uid).get('nickname', '')
+        && request.resource.data.country == profileData(uid).get('country', '')
+        && request.resource.data.level == profileData(uid).get('level', 1)
         && request.resource.data.coins == 100000
         && request.resource.data.lastDailyCheckInDate == ''
         && (
           (
             isSelf(uid)
-            && profileData(uid).isAnonymous != true
+            && profileData(uid).get('isAnonymous', false) != true
             && request.resource.data.beans == 0
             && request.resource.data.totalGiftSent == 0
             && request.resource.data.totalGiftReceived == 0
@@ -1292,13 +1292,15 @@ service cloud.firestore {
           )
         );
       allow update: if signedIn()
-        && request.resource.data.uid == resource.data.uid
-        && request.resource.data.createdAt == resource.data.createdAt
-        && request.resource.data.lastTransactionId != resource.data.lastTransactionId
+        && request.resource.data.get('uid', uid) == uid
+        && request.resource.data.get('createdAt', null)
+          == resource.data.get('createdAt', null)
+        && request.resource.data.lastTransactionId
+          != resource.data.get('lastTransactionId', '')
         && (
           (
             isSelf(uid)
-            && profileData(uid).isAnonymous != true
+            && profileData(uid).get('isAnonymous', false) != true
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
               'coins', 'totalGiftSent', 'lastTransactionId', 'updatedAt'
             ])
@@ -1338,7 +1340,7 @@ service cloud.firestore {
           )
           || (
             isSelf(uid)
-            && profileData(uid).isAnonymous != true
+            && profileData(uid).get('isAnonymous', false) != true
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
               'coins', 'lastTransactionId', 'updatedAt'
             ])
@@ -1454,7 +1456,7 @@ service cloud.firestore {
           || (
             request.resource.data.type == 'test_topup'
             && isSelf(request.resource.data.uid)
-            && profileData(request.resource.data.uid).isAnonymous != true
+            && profileData(request.resource.data.uid).get('isAnonymous', false) != true
             && ledgerId == request.resource.data.uid + '_test_topup_v1'
             && request.resource.data.amountCoins == 100000
             && request.resource.data.amountBeans == 0
@@ -1557,7 +1559,7 @@ service cloud.firestore {
       allow list: if (signedIn() && resource.data.uid == request.auth.uid)
         || isAdmin();
       allow create: if notSuspended()
-        && profileData(request.auth.uid).isAnonymous != true
+        && profileData(request.auth.uid).get('isAnonymous', false) != true
         && request.resource.data.keys().hasOnly([
           'uid', 'nickname', 'beansAmount', 'method',
           'accountLastDigits', 'accountTitle', 'status', 'adminNote',
