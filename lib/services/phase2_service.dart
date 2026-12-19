@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 
@@ -317,43 +319,44 @@ class Phase2Service {
         .where('participants', arrayContains: uid)
         .snapshots()
         .asyncMap((snapshot) async {
-          final chats = <PrivateChat>[];
-          for (final doc in snapshot.docs) {
-            final data = doc.data();
-            final participants =
-                (data['participants'] as List?)?.cast<String>() ?? [];
-            if (participants.length != 2) continue;
-            final otherUid = participants.firstWhere(
-              (id) => id != uid,
-              orElse: () => '',
-            );
-            if (otherUid.isEmpty) continue;
-            final isA = data['participantA'] == uid;
-            final otherName = isA
-                ? data['nameB'] as String? ?? 'Zomeo user'
-                : data['nameA'] as String? ?? 'Zomeo user';
-            final otherAvatarUrl = isA
-                ? data['avatarB'] as String? ?? ''
-                : data['avatarA'] as String? ?? '';
-            final lastAt = data['lastMessageAt'];
-            final lastRead = isA ? data['lastReadAtA'] : data['lastReadAtB'];
-            var unread = 0;
-            if (lastAt is Timestamp) {
-              final messages = await doc.reference
-                  .collection('messages')
-                  .where(
-                    'createdAt',
-                    isGreaterThan: lastRead is Timestamp
-                        ? lastRead
-                        : Timestamp.fromMillisecondsSinceEpoch(0),
-                  )
-                  .get();
-              unread = messages.docs
-                  .where((message) => message.data()['senderUid'] != uid)
-                  .length;
-            }
-            chats.add(
-              PrivateChat(
+          // Resolve every chat (incl. its unread query) in parallel;
+          // sequential awaits kept the loading indicator spinning.
+          final resolved = await Future.wait(
+            snapshot.docs.map((doc) async {
+              final data = doc.data();
+              final participants =
+                  (data['participants'] as List?)?.cast<String>() ?? [];
+              if (participants.length != 2) return null;
+              final otherUid = participants.firstWhere(
+                (id) => id != uid,
+                orElse: () => '',
+              );
+              if (otherUid.isEmpty) return null;
+              final isA = data['participantA'] == uid;
+              final otherName = isA
+                  ? data['nameB'] as String? ?? 'Zomeo user'
+                  : data['nameA'] as String? ?? 'Zomeo user';
+              final otherAvatarUrl = isA
+                  ? data['avatarB'] as String? ?? ''
+                  : data['avatarA'] as String? ?? '';
+              final lastAt = data['lastMessageAt'];
+              final lastRead = isA ? data['lastReadAtA'] : data['lastReadAtB'];
+              var unread = 0;
+              if (lastAt is Timestamp) {
+                final messages = await doc.reference
+                    .collection('messages')
+                    .where(
+                      'createdAt',
+                      isGreaterThan: lastRead is Timestamp
+                          ? lastRead
+                          : Timestamp.fromMillisecondsSinceEpoch(0),
+                    )
+                    .get();
+                unread = messages.docs
+                    .where((message) => message.data()['senderUid'] != uid)
+                    .length;
+              }
+              return PrivateChat(
                 id: doc.id,
                 otherUid: otherUid,
                 otherName: otherName,
@@ -362,9 +365,10 @@ class Phase2Service {
                 lastSenderUid: data['lastSenderUid'] as String? ?? '',
                 lastMessageAt: lastAt is Timestamp ? lastAt.toDate() : null,
                 unreadCount: unread,
-              ),
-            );
-          }
+              );
+            }),
+          );
+          final chats = resolved.whereType<PrivateChat>().toList();
           chats.sort((a, b) {
             final aTime =
                 a.lastMessageAt ?? DateTime.fromMillisecondsSinceEpoch(0);
@@ -476,13 +480,15 @@ class Phase2Service {
         'createdAt': FieldValue.serverTimestamp(),
       });
     });
-    await notifyBestEffort(
-      recipientUid: recipient.uid,
-      actor: sender,
-      type: 'private_message',
-      title: 'New message',
-      body: '${safeName(sender.nickname)}: $shortText',
-      relatedId: chatId,
+    unawaited(
+      notifyBestEffort(
+        recipientUid: recipient.uid,
+        actor: sender,
+        type: 'private_message',
+        title: 'New message',
+        body: '${safeName(sender.nickname)}: $shortText',
+        relatedId: chatId,
+      ),
     );
   }
 

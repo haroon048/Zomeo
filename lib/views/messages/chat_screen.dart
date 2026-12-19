@@ -33,6 +33,9 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _emojiOpen = false;
   bool _tracking = false;
   int _emojiPage = 0;
+  Stream<List<ChatMessage>>? _messagesStream;
+  String? _messagesKey;
+  int _markedReadCount = -1;
 
   static const _emojis = <String>[
     '😊',
@@ -383,11 +386,19 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Widget _messageList(AppState state, UserProfile me) {
-    return StreamBuilder<List<ChatMessage>>(
-      stream: state.phase2Service.privateMessagesStream(
+    // Cache the stream across rebuilds. A fresh stream on every build
+    // (typing, sending, AppState notifications) resubscribes and the
+    // loading indicator never clears.
+    final key = '${me.uid}_${widget.profile.uid}';
+    if (_messagesStream == null || _messagesKey != key) {
+      _messagesKey = key;
+      _messagesStream = state.phase2Service.privateMessagesStream(
         me.uid,
         widget.profile.uid,
-      ),
+      );
+    }
+    return StreamBuilder<List<ChatMessage>>(
+      stream: _messagesStream,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return Center(
@@ -410,7 +421,15 @@ class _ChatScreenState extends State<ChatScreen> {
         if (messages.length != _seenCount) {
           _seenCount = messages.length;
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            state.phase2Service.markPrivateChatRead(me.uid, widget.profile.uid);
+            if (_markedReadCount != messages.length &&
+                messages.isNotEmpty &&
+                !messages.last.isMe) {
+              _markedReadCount = messages.length;
+              state.phase2Service.markPrivateChatRead(
+                me.uid,
+                widget.profile.uid,
+              );
+            }
             if (_scroll.hasClients) {
               _scroll.jumpTo(_scroll.position.maxScrollExtent);
             }

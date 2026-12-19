@@ -14,8 +14,27 @@ import 'team_contacts_screen.dart';
 /// Ayome-style message list: festive orange header with a golden Team
 /// button, the official team pinned on a cream row, then flat chat rows
 /// with decorated names, previews and right-aligned time/date.
-class MessagesScreen extends StatelessWidget {
+class MessagesScreen extends StatefulWidget {
   const MessagesScreen({super.key});
+
+  @override
+  State<MessagesScreen> createState() => _MessagesScreenState();
+}
+
+class _MessagesScreenState extends State<MessagesScreen> {
+  Stream<List<PrivateChat>>? _chatsStream;
+  String? _chatsUid;
+
+  Stream<List<PrivateChat>> _streamFor(AppState state, String uid) {
+    // Cache the stream: creating a new one on every rebuild makes
+    // StreamBuilder resubscribe and flash the loading indicator forever
+    // (AppState notifies often, e.g. room heartbeat / wallet updates).
+    if (_chatsStream == null || _chatsUid != uid) {
+      _chatsUid = uid;
+      _chatsStream = state.phase2Service.privateChatsStream(uid);
+    }
+    return _chatsStream!;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -40,9 +59,7 @@ class MessagesScreen extends StatelessWidget {
                       _empty('Sign in to see private chats.')
                     else
                       StreamBuilder<List<PrivateChat>>(
-                        stream: state.phase2Service.privateChatsStream(
-                          profile.uid,
-                        ),
+                        stream: _streamFor(state, profile.uid),
                         builder: (context, snapshot) {
                           if (snapshot.hasError) {
                             return _empty(
