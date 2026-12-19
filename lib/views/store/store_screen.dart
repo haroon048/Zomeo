@@ -635,7 +635,9 @@ class _StoreScreenState extends State<StoreScreen> {
     final equipped = state.isEquipped(item);
     final label = owned
         ? (canEquip ? (equipped ? 'Unequip' : 'Equip') : 'Owned')
-        : 'Purchase';
+        : (item.id == 'admin-dragon-frame' && !state.isAdmin
+              ? 'Admin only'
+              : 'Purchase');
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -780,6 +782,14 @@ class _StoreScreenState extends State<StoreScreen> {
     if (_busy) return;
     final state = context.read<AppState>();
     final messenger = ScaffoldMessenger.of(context);
+    if (item.id == 'admin-dragon-frame' &&
+        !state.isAdmin &&
+        !state.ownedStoreItems.contains(item.id)) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('ADMIN Dragon sirf admin ke liye hai')),
+      );
+      return;
+    }
     setState(() => _busy = true);
     try {
       if (state.ownedStoreItems.contains(item.id)) {

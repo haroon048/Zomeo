@@ -1196,10 +1196,10 @@ void main() {
           (item) => ['Frame', 'Seat Frame', 'Mic Wave'].contains(item.category),
         )
         .toList();
-    expect(items.length, 14);
+    expect(items.length, 23);
     expect(
       items.map((item) => DecorationStyle.forItem(item).motif).toSet().length,
-      14,
+      23,
     );
     await tester.pumpWidget(
       MaterialApp(

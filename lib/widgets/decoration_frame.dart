@@ -33,6 +33,15 @@ enum DecorationMotif {
   rainbow, // Neon Elite Wave
   goldWave, // Imperial Gold Wave
   ice, // Crystal Wave
+  iceDragon, // Ice Dragon — blue ice dragon
+  royalCrown, // Royal Crown — black-gold crown, scepters, wings
+  pagodaDragon, // Pagoda Dragon — silver-blue dragon + pagoda
+  whiteFireDragon, // White Fire Dragon
+  adminDragon, // ADMIN Dragon — admin only
+  dragonSnake, // Dragon Snake
+  pagodaGirl, // Pagoda Girl
+  twinDragon, // Twin Dragon — black & white
+  warriorQueen, // Warrior Queen — queen + horse
   generic,
 }
 
@@ -63,6 +72,15 @@ class DecorationStyle {
       'rainbow-wave' => DecorationMotif.rainbow,
       'gold-wave' => DecorationMotif.goldWave,
       'ice-wave' => DecorationMotif.ice,
+      'ice-dragon-frame' => DecorationMotif.iceDragon,
+      'royal-crown-frame' => DecorationMotif.royalCrown,
+      'pagoda-dragon-frame' => DecorationMotif.pagodaDragon,
+      'white-fire-dragon-frame' => DecorationMotif.whiteFireDragon,
+      'admin-dragon-frame' => DecorationMotif.adminDragon,
+      'dragon-snake-frame' => DecorationMotif.dragonSnake,
+      'pagoda-girl-frame' => DecorationMotif.pagodaGirl,
+      'twin-dragon-frame' => DecorationMotif.twinDragon,
+      'warrior-queen-frame' => DecorationMotif.warriorQueen,
       _ => DecorationMotif.generic,
     };
     return DecorationStyle(item.colors, motif);
@@ -158,6 +176,71 @@ const _crystal = _Pal(
   Color(0xFFD4AF37),
 );
 
+const _iceDragon = _Pal(
+  Color(0xFF04182E),
+  Color(0xFF0B4F7A),
+  Color(0xFF29B6F6),
+  Color(0xFF9BE7FF),
+  Color(0xFFFFFFFF),
+  Color(0xFF7C4DFF),
+);
+const _blackGold = _Pal(
+  Color(0xFF0A0906),
+  Color(0xFF2B2110),
+  Color(0xFFD4AF37),
+  Color(0xFFF5D76E),
+  Color(0xFFFFF3C4),
+  Color(0xFFB91C1C),
+);
+const _silverBlue = _Pal(
+  Color(0xFF0A1626),
+  Color(0xFF274B73),
+  Color(0xFF8FB8DD),
+  Color(0xFFDCEEFF),
+  Color(0xFFFFFFFF),
+  Color(0xFF38BDF8),
+);
+const _whiteFire = _Pal(
+  Color(0xFF1C1410),
+  Color(0xFF5C4633),
+  Color(0xFFF3E9D7),
+  Color(0xFFFFB25E),
+  Color(0xFFFFFFFF),
+  Color(0xFFFF6D00),
+);
+const _serpent = _Pal(
+  Color(0xFF041F16),
+  Color(0xFF0B5C3F),
+  Color(0xFF12B981),
+  Color(0xFFF5D76E),
+  Color(0xFFD1FAE5),
+  Color(0xFFDC2626),
+);
+const _pagodaRose = _Pal(
+  Color(0xFF22101E),
+  Color(0xFF5C2A4A),
+  Color(0xFFE8A0BF),
+  Color(0xFF2DD4BF),
+  Color(0xFFFFF0F6),
+  Color(0xFFF5D76E),
+);
+const _twin = _Pal(
+  Color(0xFF0B0B10),
+  Color(0xFF2A2A35),
+  Color(0xFF9AA3B2),
+  Color(0xFFF5F7FA),
+  Color(0xFFFFFFFF),
+  Color(0xFFD4AF37),
+);
+const _warrior = _Pal(
+  Color(0xFF200A08),
+  Color(0xFF6D1F16),
+  Color(0xFFC98A3D),
+  Color(0xFFF0C987),
+  Color(0xFFFFF3E0),
+  Color(0xFFDC2626),
+);
+
 _Pal _palFor(DecorationMotif motif) => switch (motif) {
   DecorationMotif.crown ||
   DecorationMotif.goldSeat ||
@@ -169,6 +252,14 @@ _Pal _palFor(DecorationMotif motif) => switch (motif) {
   DecorationMotif.cherry || DecorationMotif.fire => _phoenix,
   DecorationMotif.ocean => _emerald,
   DecorationMotif.ice => _crystal,
+  DecorationMotif.iceDragon => _iceDragon,
+  DecorationMotif.royalCrown || DecorationMotif.adminDragon => _blackGold,
+  DecorationMotif.pagodaDragon => _silverBlue,
+  DecorationMotif.whiteFireDragon => _whiteFire,
+  DecorationMotif.dragonSnake => _serpent,
+  DecorationMotif.pagodaGirl => _pagodaRose,
+  DecorationMotif.twinDragon => _twin,
+  DecorationMotif.warriorQueen => _warrior,
   DecorationMotif.generic => _gold,
 };
 
@@ -729,10 +820,565 @@ void _wing(Canvas canvas, Offset base, double len, double dir, _Pal pal) {
     canvas.drawPath(
       p,
       Paint()
-        ..shader = LinearGradient(colors: [pal.dark, pal.primary, pal.light])
-            .createShader(Rect.fromCircle(center: base, radius: len)),
+        ..shader = LinearGradient(
+          colors: [pal.dark, pal.primary, pal.light],
+        ).createShader(Rect.fromCircle(center: base, radius: len)),
     );
   }
+}
+
+// ---------------------------------------------------------------------------
+// Premium scene helpers — dragons, pagoda, scepters, horse (original art)
+// ---------------------------------------------------------------------------
+
+/// Serpentine scaled body along an arc around the ring, with dorsal
+/// spikes and a finned tail. [flip] mirrors the sweep direction.
+void _dragonBody(
+  Canvas canvas,
+  Offset c,
+  double r,
+  _Pal pal,
+  double t, {
+  required double startDeg,
+  required double sweepDeg,
+  double thickness = 0.16,
+  Color? bodyColor,
+}) {
+  const segments = 26;
+  final base = bodyColor ?? pal.primary;
+  for (var i = segments; i >= 0; i--) {
+    final f = i / segments;
+    final a = (startDeg + sweepDeg * f) * math.pi / 180;
+    final wobble = math.sin((t * 2 + f * 2.4) * math.pi * 2) * r * 0.012;
+    final pos = c + Offset(math.cos(a), math.sin(a)) * (r + wobble);
+    final taper = 0.35 + 0.65 * math.sin(math.min(1.0, f * 1.15) * math.pi / 2);
+    final rad = r * thickness * taper;
+    canvas.drawCircle(
+      pos,
+      rad,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(-0.4, -0.5),
+          colors: [
+            Color.lerp(base, Colors.white, 0.55)!,
+            base,
+            Color.lerp(base, Colors.black, 0.45)!,
+          ],
+        ).createShader(Rect.fromCircle(center: pos, radius: rad)),
+    );
+    // Scale arc highlight.
+    canvas.drawArc(
+      Rect.fromCircle(center: pos, radius: rad * 0.72),
+      a + math.pi * 0.7,
+      math.pi * 0.9,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(0.7, rad * 0.14)
+        ..color = pal.light.withValues(alpha: 0.55),
+    );
+    // Dorsal spike every other segment.
+    if (i.isEven && i > 1) {
+      final out = Offset(math.cos(a), math.sin(a));
+      final tip = pos + out * rad * 1.9;
+      final side = Offset(-out.dy, out.dx) * rad * 0.55;
+      canvas.drawPath(
+        Path()
+          ..moveTo(pos.dx + side.dx, pos.dy + side.dy)
+          ..lineTo(tip.dx, tip.dy)
+          ..lineTo(pos.dx - side.dx, pos.dy - side.dy)
+          ..close(),
+        Paint()..color = pal.secondary.withValues(alpha: 0.92),
+      );
+    }
+  }
+}
+
+/// Dragon head: snout, jaw with fangs, horns, whiskers, glowing eye.
+/// Faces [dir] (+1 right, -1 left); gentle bob from [t].
+void _dragonHead(
+  Canvas canvas,
+  Offset pos,
+  double s,
+  _Pal pal,
+  double dir,
+  double t, {
+  Color? headColor,
+}) {
+  final bob = math.sin(t * math.pi * 2) * s * 0.05;
+  final c = pos + Offset(0, bob);
+  final base = headColor ?? pal.primary;
+  canvas.save();
+  canvas.translate(c.dx, c.dy);
+  canvas.scale(dir, 1);
+  // Mane spikes behind the skull.
+  for (var i = 0; i < 4; i++) {
+    final a = math.pi * (0.72 + i * 0.24);
+    final tip = Offset(math.cos(a), math.sin(a)) * s * 1.25;
+    canvas.drawPath(
+      Path()
+        ..moveTo(-s * 0.25, -s * 0.1)
+        ..lineTo(tip.dx, tip.dy)
+        ..lineTo(-s * 0.05, s * 0.28)
+        ..close(),
+      Paint()..color = pal.secondary.withValues(alpha: 0.9),
+    );
+  }
+  // Skull + snout.
+  final skull = Path()
+    ..moveTo(-s * 0.55, s * 0.42)
+    ..quadraticBezierTo(-s * 0.72, -s * 0.35, -s * 0.18, -s * 0.55)
+    ..quadraticBezierTo(s * 0.35, -s * 0.62, s * 0.72, -s * 0.28)
+    ..lineTo(s * 1.02, -s * 0.02)
+    ..quadraticBezierTo(s * 0.6, s * 0.16, s * 0.18, s * 0.14)
+    ..quadraticBezierTo(-s * 0.2, s * 0.52, -s * 0.55, s * 0.42)
+    ..close();
+  canvas.drawPath(
+    skull,
+    Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Color.lerp(base, Colors.white, 0.5)!, base, pal.dark],
+      ).createShader(Rect.fromCircle(center: Offset.zero, radius: s)),
+  );
+  // Lower jaw.
+  final jaw = Path()
+    ..moveTo(-s * 0.3, s * 0.34)
+    ..quadraticBezierTo(s * 0.35, s * 0.5, s * 0.82, s * 0.26)
+    ..quadraticBezierTo(s * 0.3, s * 0.62, -s * 0.28, s * 0.55)
+    ..close();
+  canvas.drawPath(jaw, Paint()..color = Color.lerp(base, Colors.black, 0.3)!);
+  // Fangs.
+  for (final fx in [0.62, 0.86]) {
+    canvas.drawPath(
+      Path()
+        ..moveTo(s * fx, s * 0.08)
+        ..lineTo(s * (fx + 0.09), s * 0.08)
+        ..lineTo(s * (fx + 0.03), s * 0.3)
+        ..close(),
+      Paint()..color = Colors.white,
+    );
+  }
+  // Horns sweeping back.
+  for (final dy in [-0.42, -0.18]) {
+    final horn = Path()
+      ..moveTo(-s * 0.18, s * dy)
+      ..quadraticBezierTo(
+        -s * 0.85,
+        s * (dy - 0.42),
+        -s * 1.18,
+        s * (dy - 0.18),
+      )
+      ..quadraticBezierTo(-s * 0.7, s * (dy - 0.05), -s * 0.3, s * (dy + 0.16))
+      ..close();
+    canvas.drawPath(horn, Paint()..color = pal.light);
+  }
+  // Brow ridge + glowing eye.
+  canvas.drawArc(
+    Rect.fromCircle(center: Offset(s * 0.18, -s * 0.22), radius: s * 0.24),
+    math.pi * 1.05,
+    math.pi * 0.8,
+    false,
+    Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = s * 0.1
+      ..strokeCap = StrokeCap.round
+      ..color = pal.dark,
+  );
+  canvas.drawCircle(
+    Offset(s * 0.2, -s * 0.16),
+    s * 0.13,
+    Paint()..color = pal.accent.withValues(alpha: 0.35),
+  );
+  canvas.drawCircle(
+    Offset(s * 0.2, -s * 0.16),
+    s * 0.075,
+    Paint()..color = pal.accent,
+  );
+  canvas.drawCircle(
+    Offset(s * 0.23, -s * 0.19),
+    s * 0.03,
+    Paint()..color = Colors.white,
+  );
+  // Nostril + whiskers.
+  canvas.drawCircle(
+    Offset(s * 0.88, -s * 0.1),
+    s * 0.045,
+    Paint()..color = pal.dark,
+  );
+  for (final dy in [0.02, 0.18]) {
+    final wave = math.sin((t * 2 + dy * 4) * math.pi * 2) * s * 0.08;
+    canvas.drawPath(
+      Path()
+        ..moveTo(s * 0.8, s * dy)
+        ..quadraticBezierTo(
+          s * 1.35,
+          s * (dy - 0.12) + wave,
+          s * 1.7,
+          s * (dy + 0.22) + wave,
+        ),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = s * 0.045
+        ..strokeCap = StrokeCap.round
+        ..color = pal.light.withValues(alpha: 0.9),
+    );
+  }
+  canvas.restore();
+}
+
+/// Tiered pagoda silhouette with upturned eaves and a spire.
+void _pagoda(Canvas canvas, Offset base, double w, _Pal pal, {int tiers = 3}) {
+  final tierH = w * 0.34;
+  for (var i = 0; i < tiers; i++) {
+    final f = i / tiers;
+    final tw = w * (1 - f * 0.42);
+    final y = base.dy - tierH * i;
+    // Roof with upturned eaves.
+    final roof = Path()
+      ..moveTo(base.dx - tw * 0.62, y - tierH * 0.52)
+      ..quadraticBezierTo(
+        base.dx - tw * 0.3,
+        y - tierH * 0.78,
+        base.dx,
+        y - tierH * 0.86,
+      )
+      ..quadraticBezierTo(
+        base.dx + tw * 0.3,
+        y - tierH * 0.78,
+        base.dx + tw * 0.62,
+        y - tierH * 0.52,
+      )
+      ..quadraticBezierTo(
+        base.dx + tw * 0.34,
+        y - tierH * 0.62,
+        base.dx + tw * 0.3,
+        y - tierH * 0.44,
+      )
+      ..lineTo(base.dx - tw * 0.3, y - tierH * 0.44)
+      ..quadraticBezierTo(
+        base.dx - tw * 0.34,
+        y - tierH * 0.62,
+        base.dx - tw * 0.62,
+        y - tierH * 0.52,
+      )
+      ..close();
+    canvas.drawPath(
+      roof,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [pal.secondary, pal.dark],
+        ).createShader(roof.getBounds()),
+    );
+    // Body with lit window.
+    final body = Rect.fromCenter(
+      center: Offset(base.dx, y - tierH * 0.22),
+      width: tw * 0.56,
+      height: tierH * 0.46,
+    );
+    canvas.drawRect(body, Paint()..color = pal.deep);
+    canvas.drawRect(
+      Rect.fromCenter(
+        center: body.center,
+        width: tw * 0.16,
+        height: tierH * 0.3,
+      ),
+      Paint()..color = const Color(0xFFFFD98A).withValues(alpha: 0.95),
+    );
+  }
+  // Spire.
+  final topY = base.dy - tierH * tiers - tierH * 0.55;
+  canvas.drawLine(
+    Offset(base.dx, base.dy - tierH * (tiers - 1) - tierH * 0.8),
+    Offset(base.dx, topY),
+    Paint()
+      ..strokeWidth = w * 0.035
+      ..color = pal.secondary,
+  );
+  _gem(
+    canvas,
+    Offset(base.dx, topY - w * 0.05),
+    w * 0.09,
+    pal.accent,
+    pal.light,
+  );
+}
+
+/// Royal scepter leaning outward, orb + cross finial.
+void _scepter(Canvas canvas, Offset base, double len, double dir, _Pal pal) {
+  final top = base + Offset(dir * len * 0.34, -len);
+  canvas.drawLine(
+    base,
+    top,
+    Paint()
+      ..strokeWidth = len * 0.055
+      ..strokeCap = StrokeCap.round
+      ..shader = LinearGradient(
+        colors: [pal.dark, pal.primary, pal.light],
+      ).createShader(Rect.fromPoints(base, top)),
+  );
+  for (var i = 1; i <= 3; i++) {
+    final p = Offset.lerp(base, top, i / 4)!;
+    canvas.drawCircle(p, len * 0.045, Paint()..color = pal.secondary);
+  }
+  _gem(
+    canvas,
+    top + Offset(dir * len * 0.03, -len * 0.1),
+    len * 0.13,
+    pal.accent,
+    pal.light,
+  );
+  final cross = top + Offset(dir * len * 0.03, -len * 0.3);
+  canvas.drawLine(
+    cross + Offset(0, -len * 0.09),
+    cross + Offset(0, len * 0.09),
+    Paint()
+      ..strokeWidth = len * 0.04
+      ..strokeCap = StrokeCap.round
+      ..color = pal.secondary,
+  );
+  canvas.drawLine(
+    cross + Offset(-len * 0.07, -len * 0.03),
+    cross + Offset(len * 0.07, -len * 0.03),
+    Paint()
+      ..strokeWidth = len * 0.04
+      ..strokeCap = StrokeCap.round
+      ..color = pal.secondary,
+  );
+}
+
+/// Flickering flame wisps around the ring.
+void _flames(
+  Canvas canvas,
+  Offset c,
+  double r,
+  _Pal pal,
+  double t, {
+  Color? color,
+}) {
+  final base = color ?? pal.accent;
+  for (var i = 0; i < 9; i++) {
+    final a = i * math.pi * 2 / 9 + 0.35;
+    final flick = 0.75 + 0.45 * math.sin((t * 3 + i * 0.61) * math.pi * 2);
+    final pos = c + Offset(math.cos(a), math.sin(a)) * r;
+    final out = Offset(math.cos(a), math.sin(a));
+    final side = Offset(-out.dy, out.dx);
+    final len = r * 0.34 * flick;
+    final wid = r * 0.11;
+    final p = Path()
+      ..moveTo(pos.dx - side.dx * wid, pos.dy - side.dy * wid)
+      ..quadraticBezierTo(
+        pos.dx + out.dx * len * 0.5 - side.dx * wid * 0.4,
+        pos.dy + out.dy * len * 0.5 - side.dy * wid * 0.4,
+        pos.dx + out.dx * len + side.dx * wid * 0.55,
+        pos.dy + out.dy * len + side.dy * wid * 0.55,
+      )
+      ..quadraticBezierTo(
+        pos.dx + out.dx * len * 0.42 + side.dx * wid * 0.5,
+        pos.dy + out.dy * len * 0.42 + side.dy * wid * 0.5,
+        pos.dx + side.dx * wid,
+        pos.dy + side.dy * wid,
+      )
+      ..close();
+    canvas.drawPath(
+      p,
+      Paint()
+        ..shader = LinearGradient(
+          colors: [
+            const Color(0xFFFFF3C4).withValues(alpha: 0.95),
+            base.withValues(alpha: 0.85),
+            base.withValues(alpha: 0.1),
+          ],
+        ).createShader(Rect.fromCircle(center: pos, radius: len)),
+    );
+  }
+}
+
+/// Ice crystal shards radiating from the ring.
+void _iceShards(Canvas canvas, Offset c, double r, _Pal pal, double t) {
+  for (var i = 0; i < 10; i++) {
+    final a = i * math.pi * 2 / 10 + 0.2;
+    final grow = 0.85 + 0.25 * math.sin((t * 2 + i * 0.43) * math.pi * 2);
+    final pos = c + Offset(math.cos(a), math.sin(a)) * r;
+    final out = Offset(math.cos(a), math.sin(a));
+    final side = Offset(-out.dy, out.dx);
+    final len = r * (i.isEven ? 0.42 : 0.28) * grow;
+    final wid = r * 0.075;
+    final tip = pos + out * len;
+    canvas.drawPath(
+      Path()
+        ..moveTo(pos.dx - side.dx * wid, pos.dy - side.dy * wid)
+        ..lineTo(tip.dx, tip.dy)
+        ..lineTo(pos.dx + side.dx * wid, pos.dy + side.dy * wid)
+        ..close(),
+      Paint()
+        ..shader = LinearGradient(
+          colors: [pal.light, pal.primary.withValues(alpha: 0.55)],
+        ).createShader(Rect.fromCircle(center: pos, radius: len)),
+    );
+    canvas.drawLine(
+      pos,
+      tip,
+      Paint()
+        ..strokeWidth = 1
+        ..color = Colors.white.withValues(alpha: 0.8),
+    );
+  }
+}
+
+/// Rearing horse silhouette (warrior queen), facing [dir].
+void _horse(Canvas canvas, Offset c, double w, _Pal pal, double dir) {
+  canvas.save();
+  canvas.translate(c.dx, c.dy);
+  canvas.scale(dir * w / 100, w / 100);
+  final body = Path()
+    ..moveTo(-38, 30)
+    ..quadraticBezierTo(-46, 2, -34, -14) // hindquarter
+    ..quadraticBezierTo(-18, -26, 2, -24) // back
+    ..quadraticBezierTo(14, -40, 26, -52) // neck up
+    ..lineTo(34, -60) // ears
+    ..lineTo(38, -50)
+    ..quadraticBezierTo(50, -44, 52, -34) // face
+    ..quadraticBezierTo(42, -28, 34, -30) // jaw
+    ..quadraticBezierTo(26, -16, 24, -2) // chest
+    ..lineTo(38, 16) // raised foreleg
+    ..lineTo(34, 22)
+    ..lineTo(18, 8)
+    ..lineTo(14, 26) // second foreleg
+    ..lineTo(8, 26)
+    ..lineTo(4, 6)
+    ..quadraticBezierTo(-12, 12, -20, 8) // belly
+    ..lineTo(-16, 34) // hind leg
+    ..lineTo(-22, 34)
+    ..lineTo(-28, 12)
+    ..lineTo(-34, 34)
+    ..lineTo(-40, 34)
+    ..close();
+  canvas.drawPath(
+    body,
+    Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Color(0xFF3A2418), Color(0xFF140B06)],
+      ).createShader(const Rect.fromLTWH(-50, -62, 104, 98)),
+  );
+  // Flowing mane + tail in metal.
+  final mane = Path()
+    ..moveTo(28, -56)
+    ..quadraticBezierTo(6, -44, 0, -24)
+    ..quadraticBezierTo(12, -34, 20, -30)
+    ..quadraticBezierTo(14, -44, 24, -50)
+    ..close();
+  canvas.drawPath(mane, Paint()..color = pal.primary);
+  final tail = Path()
+    ..moveTo(-38, -12)
+    ..quadraticBezierTo(-58, 6, -52, 36)
+    ..quadraticBezierTo(-44, 14, -32, 4)
+    ..close();
+  canvas.drawPath(tail, Paint()..color = pal.primary);
+  // Saddle cloth + eye.
+  canvas.drawPath(
+    Path()
+      ..moveTo(-14, -22)
+      ..lineTo(8, -22)
+      ..lineTo(4, -4)
+      ..lineTo(-10, -4)
+      ..close(),
+    Paint()..color = pal.accent,
+  );
+  canvas.drawCircle(const Offset(36, -42), 2.2, Paint()..color = pal.light);
+  canvas.restore();
+}
+
+/// Elegant lady silhouette with bun, hairpin and fan (pagoda girl).
+void _lady(Canvas canvas, Offset c, double s, _Pal pal, double dir) {
+  canvas.save();
+  canvas.translate(c.dx, c.dy);
+  canvas.scale(dir, 1);
+  // Flowing robe.
+  final robe = Path()
+    ..moveTo(0, -s * 0.42)
+    ..quadraticBezierTo(s * 0.34, -s * 0.1, s * 0.52, s * 0.72)
+    ..quadraticBezierTo(0, s * 0.92, -s * 0.58, s * 0.72)
+    ..quadraticBezierTo(-s * 0.3, s * 0.05, -s * 0.16, -s * 0.4)
+    ..close();
+  canvas.drawPath(
+    robe,
+    Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [pal.primary, pal.dark],
+      ).createShader(Rect.fromCircle(center: Offset.zero, radius: s)),
+  );
+  // Sash.
+  canvas.drawPath(
+    Path()
+      ..moveTo(-s * 0.2, -s * 0.05)
+      ..quadraticBezierTo(0, s * 0.08, s * 0.26, -s * 0.02)
+      ..lineTo(s * 0.3, s * 0.12)
+      ..quadraticBezierTo(0, s * 0.24, -s * 0.24, s * 0.1)
+      ..close(),
+    Paint()..color = pal.accent,
+  );
+  // Head profile + hair bun.
+  canvas.drawCircle(
+    Offset(s * 0.02, -s * 0.62),
+    s * 0.21,
+    Paint()..color = const Color(0xFFF2D5C4),
+  );
+  final hair = Path()
+    ..moveTo(-s * 0.2, -s * 0.55)
+    ..quadraticBezierTo(-s * 0.24, -s * 0.88, s * 0.05, -s * 0.86)
+    ..quadraticBezierTo(s * 0.24, -s * 0.84, s * 0.22, -s * 0.62)
+    ..quadraticBezierTo(s * 0.05, -s * 0.72, -s * 0.2, -s * 0.55)
+    ..close();
+  canvas.drawPath(hair, Paint()..color = const Color(0xFF1C1216));
+  canvas.drawCircle(
+    Offset(-s * 0.16, -s * 0.88),
+    s * 0.13,
+    Paint()..color = const Color(0xFF1C1216),
+  );
+  // Gold hairpin with dangling gem.
+  canvas.drawLine(
+    Offset(-s * 0.34, -s * 0.98),
+    Offset(s * 0.02, -s * 0.8),
+    Paint()
+      ..strokeWidth = s * 0.045
+      ..strokeCap = StrokeCap.round
+      ..color = pal.accent,
+  );
+  _gem(
+    canvas,
+    Offset(-s * 0.36, -s * 0.82),
+    s * 0.09,
+    pal.secondary,
+    pal.light,
+  );
+  // Fan in hand.
+  final fanC = Offset(s * 0.44, -s * 0.18);
+  canvas.drawArc(
+    Rect.fromCircle(center: fanC, radius: s * 0.34),
+    -math.pi * 0.95,
+    math.pi * 0.85,
+    true,
+    Paint()..color = pal.light.withValues(alpha: 0.95),
+  );
+  for (var i = 0; i < 5; i++) {
+    final a = -math.pi * 0.95 + i * math.pi * 0.85 / 4;
+    canvas.drawLine(
+      fanC,
+      fanC + Offset(math.cos(a), math.sin(a)) * s * 0.34,
+      Paint()
+        ..strokeWidth = s * 0.025
+        ..color = pal.primary,
+    );
+  }
+  canvas.restore();
 }
 
 // ---------------------------------------------------------------------------
@@ -774,9 +1420,234 @@ class _FramePainter extends CustomPainter {
       _laurel(canvas, c, r * 1.04, 118, 196, pal, outer * 0.045);
       _laurel(canvas, c, r * 1.04, 64, -16, pal, outer * 0.045);
       if (style.motif == DecorationMotif.wings ||
-          style.motif == DecorationMotif.cherry) {
-        _wing(canvas, c + Offset(-r * 0.82, -r * 0.34), outer * 0.30, -1, pal);
-        _wing(canvas, c + Offset(r * 0.82, -r * 0.34), outer * 0.30, 1, pal);
+          style.motif == DecorationMotif.cherry ||
+          style.motif == DecorationMotif.royalCrown ||
+          style.motif == DecorationMotif.adminDragon) {
+        final flap = 1 + 0.06 * math.sin(t * math.pi * 2);
+        _wing(
+          canvas,
+          c + Offset(-r * 0.82, -r * 0.34),
+          outer * 0.30 * flap,
+          -1,
+          pal,
+        );
+        _wing(
+          canvas,
+          c + Offset(r * 0.82, -r * 0.34),
+          outer * 0.30 * flap,
+          1,
+          pal,
+        );
+      }
+      // Premium scene frames: original drawn art behind the avatar.
+      switch (style.motif) {
+        case DecorationMotif.iceDragon:
+          _iceShards(canvas, c, r * 1.14, pal, t);
+          _dragonBody(
+            canvas,
+            c,
+            r * 1.17,
+            pal,
+            t,
+            startDeg: 150,
+            sweepDeg: 235,
+            thickness: 0.20,
+          );
+          _dragonHead(
+            canvas,
+            c + Offset(r * 1.18, -r * 0.92),
+            outer * 0.155,
+            pal,
+            1,
+            t,
+          );
+        case DecorationMotif.royalCrown:
+          _scepter(
+            canvas,
+            c + Offset(-r * 1.14, r * 0.78),
+            outer * 0.58,
+            -1,
+            pal,
+          );
+          _scepter(
+            canvas,
+            c + Offset(r * 1.14, r * 0.78),
+            outer * 0.58,
+            1,
+            pal,
+          );
+        case DecorationMotif.pagodaDragon:
+          _pagoda(canvas, c + Offset(-r * 1.16, r * 0.92), outer * 0.44, pal);
+          _dragonBody(
+            canvas,
+            c,
+            r * 1.17,
+            pal,
+            t,
+            startDeg: 205,
+            sweepDeg: 225,
+            thickness: 0.20,
+          );
+          _dragonHead(
+            canvas,
+            c + Offset(r * 1.04, -r * 0.96),
+            outer * 0.145,
+            pal,
+            1,
+            t,
+          );
+        case DecorationMotif.whiteFireDragon:
+          _flames(canvas, c, r * 1.15, pal, t);
+          _dragonBody(
+            canvas,
+            c,
+            r * 1.17,
+            pal,
+            t,
+            startDeg: 140,
+            sweepDeg: 245,
+            thickness: 0.20,
+            bodyColor: const Color(0xFFF3E9D7),
+          );
+          _dragonHead(
+            canvas,
+            c + Offset(r * 1.1, -r * 0.88),
+            outer * 0.155,
+            pal,
+            1,
+            t,
+            headColor: const Color(0xFFF3E9D7),
+          );
+        case DecorationMotif.adminDragon:
+          _dragonBody(
+            canvas,
+            c,
+            r * 1.18,
+            pal,
+            t,
+            startDeg: 165,
+            sweepDeg: 150,
+            thickness: 0.17,
+          );
+          _dragonBody(
+            canvas,
+            c,
+            r * 1.18,
+            pal,
+            t,
+            startDeg: 15,
+            sweepDeg: -150,
+            thickness: 0.17,
+          );
+          _dragonHead(
+            canvas,
+            c + Offset(-r * 1.12, -r * 0.84),
+            outer * 0.135,
+            pal,
+            -1,
+            t,
+          );
+          _dragonHead(
+            canvas,
+            c + Offset(r * 1.12, -r * 0.84),
+            outer * 0.135,
+            pal,
+            1,
+            t,
+          );
+        case DecorationMotif.dragonSnake:
+          _dragonBody(
+            canvas,
+            c,
+            r * 1.18,
+            pal,
+            t,
+            startDeg: 120,
+            sweepDeg: 290,
+            thickness: 0.17,
+          );
+          _dragonHead(
+            canvas,
+            c + Offset(r * 0.78, -r * 1.12),
+            outer * 0.14,
+            pal,
+            1,
+            t,
+          );
+          // Forked tongue flick.
+          final tongue = c + Offset(r * 0.78 + outer * 0.22, -r * 1.1);
+          final flick = 0.6 + 0.4 * math.sin(t * math.pi * 6);
+          for (final dy in [-0.03, 0.03]) {
+            canvas.drawLine(
+              tongue,
+              tongue + Offset(outer * 0.07 * flick, outer * dy),
+              Paint()
+                ..strokeWidth = outer * 0.012
+                ..strokeCap = StrokeCap.round
+                ..color = pal.accent,
+            );
+          }
+        case DecorationMotif.pagodaGirl:
+          _pagoda(
+            canvas,
+            c + Offset(r * 1.16, r * 0.94),
+            outer * 0.46,
+            pal,
+            tiers: 4,
+          );
+          _lady(canvas, c + Offset(-r * 1.2, r * 0.36), outer * 0.38, pal, 1);
+          // Drifting petals / lanterns.
+          for (var i = 0; i < 5; i++) {
+            final a = i * math.pi * 2 / 5 + t * math.pi * 2;
+            final pos = c + Offset(math.cos(a), math.sin(a)) * r * 1.18;
+            _sparkle(canvas, pos, outer * 0.028, pal.primary, 0.8);
+          }
+        case DecorationMotif.twinDragon:
+          _dragonBody(
+            canvas,
+            c,
+            r * 1.18,
+            pal,
+            t,
+            startDeg: 95,
+            sweepDeg: 180,
+            thickness: 0.19,
+            bodyColor: const Color(0xFF23232E),
+          );
+          _dragonBody(
+            canvas,
+            c,
+            r * 1.18,
+            pal,
+            t,
+            startDeg: -85,
+            sweepDeg: 180,
+            thickness: 0.19,
+            bodyColor: const Color(0xFFF5F7FA),
+          );
+          _dragonHead(
+            canvas,
+            c + Offset(-r * 1.1, -r * 0.78),
+            outer * 0.13,
+            pal,
+            -1,
+            t,
+            headColor: const Color(0xFF23232E),
+          );
+          _dragonHead(
+            canvas,
+            c + Offset(r * 1.1, r * 0.78),
+            outer * 0.13,
+            pal,
+            1,
+            t,
+            headColor: const Color(0xFFF5F7FA),
+          );
+        case DecorationMotif.warriorQueen:
+          _horse(canvas, c + Offset(-r * 1.12, r * 0.58), outer * 0.72, pal, 1);
+          _flames(canvas, c, r * 1.14, pal, t, color: const Color(0xFFDC2626));
+        default:
+          break;
       }
       return;
     }
@@ -815,7 +1686,48 @@ class _FramePainter extends CustomPainter {
     switch (style.motif) {
       case DecorationMotif.crown:
       case DecorationMotif.wings:
-        _crown(canvas, crest, outer * 0.36, pal);
+      case DecorationMotif.royalCrown:
+      case DecorationMotif.adminDragon:
+        _crown(canvas, crest, outer * 0.40, pal);
+      case DecorationMotif.warriorQueen:
+        _crown(canvas, crest, outer * 0.34, pal);
+        // Crossed sword behind the crown.
+        canvas.drawLine(
+          crest + Offset(outer * 0.16, outer * 0.10),
+          crest + Offset(-outer * 0.13, -outer * 0.16),
+          Paint()
+            ..strokeWidth = outer * 0.022
+            ..strokeCap = StrokeCap.round
+            ..color = pal.light,
+        );
+        _gem(
+          canvas,
+          crest + Offset(outer * 0.17, outer * 0.11),
+          outer * 0.035,
+          pal.accent,
+          pal.light,
+        );
+      case DecorationMotif.iceDragon:
+      case DecorationMotif.pagodaDragon:
+      case DecorationMotif.whiteFireDragon:
+      case DecorationMotif.dragonSnake:
+      case DecorationMotif.pagodaGirl:
+      case DecorationMotif.twinDragon:
+        _gem(canvas, crest, outer * 0.07, pal.accent, pal.light);
+        _sparkle(
+          canvas,
+          crest + Offset(-outer * 0.12, 0),
+          outer * 0.04,
+          pal.light,
+          0.9,
+        );
+        _sparkle(
+          canvas,
+          crest + Offset(outer * 0.12, 0),
+          outer * 0.04,
+          pal.light,
+          0.9,
+        );
       case DecorationMotif.moon:
         // Swan neck curve + diamond.
         final p = Path()
@@ -897,7 +1809,42 @@ class _FramePainter extends CustomPainter {
           colors: [pal.secondary, pal.primary, pal.dark],
         ).createShader(Rect.fromCenter(center: plaque, width: pw, height: ph)),
     );
-    _gem(canvas, plaque, outer * 0.032, pal.deep, pal.light);
+    if (style.motif == DecorationMotif.adminDragon) {
+      final tp = TextPainter(
+        text: TextSpan(
+          text: 'ADMIN',
+          style: TextStyle(
+            fontFamily: 'Nunito',
+            fontSize: outer * 0.09,
+            fontWeight: FontWeight.w900,
+            letterSpacing: outer * 0.012,
+            color: pal.deep,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      // Wider gold nameplate for the ADMIN wordmark.
+      final plate = RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: plaque,
+          width: tp.width + outer * 0.09,
+          height: ph * 0.92,
+        ),
+        Radius.circular(ph * 0.3),
+      );
+      canvas.drawRRect(
+        plate,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [pal.light, pal.primary, pal.dark],
+          ).createShader(plate.outerRect),
+      );
+      tp.paint(canvas, plaque - Offset(tp.width / 2, tp.height / 2));
+    } else {
+      _gem(canvas, plaque, outer * 0.032, pal.deep, pal.light);
+    }
 
     // Twinkling diamond sparkles.
     for (var i = 0; i < 4; i++) {
