@@ -7,6 +7,7 @@ import '../../models/gift_model.dart';
 import '../../models/room_member.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/gift_art.dart';
 import '../profile/my_dress_screen.dart';
 import '../wallet/recharge_screen.dart';
 
@@ -473,7 +474,7 @@ class _GiftSheetState extends State<GiftSheet> {
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  Center(child: GiftArt(gift: g, size: 52)),
+                  Center(child: GiftArt(gift: g, size: 58)),
                   if (g.badge.isNotEmpty)
                     Positioned(
                       top: -2,
@@ -667,136 +668,4 @@ class _GiftSheetState extends State<GiftSheet> {
       ),
     );
   }
-}
-
-/// Original drawn gift artwork: glowing gradient orb, sparkles and a
-/// themed glyph. No third-party gift assets are used.
-class GiftArt extends StatelessWidget {
-  final GiftModel gift;
-  final double size;
-  const GiftArt({super.key, required this.gift, this.size = 52});
-
-  static const _palettes = <List<Color>>[
-    [Color(0xFF7ED957), Color(0xFF1E7A34)],
-    [Color(0xFFFFD54F), Color(0xFFFF8A3D)],
-    [Color(0xFFFF9AC1), Color(0xFFE84393)],
-    [Color(0xFF7ED6F2), Color(0xFF2563EB)],
-    [Color(0xFFFFB020), Color(0xFFB45309)],
-    [Color(0xFFC084FC), Color(0xFF6D28D9)],
-    [Color(0xFFFCA5A5), Color(0xFFDC2626)],
-    [Color(0xFF5EEAD4), Color(0xFF0F766E)],
-  ];
-
-  IconData get _icon => switch (gift.icon) {
-    'clover' => Icons.eco,
-    'star' => Icons.star,
-    'pets' => Icons.pets,
-    'waves' => Icons.waves,
-    'lion' || 'roar' => Icons.pets,
-    'heart' => Icons.favorite,
-    'slide' => Icons.park,
-    'tree' => Icons.park,
-    'mask' => Icons.theater_comedy,
-    'car' => Icons.directions_car,
-    'tent' => Icons.cabin,
-    'lollipop' => Icons.icecream,
-    'duck' => Icons.egg_alt,
-    'flower' || 'rose' => Icons.local_florist,
-    'cake' => Icons.cake,
-    'gem' => Icons.diamond,
-    'moon' || 'crescent' => Icons.nightlight_round,
-    'prayer' => Icons.volunteer_activism,
-    'castle' => Icons.castle,
-    'sea' => Icons.water,
-    'letter' => Icons.mail,
-    'bunny' => Icons.cruelty_free,
-    'crown' => Icons.workspace_premium,
-    'shisha' => Icons.smoking_rooms,
-    'egg' => Icons.egg,
-    'donkey' || 'cat' => Icons.pets,
-    'dress' => Icons.checkroom,
-    'watch' => Icons.watch,
-    'rings' => Icons.circle_outlined,
-    'scepter' => Icons.auto_fix_high,
-    'carnival' => Icons.celebration,
-    'couple' => Icons.favorite_border,
-    'knight' => Icons.shield,
-    'rocket' => Icons.rocket_launch,
-    'coin' => Icons.monetization_on,
-    'bolt' => Icons.bolt,
-    'gift' => Icons.card_giftcard,
-    'badge' => Icons.verified,
-    'shield' => Icons.shield,
-    'mic' => Icons.mic,
-    'trophy' => Icons.emoji_events,
-    _ => Icons.card_giftcard,
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = _palettes[gift.id.hashCode.abs() % _palettes.length];
-    return SizedBox(
-      width: size,
-      height: size,
-      child: CustomPaint(
-        painter: _GiftArtPainter(colors),
-        child: Center(
-          child: Icon(
-            _icon,
-            size: size * 0.52,
-            color: Colors.white,
-            shadows: const [Shadow(color: Colors.black45, blurRadius: 6)],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _GiftArtPainter extends CustomPainter {
-  final List<Color> colors;
-  const _GiftArtPainter(this.colors);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = size.shortestSide * 0.42;
-    canvas.drawCircle(
-      center,
-      radius * 1.18,
-      Paint()
-        ..color = colors.last.withValues(alpha: 0.35)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
-    );
-    canvas.drawCircle(
-      center,
-      radius,
-      Paint()
-        ..shader = RadialGradient(
-          center: const Alignment(-0.4, -0.5),
-          colors: [Colors.white, colors.first, colors.last],
-          stops: const [0, 0.35, 1],
-        ).createShader(Rect.fromCircle(center: center, radius: radius)),
-    );
-    canvas.drawCircle(
-      center,
-      radius,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.4
-        ..color = Colors.white.withValues(alpha: 0.75),
-    );
-    final sparkle = Paint()..color = const Color(0xFFFFE082);
-    for (final offset in const [
-      Offset(0.12, 0.2),
-      Offset(0.86, 0.3),
-      Offset(0.78, 0.84),
-    ]) {
-      final p = Offset(size.width * offset.dx, size.height * offset.dy);
-      canvas.drawCircle(p, 2, sparkle);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_GiftArtPainter old) => old.colors != colors;
 }

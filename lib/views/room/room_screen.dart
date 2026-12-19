@@ -18,6 +18,7 @@ import '../../services/voice_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../widgets/decoration_frame.dart';
+import '../../widgets/gift_art.dart';
 import '../../widgets/gold_button.dart';
 import '../games/game_center_screen.dart';
 import '../host/host_center_screen.dart';
@@ -2584,20 +2585,13 @@ class _RoomScreenState extends State<RoomScreen> {
             borderRadius: BorderRadius.circular(10),
             border: Border.all(color: const Color(0xFFFFF3C4), width: 1.4),
           ),
-          child: Icon(
-            switch (giftItem?.icon) {
-              'heart' => Icons.favorite,
-              'star' => Icons.star,
-              'bolt' => Icons.bolt,
-              'mic' => Icons.mic,
-              'crown' => Icons.workspace_premium,
-              'gem' => Icons.diamond,
-              'trophy' => Icons.emoji_events,
-              _ => Icons.card_giftcard,
-            },
-            size: 24,
-            color: const Color(0xFF6D3B00),
-          ),
+          child: giftItem == null
+              ? const Icon(
+                  Icons.card_giftcard,
+                  size: 24,
+                  color: Color(0xFF6D3B00),
+                )
+              : GiftArt(gift: giftItem, size: 38),
         ),
         const SizedBox(width: 2),
         const Icon(
