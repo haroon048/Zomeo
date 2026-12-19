@@ -363,6 +363,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                 ? Image.network(
                     user.avatarUrl,
                     fit: BoxFit.cover,
+                    cacheWidth: 480,
                     errorBuilder: (_, _, _) => _coverFallback(user),
                   )
                 : _coverFallback(user),
@@ -741,6 +742,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     child: Image.network(
                       post.imageUrl,
                       fit: BoxFit.cover,
+                      cacheWidth: 480,
                       errorBuilder: (_, _, _) => const SizedBox.shrink(),
                     ),
                   ),

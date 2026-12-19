@@ -26,7 +26,7 @@ class RoomService {
   Stream<List<RoomModel>> roomsStream() {
     return _rooms
         .orderBy('createdAt', descending: true)
-        .limit(100)
+        .limit(50)
         .snapshots()
         .map(
           (snapshot) => snapshot.docs.map((doc) {
@@ -335,7 +335,7 @@ class RoomService {
     } catch (_) {}
     final rooms = await _rooms
         .orderBy('createdAt', descending: true)
-        .limit(100)
+        .limit(50)
         .get();
     final checks = await Future.wait(
       rooms.docs.map((doc) async {
@@ -543,7 +543,7 @@ class RoomService {
         .doc(roomId)
         .collection('messages')
         .orderBy('createdAt', descending: true)
-        .limit(100)
+        .limit(50)
         .snapshots()
         .map((snapshot) {
           final messages = snapshot.docs.map((doc) {

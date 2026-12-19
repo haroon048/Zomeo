@@ -110,6 +110,19 @@ void main() {
       ),
     );
     await tester.pump();
+    // Room opens clean: no always-visible message list under the seats.
+    // Chat lives only behind the Chat button overlay.
+    expect(find.textContaining('Welcome to Friends Room'), findsNothing);
+    expect(find.text('Welcome everyone!'), findsNothing);
+    await tester.runAsync(() async {
+      final boundary =
+          key.currentContext!.findRenderObject() as RenderRepaintBoundary;
+      final image = await boundary.toImage(pixelRatio: 2);
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      await File(
+        '../zomeo-room-clean-preview.png',
+      ).writeAsBytes(bytes!.buffer.asUint8List());
+    });
     expect(find.text('3'), findsWidgets);
     await tester.tap(find.byIcon(Icons.person).first);
     await tester.pumpAndSettle();

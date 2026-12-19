@@ -49,7 +49,6 @@ class _RoomScreenState extends State<RoomScreen> {
   String? _entranceFrameId;
   String? _entranceAvatarUrl;
   String? _entranceEntryId;
-  int _lastChatLength = -1;
   Timer? _entranceTimer;
 
   // Order matches AppCatalog.roomThemes (Edit room background picker).
@@ -243,6 +242,7 @@ class _RoomScreenState extends State<RoomScreen> {
                                                       ? Image.network(
                                                           room.coverUrl,
                                                           fit: BoxFit.cover,
+                                                          cacheWidth: 480,
                                                           errorBuilder: (_, _, _) =>
                                                               _moreRoomFallback(
                                                                 room,
@@ -488,18 +488,6 @@ class _RoomScreenState extends State<RoomScreen> {
     final broadcastText = state.announcement.trim().isNotEmpty
         ? state.announcement.trim()
         : 'Welcome to the live broadcast! Official 24-hour online inspection of the room\'s contents. Any spread of illegal, vulgar, violent and other bad information will be closed.';
-    if (state.roomChat.length != _lastChatLength) {
-      final firstLoad = _lastChatLength < 0;
-      _lastChatLength = state.roomChat.length;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!_scrollCtrl.hasClients) return;
-        final position = _scrollCtrl.position;
-        final nearBottom = position.maxScrollExtent - position.pixels < 160;
-        if (firstLoad || nearBottom) {
-          _scrollCtrl.jumpTo(position.maxScrollExtent);
-        }
-      });
-    }
     final chat = _chatTab == 'Chat'
         ? state.roomChat.where((m) => !m.isSystem).toList()
         : state.roomChat;
@@ -527,7 +515,10 @@ class _RoomScreenState extends State<RoomScreen> {
               ),
               image: CloudinaryService.isValidAvatarUrl(room.themeImageUrl)
                   ? DecorationImage(
-                      image: NetworkImage(room.themeImageUrl),
+                      image: ResizeImage(
+                        NetworkImage(room.themeImageUrl),
+                        width: 720,
+                      ),
                       fit: BoxFit.cover,
                       colorFilter: ColorFilter.mode(
                         Colors.black.withValues(alpha: 0.45),
@@ -584,6 +575,7 @@ class _RoomScreenState extends State<RoomScreen> {
                                       ? Image.network(
                                           room.coverUrl,
                                           fit: BoxFit.cover,
+                                          cacheWidth: 480,
                                           errorBuilder: (_, _, _) =>
                                               _roomThumbFallback(host),
                                         )
@@ -1014,6 +1006,7 @@ class _RoomScreenState extends State<RoomScreen> {
                               ),
                             ),
                           ),
+                        const Spacer(flex: 1),
                         Builder(
                           builder: (context) {
                             final grid = Padding(
@@ -1036,208 +1029,7 @@ class _RoomScreenState extends State<RoomScreen> {
                           },
                         ),
                       ],
-                      if (_showInput) const Expanded(child: SizedBox()),
-                      if (!_showInput) ...[
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                          child: Row(
-                            children: [
-                              _chatTabBtn('All'),
-                              const SizedBox(width: 16),
-                              _chatTabBtn('Chat'),
-                              const Spacer(),
-                              Flexible(
-                                child: InkWell(
-                                  onTap: () {
-                                    state.sendRoomChat('Welcome everyone!');
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text('Welcome message sent'),
-                                      ),
-                                    );
-                                  },
-                                  borderRadius: BorderRadius.circular(999),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 14,
-                                      vertical: 7,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      gradient: const LinearGradient(
-                                        colors: [
-                                          Color(0xFF4A90E2),
-                                          Color(0xFF2E5AAC),
-                                        ],
-                                      ),
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                    child: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          const Icon(
-                                            Icons.celebration,
-                                            size: 14,
-                                            color: Colors.white,
-                                          ),
-                                          const SizedBox(width: 4),
-                                          Text(
-                                            'Welcome everyone!',
-                                            style: AppTheme.body(
-                                              12,
-                                              weight: FontWeight.w800,
-                                              color: Colors.white,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Expanded(
-                          child: Container(
-                            margin: const EdgeInsets.fromLTRB(10, 8, 10, 4),
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.26),
-                              borderRadius: BorderRadius.circular(22),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.14),
-                              ),
-                            ),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(22),
-                              child: ListView.builder(
-                                controller: _scrollCtrl,
-                                padding: const EdgeInsets.fromLTRB(
-                                  12,
-                                  10,
-                                  12,
-                                  8,
-                                ),
-                                itemCount: chat.length + 1,
-                                itemBuilder: (_, i) {
-                                  if (i == 0) {
-                                    return Container(
-                                      margin: const EdgeInsets.only(bottom: 7),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 11,
-                                        vertical: 9,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: const Color(
-                                          0xFF7B5CFF,
-                                        ).withValues(alpha: 0.22),
-                                        borderRadius: BorderRadius.circular(16),
-                                        border: Border.all(
-                                          color: Colors.white.withValues(
-                                            alpha: 0.12,
-                                          ),
-                                        ),
-                                      ),
-                                      child: Row(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Container(
-                                            width: 34,
-                                            height: 34,
-                                            alignment: Alignment.center,
-                                            decoration: const BoxDecoration(
-                                              gradient: LinearGradient(
-                                                colors: [
-                                                  Color(0xFF2EE6C8),
-                                                  Color(0xFF7B5CFF),
-                                                ],
-                                              ),
-                                              shape: BoxShape.circle,
-                                            ),
-                                            child: const Icon(
-                                              Icons.campaign,
-                                              size: 18,
-                                              color: Colors.white,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 10),
-                                          Expanded(
-                                            child: Text(
-                                              broadcastText,
-                                              style: AppTheme.body(
-                                                12.5,
-                                                color: const Color(0xFFBFEFFF),
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    );
-                                  }
-                                  final m = chat[i - 1];
-                                  if (m.isSystem || m.isEntrance) {
-                                    return Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 2.5,
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          Container(
-                                            width: 21,
-                                            height: 21,
-                                            alignment: Alignment.center,
-                                            decoration: BoxDecoration(
-                                              color: const Color(
-                                                0xFFFF5CA8,
-                                              ).withValues(alpha: 0.3),
-                                              shape: BoxShape.circle,
-                                            ),
-                                            child: const Icon(
-                                              Icons.auto_awesome,
-                                              size: 12,
-                                              color: Color(0xFFFF8FC7),
-                                            ),
-                                          ),
-                                          Expanded(
-                                            child: RichText(
-                                              maxLines: 2,
-                                              overflow: TextOverflow.ellipsis,
-                                              text: TextSpan(
-                                                style: AppTheme.body(
-                                                  12.5,
-                                                  color: Colors.white,
-                                                ),
-                                                children: [
-                                                  TextSpan(
-                                                    text: '${m.sender} ',
-                                                    style: AppTheme.body(
-                                                      12.5,
-                                                      weight: FontWeight.w800,
-                                                      color: const Color(
-                                                        0xFFFFD54F,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                  TextSpan(
-                                                    text: _systemSuffix(m),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    );
-                                  }
-                                  return _chatCard(state, m);
-                                },
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
+                      const Spacer(flex: 2),
                       if (!keyboardOpen && !_showInput)
                         Container(
                           margin: const EdgeInsets.fromLTRB(10, 4, 10, 8),

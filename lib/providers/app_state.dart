@@ -48,12 +48,31 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     };
     voiceService.onSpeaking = (uids) {
       if (_disposed) return;
+      if (uids.length == speakingUids.length &&
+          uids.containsAll(speakingUids)) {
+        return;
+      }
       speakingUids = uids;
       notifyListeners();
     };
     voiceService.onSpeakingLevels = (levels) {
       if (_disposed) return;
-      speakingLevels = levels;
+      // Quantize levels: glow only needs coarse steps, and notifying on
+      // every 250ms stats poll rebuilt the whole room 8x per second.
+      final quantized = {
+        for (final e in levels.entries) e.key: (e.value * 5).round() / 5,
+      };
+      var same = quantized.length == speakingLevels.length;
+      if (same) {
+        for (final e in quantized.entries) {
+          if (speakingLevels[e.key] != e.value) {
+            same = false;
+            break;
+          }
+        }
+      }
+      if (same) return;
+      speakingLevels = quantized;
       notifyListeners();
     };
   }
@@ -1225,7 +1244,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       _messagesSub = roomRef
           .collection('messages')
           .orderBy('createdAt', descending: true)
-          .limit(100)
+          .limit(50)
           .snapshots()
           .listen(
             (snapshot) {
