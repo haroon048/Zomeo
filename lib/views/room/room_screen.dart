@@ -591,85 +591,88 @@ class _RoomScreenState extends State<RoomScreen> {
                             ),
                             const SizedBox(width: 9),
                             Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Flexible(
-                                        child: Text(
-                                          room.title,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: AppTheme.display(
-                                            17,
-                                          ).copyWith(color: Colors.white),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 4),
-                                      const Icon(
-                                        Icons.favorite,
-                                        size: 16,
-                                        color: Color(0xFFFF5CA8),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 2),
-                                  FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    alignment: Alignment.centerLeft,
-                                    child: Row(
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () => _members(context, state),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
                                       children: [
-                                        Text(
-                                          'Room:${room.id.length > 8 ? room.id.substring(0, 8) : room.id}',
-                                          style: AppTheme.body(
-                                            12,
-                                            weight: FontWeight.w600,
-                                            color: Colors.white.withValues(
-                                              alpha: 0.75,
-                                            ),
+                                        Flexible(
+                                          child: Text(
+                                            room.title,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: AppTheme.display(
+                                              17,
+                                            ).copyWith(color: Colors.white),
                                           ),
                                         ),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 7,
-                                            vertical: 2,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            gradient: const LinearGradient(
-                                              colors: [
-                                                Color(0xFFFFB300),
-                                                Color(0xFFFF6F00),
-                                              ],
-                                            ),
-                                            borderRadius: BorderRadius.circular(
-                                              999,
-                                            ),
-                                          ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              const Icon(
-                                                Icons.star,
-                                                size: 11,
-                                                color: Colors.white,
-                                              ),
-                                              const SizedBox(width: 2),
-                                              Text(
-                                                '${host.level}',
-                                                style: AppTheme.body(
-                                                  11,
-                                                  weight: FontWeight.w800,
-                                                  color: Colors.white,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
+                                        const SizedBox(width: 4),
+                                        const Icon(
+                                          Icons.favorite,
+                                          size: 16,
+                                          color: Color(0xFFFF5CA8),
                                         ),
                                       ],
                                     ),
-                                  ),
-                                ],
+                                    const SizedBox(height: 2),
+                                    FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerLeft,
+                                      child: Row(
+                                        children: [
+                                          Text(
+                                            'Room:${room.id.length > 8 ? room.id.substring(0, 8) : room.id}',
+                                            style: AppTheme.body(
+                                              12,
+                                              weight: FontWeight.w600,
+                                              color: Colors.white.withValues(
+                                                alpha: 0.75,
+                                              ),
+                                            ),
+                                          ),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 7,
+                                              vertical: 2,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              gradient: const LinearGradient(
+                                                colors: [
+                                                  Color(0xFFFFB300),
+                                                  Color(0xFFFF6F00),
+                                                ],
+                                              ),
+                                              borderRadius:
+                                                  BorderRadius.circular(999),
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                const Icon(
+                                                  Icons.star,
+                                                  size: 11,
+                                                  color: Colors.white,
+                                                ),
+                                                const SizedBox(width: 2),
+                                                Text(
+                                                  '${host.level}',
+                                                  style: AppTheme.body(
+                                                    11,
+                                                    weight: FontWeight.w800,
+                                                    color: Colors.white,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                             IconButton(
@@ -773,7 +776,7 @@ class _RoomScreenState extends State<RoomScreen> {
                               child: FittedBox(
                                 fit: BoxFit.scaleDown,
                                 alignment: Alignment.centerRight,
-                                child: _onlineStack(state, room),
+                                child: _onlineStack(context, state, room),
                               ),
                             ),
                           ],
@@ -1410,87 +1413,100 @@ class _RoomScreenState extends State<RoomScreen> {
     );
   }
 
-  Widget _onlineStack(AppState state, RoomModel room) {
+  Widget _onlineStack(BuildContext context, AppState state, RoomModel room) {
     final members = state.roomMembers.where((m) => m.online).toList();
     final count = room.isReal
         ? (members.isEmpty ? room.online : members.length)
         : room.online + state.extraOnline;
     final shown = members.take(5).toList();
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (shown.isNotEmpty)
-          SizedBox(
-            width: 24.0 + (shown.length - 1) * 15,
-            height: 26,
-            child: Stack(
-              children: [
-                for (var k = 0; k < shown.length; k++)
-                  Positioned(
-                    left: k * 15.0,
-                    child: Container(
-                      width: 26,
-                      height: 26,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 1.4),
-                        gradient: LinearGradient(
-                          colors:
-                              AppTheme.roomGradients[shown[k].nickname.hashCode
-                                      .abs() %
-                                  AppTheme.roomGradients.length],
-                        ),
-                        image:
-                            CloudinaryService.isValidAvatarUrl(
-                              shown[k].avatarUrl,
-                            )
-                            ? DecorationImage(
-                                image: NetworkImage(shown[k].avatarUrl),
-                                fit: BoxFit.cover,
-                              )
-                            : null,
-                      ),
-                      child:
-                          CloudinaryService.isValidAvatarUrl(shown[k].avatarUrl)
-                          ? null
-                          : Text(
-                              shown[k].nickname.characters.first.toUpperCase(),
-                              style: AppTheme.body(
-                                11,
-                                weight: FontWeight.w800,
-                                color: Colors.white,
-                              ),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _members(context, state),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 40),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (shown.isNotEmpty)
+              SizedBox(
+                width: 24.0 + (shown.length - 1) * 15,
+                height: 26,
+                child: Stack(
+                  children: [
+                    for (var k = 0; k < shown.length; k++)
+                      Positioned(
+                        left: k * 15.0,
+                        child: Container(
+                          width: 26,
+                          height: 26,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 1.4),
+                            gradient: LinearGradient(
+                              colors:
+                                  AppTheme.roomGradients[shown[k]
+                                          .nickname
+                                          .hashCode
+                                          .abs() %
+                                      AppTheme.roomGradients.length],
                             ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        const SizedBox(width: 5),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: 0.35),
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.person, size: 14, color: Colors.white),
-              const SizedBox(width: 2),
-              Text(
-                '$count',
-                style: AppTheme.body(
-                  12,
-                  weight: FontWeight.w700,
-                  color: Colors.white,
+                            image:
+                                CloudinaryService.isValidAvatarUrl(
+                                  shown[k].avatarUrl,
+                                )
+                                ? DecorationImage(
+                                    image: NetworkImage(shown[k].avatarUrl),
+                                    fit: BoxFit.cover,
+                                  )
+                                : null,
+                          ),
+                          child:
+                              CloudinaryService.isValidAvatarUrl(
+                                shown[k].avatarUrl,
+                              )
+                              ? null
+                              : Text(
+                                  shown[k].nickname.characters.first
+                                      .toUpperCase(),
+                                  style: AppTheme.body(
+                                    11,
+                                    weight: FontWeight.w800,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
-            ],
-          ),
+            const SizedBox(width: 5),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.35),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.person, size: 14, color: Colors.white),
+                  const SizedBox(width: 2),
+                  Text(
+                    '$count',
+                    style: AppTheme.body(
+                      12,
+                      weight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 
@@ -2234,11 +2250,15 @@ class _RoomScreenState extends State<RoomScreen> {
         user.uid == state.currentRoom!.hostUid;
     final showWave =
         user != null && user.equippedMicWaveId.isNotEmpty && speaking;
+    final screenW = MediaQuery.sizeOf(context).width;
+    final cellW = (screenW - 28) / 5;
+    final seatBoxW = cellW - 2 > 68 ? 68.0 : cellW - 2;
+    final seatBoxH = cellW < 62 ? 56.0 : 64.0;
     Widget avatarCore;
     if (locked) {
       avatarCore = Container(
-        width: 52,
-        height: 52,
+        width: seatBoxW - 12,
+        height: seatBoxW - 12,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
@@ -2262,8 +2282,8 @@ class _RoomScreenState extends State<RoomScreen> {
       );
     } else if (user == null) {
       avatarCore = Container(
-        width: 52,
-        height: 52,
+        width: seatBoxW - 12,
+        height: seatBoxW - 12,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
@@ -2300,13 +2320,15 @@ class _RoomScreenState extends State<RoomScreen> {
         user: user,
         // Framed seats use a smaller avatar so the supplied frame
         // art fits the seat cell instead of overlapping neighbours.
-        size: user.equippedFrameId.isEmpty ? 48 : 42,
+        size: user.equippedFrameId.isEmpty
+            ? (seatBoxW - 16 > 48 ? 48 : seatBoxW - 16)
+            : seatBoxW / 1.62,
         framed: user.equippedSeatFrameId.isEmpty,
       );
       if (!speaking && user.equippedFrameId.isEmpty) {
         avatarCore = Container(
-          width: 54,
-          height: 54,
+          width: seatBoxW - 10,
+          height: seatBoxW - 10,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
@@ -2325,13 +2347,22 @@ class _RoomScreenState extends State<RoomScreen> {
         );
       }
     }
-    var decorated = user != null && user.equippedSeatFrameId.isNotEmpty
-        ? SeatDecoration(
-            seatFrameId: user.equippedSeatFrameId,
-            speaking: speaking,
-            child: avatarCore,
-          )
-        : SizedBox(width: 68, height: 58, child: Center(child: avatarCore));
+    Widget decorated = SizedBox(
+      width: seatBoxW,
+      height: seatBoxH,
+      child: Center(
+        child: user != null && user.equippedSeatFrameId.isNotEmpty
+            ? FittedBox(
+                fit: BoxFit.scaleDown,
+                child: SeatDecoration(
+                  seatFrameId: user.equippedSeatFrameId,
+                  speaking: speaking,
+                  child: avatarCore,
+                ),
+              )
+            : avatarCore,
+      ),
+    );
     // Mic wave rings replace the generic speaking ring — not both.
     if (speaking && !showWave) {
       decorated = _SpeakingRing(
@@ -2349,7 +2380,7 @@ class _RoomScreenState extends State<RoomScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Stack(
-              clipBehavior: Clip.none,
+              clipBehavior: Clip.hardEdge,
               alignment: Alignment.center,
               children: [
                 if (showWave)
@@ -2413,8 +2444,8 @@ class _RoomScreenState extends State<RoomScreen> {
                 ),
               )
             else
-              FittedBox(
-                fit: BoxFit.scaleDown,
+              SizedBox(
+                width: cellW,
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -2439,14 +2470,16 @@ class _RoomScreenState extends State<RoomScreen> {
                       ),
                     ),
                     const SizedBox(width: 3),
-                    Text(
-                      user.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTheme.body(
-                        12,
-                        weight: FontWeight.w700,
-                        color: const Color(0xFFFFE082),
+                    Flexible(
+                      child: Text(
+                        user.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTheme.body(
+                          12,
+                          weight: FontWeight.w700,
+                          color: const Color(0xFFFFE082),
+                        ),
                       ),
                     ),
                     if (isHostSeat) ...[
@@ -4482,7 +4515,6 @@ class _RoomScreenState extends State<RoomScreen> {
   }
 
   void _members(BuildContext context, AppState state) {
-    final members = state.roomMembers;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -4490,55 +4522,216 @@ class _RoomScreenState extends State<RoomScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Members (${members.length})', style: AppTheme.display(16)),
-              const SizedBox(height: 8),
-              if (members.isEmpty)
-                Text(
-                  'Members are loading or nobody is online yet.',
-                  style: AppTheme.body(13, color: AppTheme.muted),
-                )
-              else
-                ...members.map((member) {
-                  final user = AppUser(
-                    id: member.uid.hashCode.abs() % 100000,
-                    uid: member.uid,
-                    name: member.nickname,
-                    level: member.level,
-                    country: member.country,
-                    bio: '',
-                    muted: member.muted,
+      builder: (sheetContext) => Consumer<AppState>(
+        builder: (_, liveState, _) {
+          final now = DateTime.now();
+          final members =
+              liveState.roomMembers.where((m) => !m.isStaleAt(now)).toList()
+                ..sort((a, b) {
+                  int rank(dynamic m) =>
+                      m.role == 'host' ? 0 : (m.seatIndex >= 0 ? 1 : 2);
+                  final byRank = rank(a).compareTo(rank(b));
+                  if (byRank != 0) return byRank;
+                  if (a.seatIndex >= 0 && b.seatIndex >= 0) {
+                    return a.seatIndex.compareTo(b.seatIndex);
+                  }
+                  return a.nickname.toLowerCase().compareTo(
+                    b.nickname.toLowerCase(),
                   );
-                  return ListTile(
-                    leading: AvatarWidget(user: user, size: 36),
-                    title: Text(member.nickname, style: AppTheme.body(14)),
-                    trailing: Text(
-                      member.role == 'host'
-                          ? 'Host'
-                          : member.seatIndex >= 0
-                          ? 'On mic'
-                          : (state.seatRequestByUid[member.uid] ?? -1) >= 0
-                          ? 'Requested seat ${(state.seatRequestByUid[member.uid] ?? -1) + 1}'
-                          : 'Listening',
-                      style: AppTheme.body(
-                        12,
-                        weight: FontWeight.w700,
-                        color: member.role == 'host'
-                            ? AppTheme.darkGold
-                            : AppTheme.muted,
+                });
+          return SafeArea(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(sheetContext).size.height * 0.75,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.people, color: AppTheme.darkGold),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Members (${members.length})',
+                          style: AppTheme.display(17),
+                        ),
+                        const Spacer(),
+                        IconButton(
+                          icon: const Icon(Icons.close),
+                          onPressed: () => Navigator.of(sheetContext).pop(),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (members.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                      child: Text(
+                        'Abhi koi online nahi hai.',
+                        style: AppTheme.body(13, color: AppTheme.muted),
+                      ),
+                    )
+                  else
+                    Flexible(
+                      child: ListView.builder(
+                        shrinkWrap: true,
+                        itemCount: members.length,
+                        itemBuilder: (_, index) {
+                          final member = members[index];
+                          final isHost = member.role == 'host';
+                          final isMe = member.uid == liveState.authUid;
+                          final requested =
+                              liveState.seatRequestByUid[member.uid] ?? -1;
+                          final status = isHost
+                              ? 'Host'
+                              : member.seatIndex >= 0
+                              ? 'Seat ${member.seatIndex + 1}'
+                              : requested >= 0
+                              ? 'Requested seat ${requested + 1}'
+                              : 'Listening';
+                          final user = AppUser(
+                            id: member.uid.hashCode.abs() % 100000,
+                            uid: member.uid,
+                            name: member.nickname,
+                            level: member.level,
+                            country: member.country,
+                            bio: '',
+                            muted: member.muted,
+                            equippedFrameId: member.equippedFrameId,
+                            equippedSeatFrameId: member.equippedSeatFrameId,
+                            equippedMicWaveId: member.equippedMicWaveId,
+                            equippedVehicleId: member.equippedVehicleId,
+                            equippedEntryId: member.equippedEntryId,
+                            avatarUrl: member.avatarUrl,
+                            avatarPreset: member.avatarPreset,
+                          );
+                          return ListTile(
+                            leading: AvatarWidget(
+                              user: user,
+                              size: 42,
+                              framed: true,
+                            ),
+                            title: Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    member.nickname,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTheme.body(
+                                      14,
+                                      weight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                if (isMe)
+                                  Text(
+                                    '  (You)',
+                                    style: AppTheme.body(
+                                      12,
+                                      color: AppTheme.muted,
+                                    ),
+                                  ),
+                                if (isHost) ...[
+                                  const SizedBox(width: 4),
+                                  const Icon(
+                                    Icons.workspace_premium,
+                                    size: 17,
+                                    color: AppTheme.darkGold,
+                                  ),
+                                ],
+                              ],
+                            ),
+                            subtitle: Text(
+                              'Lv.${member.level}'
+                              '${member.country.isEmpty ? '' : ' · ${member.country}'}'
+                              ' · Online',
+                              style: AppTheme.body(12, color: AppTheme.muted),
+                            ),
+                            trailing: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isHost
+                                    ? const Color(0xFFFFF3D6)
+                                    : member.seatIndex >= 0
+                                    ? const Color(0xFFE0F7F3)
+                                    : const Color(0xFFF1F1F6),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    member.seatIndex >= 0
+                                        ? (member.muted
+                                              ? Icons.mic_off
+                                              : Icons.mic)
+                                        : Icons.headphones,
+                                    size: 14,
+                                    color: isHost
+                                        ? AppTheme.darkGold
+                                        : AppTheme.muted,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    status,
+                                    style: AppTheme.body(
+                                      12,
+                                      weight: FontWeight.w700,
+                                      color: isHost
+                                          ? AppTheme.darkGold
+                                          : AppTheme.muted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            onTap: () {
+                              Navigator.of(sheetContext).pop();
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => UserProfileScreen(
+                                    userId: user.id,
+                                    profile: UserProfile(
+                                      uid: member.uid,
+                                      email: '',
+                                      nickname: member.nickname,
+                                      gender: '',
+                                      country: member.country,
+                                      level: member.level,
+                                      bio: '',
+                                      isAnonymous: false,
+                                      avatarUrl: member.avatarUrl,
+                                      avatarPreset: member.avatarPreset,
+                                      equippedFrameId: member.equippedFrameId,
+                                      equippedSeatFrameId:
+                                          member.equippedSeatFrameId,
+                                      equippedMicWaveId:
+                                          member.equippedMicWaveId,
+                                      equippedVehicleId:
+                                          member.equippedVehicleId,
+                                      equippedEntryId: member.equippedEntryId,
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          );
+                        },
                       ),
                     ),
-                  );
-                }),
-            ],
-          ),
-        ),
+                  const SizedBox(height: 8),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -4927,7 +5120,7 @@ class _SpeakingRingState extends State<_SpeakingRing>
     with SingleTickerProviderStateMixin {
   late final AnimationController _ctrl = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 520),
+    duration: const Duration(milliseconds: 650),
   )..repeat(reverse: true);
 
   @override
@@ -4938,40 +5131,47 @@ class _SpeakingRingState extends State<_SpeakingRing>
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _ctrl,
-      builder: (_, child) {
-        final level = widget.level.clamp(0.0, 1.0);
-        final t = (_ctrl.value * 0.55 + level * 0.45).clamp(0.0, 1.0);
-        final size = 60 + t * 14;
-        return Container(
-          width: size,
-          height: size,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: Color.lerp(
-                const Color(0xFFFFC107),
-                const Color(0xFFFFE082),
-                t,
-              )!,
-              width: 5 + t * 2.5,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(
-                  0xFFFFB300,
-                ).withValues(alpha: 0.55 + t * 0.4),
-                blurRadius: 16 + t * 12,
-                spreadRadius: 1 + t * 3,
+    // Fixed seat-sized box: the glow pulses inside the seat and
+    // never changes layout, covers the name, or overlaps neighbours.
+    // This widget only exists while real voice is detected.
+    return Stack(
+      alignment: Alignment.center,
+      clipBehavior: Clip.hardEdge,
+      children: [
+        AnimatedBuilder(
+          animation: _ctrl,
+          builder: (_, _) {
+            final level = widget.level.clamp(0.0, 1.0);
+            final t = (_ctrl.value * 0.45 + level * 0.55).clamp(0.0, 1.0);
+            final size = 50 + t * 5;
+            return Container(
+              width: size,
+              height: size,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: Color.lerp(
+                    const Color(0xFFFFC107),
+                    const Color(0xFFFFE082),
+                    t,
+                  )!.withValues(alpha: 0.75 + t * 0.25),
+                  width: 2.2 + t * 0.8,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(
+                      0xFFFFB300,
+                    ).withValues(alpha: 0.28 + t * 0.22),
+                    blurRadius: 8 + t * 4,
+                    spreadRadius: 0.5,
+                  ),
+                ],
               ),
-            ],
-          ),
-          child: child,
-        );
-      },
-      child: widget.child,
+            );
+          },
+        ),
+        widget.child,
+      ],
     );
   }
 }
