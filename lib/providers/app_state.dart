@@ -257,6 +257,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Set<String> _seenEntranceIds = {};
   bool _entranceBaselineDone = false;
   int entranceCounter = 0;
+  final List<ChatMessage> entranceQueue = [];
   bool _membersBaselineDone = false;
   DateTime? _seatIntentAt;
   int _seatIntentIndex = -1;
@@ -356,23 +357,27 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   int get coins => wallet?.coins ?? 0;
   int get beans => wallet?.beans ?? 0;
   int get xp => (wallet?.totalGiftSent ?? 0) + (wallet?.totalGiftReceived ?? 0);
-  int get vip {
+  int _tierFor(String prefix, int max) {
     var best = 0;
     for (final item in inventoryItems) {
       if (!item.isActive) continue;
-      final m = RegExp(r'^svip-(\d)$').firstMatch(item.itemId);
+      final m = RegExp('^$prefix-(\\d)\$').firstMatch(item.itemId);
       if (m != null) {
         final t = int.parse(m.group(1)!);
-        if (t > best) best = t;
+        if (t <= max && t > best) best = t;
       }
     }
     return best;
   }
 
+  int get vipTier => _tierFor('vip', 8);
+  int get svipTier => _tierFor('svip', 5);
+  int get vip => svipTier;
   DateTime? get vipExpiresAt {
     DateTime? best;
     for (final item in inventoryItems) {
-      if (item.isActive && item.itemId == 'svip-$vip') best = item.expiresAt;
+      if (item.isActive && item.itemId == 'svip-$svipTier')
+        best = item.expiresAt;
     }
     return best;
   }
@@ -1275,6 +1280,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
                 lastEntranceFrameId = entrance.equippedFrameId;
                 lastEntranceAvatarUrl = entrance.avatarUrl;
                 lastEntranceEntryId = entrance.equippedEntryId;
+                entranceQueue.add(entrance);
                 entranceCounter++;
               }
               final visible = visibleRoomChat(
@@ -2251,7 +2257,19 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   void withdraw(int amount, String method) {}
 
-  void buyVip(int tier) {}
+  Future<void> buyVip(int tier) async {
+    if (myProfile == null) throw const EconomyException('Sign in to join VIP.');
+    final key =
+        '${authUid}_vip${tier}_${DateTime.now().microsecondsSinceEpoch}_${_random.nextInt(1 << 30)}';
+    await economyService.buyStoreItem(
+      profile: myProfile!,
+      item: EconomyCatalog.vipItem(tier),
+      idempotencyKey: key,
+      days: EconomyCatalog.vipDays,
+      label: 'VIP $tier for ${EconomyCatalog.vipDays} days',
+    );
+    notifyListeners();
+  }
 
   Future<void> saveProfileDetails(String name, String bio) async {
     final profile = myProfile;

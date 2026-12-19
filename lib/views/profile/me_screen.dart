@@ -17,6 +17,7 @@ import '../../widgets/pro_widgets.dart';
 import '../../widgets/profile_badges.dart';
 import '../agency/agency_screen.dart';
 import '../admin/admin_panel_screen.dart';
+import '../admin/manager_panel_screen.dart';
 import '../community/community_screen.dart';
 import '../family/family_screen.dart';
 import '../host/host_center_screen.dart';
@@ -54,7 +55,44 @@ class MeScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: _balanceCard(
+                          context,
+                          'VIP',
+                          state.vipTier > 0
+                              ? 'VIP ${state.vipTier} >'
+                              : 'Not active >',
+                          AppTheme.balanceGradient,
+                          'V',
+                          () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const VipScreen(svip: false),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _balanceCard(
+                          context,
+                          'SVIP',
+                          state.svipTier > 0
+                              ? 'SVIP ${state.svipTier} >'
+                              : 'Not active >',
+                          AppTheme.svipGradient,
+                          'V',
+                          () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const VipScreen(),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
                     children: [
                       Expanded(
                         child: _balanceCard(
@@ -74,15 +112,13 @@ class MeScreen extends StatelessWidget {
                       Expanded(
                         child: _balanceCard(
                           context,
-                          'SVIP',
-                          state.vip > 0
-                              ? 'SVIP ${state.vip} >'
-                              : 'Not active >',
+                          'Withdraw',
+                          '${state.formatNumber(state.beans)} beans >',
                           AppTheme.svipGradient,
-                          'V',
+                          'W',
                           () => Navigator.of(context).push(
                             MaterialPageRoute(
-                              builder: (_) => const VipScreen(),
+                              builder: (_) => const WalletScreen(initialTab: 1),
                             ),
                           ),
                         ),
@@ -256,6 +292,17 @@ class MeScreen extends StatelessWidget {
                       'Avatar preset',
                       () => _avatarPresetSheet(context, state),
                     ),
+                    if (state.isAdmin)
+                      _menuRow(
+                        context,
+                        Icons.workspace_premium_outlined,
+                        'Manager panel',
+                        () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const ManagerPanelScreen(),
+                          ),
+                        ),
+                      ),
                     if (state.isAdmin)
                       _menuRow(
                         context,

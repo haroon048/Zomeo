@@ -16,6 +16,7 @@ import '../../services/cloudinary_service.dart';
 import '../../services/error_text.dart';
 import '../../services/voice_service.dart';
 import '../../theme/app_theme.dart';
+import 'room_information_screen.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../widgets/decoration_frame.dart';
 import '../../widgets/entry_effect.dart';
@@ -49,7 +50,6 @@ class _RoomScreenState extends State<RoomScreen> {
   String? _entranceAvatarUrl;
   String? _entranceEntryId;
   int _lastChatLength = -1;
-  int _seenEntranceCounter = 0;
   Timer? _entranceTimer;
 
   // Order matches AppCatalog.roomThemes (Edit room background picker).
@@ -62,16 +62,6 @@ class _RoomScreenState extends State<RoomScreen> {
     [Color(0xFF3D2A5C), Color(0xFF7B5CFF), Color(0xFF1E1238)],
     [Color(0xFF160B4D), Color(0xFF5B21B6), Color(0xFF0B0633)],
   ];
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final state = context.read<AppState>();
-      _seenEntranceCounter = state.entranceCounter;
-    });
-  }
-
   void _showEntrance(
     String name, {
     String vehicleId = '',
@@ -111,6 +101,19 @@ class _RoomScreenState extends State<RoomScreen> {
   void _hideEntrance() {
     _entranceTimer?.cancel();
     if (!mounted) return;
+    final state = context.read<AppState>();
+    if (state.entranceQueue.isNotEmpty) {
+      final e = state.entranceQueue.removeAt(0);
+      _showEntrance(
+        e.sender,
+        vehicleId: e.equippedVehicleId,
+        micWaveId: e.equippedMicWaveId,
+        frameId: e.equippedFrameId,
+        avatarUrl: e.avatarUrl,
+        entryId: e.equippedEntryId,
+      );
+      return;
+    }
     setState(() {
       _entranceName = null;
       _entranceVehicleId = null;
@@ -464,28 +467,22 @@ class _RoomScreenState extends State<RoomScreen> {
     final isHost = room.isReal
         ? room.hostUid == state.authUid
         : room.hostId == 0;
-    if (state.entranceCounter != _seenEntranceCounter) {
-      _seenEntranceCounter = state.entranceCounter;
-      final entranceName = state.lastEntranceName;
-      if (entranceName != null && state.entryEffectOn) {
-        final vehicle = state.lastEntranceVehicleId;
-        final micWave = state.lastEntranceMicWaveId;
-        final frame = state.lastEntranceFrameId;
-        final avatar = state.lastEntranceAvatarUrl;
-        final entry = state.lastEntranceEntryId;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) {
-            _showEntrance(
-              entranceName,
-              vehicleId: vehicle,
-              micWaveId: micWave,
-              frameId: frame,
-              avatarUrl: avatar,
-              entryId: entry,
-            );
-          }
-        });
-      }
+    if (_entranceName == null &&
+        state.entranceQueue.isNotEmpty &&
+        state.entryEffectOn) {
+      final e = state.entranceQueue.removeAt(0);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _entranceName == null) {
+          _showEntrance(
+            e.sender,
+            vehicleId: e.equippedVehicleId,
+            micWaveId: e.equippedMicWaveId,
+            frameId: e.equippedFrameId,
+            avatarUrl: e.avatarUrl,
+            entryId: e.equippedEntryId,
+          );
+        }
+      });
     }
     final latestGift = state.giftEffectOn ? state.latestGiftMessage : null;
     final broadcastText = state.announcement.trim().isNotEmpty
@@ -550,7 +547,12 @@ class _RoomScreenState extends State<RoomScreen> {
                         child: Row(
                           children: [
                             InkWell(
-                              onTap: () => _roomMenu(context, state, isHost),
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      RoomInformationScreen(room: room),
+                                ),
+                              ),
                               borderRadius: BorderRadius.circular(12),
                               child: Container(
                                 width: 52,
@@ -594,6 +596,8 @@ class _RoomScreenState extends State<RoomScreen> {
                               child: GestureDetector(
                                 behavior: HitTestBehavior.opaque,
                                 onTap: () => _members(context, state),
+                                onLongPress: () =>
+                                    _roomMenu(context, state, isHost),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [

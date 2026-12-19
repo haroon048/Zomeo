@@ -364,6 +364,10 @@ class AnimatedDecorationFrame extends StatelessWidget {
     'pagoda-girl-frame': (0.6122, 0.5003, 0.2721, 1.4035),
     'twin-dragon-frame': (0.5530, 0.5000, 0.3600, 1.0375),
     'warrior-queen-frame': (0.6900, 0.5300, 0.2500, 1.0000),
+    'official-cs-team-frame': (0.5000, 0.4200, 0.3000, 0.9781),
+    'official-assistant-frame': (0.5000, 0.4300, 0.2900, 0.9953),
+    'official-cs-frame': (0.5000, 0.4400, 0.3000, 1.0155),
+    'official-helpline-frame': (0.5000, 0.3740, 0.1640, 1.0191),
   };
 
   static bool isSuppliedFrame(String id) => _geometry.containsKey(id);

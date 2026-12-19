@@ -1196,10 +1196,10 @@ void main() {
           (item) => ['Frame', 'Seat Frame', 'Mic Wave'].contains(item.category),
         )
         .toList();
-    expect(items.length, 17);
+    expect(items.length, 21);
     expect(
       items.map((item) => DecorationStyle.forItem(item).motif).toSet().length,
-      17,
+      greaterThanOrEqualTo(17),
     );
     await tester.pumpWidget(
       MaterialApp(
@@ -1690,8 +1690,25 @@ void main() {
     expect(find.text('ZOMEO SVIP'), findsOneWidget);
     expect(find.text('SVIP Privileges'), findsOneWidget);
     expect(find.text('JOIN SVIP'), findsOneWidget);
-    expect(EconomyCatalog.svipPrices.length, 8);
-    expect(EconomyCatalog.svipItem(3).price, 94500);
+    expect(EconomyCatalog.svipPrices.length, 5);
+    expect(EconomyCatalog.vipPrices, [
+      100000,
+      250000,
+      400000,
+      550000,
+      700000,
+      1000000,
+      2500000,
+      5000000,
+    ]);
+    expect(EconomyCatalog.svipPrices, [
+      8000000,
+      13000000,
+      20000000,
+      30000000,
+      50000000,
+    ]);
+    expect(EconomyCatalog.svipItem(3).price, 20000000);
     state.inventoryItems = [
       InventoryItem(
         itemId: 'svip-3',

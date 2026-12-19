@@ -665,6 +665,43 @@ class EconomyCatalog {
       icon: Icons.crop_portrait,
       colors: [Color(0xFFD4AF37), Color(0xFF0A0906)],
     ),
+
+    StoreItem(
+      id: 'official-cs-team-frame',
+      name: 'CS TEAM',
+      price: 0,
+      category: 'Frame',
+      icon: Icons.support_agent,
+      colors: [Color(0xFFD4AF37), Color(0xFF0A0906)],
+      perDay: false,
+    ),
+    StoreItem(
+      id: 'official-assistant-frame',
+      name: 'ASSISTANT',
+      price: 0,
+      category: 'Frame',
+      icon: Icons.support_agent,
+      colors: [Color(0xFFFF5252), Color(0xFF7A1000)],
+      perDay: false,
+    ),
+    StoreItem(
+      id: 'official-cs-frame',
+      name: 'Official Customer Service',
+      price: 0,
+      category: 'Frame',
+      icon: Icons.headset_mic,
+      colors: [Color(0xFF34D399), Color(0xFFB8860B)],
+      perDay: false,
+    ),
+    StoreItem(
+      id: 'official-helpline-frame',
+      name: 'HelpLine Service',
+      price: 0,
+      category: 'Frame',
+      icon: Icons.shield,
+      colors: [Color(0xFF2196F3), Color(0xFFD4AF37)],
+      perDay: false,
+    ),
     StoreItem(
       id: 'dragon-snake-frame',
       name: 'Dragon Snake',
@@ -884,22 +921,40 @@ class EconomyCatalog {
 
   static List<StoreItem> storeItemsFor(String category) => storeItems
       .where(
-        (item) => item.category == category && item.id != 'admin-dragon-frame',
+        (item) =>
+            item.category == category &&
+            item.id != 'admin-dragon-frame' &&
+            !item.id.startsWith('official-'),
       )
       .toList();
 
-  static const svipPrices = <int>[
-    12600,
-    42000,
-    94500,
-    210000,
-    420000,
-    630000,
-    980000,
-    1400000,
+  static const vipPrices = <int>[
+    100000,
+    250000,
+    400000,
+    550000,
+    700000,
+    1000000,
+    2500000,
+    5000000,
   ];
+  static const svipPrices = <int>[
+    8000000,
+    13000000,
+    20000000,
+    30000000,
+    50000000,
+  ];
+  static const vipDays = 30;
   static const svipDays = 30;
-
+  static StoreItem vipItem(int tier) => StoreItem(
+    id: 'vip-$tier',
+    name: 'VIP $tier',
+    price: vipPrices[tier - 1],
+    category: 'VIP',
+    icon: Icons.workspace_premium,
+    colors: const [Color(0xFFFFD76A), Color(0xFFB8860B)],
+  );
   static StoreItem svipItem(int tier) => StoreItem(
     id: 'svip-$tier',
     name: 'SVIP $tier',
@@ -908,10 +963,19 @@ class EconomyCatalog {
     icon: Icons.workspace_premium,
     colors: const [Color(0xFFFFD76A), Color(0xFFB8860B)],
   );
-
+  static List<StoreItem> get grantableItems => storeItems
+      .where((i) => i.category == 'Frame' || i.category == 'Entry')
+      .toList();
   static StoreItem? storeItemById(String id) {
     for (final item in storeItems) {
       if (item.id == id) return item;
+    }
+    final v = RegExp(r'^(s)?vip-(\d)$').firstMatch(id);
+    if (v != null) {
+      final t = int.parse(v.group(2)!);
+      return v.group(1) == 's'
+          ? (t >= 1 && t <= 5 ? svipItem(t) : null)
+          : (t >= 1 && t <= 8 ? vipItem(t) : null);
     }
     return null;
   }

@@ -66,6 +66,10 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/adminUsers/$(request.auth.uid)).data.get('role', '') in ['admin', 'moderator'];
     }
 
+    function managerData() { return get(/databases/$(database)/documents/adminUsers/$(request.auth.uid)).data; }
+    function isManager() { return signedIn() && exists(/databases/$(database)/documents/adminUsers/$(request.auth.uid)) && managerData().get('role','') in ['admin','moderator','superadmin','globalmanager','cs','csleader','agency','bd']; }
+    function isGlobalManager() { return isManager() && (managerData().get('role','') in ['superadmin','globalmanager'] || managerData().get('global',false)==true); }
+    function canManageUser(uid) { return isGlobalManager() || (isManager() && (managerData().get('country','')=='' || managerData().get('country','')==profileData(uid).get('country',''))); }
     function isSuspendedUid(uid) {
       return exists(/databases/$(database)/documents/moderation/$(uid))
         && get(/databases/$(database)/documents/moderation/$(uid)).data.get('status', '') == 'suspended'
@@ -88,19 +92,19 @@ service cloud.firestore {
     }
 
     function storePrices() {
-      return {'golden-suv': 2999, 'bomber': 1850, 'magic-lamp': 2500, 'cp-swan': 2477, 'golden-knight': 4100, 'queen-descends': 2977, 'hero-descends': 3300, 'golden-lambor': 2300, 'spaceship': 1600, 'golden-frame': 1200, 'rose-frame': 900, 'royal-frame': 2500, 'star-frame': 1500, 'night-frame': 1800, 'cherry-frame': 750, 'gold-seat': 2000, 'throne-seat': 4500, 'ocean-seat': 1400, 'flower-seat': 1100, 'fire-wave': 1600, 'rainbow-wave': 2200, 'gold-wave': 1900, 'ice-wave': 1300, 'entry-pink-crystal-castle': 3888, 'entry-red-palace-racer': 5777, 'entry-golden-dragon-clouds': 7777, 'entry-red-dragon-throne': 9777, 'entry-royal-gold-vault': 6777, 'entry-purple-crystal-moon-racer': 5777, 'entry-golden-dragon-coins': 12777, 'cp-love-card': 20777, 'cp-separation-card': 4000, 'brother-relation': 10000, 'brother-separation': 3000, 'lucky-id-8888': 50000, 'vip-id-1111': 30000, 'star-id-7777': 40000, 'svip-1': 12600, 'svip-2': 42000, 'svip-3': 94500, 'svip-4': 210000, 'svip-5': 420000, 'svip-6': 630000, 'svip-7': 980000, 'svip-8': 1400000, 'ice-dragon-frame': 8888, 'royal-crown-frame': 7777, 'pagoda-dragon-frame': 6666, 'white-fire-dragon-frame': 9999, 'admin-dragon-frame': 18888, 'dragon-snake-frame': 5555, 'pagoda-girl-frame': 4999, 'twin-dragon-frame': 7888, 'warrior-queen-frame': 6888};
+      return {'golden-suv': 2999, 'bomber': 1850, 'magic-lamp': 2500, 'cp-swan': 2477, 'golden-knight': 4100, 'queen-descends': 2977, 'hero-descends': 3300, 'golden-lambor': 2300, 'spaceship': 1600, 'golden-frame': 1200, 'rose-frame': 900, 'royal-frame': 2500, 'star-frame': 1500, 'night-frame': 1800, 'cherry-frame': 750, 'gold-seat': 2000, 'throne-seat': 4500, 'ocean-seat': 1400, 'flower-seat': 1100, 'fire-wave': 1600, 'rainbow-wave': 2200, 'gold-wave': 1900, 'ice-wave': 1300, 'entry-pink-crystal-castle': 3888, 'entry-red-palace-racer': 5777, 'entry-golden-dragon-clouds': 7777, 'entry-red-dragon-throne': 9777, 'entry-royal-gold-vault': 6777, 'entry-purple-crystal-moon-racer': 5777, 'entry-golden-dragon-coins': 12777, 'cp-love-card': 20777, 'cp-separation-card': 4000, 'brother-relation': 10000, 'brother-separation': 3000, 'lucky-id-8888': 50000, 'vip-id-1111': 30000, 'star-id-7777': 40000, 'vip-1': 100000, 'vip-2': 250000, 'vip-3': 400000, 'vip-4': 550000, 'vip-5': 700000, 'vip-6': 1000000, 'vip-7': 2500000, 'vip-8': 5000000, 'svip-1': 8000000, 'svip-2': 13000000, 'svip-3': 20000000, 'svip-4': 30000000, 'svip-5': 50000000, 'official-cs-team-frame': 0, 'official-assistant-frame': 0, 'official-cs-frame': 0, 'official-helpline-frame': 0, 'ice-dragon-frame': 8888, 'royal-crown-frame': 7777, 'pagoda-dragon-frame': 6666, 'white-fire-dragon-frame': 9999, 'admin-dragon-frame': 18888, 'dragon-snake-frame': 5555, 'pagoda-girl-frame': 4999, 'twin-dragon-frame': 7888, 'warrior-queen-frame': 6888};
     }
 
     function storeNames() {
-      return {'golden-suv': 'Imperial SUV', 'bomber': 'Midnight Bomber', 'magic-lamp': 'Royal Lamp', 'cp-swan': 'Platinum Swan', 'golden-knight': 'Imperial Knight', 'queen-descends': 'Royal Queen', 'hero-descends': 'Imperial Hero', 'golden-lambor': 'Imperial Lambor', 'spaceship': 'Elite Starship', 'golden-frame': 'Imperial Gold', 'rose-frame': 'Ruby Crystal', 'royal-frame': 'Royal Amethyst', 'star-frame': 'Neon Elite', 'night-frame': 'Platinum Swan', 'cherry-frame': 'Phoenix Fire', 'gold-seat': 'Imperial Gold Seat', 'throne-seat': 'Ruby Throne', 'ocean-seat': 'Emerald Crystal Seat', 'flower-seat': 'Diamond Platinum Seat', 'fire-wave': 'Phoenix Wave', 'rainbow-wave': 'Neon Elite Wave', 'gold-wave': 'Imperial Gold Wave', 'ice-wave': 'Crystal Wave', 'entry-pink-crystal-castle': 'Pink Crystal Castle', 'entry-red-palace-racer': 'Red Palace Racer', 'entry-golden-dragon-clouds': 'Golden Dragon Clouds', 'entry-red-dragon-throne': 'Red Dragon Throne', 'entry-royal-gold-vault': 'Royal Gold Vault', 'entry-purple-crystal-moon-racer': 'Purple Crystal Moon Racer', 'entry-golden-dragon-coins': 'Golden Dragon Coins', 'cp-love-card': 'CP love card', 'cp-separation-card': 'CP separation card', 'brother-relation': 'Brother Relation', 'brother-separation': 'Brother Separation', 'lucky-id-8888': 'Lucky ID 8888', 'vip-id-1111': 'VIP ID 1111', 'star-id-7777': 'Star ID 7777', 'svip-1': 'SVIP 1', 'svip-2': 'SVIP 2', 'svip-3': 'SVIP 3', 'svip-4': 'SVIP 4', 'svip-5': 'SVIP 5', 'svip-6': 'SVIP 6', 'svip-7': 'SVIP 7', 'svip-8': 'SVIP 8', 'ice-dragon-frame': 'Ice Dragon', 'royal-crown-frame': 'Royal Crown', 'pagoda-dragon-frame': 'Pagoda Dragon', 'white-fire-dragon-frame': 'White Fire Dragon', 'admin-dragon-frame': 'ADMIN Dragon', 'dragon-snake-frame': 'Dragon Snake', 'pagoda-girl-frame': 'Pagoda Girl', 'twin-dragon-frame': 'Twin Dragon', 'warrior-queen-frame': 'Warrior Queen'};
+      return {'golden-suv': 'Imperial SUV', 'bomber': 'Midnight Bomber', 'magic-lamp': 'Royal Lamp', 'cp-swan': 'Platinum Swan', 'golden-knight': 'Imperial Knight', 'queen-descends': 'Royal Queen', 'hero-descends': 'Imperial Hero', 'golden-lambor': 'Imperial Lambor', 'spaceship': 'Elite Starship', 'golden-frame': 'Imperial Gold', 'rose-frame': 'Ruby Crystal', 'royal-frame': 'Royal Amethyst', 'star-frame': 'Neon Elite', 'night-frame': 'Platinum Swan', 'cherry-frame': 'Phoenix Fire', 'gold-seat': 'Imperial Gold Seat', 'throne-seat': 'Ruby Throne', 'ocean-seat': 'Emerald Crystal Seat', 'flower-seat': 'Diamond Platinum Seat', 'fire-wave': 'Phoenix Wave', 'rainbow-wave': 'Neon Elite Wave', 'gold-wave': 'Imperial Gold Wave', 'ice-wave': 'Crystal Wave', 'entry-pink-crystal-castle': 'Pink Crystal Castle', 'entry-red-palace-racer': 'Red Palace Racer', 'entry-golden-dragon-clouds': 'Golden Dragon Clouds', 'entry-red-dragon-throne': 'Red Dragon Throne', 'entry-royal-gold-vault': 'Royal Gold Vault', 'entry-purple-crystal-moon-racer': 'Purple Crystal Moon Racer', 'entry-golden-dragon-coins': 'Golden Dragon Coins', 'cp-love-card': 'CP love card', 'cp-separation-card': 'CP separation card', 'brother-relation': 'Brother Relation', 'brother-separation': 'Brother Separation', 'lucky-id-8888': 'Lucky ID 8888', 'vip-id-1111': 'VIP ID 1111', 'star-id-7777': 'Star ID 7777', 'vip-1': 'VIP 1', 'vip-2': 'VIP 2', 'vip-3': 'VIP 3', 'vip-4': 'VIP 4', 'vip-5': 'VIP 5', 'vip-6': 'VIP 6', 'vip-7': 'VIP 7', 'vip-8': 'VIP 8', 'svip-1': 'SVIP 1', 'svip-2': 'SVIP 2', 'svip-3': 'SVIP 3', 'svip-4': 'SVIP 4', 'svip-5': 'SVIP 5', 'official-cs-team-frame': 'CS TEAM', 'official-assistant-frame': 'ASSISTANT', 'official-cs-frame': 'Official Customer Service', 'official-helpline-frame': 'HelpLine Service', 'ice-dragon-frame': 'Ice Dragon', 'royal-crown-frame': 'Royal Crown', 'pagoda-dragon-frame': 'Pagoda Dragon', 'white-fire-dragon-frame': 'White Fire Dragon', 'admin-dragon-frame': 'ADMIN Dragon', 'dragon-snake-frame': 'Dragon Snake', 'pagoda-girl-frame': 'Pagoda Girl', 'twin-dragon-frame': 'Twin Dragon', 'warrior-queen-frame': 'Warrior Queen'};
     }
 
     function storeCategories() {
-      return {'golden-suv': 'Car', 'bomber': 'Car', 'magic-lamp': 'Car', 'cp-swan': 'Car', 'golden-knight': 'Car', 'queen-descends': 'Car', 'hero-descends': 'Car', 'golden-lambor': 'Car', 'spaceship': 'Car', 'golden-frame': 'Frame', 'rose-frame': 'Frame', 'royal-frame': 'Frame', 'star-frame': 'Frame', 'night-frame': 'Frame', 'cherry-frame': 'Frame', 'gold-seat': 'Seat Frame', 'throne-seat': 'Seat Frame', 'ocean-seat': 'Seat Frame', 'flower-seat': 'Seat Frame', 'fire-wave': 'Mic Wave', 'rainbow-wave': 'Mic Wave', 'gold-wave': 'Mic Wave', 'ice-wave': 'Mic Wave', 'entry-pink-crystal-castle': 'Entry', 'entry-red-palace-racer': 'Entry', 'entry-golden-dragon-clouds': 'Entry', 'entry-red-dragon-throne': 'Entry', 'entry-royal-gold-vault': 'Entry', 'entry-purple-crystal-moon-racer': 'Entry', 'entry-golden-dragon-coins': 'Entry', 'cp-love-card': 'Special', 'cp-separation-card': 'Special', 'brother-relation': 'Special', 'brother-separation': 'Special', 'lucky-id-8888': 'Unique ID', 'vip-id-1111': 'Unique ID', 'star-id-7777': 'Unique ID', 'svip-1': 'SVIP', 'svip-2': 'SVIP', 'svip-3': 'SVIP', 'svip-4': 'SVIP', 'svip-5': 'SVIP', 'svip-6': 'SVIP', 'svip-7': 'SVIP', 'svip-8': 'SVIP', 'ice-dragon-frame': 'Frame', 'royal-crown-frame': 'Frame', 'pagoda-dragon-frame': 'Frame', 'white-fire-dragon-frame': 'Frame', 'admin-dragon-frame': 'Frame', 'dragon-snake-frame': 'Frame', 'pagoda-girl-frame': 'Frame', 'twin-dragon-frame': 'Frame', 'warrior-queen-frame': 'Frame'};
+      return {'golden-suv': 'Car', 'bomber': 'Car', 'magic-lamp': 'Car', 'cp-swan': 'Car', 'golden-knight': 'Car', 'queen-descends': 'Car', 'hero-descends': 'Car', 'golden-lambor': 'Car', 'spaceship': 'Car', 'golden-frame': 'Frame', 'rose-frame': 'Frame', 'royal-frame': 'Frame', 'star-frame': 'Frame', 'night-frame': 'Frame', 'cherry-frame': 'Frame', 'gold-seat': 'Seat Frame', 'throne-seat': 'Seat Frame', 'ocean-seat': 'Seat Frame', 'flower-seat': 'Seat Frame', 'fire-wave': 'Mic Wave', 'rainbow-wave': 'Mic Wave', 'gold-wave': 'Mic Wave', 'ice-wave': 'Mic Wave', 'entry-pink-crystal-castle': 'Entry', 'entry-red-palace-racer': 'Entry', 'entry-golden-dragon-clouds': 'Entry', 'entry-red-dragon-throne': 'Entry', 'entry-royal-gold-vault': 'Entry', 'entry-purple-crystal-moon-racer': 'Entry', 'entry-golden-dragon-coins': 'Entry', 'cp-love-card': 'Special', 'cp-separation-card': 'Special', 'brother-relation': 'Special', 'brother-separation': 'Special', 'lucky-id-8888': 'Unique ID', 'vip-id-1111': 'Unique ID', 'star-id-7777': 'Unique ID', 'vip-1': 'VIP', 'vip-2': 'VIP', 'vip-3': 'VIP', 'vip-4': 'VIP', 'vip-5': 'VIP', 'vip-6': 'VIP', 'vip-7': 'VIP', 'vip-8': 'VIP', 'svip-1': 'SVIP', 'svip-2': 'SVIP', 'svip-3': 'SVIP', 'svip-4': 'SVIP', 'svip-5': 'SVIP', 'official-cs-team-frame': 'Frame', 'official-assistant-frame': 'Frame', 'official-cs-frame': 'Frame', 'official-helpline-frame': 'Frame', 'ice-dragon-frame': 'Frame', 'royal-crown-frame': 'Frame', 'pagoda-dragon-frame': 'Frame', 'white-fire-dragon-frame': 'Frame', 'admin-dragon-frame': 'Frame', 'dragon-snake-frame': 'Frame', 'pagoda-girl-frame': 'Frame', 'twin-dragon-frame': 'Frame', 'warrior-queen-frame': 'Frame'};
     }
 
     function storePerDay() {
-      return {'golden-suv': true, 'bomber': true, 'magic-lamp': true, 'cp-swan': true, 'golden-knight': true, 'queen-descends': true, 'hero-descends': true, 'golden-lambor': true, 'spaceship': true, 'golden-frame': true, 'rose-frame': true, 'royal-frame': true, 'star-frame': true, 'night-frame': true, 'cherry-frame': true, 'gold-seat': true, 'throne-seat': true, 'ocean-seat': true, 'flower-seat': true, 'fire-wave': true, 'rainbow-wave': true, 'gold-wave': true, 'ice-wave': true, 'entry-pink-crystal-castle': true, 'entry-red-palace-racer': true, 'entry-golden-dragon-clouds': true, 'entry-red-dragon-throne': true, 'entry-royal-gold-vault': true, 'entry-purple-crystal-moon-racer': true, 'entry-golden-dragon-coins': true, 'cp-love-card': false, 'cp-separation-card': false, 'brother-relation': false, 'brother-separation': false, 'lucky-id-8888': false, 'vip-id-1111': false, 'star-id-7777': false, 'svip-1': true, 'svip-2': true, 'svip-3': true, 'svip-4': true, 'svip-5': true, 'svip-6': true, 'svip-7': true, 'svip-8': true, 'ice-dragon-frame': true, 'royal-crown-frame': true, 'pagoda-dragon-frame': true, 'white-fire-dragon-frame': true, 'admin-dragon-frame': true, 'dragon-snake-frame': true, 'pagoda-girl-frame': true, 'twin-dragon-frame': true, 'warrior-queen-frame': true};
+      return {'golden-suv': true, 'bomber': true, 'magic-lamp': true, 'cp-swan': true, 'golden-knight': true, 'queen-descends': true, 'hero-descends': true, 'golden-lambor': true, 'spaceship': true, 'golden-frame': true, 'rose-frame': true, 'royal-frame': true, 'star-frame': true, 'night-frame': true, 'cherry-frame': true, 'gold-seat': true, 'throne-seat': true, 'ocean-seat': true, 'flower-seat': true, 'fire-wave': true, 'rainbow-wave': true, 'gold-wave': true, 'ice-wave': true, 'entry-pink-crystal-castle': true, 'entry-red-palace-racer': true, 'entry-golden-dragon-clouds': true, 'entry-red-dragon-throne': true, 'entry-royal-gold-vault': true, 'entry-purple-crystal-moon-racer': true, 'entry-golden-dragon-coins': true, 'cp-love-card': false, 'cp-separation-card': false, 'brother-relation': false, 'brother-separation': false, 'lucky-id-8888': false, 'vip-id-1111': false, 'star-id-7777': false, 'vip-1': true, 'vip-2': true, 'vip-3': true, 'vip-4': true, 'vip-5': true, 'vip-6': true, 'vip-7': true, 'vip-8': true, 'svip-1': true, 'svip-2': true, 'svip-3': true, 'svip-4': true, 'svip-5': true, 'official-cs-team-frame': false, 'official-assistant-frame': false, 'official-cs-frame': false, 'official-helpline-frame': false, 'ice-dragon-frame': true, 'royal-crown-frame': true, 'pagoda-dragon-frame': true, 'white-fire-dragon-frame': true, 'admin-dragon-frame': true, 'dragon-snake-frame': true, 'pagoda-girl-frame': true, 'twin-dragon-frame': true, 'warrior-queen-frame': true};
     }
 
     function pktDateKey() {
@@ -261,6 +265,14 @@ service cloud.firestore {
         && (!('settings' in request.resource.data)
           || validUserSettings(request.resource.data.settings));
 
+      // Manager panel: tags/agency/BD country-scoped; ID/transfer global only.
+      allow update: if canManageUser(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tags','agencyId','bdId','updatedAt'])
+        && request.resource.data.get('tags',[]) is list
+        && request.resource.data.get('tags',[]).size() <= 3;
+      allow update: if isGlobalManager()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['zomeoId','hostAgencyId','agencyId','bdId','tags','updatedAt']);
+
       allow delete: if isSelf(uid);
 
       match /following/{targetUid} {
@@ -327,7 +339,7 @@ service cloud.firestore {
           && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.relatedId == itemId
           && getAfter(walletPath(uid)).data.lastTransactionId == request.resource.data.lastTransactionId
           && (
-            (request.resource.data.category == 'SVIP'
+            (request.resource.data.category in ['VIP','SVIP']
               && request.resource.data.expiresAt > request.time + duration.value(20, 'd')
               && request.resource.data.expiresAt < request.time + duration.value(40, 'd'))
             || (request.resource.data.perDay == true
@@ -357,12 +369,22 @@ service cloud.firestore {
           && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.amountCoins == -request.resource.data.price
           && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.relatedId == itemId
           && getAfter(walletPath(uid)).data.lastTransactionId == request.resource.data.lastTransactionId
-          && ((request.resource.data.category == 'SVIP'
+          && ((request.resource.data.category in ['VIP','SVIP']
               && request.resource.data.expiresAt > request.time + duration.value(20, 'd')
               && request.resource.data.expiresAt < request.time + duration.value(40, 'd'))
-            || (request.resource.data.category != 'SVIP'
+            || (!(request.resource.data.category in ['VIP','SVIP'])
               && request.resource.data.expiresAt > request.time + duration.value(1, 'd')
               && request.resource.data.expiresAt < request.time + duration.value(30, 'd')));
+        // Manager grant: send frame/entry/VIP/SVIP to inventory.
+        allow create, update: if canManageUser(uid)
+          && itemId in storePrices()
+          && request.resource.data.keys().hasOnly(['itemId','name','category','price','perDay','lastTransactionId','acquiredAt','expiresAt','grantedBy','grantSource'])
+          && request.resource.data.itemId == itemId
+          && request.resource.data.name == storeNames()[itemId]
+          && request.resource.data.category == storeCategories()[itemId]
+          && request.resource.data.price == storePrices()[itemId]
+          && request.resource.data.grantedBy == request.auth.uid
+          && (isGlobalManager() || !(request.resource.data.category in ['VIP','SVIP']));
         allow delete: if false;
       }
 
@@ -1534,8 +1556,8 @@ service cloud.firestore {
     }
 
     match /moderation/{uid} {
-      allow read: if isSelf(uid) || isAdmin();
-      allow create, update: if isAdmin()
+      allow read: if isSelf(uid) || isManager();
+      allow create, update: if canManageUser(uid)
         && request.resource.data.keys().hasOnly([
           'uid', 'status', 'reason', 'suspendedBy', 'suspendedAt',
           'suspendedUntil', 'updatedAt'

@@ -59,7 +59,8 @@ const _themes = <_TierTheme>[
 ];
 
 class VipScreen extends StatefulWidget {
-  const VipScreen({super.key});
+  final bool svip;
+  const VipScreen({super.key, this.svip = true});
 
   @override
   State<VipScreen> createState() => _VipScreenState();
@@ -68,6 +69,13 @@ class VipScreen extends StatefulWidget {
 class _VipScreenState extends State<VipScreen>
     with SingleTickerProviderStateMixin {
   int _tier = 1;
+  bool get _svip => widget.svip;
+  int get _maxTier => _svip ? 5 : 8;
+  String get _label => _svip ? 'SVIP' : 'VIP';
+  int _price() => _svip
+      ? EconomyCatalog.svipPrices[_tier - 1]
+      : EconomyCatalog.vipPrices[_tier - 1];
+  int _activeTier(AppState st) => _svip ? st.svipTier : st.vipTier;
   bool _buying = false;
   late final AnimationController _anim = AnimationController(
     vsync: this,
@@ -81,10 +89,12 @@ class _VipScreenState extends State<VipScreen>
   }
 
   Future<void> _join(AppState state) async {
-    final price = EconomyCatalog.svipPrices[_tier - 1];
-    if (state.vip >= _tier) {
+    final price = _price();
+    if (_activeTier(state) >= _tier) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('SVIP ${state.vip} is already active.')),
+        SnackBar(
+          content: Text('$_label ${_activeTier(state)} is already active.'),
+        ),
       );
       return;
     }
@@ -101,7 +111,7 @@ class _VipScreenState extends State<VipScreen>
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Join SVIP $_tier?'),
+        title: Text('Join $_label $_tier?'),
         content: Text(
           '${state.formatNumber(price)} testing coins for '
           '${EconomyCatalog.svipDays} days. No real money is charged.',
@@ -121,17 +131,21 @@ class _VipScreenState extends State<VipScreen>
     if (ok != true || !mounted) return;
     setState(() => _buying = true);
     try {
-      await state.buySvip(_tier);
+      if (_svip) {
+        await state.buySvip(_tier);
+      } else {
+        await state.buyVip(_tier);
+      }
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('Welcome to SVIP $_tier!')));
+      ).showSnackBar(SnackBar(content: Text('Welcome to $_label $_tier!')));
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'SVIP could not join: ${error.toString().replaceFirst('EconomyException: ', '')}',
+            '$_label could not join: ${error.toString().replaceFirst('EconomyException: ', '')}',
           ),
         ),
       );
@@ -143,9 +157,9 @@ class _VipScreenState extends State<VipScreen>
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    final theme = _themes[_tier - 1];
-    final price = EconomyCatalog.svipPrices[_tier - 1];
-    final active = state.vip >= _tier;
+    final theme = _themes[(_tier - 1) % _themes.length];
+    final price = _price();
+    final active = _activeTier(state) >= _tier;
     return Scaffold(
       backgroundColor: const Color(0xFF120A24),
       body: Column(
@@ -219,8 +233,8 @@ class _VipScreenState extends State<VipScreen>
                               )
                             : Text(
                                 active
-                                    ? 'ACTIVE SVIP ${state.vip}'
-                                    : 'JOIN SVIP',
+                                    ? 'ACTIVE $_label ${_activeTier(state)}'
+                                    : 'JOIN $_label',
                                 style: AppTheme.body(
                                   16,
                                   weight: FontWeight.w900,
@@ -270,7 +284,7 @@ class _VipScreenState extends State<VipScreen>
                     ),
                     Expanded(
                       child: Text(
-                        'ZOMEO SVIP',
+                        'ZOMEO $_label',
                         textAlign: TextAlign.center,
                         style: AppTheme.display(19, color: Colors.white),
                       ),
@@ -283,7 +297,7 @@ class _VipScreenState extends State<VipScreen>
                   child: ListView.builder(
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.symmetric(horizontal: 12),
-                    itemCount: 8,
+                    itemCount: _maxTier,
                     itemBuilder: (context, i) {
                       final tier = i + 1;
                       final selected = _tier == tier;
@@ -293,7 +307,7 @@ class _VipScreenState extends State<VipScreen>
                           margin: const EdgeInsets.only(right: 18),
                           alignment: Alignment.center,
                           child: Text(
-                            'SVIP$tier',
+                            '$_label$tier',
                             style: AppTheme.display(
                               selected ? 19 : 14,
                               color: selected
@@ -372,7 +386,7 @@ class _VipScreenState extends State<VipScreen>
                             border: Border.all(color: Colors.white, width: 1.2),
                           ),
                           child: Text(
-                            'SVIP$_tier',
+                            '$_label$_tier',
                             style: AppTheme.body(
                               12,
                               weight: FontWeight.w900,
@@ -472,7 +486,7 @@ class _VipScreenState extends State<VipScreen>
             borderRadius: BorderRadius.circular(999),
           ),
           child: Text(
-            'SVIP$_tier',
+            '$_label$_tier',
             style: AppTheme.body(
               12,
               weight: FontWeight.w900,
@@ -523,7 +537,7 @@ class _VipScreenState extends State<VipScreen>
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Text(
-                  'SVIP Privileges',
+                  '$_label Privileges',
                   style: AppTheme.display(17, color: const Color(0xFFFFE9A8)),
                 ),
               ),
@@ -566,10 +580,10 @@ class _VipScreenState extends State<VipScreen>
               ),
             ),
           ),
-          if (state.vip > 0) ...[
+          if (_activeTier(state) > 0) ...[
             const SizedBox(height: 14),
             Text(
-              'Your SVIP ${state.vip} is active'
+              'Your $_label ${_activeTier(state)} is active'
               '${state.vipExpiresAt != null ? ' until ${state.vipExpiresAt!.day}/${state.vipExpiresAt!.month}/${state.vipExpiresAt!.year}' : ''}.',
               style: AppTheme.body(13, color: const Color(0xFFFFE9A8)),
             ),

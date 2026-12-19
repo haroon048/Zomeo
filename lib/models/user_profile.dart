@@ -17,6 +17,11 @@ class UserProfile {
   final String avatarPreset;
   final Map<String, dynamic> settings;
   final int age;
+  final String zomeoId;
+  final List<String> tags;
+  final String agencyId;
+  final String bdId;
+  final String hostAgencyId;
 
   const UserProfile({
     required this.uid,
@@ -36,6 +41,11 @@ class UserProfile {
     this.equippedEntryId = '',
     this.avatarPreset = '',
     this.age = 0,
+    this.zomeoId = '',
+    this.tags = const [],
+    this.agencyId = '',
+    this.bdId = '',
+    this.hostAgencyId = '',
     this.settings = const {},
   });
 
@@ -69,6 +79,11 @@ class UserProfile {
     avatarPreset: avatarPreset ?? this.avatarPreset,
     settings: settings,
     age: age,
+    zomeoId: zomeoId,
+    tags: tags,
+    agencyId: agencyId,
+    bdId: bdId,
+    hostAgencyId: hostAgencyId,
   );
 
   /// The single equipped item id for an equip field ('' = none).
@@ -107,6 +122,11 @@ class UserProfile {
           ? Map<String, dynamic>.from(data['settings'] as Map)
           : const {},
       age: (data['age'] as num?)?.toInt() ?? 0,
+      zomeoId: data['zomeoId']?.toString() ?? '',
+      tags: data['tags'] is List ? List<String>.from(data['tags']) : const [],
+      agencyId: data['agencyId'] as String? ?? '',
+      bdId: data['bdId'] as String? ?? '',
+      hostAgencyId: data['hostAgencyId'] as String? ?? '',
     );
   }
 }
