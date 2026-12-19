@@ -1290,7 +1290,7 @@ void main() {
     state.leaveRoom();
   });
 
-  testWidgets('chat overlay input sends then closes, seated-only bar', (
+  testWidgets('inline chat input sends then closes, seated-only bar', (
     tester,
   ) async {
     final state = AppState();
@@ -1332,7 +1332,6 @@ void main() {
     await tester.pump();
     expect(find.text('Say hi~'), findsOneWidget);
     expect(find.byIcon(Icons.add_photo_alternate_outlined), findsOneWidget);
-    expect(find.byIcon(Icons.arrow_drop_down), findsOneWidget);
     tester.view.viewInsets = const FakeViewPadding(bottom: 300);
     addTearDown(tester.view.resetViewInsets);
     await tester.pump();

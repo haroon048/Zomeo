@@ -42,6 +42,7 @@ class _RoomScreenState extends State<RoomScreen> {
   final _scrollCtrl = ScrollController();
   final _inputFocus = FocusNode();
   bool _showInput = false;
+  int _lastChatCount = -1;
   String _chatTab = 'All';
   String? _entranceName;
   String? _entranceVehicleId;
@@ -778,33 +779,6 @@ class _RoomScreenState extends State<RoomScreen> {
                           ],
                         ),
                       ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.35),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              '${VoiceService.statusLabel(state.voiceStatus)}'
-                              '${state.voiceDiagnostic.isEmpty ? '' : ' - ${state.voiceDiagnostic}'}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTheme.body(
-                                11,
-                                weight: FontWeight.w700,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
                       if (state.voiceError != null)
                         Padding(
                           padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
@@ -1006,11 +980,10 @@ class _RoomScreenState extends State<RoomScreen> {
                               ),
                             ),
                           ),
-                        const Spacer(flex: 1),
                         Builder(
                           builder: (context) {
                             final grid = Padding(
-                              padding: const EdgeInsets.fromLTRB(10, 10, 10, 2),
+                              padding: const EdgeInsets.fromLTRB(10, 2, 10, 0),
                               child: GridView.builder(
                                 shrinkWrap: true,
                                 physics: const NeverScrollableScrollPhysics(),
@@ -1025,11 +998,24 @@ class _RoomScreenState extends State<RoomScreen> {
                                 itemBuilder: (_, i) => _seat(context, state, i),
                               ),
                             );
-                            return grid;
+                            return Flexible(
+                              flex: 3,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.topCenter,
+                                child: SizedBox(
+                                  width: MediaQuery.sizeOf(context).width,
+                                  child: grid,
+                                ),
+                              ),
+                            );
                           },
                         ),
                       ],
-                      const Spacer(flex: 2),
+                      Expanded(
+                        flex: 2,
+                        child: _inlineChatPanel(state, chat, broadcastText),
+                      ),
                       if (!keyboardOpen && !_showInput)
                         Container(
                           margin: const EdgeInsets.fromLTRB(10, 4, 10, 8),
@@ -1113,28 +1099,7 @@ class _RoomScreenState extends State<RoomScreen> {
                         ),
                     ],
                   ),
-                  if (_showInput) ...[
-                    // Tap the dimmed seats above the panel to collapse.
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      top: 0,
-                      height: latestGift != null ? 172 : 132,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: _closeInput,
-                        child: const ColoredBox(color: Colors.transparent),
-                      ),
-                    ),
-                    _chatOverlayPanel(
-                      state,
-                      chat,
-                      broadcastText,
-                      top: latestGift != null ? 172 : 132,
-                      bottom: MediaQuery.viewInsetsOf(context).bottom + 64,
-                    ),
-                    _chatInputBar(state),
-                  ],
+                  if (_showInput) _chatInputBar(state),
                   if (state.giftFlyText != null)
                     Center(
                       child: Container(
@@ -2169,7 +2134,9 @@ class _RoomScreenState extends State<RoomScreen> {
     return Builder(
       builder: (seatContext) => GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => user == null
+        onTap: () => _showInput
+            ? _closeInput()
+            : user == null
             ? _emptySeatPopup(seatContext, state, i)
             : _seatSheet(context, state, i),
         child: Column(
@@ -2470,66 +2437,44 @@ class _RoomScreenState extends State<RoomScreen> {
     );
   }
 
-  Widget _chatOverlayPanel(
+  Widget _inlineChatPanel(
     AppState state,
     List<ChatMessage> chat,
-    String broadcastText, {
-    required double top,
-    required double bottom,
-  }) {
-    return Positioned(
-      left: 0,
-      right: 0,
-      top: top,
-      bottom: bottom,
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.black.withValues(alpha: 0.78),
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        child: Stack(
-          children: [
-            Column(
+    String broadcastText,
+  ) {
+    if (_lastChatCount >= 0 && chat.length > _lastChatCount) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_scrollCtrl.hasClients) {
+          _scrollCtrl.animateTo(
+            _scrollCtrl.position.maxScrollExtent,
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeOut,
+          );
+        }
+      });
+    }
+    _lastChatCount = chat.length;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(10, 2, 10, 4),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.42),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+      ),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+            child: Row(
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                  child: Row(
-                    children: [
-                      _chatTabBtn('All'),
-                      const SizedBox(width: 22),
-                      _chatTabBtn('Chat'),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: _chatList(state, chat, broadcastText, overlay: true),
-                ),
+                _chatTabBtn('All'),
+                const SizedBox(width: 20),
+                _chatTabBtn('Chat'),
               ],
             ),
-            Positioned(
-              right: 14,
-              bottom: 14,
-              child: Material(
-                color: const Color(0xFF22C55E),
-                shape: const CircleBorder(),
-                elevation: 4,
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: _closeInput,
-                  child: const SizedBox(
-                    width: 46,
-                    height: 46,
-                    child: Icon(
-                      Icons.arrow_drop_down,
-                      size: 32,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
+          ),
+          Expanded(child: _chatList(state, chat, broadcastText)),
+        ],
       ),
     );
   }
@@ -2609,7 +2554,12 @@ class _RoomScreenState extends State<RoomScreen> {
   }) {
     return ListView.builder(
       controller: overlay ? null : _scrollCtrl,
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        6,
+        16,
+        _showInput ? MediaQuery.viewInsetsOf(context).bottom + 70 : 6,
+      ),
       itemCount: chat.length + 2,
       itemBuilder: (_, i) {
         if (i == 0) return _welcomeCard(broadcastText);
@@ -2669,7 +2619,7 @@ class _RoomScreenState extends State<RoomScreen> {
   Widget _welcomeCard(String broadcastText) {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(16),
@@ -2693,7 +2643,9 @@ class _RoomScreenState extends State<RoomScreen> {
           Expanded(
             child: Text(
               broadcastText,
-              style: AppTheme.body(13, color: const Color(0xFF9BE7FF)),
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: AppTheme.body(12, color: const Color(0xFF9BE7FF)),
             ),
           ),
         ],

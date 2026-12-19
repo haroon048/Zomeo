@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:zomeo/models/app_user.dart';
+import 'package:zomeo/models/chat_message.dart';
 import 'package:zomeo/models/room_member.dart';
 import 'package:zomeo/models/room_model.dart';
 import 'package:zomeo/providers/app_state.dart';
@@ -98,6 +99,10 @@ void main() {
         lastSeenAt: now,
       ),
     ];
+    state.roomChat = [
+      ChatMessage(sender: 'Ayesha', text: 'entered the room', isEntrance: true),
+      ChatMessage(sender: 'Farhan', text: 'Assalam o alaikum everyone'),
+    ];
     final key = GlobalKey();
     await tester.pumpWidget(
       ChangeNotifierProvider<AppState>.value(
@@ -110,17 +115,20 @@ void main() {
       ),
     );
     await tester.pump();
-    // Room opens clean: no always-visible message list under the seats.
-    // Chat lives only behind the Chat button overlay.
-    expect(find.textContaining('Welcome to Friends Room'), findsNothing);
-    expect(find.text('Welcome everyone!'), findsNothing);
+    expect(find.text('All'), findsOneWidget);
+    expect(find.text('Chat'), findsWidgets);
+    expect(
+      find.textContaining('Welcome to the live broadcast'),
+      findsOneWidget,
+    );
+    expect(find.text('Assalam o alaikum everyone'), findsOneWidget);
     await tester.runAsync(() async {
       final boundary =
           key.currentContext!.findRenderObject() as RenderRepaintBoundary;
       final image = await boundary.toImage(pixelRatio: 2);
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
       await File(
-        '../zomeo-room-clean-preview.png',
+        '../zomeo-room-ayome-chat-preview.png',
       ).writeAsBytes(bytes!.buffer.asUint8List());
     });
     expect(find.text('3'), findsWidgets);
@@ -215,6 +223,10 @@ void main() {
     );
     state.speakingUids = {'host1'};
     state.speakingLevels = {'host1': 0.8};
+    state.roomChat = [
+      ChatMessage(sender: 'Ayesha', text: 'entered the room', isEntrance: true),
+      ChatMessage(sender: 'Farhan', text: 'Assalam o alaikum everyone'),
+    ];
     final key = GlobalKey();
     await tester.pumpWidget(
       ChangeNotifierProvider<AppState>.value(
@@ -235,7 +247,7 @@ void main() {
     );
     await tester.pump();
     expect(find.text('HaroonLongName'), findsOneWidget);
-    expect(find.text('Farhan'), findsOneWidget);
+    expect(find.text('Farhan'), findsWidgets);
     await tester.runAsync(() async {
       final boundary =
           key.currentContext!.findRenderObject() as RenderRepaintBoundary;
