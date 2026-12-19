@@ -236,6 +236,9 @@ class RoomService {
         'equippedSeatFrameId': safeEquippedId(profile.equippedSeatFrameId),
         'equippedMicWaveId': safeEquippedId(profile.equippedMicWaveId),
         'equippedVehicleId': safeEquippedId(profile.equippedVehicleId),
+        // equippedEntryId is written best-effort after join (below), not
+        // here: a new key in the join transaction would make room entry
+        // permission-denied until the updated rules are published.
         'avatarUrl': Phase2Service.safeAvatarUrl(profile.avatarUrl),
         'avatarPreset': profile.avatarPreset,
         'seatRequestIndex': wasOnline
@@ -275,6 +278,11 @@ class RoomService {
         'updatedAt': FieldValue.serverTimestamp(),
       });
     } catch (_) {}
+    try {
+      await memberRef.update({
+        'equippedEntryId': safeEquippedId(profile.equippedEntryId),
+      });
+    } catch (_) {}
     if (!wasOnline) {
       // Entrance is written after the member doc commits as online, because
       // message rules check committed membership; writing it in the same
@@ -298,6 +306,7 @@ class RoomService {
               'equippedFrameId': safeEquippedId(profile.equippedFrameId),
               'equippedMicWaveId': safeEquippedId(profile.equippedMicWaveId),
               'equippedVehicleId': safeEquippedId(profile.equippedVehicleId),
+              'equippedEntryId': safeEquippedId(profile.equippedEntryId),
               'avatarUrl': Phase2Service.safeAvatarUrl(profile.avatarUrl),
               'createdAt': FieldValue.serverTimestamp(),
             });
@@ -550,6 +559,7 @@ class RoomService {
               equippedFrameId: data['equippedFrameId'] as String? ?? '',
               equippedMicWaveId: data['equippedMicWaveId'] as String? ?? '',
               equippedVehicleId: data['equippedVehicleId'] as String? ?? '',
+              equippedEntryId: data['equippedEntryId'] as String? ?? '',
               avatarUrl: data['avatarUrl'] as String? ?? '',
               imageUrl: data['imageUrl'] as String? ?? '',
               isMe: data['senderUid'] == myUid,

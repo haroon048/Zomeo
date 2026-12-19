@@ -15,6 +15,7 @@ class RoomMember {
   final String equippedSeatFrameId;
   final String equippedMicWaveId;
   final String equippedVehicleId;
+  final String equippedEntryId;
   final String avatarUrl;
   final String avatarPreset;
   final DateTime? lastSeenAt;
@@ -39,6 +40,7 @@ class RoomMember {
     this.equippedSeatFrameId = '',
     this.equippedMicWaveId = '',
     this.equippedVehicleId = '',
+    this.equippedEntryId = '',
     this.avatarUrl = '',
     this.avatarPreset = '',
     this.lastSeenAt,
@@ -80,6 +82,7 @@ class RoomMember {
       equippedSeatFrameId: data['equippedSeatFrameId'] as String? ?? '',
       equippedMicWaveId: data['equippedMicWaveId'] as String? ?? '',
       equippedVehicleId: data['equippedVehicleId'] as String? ?? '',
+      equippedEntryId: data['equippedEntryId'] as String? ?? '',
       avatarUrl: data['avatarUrl'] as String? ?? '',
       avatarPreset: data['avatarPreset'] as String? ?? '',
       lastSeenAt: _date(data['lastSeenAt']),

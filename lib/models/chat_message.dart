@@ -12,6 +12,7 @@ class ChatMessage {
   final String equippedFrameId;
   final String equippedMicWaveId;
   final String equippedVehicleId;
+  final String equippedEntryId;
   final String avatarUrl;
 
   ChatMessage({
@@ -28,6 +29,7 @@ class ChatMessage {
     this.equippedFrameId = '',
     this.equippedMicWaveId = '',
     this.equippedVehicleId = '',
+    this.equippedEntryId = '',
     this.avatarUrl = '',
   });
 }

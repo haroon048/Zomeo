@@ -28,6 +28,8 @@ class StoreItem {
         return 'equippedMicWaveId';
       case 'Car':
         return 'equippedVehicleId';
+      case 'Entry':
+        return 'equippedEntryId';
       default:
         return '';
     }

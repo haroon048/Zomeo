@@ -18,6 +18,7 @@ import '../../services/voice_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../widgets/decoration_frame.dart';
+import '../../widgets/entry_effect.dart';
 import '../../widgets/gift_art.dart';
 import '../../widgets/gold_button.dart';
 import '../games/game_center_screen.dart';
@@ -46,6 +47,7 @@ class _RoomScreenState extends State<RoomScreen> {
   String? _entranceMicWaveId;
   String? _entranceFrameId;
   String? _entranceAvatarUrl;
+  String? _entranceEntryId;
   int _lastChatLength = -1;
   int _seenEntranceCounter = 0;
   Timer? _entranceTimer;
@@ -76,6 +78,7 @@ class _RoomScreenState extends State<RoomScreen> {
     String micWaveId = '',
     String frameId = '',
     String avatarUrl = '',
+    String entryId = '',
   }) {
     _entranceTimer?.cancel();
     setState(() {
@@ -84,17 +87,37 @@ class _RoomScreenState extends State<RoomScreen> {
       _entranceMicWaveId = micWaveId;
       _entranceFrameId = frameId;
       _entranceAvatarUrl = avatarUrl;
+      _entranceEntryId = entryId;
     });
-    _entranceTimer = Timer(const Duration(seconds: 4), () {
-      if (mounted) {
-        setState(() {
-          _entranceName = null;
-          _entranceVehicleId = null;
-          _entranceMicWaveId = null;
-          _entranceFrameId = null;
-          _entranceAvatarUrl = null;
-        });
-      }
+    _entranceTimer = Timer(
+      entryId.isEmpty
+          ? const Duration(seconds: 4)
+          : EntryEffectOverlay.duration,
+      () {
+        if (mounted) {
+          setState(() {
+            _entranceName = null;
+            _entranceVehicleId = null;
+            _entranceMicWaveId = null;
+            _entranceFrameId = null;
+            _entranceAvatarUrl = null;
+            _entranceEntryId = null;
+          });
+        }
+      },
+    );
+  }
+
+  void _hideEntrance() {
+    _entranceTimer?.cancel();
+    if (!mounted) return;
+    setState(() {
+      _entranceName = null;
+      _entranceVehicleId = null;
+      _entranceMicWaveId = null;
+      _entranceFrameId = null;
+      _entranceAvatarUrl = null;
+      _entranceEntryId = null;
     });
   }
 
@@ -449,6 +472,7 @@ class _RoomScreenState extends State<RoomScreen> {
         final micWave = state.lastEntranceMicWaveId;
         final frame = state.lastEntranceFrameId;
         final avatar = state.lastEntranceAvatarUrl;
+        final entry = state.lastEntranceEntryId;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) {
             _showEntrance(
@@ -457,6 +481,7 @@ class _RoomScreenState extends State<RoomScreen> {
               micWaveId: micWave,
               frameId: frame,
               avatarUrl: avatar,
+              entryId: entry,
             );
           }
         });
@@ -1341,6 +1366,17 @@ class _RoomScreenState extends State<RoomScreen> {
                             ),
                           ],
                         ),
+                      ),
+                    ),
+                  if ((_entranceEntryId ?? '').isNotEmpty &&
+                      _entranceName != null)
+                    Positioned.fill(
+                      child: EntryEffectOverlay(
+                        key: ValueKey('entry-$_entranceEntryId-$_entranceName'),
+                        effectId: _entranceEntryId!,
+                        name: _entranceName!,
+                        avatarUrl: _entranceAvatarUrl ?? '',
+                        onDone: _hideEntrance,
                       ),
                     ),
                 ],

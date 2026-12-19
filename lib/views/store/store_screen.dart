@@ -45,6 +45,7 @@ class _StoreScreenState extends State<StoreScreen> {
     'Frame',
     'Seat Frame',
     'Mic Wave',
+    'Entry',
     'Special',
     'Unique ID',
   ];
@@ -53,6 +54,7 @@ class _StoreScreenState extends State<StoreScreen> {
     'Frame': Icons.crop_square_rounded,
     'Seat Frame': Icons.chair_outlined,
     'Mic Wave': Icons.graphic_eq_rounded,
+    'Entry': Icons.auto_awesome_rounded,
     'Special': Icons.auto_awesome_outlined,
     'Unique ID': Icons.badge_outlined,
   };

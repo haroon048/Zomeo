@@ -16,7 +16,7 @@ class MyDressScreen extends StatefulWidget {
 
 class _MyDressScreenState extends State<MyDressScreen> {
   String _tab = 'Cars';
-  static const _tabs = ['Cars', 'Frames', 'Seat Frames', 'Mic Waves'];
+  static const _tabs = ['Cars', 'Frames', 'Seat Frames', 'Mic Waves', 'Entry'];
 
   String _category(String tab) {
     switch (tab) {
@@ -26,6 +26,8 @@ class _MyDressScreenState extends State<MyDressScreen> {
         return 'Seat Frame';
       case 'Mic Waves':
         return 'Mic Wave';
+      case 'Entry':
+        return 'Entry';
       default:
         return 'Car';
     }
@@ -43,6 +45,8 @@ class _MyDressScreenState extends State<MyDressScreen> {
         return profile.equippedMicWaveId == item.id;
       case 'equippedVehicleId':
         return profile.equippedVehicleId == item.id;
+      case 'equippedEntryId':
+        return profile.equippedEntryId == item.id;
       default:
         return false;
     }

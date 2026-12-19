@@ -13,6 +13,7 @@ class UserProfile {
   final String equippedSeatFrameId;
   final String equippedMicWaveId;
   final String equippedVehicleId;
+  final String equippedEntryId;
   final String avatarPreset;
   final Map<String, dynamic> settings;
   final int age;
@@ -32,6 +33,7 @@ class UserProfile {
     this.equippedSeatFrameId = '',
     this.equippedMicWaveId = '',
     this.equippedVehicleId = '',
+    this.equippedEntryId = '',
     this.avatarPreset = '',
     this.age = 0,
     this.settings = const {},
@@ -47,6 +49,7 @@ class UserProfile {
     String? equippedSeatFrameId,
     String? equippedMicWaveId,
     String? equippedVehicleId,
+    String? equippedEntryId,
   }) => UserProfile(
     uid: uid,
     email: email,
@@ -62,7 +65,9 @@ class UserProfile {
     equippedSeatFrameId: equippedSeatFrameId ?? this.equippedSeatFrameId,
     equippedMicWaveId: equippedMicWaveId ?? this.equippedMicWaveId,
     equippedVehicleId: equippedVehicleId ?? this.equippedVehicleId,
+    equippedEntryId: equippedEntryId ?? this.equippedEntryId,
     avatarPreset: avatarPreset ?? this.avatarPreset,
+    settings: settings,
     age: age,
   );
 
@@ -74,6 +79,7 @@ class UserProfile {
     'equippedSeatFrameId' => equippedSeatFrameId,
     'equippedMicWaveId' => equippedMicWaveId,
     'equippedVehicleId' => equippedVehicleId,
+    'equippedEntryId' => equippedEntryId,
     _ => '',
   };
 
@@ -95,6 +101,7 @@ class UserProfile {
       equippedSeatFrameId: data['equippedSeatFrameId'] as String? ?? '',
       equippedMicWaveId: data['equippedMicWaveId'] as String? ?? '',
       equippedVehicleId: data['equippedVehicleId'] as String? ?? '',
+      equippedEntryId: data['equippedEntryId'] as String? ?? '',
       avatarPreset: data['avatarPreset'] as String? ?? '',
       settings: data['settings'] is Map
           ? Map<String, dynamic>.from(data['settings'] as Map)

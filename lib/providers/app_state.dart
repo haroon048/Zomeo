@@ -253,6 +253,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   String lastEntranceMicWaveId = '';
   String lastEntranceFrameId = '';
   String lastEntranceAvatarUrl = '';
+  String lastEntranceEntryId = '';
   Set<String> _seenEntranceIds = {};
   bool _entranceBaselineDone = false;
   int entranceCounter = 0;
@@ -1241,6 +1242,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
                   equippedFrameId: data['equippedFrameId'] as String? ?? '',
                   equippedMicWaveId: data['equippedMicWaveId'] as String? ?? '',
                   equippedVehicleId: data['equippedVehicleId'] as String? ?? '',
+                  equippedEntryId: data['equippedEntryId'] as String? ?? '',
                   avatarUrl: data['avatarUrl'] as String? ?? '',
                   isMe: data['senderUid'] == authUid,
                   createdAt: created is Timestamp ? created.toDate() : null,
@@ -1272,6 +1274,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
                 lastEntranceMicWaveId = entrance.equippedMicWaveId;
                 lastEntranceFrameId = entrance.equippedFrameId;
                 lastEntranceAvatarUrl = entrance.avatarUrl;
+                lastEntranceEntryId = entrance.equippedEntryId;
                 entranceCounter++;
               }
               final visible = visibleRoomChat(
@@ -1335,6 +1338,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       equippedSeatFrameId: member.equippedSeatFrameId,
       equippedMicWaveId: member.equippedMicWaveId,
       equippedVehicleId: member.equippedVehicleId,
+      equippedEntryId: member.equippedEntryId,
       avatarUrl: member.avatarUrl,
       avatarPreset: member.avatarPreset,
       lastSeenAt: member.lastSeenAt,
@@ -1469,6 +1473,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           equippedSeatFrameId: member.equippedSeatFrameId,
           equippedMicWaveId: member.equippedMicWaveId,
           equippedVehicleId: member.equippedVehicleId,
+          equippedEntryId: member.equippedEntryId,
           avatarUrl: member.avatarUrl,
           avatarPreset: member.avatarPreset,
           reactionEmoji: member.reactionEmoji,
@@ -2377,6 +2382,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       equippedSeatFrameId: field == 'equippedSeatFrameId' ? itemId : null,
       equippedMicWaveId: field == 'equippedMicWaveId' ? itemId : null,
       equippedVehicleId: field == 'equippedVehicleId' ? itemId : null,
+      equippedEntryId: field == 'equippedEntryId' ? itemId : null,
     );
     me = AppUser(
       id: me.id,
@@ -2390,6 +2396,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       equippedSeatFrameId: myProfile!.equippedSeatFrameId,
       equippedMicWaveId: myProfile!.equippedMicWaveId,
       equippedVehicleId: myProfile!.equippedVehicleId,
+      equippedEntryId: myProfile!.equippedEntryId,
       avatarPreset: myProfile!.avatarPreset,
       avatarUrl: myProfile!.avatarUrl,
     );
@@ -2432,6 +2439,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       equippedSeatFrameId: profile.equippedSeatFrameId,
       equippedMicWaveId: profile.equippedMicWaveId,
       equippedVehicleId: profile.equippedVehicleId,
+      equippedEntryId: profile.equippedEntryId,
       avatarPreset: presetId,
     );
     me = AppUser(
@@ -2446,6 +2454,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       equippedSeatFrameId: me.equippedSeatFrameId,
       equippedMicWaveId: me.equippedMicWaveId,
       equippedVehicleId: me.equippedVehicleId,
+      equippedEntryId: me.equippedEntryId,
       avatarPreset: presetId,
       avatarUrl: me.avatarUrl,
     );
@@ -2579,6 +2588,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       equippedSeatFrameId: profile.equippedSeatFrameId,
       equippedMicWaveId: profile.equippedMicWaveId,
       equippedVehicleId: profile.equippedVehicleId,
+      equippedEntryId: profile.equippedEntryId,
       avatarPreset: profile.avatarPreset,
       avatarUrl: profile.avatarUrl,
     );

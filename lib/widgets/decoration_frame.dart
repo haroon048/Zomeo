@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../data/economy_catalog.dart';
 import '../models/store_item.dart';
+import 'entry_effect.dart';
 
 /// Premium decoration system for the Zomeo earning platform.
 ///
@@ -446,6 +447,15 @@ class DecorationPreview extends StatelessWidget {
             child: sampleAvatar,
           ),
         );
+      case 'Entry':
+        return SizedBox(
+          width: 120,
+          height: 92,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: EntryEffectPreview(effectId: item.id),
+          ),
+        );
       case 'Mic Wave':
         return SizedBox(
           width: 96,
@@ -719,9 +729,8 @@ void _wing(Canvas canvas, Offset base, double len, double dir, _Pal pal) {
     canvas.drawPath(
       p,
       Paint()
-        ..shader = LinearGradient(
-          colors: [pal.dark, pal.primary, pal.light],
-        ).createShader(Rect.fromCircle(center: base, radius: len)),
+        ..shader = LinearGradient(colors: [pal.dark, pal.primary, pal.light])
+            .createShader(Rect.fromCircle(center: base, radius: len)),
     );
   }
 }

@@ -10,6 +10,7 @@ class AppUser {
   final String equippedSeatFrameId;
   final String equippedMicWaveId;
   final String equippedVehicleId;
+  final String equippedEntryId;
   final String avatarPreset;
   final String avatarUrl;
   final String reactionEmoji;
@@ -27,6 +28,7 @@ class AppUser {
     this.equippedSeatFrameId = '',
     this.equippedMicWaveId = '',
     this.equippedVehicleId = '',
+    this.equippedEntryId = '',
     this.avatarPreset = '',
     this.avatarUrl = '',
     this.reactionEmoji = '',
@@ -45,6 +47,7 @@ class AppUser {
     equippedSeatFrameId: equippedSeatFrameId,
     equippedMicWaveId: equippedMicWaveId,
     equippedVehicleId: equippedVehicleId,
+    equippedEntryId: equippedEntryId,
     avatarPreset: avatarPreset,
     avatarUrl: avatarUrl,
     reactionEmoji: reactionEmoji,
@@ -71,6 +74,7 @@ class AppUser {
     equippedSeatFrameId: equippedSeatFrameId,
     equippedMicWaveId: equippedMicWaveId,
     equippedVehicleId: equippedVehicleId,
+    equippedEntryId: equippedEntryId,
     avatarPreset: avatarPreset ?? this.avatarPreset,
     avatarUrl: avatarUrl ?? this.avatarUrl,
     reactionEmoji: reactionEmoji ?? this.reactionEmoji,
