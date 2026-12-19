@@ -753,6 +753,33 @@ class _RoomScreenState extends State<RoomScreen> {
                           ],
                         ),
                       ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.35),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              '${VoiceService.statusLabel(state.voiceStatus)}'
+                              '${state.voiceDiagnostic.isEmpty ? '' : ' - ${state.voiceDiagnostic}'}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTheme.body(
+                                11,
+                                weight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                       if (state.voiceError != null)
                         Padding(
                           padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
@@ -3084,7 +3111,7 @@ class _RoomScreenState extends State<RoomScreen> {
 
   void _toolsSheet(BuildContext context, AppState state) {
     // Ayome video order: Lucky bag / 777 / Dice / Mora, then
-    // Gift record / Host data / Share Video, then Clear Chat / Mute /
+    // Gift record / Host data / Share room (voice-only, no video),
     // Play music / Gift effect / Entry effect.
     final tools = <(IconData, String, List<Color>)>[
       (Icons.redeem, 'Lucky bag', [Color(0xFFFFB300), Color(0xFFE65100)]),
@@ -3097,11 +3124,7 @@ class _RoomScreenState extends State<RoomScreen> {
         [Color(0xFFF48FB1), Color(0xFFD81B60)],
       ),
       (Icons.bar_chart, 'Host data', [Color(0xFFF8BBD0), Color(0xFFEC407A)]),
-      (
-        Icons.play_circle_fill,
-        'Share Video',
-        [Color(0xFFFF8A80), Color(0xFFD32F2F)],
-      ),
+      (Icons.share, 'Share room', [Color(0xFFFF8A80), Color(0xFFD32F2F)]),
       (
         Icons.cleaning_services,
         'Clear Chat',
@@ -3270,7 +3293,6 @@ class _RoomScreenState extends State<RoomScreen> {
         Navigator.of(
           context,
         ).push(MaterialPageRoute(builder: (_) => const HostCenterScreen()));
-      case 'Share Video':
       case 'Share room':
         if (state.currentRoom != null)
           _shareRoom(context, state.currentRoom!.id);

@@ -43,6 +43,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       if (_disposed) return;
       voiceStatus = status;
       voiceError = error;
+      voiceDiagnostic = voiceService.diagnostic;
       notifyListeners();
     };
     voiceService.onSpeaking = (uids) {
@@ -240,6 +241,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   String? _walletEnsureError;
   VoiceStatus voiceStatus = VoiceStatus.idle;
   String? voiceError;
+  String voiceDiagnostic = '';
   Set<String> speakingUids = {};
   Map<String, double> speakingLevels = {};
   bool voiceSpeakerOn = true;
@@ -1097,6 +1099,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         );
       } catch (_) {}
       await roomService.joinRoom(room, myProfile!);
+      // Start voice before member subscription and personal-room
+      // auto-seat: updates arriving before start were dropped, so no
+      // peer was created until a later member change.
+      await voiceService.start(room.id, authUid!);
       if (currentRoom?.id == room.id && session == _roomSession) {
         _startPresenceHeartbeat(room.id, authUid!);
         // Host entering their own personal room sits on seat 1 (muted),
@@ -1295,11 +1301,17 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
               notifyListeners();
             },
           );
-      await voiceService.start(room.id, authUid!);
       if (currentRoom?.id != room.id || session != _roomSession) {
         if (voiceService.roomId == room.id) await voiceService.stop();
         await roomService.leaveRoom(room.id, authUid!);
         return;
+      }
+      if (roomMembers.isNotEmpty) {
+        voiceService.updateMembers(
+          roomMembers,
+          localSeated: micIndex >= 0,
+          localMuted: muted,
+        );
       }
       backendError = null;
       notifyListeners();

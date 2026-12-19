@@ -57,6 +57,8 @@ class VoiceService {
   final Map<String, int> _restartAttempts = {};
   final Map<String, Future<void>> _signalChains = {};
   bool _speakerOn = true;
+  Future<MediaStream?>? _localStreamFuture;
+  bool _pendingRequestPermission = false;
   bool _permissionDenied = false;
   bool _limitReached = false;
   String? _statusError;
@@ -73,6 +75,13 @@ class VoiceService {
   bool get speakerOn => _speakerOn;
   bool get isPublishing =>
       _localSeated && _localAllowed && !_localMuted && _localStream != null;
+
+  String get diagnostic {
+    final seat = _localSeated ? 'seat yes' : 'listener';
+    final mic = _localMuted ? 'mic muted' : 'mic open';
+    final track = _localStream == null ? 'no mic track' : 'mic track ready';
+    return '$seat, $mic, $track, peers ${_connectedPeers.length}/${_peers.length} connected';
+  }
 
   static String pairIdFor(String a, String b) {
     final ids = [a, b]..sort();
@@ -139,8 +148,9 @@ class VoiceService {
   Future<void> setSpeakerphone(bool on) async {
     _speakerOn = on;
     try {
+      await Helper.ensureAudioSession();
       if (on) {
-        await Helper.setSpeakerphoneOnButPreferBluetooth();
+        await Helper.setSpeakerphoneOn(true);
       } else {
         await Helper.setSpeakerphoneOn(false);
       }
@@ -150,6 +160,10 @@ class VoiceService {
   Future<void> start(String roomId, String myUid) async {
     if (!isReady || roomId.isEmpty || myUid.isEmpty) return;
     if (_roomId == roomId && _myUid == myUid) return;
+    final pendingMembers = List<RoomMember>.from(_lastMembers);
+    final pendingSeated = _localSeated;
+    final pendingMuted = _localMuted;
+    final pendingPermission = _pendingRequestPermission;
     await stop();
     _generation++;
     _roomId = roomId;
@@ -165,6 +179,17 @@ class VoiceService {
     // Prewarm: if mic permission is already granted, open the mic now
     // (track disabled) so taking a seat does not wait for audio init.
     unawaited(_prewarmLocalStream());
+    // Members/seat updates can arrive before voice start (member stream
+    // and personal-room auto-seat run first). Replay them now, otherwise
+    // no peer is created until the next member change minutes later.
+    if (pendingMembers.isNotEmpty) {
+      await updateMembers(
+        pendingMembers,
+        localSeated: pendingSeated,
+        localMuted: pendingMuted,
+        requestPermission: pendingPermission,
+      );
+    }
   }
 
   Future<void> _prewarmLocalStream() async {
@@ -172,16 +197,32 @@ class VoiceService {
     try {
       final permission = await Permission.microphone.status;
       if (!permission.isGranted) return;
-      _localStream = await navigator.mediaDevices.getUserMedia({
-        'audio': {
-          'echoCancellation': true,
-          'noiseSuppression': true,
-          'autoGainControl': true,
-        },
-        'video': false,
-      });
-      _setLocalTrackEnabled(_localSeated && !_localMuted);
+      await _openLocalStream();
+      _setLocalTrackEnabled(_localSeated && !_localMuted && _localAllowed);
     } catch (_) {}
+  }
+
+  // Single-flight mic open: prewarm and seat-taking racing two
+  // getUserMedia calls left peers holding a track from the stream that
+  // mute/unmute no longer controlled, so voice silently never went out.
+  Future<MediaStream?> _openLocalStream() {
+    if (_localStream != null) return Future.value(_localStream);
+    return _localStreamFuture ??= () async {
+      try {
+        final stream = await navigator.mediaDevices.getUserMedia({
+          'audio': {
+            'echoCancellation': true,
+            'noiseSuppression': true,
+            'autoGainControl': true,
+          },
+          'video': false,
+        });
+        _localStream = stream;
+        return stream;
+      } finally {
+        _localStreamFuture = null;
+      }
+    }();
   }
 
   Future<bool> updateMembers(
@@ -193,6 +234,10 @@ class VoiceService {
     _lastMembers = members;
     _localSeated = localSeated;
     _localMuted = localMuted;
+    if (_roomId == null || _myUid == null) {
+      _pendingRequestPermission = requestPermission;
+      return Future.value(true);
+    }
     final generation = _generation;
     final snapshot = List<RoomMember>.from(members);
     final run = _updateChain.then(
@@ -221,29 +266,32 @@ class VoiceService {
     _localSeated = localSeated;
     _localMuted = localMuted;
     final allowed = allowedPublishers(members);
-    _localAllowed = allowed.contains(myUid);
+    _localAllowed =
+        allowed.contains(myUid) ||
+        (localSeated && localMuted) ||
+        allowed.length < maxPublishers;
     final wantsPublish = localSeated && !localMuted;
-    _limitReached = wantsPublish && !_localAllowed;
+    _limitReached = wantsPublish && !allowed.contains(myUid);
     var streamOk = true;
-    if (wantsPublish && !_limitReached) {
+    if (localSeated) {
+      // Open the mic while seated even when muted (track disabled), so
+      // peers are built once and unmute is just track.enabled. Building
+      // peers only for unmuted users meant every mute/unmute tore down
+      // and renegotiated every peer, which raced and killed voice.
       streamOk = await _ensureLocalStream(requestPermission: requestPermission);
-      if (streamOk) _setLocalTrackEnabled(true);
-    } else if (!localSeated) {
-      // Keep the prewarmed stream (disabled) for instant seat-taking;
-      // it is disposed on room leave/stop.
-      _setLocalTrackEnabled(false);
+      _setLocalTrackEnabled(streamOk && !localMuted && !_limitReached);
     } else {
       _setLocalTrackEnabled(false);
     }
-    if (!wantsPublish || streamOk) _permissionDenied = false;
-    final localPublishing = wantsPublish && _localAllowed && streamOk;
+    if (!localSeated || streamOk) _permissionDenied = false;
+    final localSeatedWithTrack = localSeated && streamOk;
     final desired = <String, RoomMember>{};
     for (final member in members) {
       if (!member.online || member.uid == myUid) continue;
-      final remotePublishing = isPublishingMember(member, allowed);
+      final remoteSeated = member.seatIndex >= 0;
       if (wantsPeer(
-        localPublishing: localPublishing,
-        remotePublishing: remotePublishing,
+        localPublishing: localSeated,
+        remotePublishing: remoteSeated,
       )) {
         desired[member.uid] = member;
       }
@@ -255,14 +303,13 @@ class VoiceService {
     // (each create awaits Firestore signaling), so voice took very long
     // to start in a room with several speakers.
     await Future.wait([
-      for (final uid in stale) _closePeer(uid, deleteSignal: true),
+      for (final uid in stale) _closePeer(uid, deleteSignal: false),
     ]);
     final toCreate = <MapEntry<String, RoomMember>>[];
     for (final entry in desired.entries) {
-      final remotePublishing = isPublishingMember(entry.value, allowed);
       final signature = signatureFor(
-        localPublishing: localPublishing,
-        remotePublishing: remotePublishing,
+        localPublishing: localSeatedWithTrack,
+        remotePublishing: entry.value.seatIndex >= 0,
       );
       if (_peers.containsKey(entry.key) &&
           _peerSignatures[entry.key] == signature) {
@@ -280,15 +327,18 @@ class VoiceService {
           await _createPeer(
             entry.key,
             signatureFor(
-              localPublishing: localPublishing,
-              remotePublishing: isPublishingMember(entry.value, allowed),
+              localPublishing: localSeatedWithTrack,
+              remotePublishing: entry.value.seatIndex >= 0,
             ),
-            localPublishing: localPublishing,
+            localPublishing: localSeatedWithTrack,
           );
         }(),
     ]);
     _refreshStatus();
-    return !wantsPublish || (_localAllowed && streamOk);
+    _setLocalTrackEnabled(
+      localSeated && streamOk && !localMuted && !_limitReached,
+    );
+    return !localSeated || streamOk;
   }
 
   Future<bool> _ensureLocalStream({required bool requestPermission}) async {
@@ -306,16 +356,9 @@ class VoiceService {
         );
         return false;
       }
-      _localStream = await navigator.mediaDevices.getUserMedia({
-        'audio': {
-          'echoCancellation': true,
-          'noiseSuppression': true,
-          'autoGainControl': true,
-        },
-        'video': false,
-      });
+      await _openLocalStream();
       await setSpeakerphone(_speakerOn);
-      _setLocalTrackEnabled(!_localMuted);
+      _setLocalTrackEnabled(_localSeated && !_localMuted && !_limitReached);
       return true;
     } catch (_) {
       _permissionDenied = true;
@@ -337,7 +380,7 @@ class VoiceService {
 
   void setMuted(bool muted) {
     _localMuted = muted;
-    _setLocalTrackEnabled(!muted);
+    _setLocalTrackEnabled(_localSeated && !muted && !_limitReached);
     _refreshStatus();
   }
 
@@ -513,15 +556,12 @@ class VoiceService {
   bool _peerStillDesired(String otherUid) {
     final myUid = _myUid;
     if (myUid == null) return false;
-    final allowed = allowedPublishers(_lastMembers);
-    final localPublishing =
-        _localSeated && !_localMuted && allowed.contains(myUid);
     for (final member in _lastMembers) {
       if (member.uid != otherUid) continue;
       return member.online &&
           wantsPeer(
-            localPublishing: localPublishing,
-            remotePublishing: isPublishingMember(member, allowed),
+            localPublishing: _localSeated,
+            remotePublishing: member.seatIndex >= 0,
           );
     }
     return false;
@@ -552,6 +592,8 @@ class VoiceService {
         final answerFrom = data['answerFrom'] as String? ?? '';
         if (answerSdp.isNotEmpty &&
             answerFrom == otherUid &&
+            pc.signalingState ==
+                RTCSignalingState.RTCSignalingStateHaveLocalOffer &&
             !_appliedAnswers.contains(sessionId)) {
           _appliedAnswers.add(sessionId);
           await pc.setRemoteDescription(
@@ -580,7 +622,16 @@ class VoiceService {
           signature,
           localPublishing: signature.startsWith('true'),
         );
-        await _handleSignalNow(otherUid, data);
+        // Re-read through the queue: handling the same offer directly
+        // here raced the new subscription's snapshot and applied the
+        // offer twice, breaking the peer.
+        try {
+          final fresh = await _signalRef(otherUid).get();
+          _queueSignal(otherUid, fresh.data());
+        } catch (_) {}
+        return;
+      }
+      if (pc.signalingState != RTCSignalingState.RTCSignalingStateStable) {
         return;
       }
       _peerSessions[otherUid] = sessionId;
@@ -710,8 +761,7 @@ class VoiceService {
             !_peerStillDesired(otherUid)) {
           return;
         }
-        final offerer = _myUid != null && isOfferer(_myUid!, otherUid);
-        await _closePeer(otherUid, deleteSignal: !offerer);
+        await _closePeer(otherUid, deleteSignal: false);
         if (generation != _generation || !_peerStillDesired(otherUid)) return;
         await _createPeer(
           otherUid,
@@ -743,7 +793,7 @@ class VoiceService {
     if (_peers.isEmpty) {
       _setStatus(
         _localSeated
-            ? (_localMuted ? VoiceStatus.muted : VoiceStatus.connected)
+            ? (_localMuted ? VoiceStatus.muted : VoiceStatus.idle)
             : VoiceStatus.idle,
       );
     } else if (_connectedPeers.isNotEmpty) {
@@ -845,6 +895,7 @@ class VoiceService {
   }
 
   Future<void> _disposeLocalStream() async {
+    _localStreamFuture = null;
     final stream = _localStream;
     _localStream = null;
     if (stream == null) return;
@@ -863,7 +914,7 @@ class VoiceService {
     _generation++;
     _statsTimer?.cancel();
     _statsTimer = null;
-    await _closeAllPeers(deleteSignals: true);
+    await _closeAllPeers(deleteSignals: false);
     await _disposeLocalStream();
     _roomId = null;
     _myUid = null;
