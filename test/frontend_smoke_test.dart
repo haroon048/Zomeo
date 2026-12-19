@@ -348,9 +348,9 @@ void main() {
     expect(EconomyCatalog.beansForGift(10), 7);
     expect(EconomyCatalog.beansForGift(99), 69);
     expect(EconomyCatalog.giftById('rose')?.price, 277);
-    expect(EconomyCatalog.storeItemById('cherry-frame')?.price, 750);
+    expect(EconomyCatalog.storeItemById('pagoda-girl-frame')?.price, 4999);
     expect(
-      EconomyCatalog.storeItemById('cherry-frame')?.equipField,
+      EconomyCatalog.storeItemById('pagoda-girl-frame')?.equipField,
       'equippedFrameId',
     );
     expect(
@@ -371,7 +371,7 @@ void main() {
     expect(wallet.coins, 1150);
     expect(wallet.beans, 70);
     final expired = InventoryItem(
-      itemId: 'cherry-frame',
+      itemId: 'pagoda-girl-frame',
       expiresAt: DateTime.now().subtract(const Duration(days: 1)),
       acquiredAt: null,
     );
@@ -575,11 +575,11 @@ void main() {
     await tester.tap(find.text('Frame'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      find.text('Phoenix Fire'),
+      find.text('Ice Dragon'),
       180,
       scrollable: find.byType(Scrollable).last,
     );
-    await tester.tap(find.text('Phoenix Fire'));
+    await tester.tap(find.text('Ice Dragon'));
     await tester.pumpAndSettle();
     expect(find.text('Purchase'), findsOneWidget);
     await tester.tap(find.text('Purchase'));
@@ -1189,17 +1189,17 @@ void main() {
       level: 6,
       country: 'PK',
       bio: '',
-      equippedFrameId: 'royal-frame',
+      equippedFrameId: 'ice-dragon-frame',
     );
     final items = EconomyCatalog.storeItems
         .where(
           (item) => ['Frame', 'Seat Frame', 'Mic Wave'].contains(item.category),
         )
         .toList();
-    expect(items.length, 23);
+    expect(items.length, 17);
     expect(
       items.map((item) => DecorationStyle.forItem(item).motif).toSet().length,
-      23,
+      17,
     );
     await tester.pumpWidget(
       MaterialApp(
@@ -1245,11 +1245,11 @@ void main() {
       level: 6,
       bio: '',
       isAnonymous: false,
-      equippedFrameId: 'golden-frame',
+      equippedFrameId: 'ice-dragon-frame',
       equippedSeatFrameId: 'gold-seat',
     );
-    final replaced = profile.copyWith(equippedFrameId: 'royal-frame');
-    expect(replaced.equippedIdFor('equippedFrameId'), 'royal-frame');
+    final replaced = profile.copyWith(equippedFrameId: 'royal-crown-frame');
+    expect(replaced.equippedIdFor('equippedFrameId'), 'royal-crown-frame');
     expect(replaced.equippedIdFor('equippedSeatFrameId'), 'gold-seat');
     final removed = replaced.copyWith(equippedFrameId: '');
     expect(removed.equippedIdFor('equippedFrameId'), '');

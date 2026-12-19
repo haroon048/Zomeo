@@ -152,8 +152,8 @@ service cloud.firestore {
           && storeCategories()[equippedValue(request.resource.data, field)] == category
           && exists(/databases/$(database)/documents/users/$(uid)/inventory/$(equippedValue(request.resource.data, field)))
           && (
-            get(/databases/$(database)/documents/users/$(uid)/inventory/$(equippedValue(request.resource.data, field))).data.expiresAt == null
-            || get(/databases/$(database)/documents/users/$(uid)/inventory/$(equippedValue(request.resource.data, field))).data.expiresAt > request.time
+            get(/databases/$(database)/documents/users/$(uid)/inventory/$(equippedValue(request.resource.data, field))).data.get('expiresAt', null) == null
+            || get(/databases/$(database)/documents/users/$(uid)/inventory/$(equippedValue(request.resource.data, field))).data.get('expiresAt', null) > request.time
           )
         );
     }
@@ -228,6 +228,17 @@ service cloud.firestore {
         && validAvatarField(request.resource.data, 'avatarUrl')
         && (!('avatarPreset' in request.resource.data)
           || request.resource.data.avatarPreset in ['', 'preset-1', 'preset-2', 'preset-3', 'preset-4', 'preset-5', 'preset-6', 'preset-7', 'preset-8']);
+
+      // Equip/unequip only: must not fail because of unrelated
+      // profile fields (legacy email, expired other cosmetics,
+      // deleted old frame ids). Clearing a field is always allowed;
+      // setting one still needs owned, unexpired inventory.
+      allow update: if isSelf(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'equippedFrameId', 'equippedSeatFrameId', 'equippedMicWaveId',
+          'equippedVehicleId', 'equippedEntryId', 'updatedAt'
+        ])
+        && validAllEquipped(uid);
 
       allow update: if isSelf(uid)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
