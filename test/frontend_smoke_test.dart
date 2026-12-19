@@ -347,7 +347,7 @@ void main() {
     expect(EconomyCatalog.dailyRewardCoins, 50);
     expect(EconomyCatalog.beansForGift(10), 7);
     expect(EconomyCatalog.beansForGift(99), 69);
-    expect(EconomyCatalog.giftById('rose')?.price, 10);
+    expect(EconomyCatalog.giftById('rose')?.price, 277);
     expect(EconomyCatalog.storeItemById('cherry-frame')?.price, 750);
     expect(
       EconomyCatalog.storeItemById('cherry-frame')?.equipField,
@@ -1009,7 +1009,7 @@ void main() {
       'Mora',
       'Gift record',
       'Host data',
-      'Share Video',
+      'Share room',
       'Clear Chat',
       'Mute',
       'Play music',
@@ -1019,6 +1019,7 @@ void main() {
     for (final label in toolOrder) {
       expect(find.text(label), findsOneWidget, reason: label);
     }
+    expect(find.text('Share Video'), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     state.leaveRoom();
