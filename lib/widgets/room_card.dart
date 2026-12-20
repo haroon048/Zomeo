@@ -14,9 +14,35 @@ class RoomCard extends StatelessWidget {
 
   const RoomCard({super.key, required this.room});
 
+  Future<void> _togglePin(BuildContext context) async {
+    final state = context.read<AppState>();
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final pinned = await state.togglePinRoom(room.id);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            pinned
+                ? 'Room pinned. It will stay on top of your home list.'
+                : 'Room unpinned.',
+          ),
+        ),
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Pin save nahi hua. Internet check karke dobara try karo.',
+          ),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final state = context.read<AppState>();
+    final state = context.watch<AppState>();
+    final pinned = state.isRoomPinned(room.id);
     final host = room.isReal
         ? AppUser(
             id: int.tryParse(room.hostZomeoId) ?? 0,
@@ -69,6 +95,7 @@ class RoomCard extends StatelessWidget {
               context,
             ).push(MaterialPageRoute(builder: (_) => const RoomScreen()));
           },
+          onLongPress: () => _togglePin(context),
           borderRadius: radius,
           child: Ink(
             padding: const EdgeInsets.all(12),
@@ -78,7 +105,10 @@ class RoomCard extends StatelessWidget {
                 end: Alignment.bottomRight,
                 colors: [Color(0xFFFFFBF2), Color(0xFFFFF1DC)],
               ),
-              border: Border.all(color: AppTheme.gold2, width: isHot ? 2 : 1.3),
+              border: Border.all(
+                color: AppTheme.gold2,
+                width: pinned || isHot ? 2 : 1.3,
+              ),
               borderRadius: radius,
               boxShadow: AppTheme.cardShadow,
             ),
@@ -182,11 +212,52 @@ class RoomCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            room.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTheme.display(16, color: AppTheme.ink),
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  room.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTheme.display(
+                                    16,
+                                    color: AppTheme.ink,
+                                  ),
+                                ),
+                              ),
+                              if (pinned) ...[
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    gradient: AppTheme.goldGradient,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.push_pin,
+                                        size: 10,
+                                        color: AppTheme.darkText,
+                                      ),
+                                      const SizedBox(width: 2),
+                                      Text(
+                                        'Pinned',
+                                        style: AppTheme.body(
+                                          10,
+                                          weight: FontWeight.w800,
+                                          color: AppTheme.darkText,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
                           const SizedBox(height: 5),
                           Wrap(
@@ -287,6 +358,40 @@ class RoomCard extends StatelessWidget {
                             icon: Icons.local_fire_department,
                             gradient: AppTheme.festiveGradient,
                             textColor: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Material(
+                          color: pinned
+                              ? AppTheme.gold2.withValues(alpha: 0.22)
+                              : Colors.white.withValues(alpha: 0.7),
+                          shape: CircleBorder(
+                            side: BorderSide(
+                              color: pinned
+                                  ? AppTheme.gold2
+                                  : AppTheme.gold2.withValues(alpha: 0.45),
+                              width: pinned ? 1.6 : 1,
+                            ),
+                          ),
+                          child: InkWell(
+                            onTap: () => _togglePin(context),
+                            customBorder: const CircleBorder(),
+                            child: Tooltip(
+                              message: pinned ? 'Unpin room' : 'Pin room',
+                              child: SizedBox(
+                                width: 34,
+                                height: 34,
+                                child: Icon(
+                                  pinned
+                                      ? Icons.push_pin
+                                      : Icons.push_pin_outlined,
+                                  size: 18,
+                                  color: pinned
+                                      ? AppTheme.darkGold
+                                      : AppTheme.muted,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ],

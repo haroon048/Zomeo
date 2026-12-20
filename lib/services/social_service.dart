@@ -59,6 +59,29 @@ class SocialService {
   Stream<int> followersCountStream(String uid) =>
       followerIdsStream(uid).map((ids) => ids.length);
 
+  /// Rooms this account pinned. Stored under the user document so the
+  /// pins follow the account across reinstalls and devices.
+  Stream<Set<String>> pinnedRoomIdsStream(String uid) {
+    return _users
+        .doc(uid)
+        .collection('pinnedRooms')
+        .snapshots()
+        .map((snapshot) => snapshot.docs.map((doc) => doc.id).toSet());
+  }
+
+  Future<void> pinRoom(String uid, String roomId) async {
+    if (uid.isEmpty || roomId.isEmpty) return;
+    await _users.doc(uid).collection('pinnedRooms').doc(roomId).set({
+      'roomId': roomId,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Future<void> unpinRoom(String uid, String roomId) async {
+    if (uid.isEmpty || roomId.isEmpty) return;
+    await _users.doc(uid).collection('pinnedRooms').doc(roomId).delete();
+  }
+
   Future<void> follow(
     String myUid,
     String targetUid, {

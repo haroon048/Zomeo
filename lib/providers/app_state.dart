@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart'
     show AppLifecycleState, WidgetsBinding, WidgetsBindingObserver;
+
 import '../data/app_catalog.dart';
 import '../data/economy_catalog.dart';
 import '../data/emoji_reactions.dart';
@@ -32,6 +34,7 @@ import '../services/host_stats_service.dart';
 import '../widgets/decoration_frame.dart';
 import '../services/cloudinary_service.dart';
 import '../services/error_text.dart';
+
 import 'package:image_picker/image_picker.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -161,6 +164,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   String? backendError;
   final Set<String> followingUids = {};
   final Set<String> followerUids = {};
+  final Set<String> pinnedRoomIds = {};
   List<RoomMember> roomMembers = [];
   final RoomService roomService = RoomService();
   final SocialService socialService = SocialService();
@@ -324,9 +328,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           !DateTime.now().isBefore(pkEndsAt!));
 
   static (String, int)? parseGiftText(String text) {
-    final match = RegExp(
-      r'^sent .+ x\d+ to (.+) \((\d+) coins\)$',
-    ).firstMatch(text.trim());
+    final match = RegExp(r'^sent .+ x\d+ to (.+) \((\d+) coins\)$')
+        .firstMatch(text.trim());
     if (match == null) return null;
     return (match.group(1)!.trim(), int.parse(match.group(2)!));
   }
@@ -357,6 +360,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   StreamSubscription<List<RoomModel>>? _roomsSub;
   StreamSubscription<Set<String>>? _followingSub;
   StreamSubscription<Set<String>>? _followersSub;
+  StreamSubscription<Set<String>>? _pinnedRoomsSub;
   StreamSubscription<List<VisitorRecord>>? _visitorsSub;
   StreamSubscription<int>? _notificationsSub;
   StreamSubscription<List<BlockedUser>>? _blockedSub;
@@ -586,9 +590,43 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  /// Pinned rooms first, keeping the existing order inside each group.
+  static List<RoomModel> sortPinnedFirst(
+    List<RoomModel> rooms,
+    Set<String> pinnedIds,
+  ) {
+    if (pinnedIds.isEmpty) return rooms;
+    return [
+      ...rooms.where((r) => pinnedIds.contains(r.id)),
+      ...rooms.where((r) => !pinnedIds.contains(r.id)),
+    ];
+  }
+
+  bool isRoomPinned(String roomId) => pinnedRoomIds.contains(roomId);
+
+  /// Pin/unpin a room for this account. The pin is saved in Firestore
+  /// under the user, so it stays after reinstall / on another phone.
+  /// Returns true when the room is pinned after the toggle.
+  Future<bool> togglePinRoom(String roomId) async {
+    final uid = authUid;
+    if (uid == null || uid.isEmpty || roomId.isEmpty) {
+      throw StateError('Sign in to pin a room.');
+    }
+    final pinning = !pinnedRoomIds.contains(roomId);
+    if (pinning) {
+      await socialService.pinRoom(uid, roomId);
+      pinnedRoomIds.add(roomId);
+    } else {
+      await socialService.unpinRoom(uid, roomId);
+      pinnedRoomIds.remove(roomId);
+    }
+    notifyListeners();
+    return pinning;
+  }
+
   List<RoomModel> homeRoomList() {
     var all = allRooms;
-    if (homeCountry == 'Hot') return all;
+    if (homeCountry == 'Hot') return sortPinnedFirst(all, pinnedRoomIds);
     final code =
         {
           'Pakistan': 'PK',
@@ -597,7 +635,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           'Afghanistan': 'AF',
         }[homeCountry] ??
         '';
-    return all.where((r) => r.country == code).toList();
+    // A pinned room always stays on top of the home list, even when a
+    // country chip is selected; the rest follow the country filter.
+    final pinned = all.where((r) => pinnedRoomIds.contains(r.id));
+    final rest = all.where(
+      (r) => r.country == code && !pinnedRoomIds.contains(r.id),
+    );
+    return [...pinned, ...rest];
   }
 
   void setRankTab(String v) {
@@ -701,13 +745,16 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   List<RoomModel> filteredRooms() {
-    return allRooms.where((r) {
-      if (homeCategory != 'All' && r.category != homeCategory) return false;
-      if (homeTab == 'Following' && !followingUids.contains(r.hostUid))
-        return false;
-      if (homeTab == 'New' && r.online >= 700) return false;
-      return true;
-    }).toList();
+    return sortPinnedFirst(
+      allRooms.where((r) {
+        if (homeCategory != 'All' && r.category != homeCategory) return false;
+        if (homeTab == 'Following' && !followingUids.contains(r.hostUid))
+          return false;
+        if (homeTab == 'New' && r.online >= 700) return false;
+        return true;
+      }).toList(),
+      pinnedRoomIds,
+    );
   }
 
   void startBackendSync() {
@@ -715,6 +762,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _roomsSub?.cancel();
     _followingSub?.cancel();
     _followersSub?.cancel();
+    _pinnedRoomsSub?.cancel();
     _visitorsSub?.cancel();
     _notificationsSub?.cancel();
     _blockedSub?.cancel();
@@ -770,6 +818,19 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           onError: (Object error) {
             backendError = 'Followers list could not load.';
             notifyListeners();
+          },
+        );
+    _pinnedRoomsSub = socialService
+        .pinnedRoomIdsStream(authUid!)
+        .listen(
+          (ids) {
+            pinnedRoomIds
+              ..clear()
+              ..addAll(ids);
+            notifyListeners();
+          },
+          onError: (Object error) {
+            // Pins are best-effort until the pinnedRooms rules publish.
           },
         );
     _visitorsSub = ProfileStatsService()
@@ -915,6 +976,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _roomsSub?.cancel();
     _followingSub?.cancel();
     _followersSub?.cancel();
+    _pinnedRoomsSub?.cancel();
+    pinnedRoomIds.clear();
     _visitorsSub?.cancel();
     _notificationsSub?.cancel();
     _blockedSub?.cancel();
@@ -934,6 +997,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _roomsSub = null;
     _followingSub = null;
     _followersSub = null;
+    _pinnedRoomsSub = null;
     _visitorsSub = null;
     _notificationsSub = null;
     _blockedSub = null;
