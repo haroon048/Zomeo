@@ -30,6 +30,13 @@ void main() {
     ).readAsStringSync();
     expect(service, contains('Guest mode mein frame/item'));
     expect(service, contains('_invalidEquippedClears'));
+    expect(service, contains('_requirePurchaseSession'));
+    expect(service, contains("error.code != 'permission-denied'"));
+    expect(rules, contains("resource.data.get('lastTransactionId', '')"));
+    expect(
+      rules,
+      contains("!(resource.data.get('expiresAt', null) is timestamp)"),
+    );
     expect(service, contains("FieldValue.delete()"));
   });
 }

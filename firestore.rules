@@ -156,7 +156,7 @@ service cloud.firestore {
           && storeCategories()[equippedValue(request.resource.data, field)] == category
           && exists(/databases/$(database)/documents/users/$(uid)/inventory/$(equippedValue(request.resource.data, field)))
           && (
-            get(/databases/$(database)/documents/users/$(uid)/inventory/$(equippedValue(request.resource.data, field))).data.get('expiresAt', null) == null
+            !(get(/databases/$(database)/documents/users/$(uid)/inventory/$(equippedValue(request.resource.data, field))).data.get('expiresAt', null) is timestamp)
             || get(/databases/$(database)/documents/users/$(uid)/inventory/$(equippedValue(request.resource.data, field))).data.get('expiresAt', null) > request.time
           )
         );
@@ -359,7 +359,7 @@ service cloud.firestore {
           && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.type == 'store'
           && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.amountCoins == -request.resource.data.price
           && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.relatedId == itemId
-          && getAfter(walletPath(uid)).data.lastTransactionId == request.resource.data.lastTransactionId
+          && getAfter(walletPath(uid)).data.get('lastTransactionId', '') == request.resource.data.lastTransactionId
           && (
             (request.resource.data.category in ['VIP','SVIP']
               && request.resource.data.expiresAt > request.time + duration.value(20, 'd')
@@ -371,9 +371,9 @@ service cloud.firestore {
               && request.resource.data.expiresAt == null)
           );
         allow update: if isSelf(uid)
-          && resource.data.get('expiresAt', null) != null
           && (itemId != 'admin-dragon-frame' || isAdmin())
-          && resource.data.get('expiresAt', null) <= request.time
+          && (!(resource.data.get('expiresAt', null) is timestamp)
+            || resource.data.get('expiresAt', null) <= request.time)
           && itemId in storePrices()
           && request.resource.data.keys().hasOnly([
             'itemId', 'name', 'category', 'price', 'perDay',
@@ -384,13 +384,13 @@ service cloud.firestore {
           && request.resource.data.category == storeCategories()[itemId]
           && request.resource.data.price == storePrices()[itemId]
           && request.resource.data.perDay == storePerDay()[itemId]
-          && request.resource.data.lastTransactionId != resource.data.lastTransactionId
+          && request.resource.data.lastTransactionId != resource.data.get('lastTransactionId', '')
           && newLedger(request.resource.data.lastTransactionId)
           && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.uid == uid
           && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.type == 'store'
           && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.amountCoins == -request.resource.data.price
           && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.relatedId == itemId
-          && getAfter(walletPath(uid)).data.lastTransactionId == request.resource.data.lastTransactionId
+          && getAfter(walletPath(uid)).data.get('lastTransactionId', '') == request.resource.data.lastTransactionId
           && ((request.resource.data.category in ['VIP','SVIP']
               && request.resource.data.expiresAt > request.time + duration.value(20, 'd')
               && request.resource.data.expiresAt < request.time + duration.value(40, 'd'))
@@ -570,8 +570,9 @@ service cloud.firestore {
           && request.resource.data.onlineCount >= 0
           && request.resource.data.heat == request.resource.data.onlineCount
           && (
-            request.resource.data.onlineCount == resource.data.onlineCount + 1
-            || request.resource.data.onlineCount == resource.data.onlineCount - 1
+            request.resource.data.onlineCount == resource.data.get('onlineCount', 0) + 1
+            || request.resource.data.onlineCount == resource.data.get('onlineCount', 0) - 1
+            || (resource.data.get('onlineCount', 0) == 0 && request.resource.data.onlineCount == 0)
           )
         )
         ||
@@ -620,14 +621,14 @@ service cloud.firestore {
             isSelf(uid)
             && (notSuspended() || request.resource.data.online == false)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-              'uid', 'zomeoId', 'nickname', 'country', 'level', 'seatIndex', 'muted', 'online',
+              'uid', 'zomeoId', 'nickname', 'country', 'level', 'role', 'seatIndex', 'muted', 'online',
               'joinedAt', 'lastSeenAt', 'seatSinceAt', 'equippedFrameId',
               'equippedSeatFrameId', 'equippedMicWaveId', 'equippedVehicleId',
               'equippedEntryId', 'avatarUrl', 'avatarPreset', 'seatRequestIndex',
               'seatInviteIndex', 'seatInviteFromUid', 'reactionEmoji',
               'reactionAt'
             ])
-            && request.resource.data.role == resource.data.role
+            && request.resource.data.get('role', 'member') == resource.data.get('role', request.resource.data.get('role', 'member'))
             && request.resource.data.seatIndex is int
             && request.resource.data.seatIndex >= -1
             && request.resource.data.seatIndex < 15
@@ -1485,7 +1486,7 @@ service cloud.firestore {
           || (
             isSelf(uid)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-              'coins', 'lastTransactionId', 'updatedAt'
+              'uid', 'coins', 'lastTransactionId', 'updatedAt'
             ])
             && newLedger(request.resource.data.lastTransactionId)
             && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.uid == uid
@@ -1510,7 +1511,7 @@ service cloud.firestore {
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
               'coins', 'lastDailyCheckInDate', 'lastTransactionId', 'updatedAt'
             ])
-            && resource.data.lastDailyCheckInDate != pktDateKey()
+            && resource.data.get('lastDailyCheckInDate', '') != pktDateKey()
             && request.resource.data.lastDailyCheckInDate == pktDateKey()
             && request.resource.data.coins == resource.data.get('coins', 0) + 50
             && request.resource.data.lastTransactionId == uid + '_daily_' + pktDateKey()
@@ -1608,7 +1609,7 @@ service cloud.firestore {
             && request.resource.data.amountCoins == 100000
             && request.resource.data.amountBeans == 0
             && request.resource.data.relatedId == 'welcome'
-            && getAfter(walletPath(request.resource.data.uid)).data.lastTransactionId == ledgerId
+            && getAfter(walletPath(request.resource.data.uid)).data.get('lastTransactionId', '') == ledgerId
             && getAfter(walletPath(request.resource.data.uid)).data.coins == 100000
           )
           || (
@@ -1619,7 +1620,7 @@ service cloud.firestore {
             && request.resource.data.amountCoins == 100000
             && request.resource.data.amountBeans == 0
             && request.resource.data.relatedId == 'test_topup_v1'
-            && getAfter(walletPath(request.resource.data.uid)).data.lastTransactionId == ledgerId
+            && getAfter(walletPath(request.resource.data.uid)).data.get('lastTransactionId', '') == ledgerId
           )
           || (
             request.resource.data.type == 'daily'
@@ -1628,7 +1629,7 @@ service cloud.firestore {
             && request.resource.data.amountCoins == 50
             && request.resource.data.amountBeans == 0
             && request.resource.data.relatedId == pktDateKey()
-            && getAfter(walletPath(request.resource.data.uid)).data.lastTransactionId == ledgerId
+            && getAfter(walletPath(request.resource.data.uid)).data.get('lastTransactionId', '') == ledgerId
             && getAfter(walletPath(request.resource.data.uid)).data.lastDailyCheckInDate == pktDateKey()
           )
           || (
@@ -1637,8 +1638,8 @@ service cloud.firestore {
             && request.resource.data.relatedId in storePrices()
             && request.resource.data.amountCoins == -storePrices()[request.resource.data.relatedId]
             && request.resource.data.amountBeans == 0
-            && getAfter(walletPath(request.resource.data.uid)).data.lastTransactionId == ledgerId
-            && getAfter(/databases/$(database)/documents/users/$(request.resource.data.uid)/inventory/$(request.resource.data.relatedId)).data.lastTransactionId == ledgerId
+            && getAfter(walletPath(request.resource.data.uid)).data.get('lastTransactionId', '') == ledgerId
+            && getAfter(/databases/$(database)/documents/users/$(request.resource.data.uid)/inventory/$(request.resource.data.relatedId)).data.get('lastTransactionId', '') == ledgerId
           )
           || (
             request.resource.data.type == 'gift_sent'
@@ -1664,7 +1665,7 @@ service cloud.firestore {
             && ledgerId == request.resource.data.relatedId
             && request.resource.data.amountCoins == 0
             && request.resource.data.amountBeans <= -1000
-            && getAfter(walletPath(request.resource.data.uid)).data.lastTransactionId == ledgerId
+            && getAfter(walletPath(request.resource.data.uid)).data.get('lastTransactionId', '') == ledgerId
             && existsAfter(/databases/$(database)/documents/withdrawalRequests/$(ledgerId))
             && getAfter(/databases/$(database)/documents/withdrawalRequests/$(ledgerId)).data.uid == request.resource.data.uid
             && getAfter(/databases/$(database)/documents/withdrawalRequests/$(ledgerId)).data.beansAmount == -request.resource.data.amountBeans
@@ -1675,7 +1676,7 @@ service cloud.firestore {
             && ledgerId == request.resource.data.relatedId + '_refund'
             && request.resource.data.amountCoins == 0
             && request.resource.data.amountBeans >= 1000
-            && getAfter(walletPath(request.resource.data.uid)).data.lastTransactionId == ledgerId
+            && getAfter(walletPath(request.resource.data.uid)).data.get('lastTransactionId', '') == ledgerId
             && existsAfter(/databases/$(database)/documents/withdrawalRequests/$(request.resource.data.relatedId))
             && getAfter(/databases/$(database)/documents/withdrawalRequests/$(request.resource.data.relatedId)).data.uid == request.resource.data.uid
             && getAfter(/databases/$(database)/documents/withdrawalRequests/$(request.resource.data.relatedId)).data.status == 'rejected'

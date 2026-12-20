@@ -818,7 +818,20 @@ class _StoreScreenState extends State<StoreScreen> {
       }
       await state.buyStoreItem(item);
       if (item.equipField.isNotEmpty) {
-        await state.equipStoreItem(item);
+        try {
+          await state.equipStoreItem(item);
+        } catch (_) {
+          onSuccess?.call();
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text(
+                '${item.name} purchase ho gaya, equip nahi ho saka. '
+                'Dobara tap karke equip karo.',
+              ),
+            ),
+          );
+          return;
+        }
       }
       onSuccess?.call();
       messenger.showSnackBar(

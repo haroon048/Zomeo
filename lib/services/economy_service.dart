@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 
 import '../data/economy_catalog.dart';
@@ -24,6 +25,28 @@ class EconomyService {
   FirebaseFirestore get firestore => _firestore ?? FirebaseFirestore.instance;
 
   bool get isReady => Firebase.apps.isNotEmpty;
+
+  static int _intValue(Object? value) {
+    if (value is num) return value.toInt();
+    if (value is String) return int.tryParse(value.trim()) ?? 0;
+    return 0;
+  }
+
+  void _requirePurchaseSession(UserProfile profile) {
+    if (!isReady) return;
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null || user.uid != profile.uid) {
+      throw const EconomyException(
+        'Session match nahi ho raha. Dobara login karke try karo.',
+      );
+    }
+    if (user.isAnonymous || profile.isAnonymous) {
+      throw const EconomyException(
+        'Guest mode mein frame/item nahi khareed sakte. '
+        'Email se login karke try karo.',
+      );
+    }
+  }
 
   DocumentReference<Map<String, dynamic>> _walletRef(String uid) =>
       firestore.collection('wallets').doc(uid);
@@ -57,18 +80,39 @@ class EconomyService {
     // transaction that is guaranteed to end in permission-denied.
     if (!isReady || profile.uid.isEmpty || profile.needsSetup) return;
     if (profile.isAnonymous) return;
+    final authUser = FirebaseAuth.instance.currentUser;
+    if (authUser == null ||
+        authUser.uid != profile.uid ||
+        authUser.isAnonymous) {
+      return;
+    }
     final walletRef = _walletRef(profile.uid);
     final ledgerId = '${profile.uid}_welcome';
     final ledgerRef = firestore.collection('walletLedger').doc(ledgerId);
     final topUpId = '${profile.uid}_test_topup_v1';
     final topUpRef = firestore.collection('walletLedger').doc(topUpId);
+    final profileRef = firestore.collection('users').doc(profile.uid);
     await firestore.runTransaction((transaction) async {
       final wallet = await transaction.get(walletRef);
+      final profileSnap = await transaction.get(profileRef);
+      final profileData = profileSnap.data() ?? const <String, dynamic>{};
+      final exactProfile = UserProfile(
+        uid: profile.uid,
+        email: profile.email,
+        nickname: profileData['nickname'] as String? ?? profile.nickname,
+        gender: profileData['gender'] as String? ?? profile.gender,
+        country: profileData['country'] as String? ?? profile.country,
+        level: _intValue(profileData['level']) == 0
+            ? profile.level
+            : _intValue(profileData['level']),
+        bio: profileData['bio'] as String? ?? profile.bio,
+        isAnonymous: profileData['isAnonymous'] as bool? ?? profile.isAnonymous,
+      );
       if (!wallet.exists) {
         transaction.set(
           walletRef,
           _walletData(
-            profile,
+            exactProfile,
             coins: EconomyCatalog.welcomeCoins,
             beans: 0,
             totalGiftSent: 0,
@@ -88,8 +132,8 @@ class EconomyService {
         return;
       }
       final topUp = await transaction.get(topUpRef);
-      if (topUp.exists || profile.isAnonymous) return;
-      final coins = (wallet.data()?['coins'] as num?)?.toInt() ?? 0;
+      if (topUp.exists || exactProfile.isAnonymous) return;
+      final coins = _intValue(wallet.data()?['coins']);
       transaction.update(walletRef, {
         'coins': coins + EconomyCatalog.testTopUpCoins,
         'lastTransactionId': topUpId,
@@ -442,13 +486,16 @@ class EconomyService {
     String? label,
   }) async {
     if (!isReady) throw const EconomyException('Wallet is not ready yet.');
-    if (profile.isAnonymous) {
-      throw const EconomyException(
-        'Guest mode mein frame/item nahi khareed sakte. '
-        'Email se login karke try karo.',
-      );
+    _requirePurchaseSession(profile);
+    try {
+      await ensureWallet(profile);
+    } on FirebaseException catch (error) {
+      // Wallet create/top-up is only a repair step. A legacy profile or
+      // wallet field can make that repair permission-denied even when an
+      // existing wallet has enough balance; the purchase transaction
+      // below is the real check and must still get its chance.
+      if (error.code != 'permission-denied') rethrow;
     }
-    await ensureWallet(profile);
     final ledgerId = idempotencyKey;
     final walletRef = _walletRef(profile.uid);
     final inventoryRef = firestore
@@ -467,16 +514,11 @@ class EconomyService {
           throw const EconomyException('Your wallet is not ready yet.');
         }
         if (inventory.exists) {
-          final expires = inventory.data()?['expiresAt'];
-          final active =
-              expires == null ||
-              (expires is Timestamp &&
-                  expires.toDate().isAfter(DateTime.now()));
-          if (active) {
+          if (_inventoryActive(inventory.data())) {
             throw const EconomyException('You already own this item.');
           }
         }
-        final coins = (wallet.data()?['coins'] as num?)?.toInt() ?? 0;
+        final coins = _intValue(wallet.data()?['coins']);
         if (coins < item.price) {
           throw EconomyException(
             'Not enough coins. You need ${item.price - coins} more.',
@@ -486,6 +528,9 @@ class EconomyService {
           'coins': coins - item.price,
           'lastTransactionId': ledgerId,
           'updatedAt': FieldValue.serverTimestamp(),
+          if (wallet.data()?['uid'] != null &&
+              wallet.data()?['uid'] != profile.uid)
+            'uid': profile.uid,
         });
         transaction.set(inventoryRef, {
           'itemId': item.id,
@@ -542,6 +587,15 @@ class EconomyService {
     final expires = data['expiresAt'];
     if (expires == null) return true;
     if (expires is Timestamp) return expires.toDate().isAfter(DateTime.now());
+    if (expires is String) {
+      final parsed = DateTime.tryParse(expires);
+      return parsed != null && parsed.isAfter(DateTime.now());
+    }
+    if (expires is num) {
+      return DateTime.fromMillisecondsSinceEpoch(
+        expires.toInt(),
+      ).isAfter(DateTime.now());
+    }
     return false;
   }
 
@@ -595,9 +649,19 @@ class EconomyService {
     final nickname = (profileData['nickname'] as String? ?? profile.nickname)
         .trim();
     try {
+      final avatar = profileData['avatarUrl'];
+      final avatarValid =
+          avatar == null ||
+          avatar == '' ||
+          (avatar is String &&
+              (avatar.startsWith('https://res.cloudinary.com/lvjjcyef/') ||
+                  avatar.startsWith('https://res.cloudinary.com/jevhaphy/')));
       await ref.update({
         ...minimal,
         'email': FieldValue.delete(),
+        if (!avatarValid) 'avatarUrl': '',
+        if (profileData['settings'] != null && profileData['settings'] is! Map)
+          'settings': FieldValue.delete(),
         if (nickname.isNotEmpty) 'nickname': nickname,
         if (nickname.isNotEmpty) 'nicknameLower': nickname.toLowerCase(),
       });
