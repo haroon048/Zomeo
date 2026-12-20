@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
@@ -64,39 +65,105 @@ class CloudinaryService {
     }
   }
 
-  Future<String> uploadRoomMusic(
-    List<int> bytes,
-    String filename,
-    String uid,
-  ) async {
-    if (bytes.isEmpty) {
+  /// Streams the song straight from disk (no whole-file read into memory)
+  /// and reports upload progress 0..1 so the UI can show a percentage
+  /// instead of a silent spinner for a multi-MB song.
+  Future<String> uploadRoomMusicFile({
+    required String filePath,
+    required int sizeBytes,
+    required String filename,
+    required String uid,
+    void Function(double progress)? onProgress,
+  }) async {
+    if (sizeBytes <= 0) {
       throw const CloudinaryException('Selected music file is empty.');
     }
-    if (bytes.length > maxMusicBytes) {
+    if (sizeBytes > maxMusicBytes) {
       throw const CloudinaryException(
         'Music file is too large. Choose a song under 25 MB.',
       );
     }
     try {
-      return await _upload(
-        bytes,
+      return await _uploadFile(
+        filePath,
+        sizeBytes,
         filename,
         'zomeo/room-music/$uid',
-        uri: musicUploadUri,
-        timeout: musicUploadTimeout,
-        label: 'Music',
+        onProgress: onProgress,
       );
     } on CloudinaryException catch (error) {
       if (!error.message.toLowerCase().contains('folder')) rethrow;
-      return _upload(
-        bytes,
+      return _uploadFile(
+        filePath,
+        sizeBytes,
         filename,
         null,
-        uri: musicUploadUri,
-        timeout: musicUploadTimeout,
-        label: 'Music',
+        onProgress: onProgress,
       );
     }
+  }
+
+  Future<String> _uploadFile(
+    String filePath,
+    int sizeBytes,
+    String filename,
+    String? folder, {
+    void Function(double progress)? onProgress,
+  }) async {
+    var sent = 0;
+    final stream = File(filePath).openRead().map((chunk) {
+      sent += chunk.length;
+      if (sizeBytes > 0) {
+        onProgress?.call((sent / sizeBytes).clamp(0, 1).toDouble());
+      }
+      return chunk;
+    });
+    final request = http.MultipartRequest('POST', musicUploadUri)
+      ..fields['upload_preset'] = uploadPreset
+      ..files.add(
+        http.MultipartFile(
+          'file',
+          stream,
+          sizeBytes,
+          filename: filename.isEmpty ? 'song.mp3' : filename,
+        ),
+      );
+    if (folder != null) request.fields['folder'] = folder;
+    final http.StreamedResponse streamed;
+    try {
+      streamed = await (_client?.send(request) ?? request.send()).timeout(
+        musicUploadTimeout,
+      );
+    } on TimeoutException {
+      throw const CloudinaryException(
+        'Music upload timed out. Check internet and try again.',
+      );
+    } catch (_) {
+      throw const CloudinaryException(
+        'Music upload failed. Check internet and try again.',
+      );
+    }
+    final body = await streamed.stream.bytesToString().timeout(
+      musicUploadTimeout,
+    );
+    Map<String, dynamic> decoded = {};
+    try {
+      final value = jsonDecode(body);
+      if (value is Map<String, dynamic>) decoded = value;
+    } catch (_) {}
+    if (streamed.statusCode != 200) {
+      final detail = (decoded['error'] as Map?)?['message'] as String? ?? '';
+      throw CloudinaryException(
+        detail.isEmpty
+            ? 'Music upload failed (${streamed.statusCode}). Try again.'
+            : 'Music upload failed: $detail',
+      );
+    }
+    final url = decoded['secure_url'];
+    if (url is String && isValidAvatarUrl(url)) return url;
+    throw const CloudinaryException(
+      'Music upload did not return a valid music URL.',
+    );
   }
 
   Future<String> _upload(

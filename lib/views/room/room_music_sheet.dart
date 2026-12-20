@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -118,18 +117,28 @@ class _RoomMusicSheetState extends State<RoomMusicSheet> {
         return;
       }
       setState(() => _busy = true);
-      final bytes = await File(file.path).readAsBytes();
+      // Song starts playing on this phone right away while it uploads;
+      // the room broadcast then joins at the same position.
+      final startedAt = DateTime.now();
+      if (state.canPlayRoomMusic) {
+        await state.previewLocalMusic(file.path);
+      }
       final item = await state.addMusicToLibrary(
-        bytes: bytes,
+        filePath: file.path,
+        sizeBytes: file.size,
         filename: file.name,
         category: _uploadCategory,
       );
       if (!mounted) return;
       _show('Music library mein add ho gaya.');
       if (state.canPlayRoomMusic) {
-        await state.playRoomMusicItem(item);
+        await state.playRoomMusicItem(
+          item,
+          positionMs: DateTime.now().difference(startedAt).inMilliseconds,
+        );
       }
     } catch (error) {
+      await state.stopLocalMusicPreview();
       if (mounted) _show(friendlyErrorText('Music add nahi ho saka', error));
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -393,7 +402,9 @@ class _RoomMusicSheetState extends State<RoomMusicSheet> {
                             ),
                       label: Text(
                         _busy || state.roomMusicLoading
-                            ? 'Uploading music...'
+                            ? state.roomMusicUploadProgress != null
+                                  ? 'Uploading ${(state.roomMusicUploadProgress! * 100).round()}% — song chal raha hai'
+                                  : 'Uploading music...'
                             : 'Add Music',
                         style: AppTheme.display(16, color: Colors.white),
                       ),

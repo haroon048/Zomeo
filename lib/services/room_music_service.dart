@@ -212,6 +212,27 @@ class RoomMusicService {
     await _doc(roomId).delete();
   }
 
+  /// Cloudinary delivery at 96 kbps: every room member streams a much
+  /// smaller file than the original upload, so the song starts fast on
+  /// slow internet instead of buffering the full-size song.
+  static String streamUrlFor(String url) {
+    const marker = '/video/upload/';
+    final index = url.indexOf(marker);
+    if (index < 0 || !url.contains('res.cloudinary.com')) return url;
+    final rest = url.substring(index + marker.length);
+    if (rest.startsWith('br_')) return url;
+    return '${url.substring(0, index + marker.length)}br_96k/$rest';
+  }
+
+  /// Instant local playback from the picked file while it uploads, so the
+  /// owner hears the song right away instead of waiting for the upload.
+  Future<void> playLocalFile(String filePath) async {
+    _syncGeneration++;
+    _loadedUrl = null;
+    await player.setFilePath(filePath);
+    unawaited(player.play());
+  }
+
   Future<void> sync(RoomMusicState? state) async {
     final generation = ++_syncGeneration;
     _completionSub ??= player.playerStateStream.listen((playerState) {
@@ -229,7 +250,12 @@ class RoomMusicService {
       await player.setLoopMode(state.loop ? LoopMode.one : LoopMode.off);
       if (_loadedUrl != state.url) {
         _loadedUrl = state.url;
-        await player.setUrl(state.url, initialPosition: target);
+        try {
+          await player.setUrl(streamUrlFor(state.url), initialPosition: target);
+        } catch (_) {
+          // Transformed delivery unavailable: fall back to the original.
+          await player.setUrl(state.url, initialPosition: target);
+        }
       } else {
         final drift = (player.position - target).abs();
         if (drift > const Duration(milliseconds: 2500)) {

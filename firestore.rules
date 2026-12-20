@@ -135,7 +135,7 @@ service cloud.firestore {
           value == ''
           || (
             value.size() <= 500
-            && value.matches('https://res\\.cloudinary\\.com/(lvjjcyef|jevhaphy)/.*')
+            && value.matches('https://res[.]cloudinary[.]com/(lvjjcyef|jevhaphy)/.*')
           )
         );
     }
@@ -422,7 +422,7 @@ service cloud.firestore {
           && request.resource.data.title.size() <= 80
           && request.resource.data.url is string
           && request.resource.data.url.size() <= 500
-          && request.resource.data.url.matches('^https://res\\.cloudinary\\.com/(lvjjcyef|jevhaphy)/.*')
+          && request.resource.data.url.matches('^https://res[.]cloudinary[.]com/(lvjjcyef|jevhaphy)/.*')
           && request.resource.data.category in [
             'Trending', 'Love', 'Sad', 'Happy', 'Rock', 'Classic'
           ]
@@ -708,12 +708,7 @@ service cloud.firestore {
           && isRoomMember(roomId)
           && (
             isRoomHost(roomId)
-            || get(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid)).data.seatIndex >= 0
-          )
-          && (
-            resource == null
-            || resource.data.ownerUid == request.auth.uid
-            || isRoomHost(roomId)
+            || get(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid)).data.get('seatIndex', -1) >= 0
           )
           && request.resource.data.keys().hasOnly([
             'url', 'title', 'ownerUid', 'ownerName', 'playing',
@@ -721,8 +716,8 @@ service cloud.firestore {
             'category', 'updatedAt'
           ])
           && request.resource.data.url is string
-          && request.resource.data.url.size() <= 500
-          && request.resource.data.url.matches('^https://res\\.cloudinary\\.com/(lvjjcyef|jevhaphy)/.*')
+          && request.resource.data.url.size() <= 1000
+          && request.resource.data.url.matches('^https://res[.]cloudinary[.]com/(lvjjcyef|jevhaphy)/.*')
           && request.resource.data.title is string
           && request.resource.data.title.size() >= 1
           && request.resource.data.title.size() <= 80

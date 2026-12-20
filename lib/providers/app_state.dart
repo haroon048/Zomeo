@@ -302,6 +302,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Map<String, DateTime?> _memberSeatSince = {};
   int _roomSession = 0;
   DateTime? _roomChatSessionStart;
+  Set<String>? _roomChatBaselineIds;
+  final Set<String> _localSentRoomMessageIds = {};
+  final List<ChatMessage> _pendingRoomChat = [];
 
   /// When this user entered the current room. Room chat before this
   /// moment is not shown to them (leave + re-enter = empty chat).
@@ -533,6 +536,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   bool roomMinimised = false;
   RoomMusicState? roomMusic;
   bool roomMusicLoading = false;
+  double? roomMusicUploadProgress;
+  bool _localMusicPreview = false;
   String? roomMusicError;
   double roomMusicVolume = 0.8;
   List<MusicLibraryItem> musicLibrary = [];
@@ -1127,11 +1132,21 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   static List<ChatMessage> visibleRoomChat(
     List<ChatMessage> messages, {
     DateTime? sessionStart,
+    Set<String>? baselineIds,
+    Set<String> alwaysShowIds = const {},
   }) {
     var ordered = dedupeEntrances(messages);
     if (sessionStart != null) {
       final from = sessionStart.subtract(roomChatSessionGrace);
       ordered = ordered.where((message) {
+        // Messages this device just sent always show, even when the
+        // phone clock is ahead of the server timestamp.
+        if (alwaysShowIds.contains(message.id)) return true;
+        // Anything that was not in the first snapshot after entering
+        // arrived during this session, whatever the clocks say.
+        if (baselineIds != null && !baselineIds.contains(message.id)) {
+          return true;
+        }
         final at = message.createdAt;
         // Pending server timestamps (just sent) have no time yet: show.
         return at == null || !at.isBefore(from);
@@ -1162,6 +1177,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     leaveRoom(silent: true);
     _roomSession++;
     _roomChatSessionStart = DateTime.now();
+    _roomChatBaselineIds = null;
+    _localSentRoomMessageIds.clear();
+    _pendingRoomChat.clear();
     currentRoom = room;
     seats = List.filled(15, null);
     seatLocked = List<bool>.generate(
@@ -1232,8 +1250,14 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       await roomService.joinRoom(room, myProfile!);
       // Start voice before member subscription and personal-room
       // auto-seat: updates arriving before start were dropped, so no
-      // peer was created until a later member change.
-      await voiceService.start(room.id, authUid!);
+      // peer was created until a later member change. A slow or failed
+      // voice start must never block members/chat subscriptions below,
+      // so it is time-boxed and its errors are swallowed here.
+      try {
+        await voiceService
+            .start(room.id, authUid!)
+            .timeout(const Duration(seconds: 8));
+      } catch (_) {}
       if (currentRoom?.id == room.id && session == _roomSession) {
         _startPresenceHeartbeat(room.id, authUid!);
         // Host entering their own personal room sits on seat 1 (muted),
@@ -1321,6 +1345,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
               roomMusic = music;
               roomMusicError = null;
               notifyListeners();
+              // While a song uploads, the owner already hears it locally;
+              // a null broadcast must not stop that preview.
+              if (music == null && _localMusicPreview) return;
               try {
                 await roomMusicService.setVolume(roomMusicVolume);
                 await roomMusicService.sync(music);
@@ -1439,9 +1466,16 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
                 entranceQueue.add(entrance);
                 entranceCounter++;
               }
+              _roomChatBaselineIds ??= ordered.map((m) => m.id).toSet();
               final visible = visibleRoomChat(
                 ordered,
                 sessionStart: _roomChatSessionStart,
+                baselineIds: _roomChatBaselineIds,
+                alwaysShowIds: _localSentRoomMessageIds,
+              );
+              final visibleIds = visible.map((m) => m.id).toSet();
+              _pendingRoomChat.removeWhere(
+                (m) => visibleIds.contains(m.id),
               );
               roomChat = [
                 ChatMessage(
@@ -1450,6 +1484,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
                   isSystem: true,
                 ),
                 ...visible,
+                ..._pendingRoomChat,
               ];
               final contributors = <String, int>{};
               for (final message in visible.where((m) => m.isGift)) {
@@ -2164,7 +2199,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<MusicLibraryItem> addMusicToLibrary({
-    required List<int> bytes,
+    required String filePath,
+    required int sizeBytes,
     required String filename,
     required String category,
   }) async {
@@ -2176,10 +2212,24 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       throw StateError('Music category select karo.');
     }
     roomMusicLoading = true;
+    roomMusicUploadProgress = 0;
     roomMusicError = null;
     notifyListeners();
     try {
-      final url = await cloudinaryService.uploadRoomMusic(bytes, filename, uid);
+      final url = await cloudinaryService.uploadRoomMusicFile(
+        filePath: filePath,
+        sizeBytes: sizeBytes,
+        filename: filename,
+        uid: uid,
+        onProgress: (progress) {
+          final previous = roomMusicUploadProgress ?? 0;
+          // Notify on whole-percent changes only, not every chunk.
+          if ((progress * 100).floor() != (previous * 100).floor()) {
+            roomMusicUploadProgress = progress;
+            notifyListeners();
+          }
+        },
+      );
       final item = await roomMusicService.addToLibrary(
         uid,
         MusicLibraryItem(
@@ -2187,7 +2237,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           title: _cleanMusicTitle(filename),
           url: url,
           category: category,
-          sizeBytes: bytes.length,
+          sizeBytes: sizeBytes,
         ),
       );
       if (!musicLibrary.any((existing) => existing.id == item.id)) {
@@ -2199,7 +2249,53 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       rethrow;
     } finally {
       roomMusicLoading = false;
+      roomMusicUploadProgress = null;
       notifyListeners();
+    }
+  }
+
+  /// Start hearing the picked song immediately while it uploads.
+  Future<void> previewLocalMusic(String filePath) async {
+    _localMusicPreview = true;
+    try {
+      await roomMusicService.setVolume(roomMusicVolume);
+      await roomMusicService.playLocalFile(filePath);
+    } catch (_) {
+      _localMusicPreview = false;
+    }
+  }
+
+  Future<void> stopLocalMusicPreview() async {
+    if (!_localMusicPreview) return;
+    _localMusicPreview = false;
+    await roomMusicService.stopLocal();
+  }
+
+  String _clampMusicText(String value, int max) {
+    final clean = value.trim();
+    if (clean.isEmpty) return 'Song';
+    return clean.length > max ? clean.substring(0, max) : clean;
+  }
+
+  /// Publish is denied when the member doc went offline/stale during a
+  /// long upload, so refresh membership (and seat) right before playing.
+  Future<void> _ensureRoomMusicMembership() async {
+    final room = currentRoom;
+    final uid = authUid;
+    if (room == null || uid == null || myProfile == null) return;
+    final self = roomMembers.where((m) => m.uid == uid).firstOrNull;
+    if (self == null || !self.online) {
+      await roomService.joinRoom(room, myProfile!);
+      if (micIndex >= 0) {
+        await roomService.updateSeat(
+          roomId: room.id,
+          uid: uid,
+          seatIndex: micIndex,
+          muted: muted,
+        );
+      }
+    } else {
+      _sendPresenceHeartbeat();
     }
   }
 
@@ -2213,7 +2309,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
-  Future<void> playRoomMusicItem(MusicLibraryItem item) async {
+  Future<void> playRoomMusicItem(
+    MusicLibraryItem item, {
+    int positionMs = 0,
+  }) async {
     final room = currentRoom;
     final uid = authUid;
     if (!canPlayRoomMusic || room == null || uid == null) {
@@ -2223,19 +2322,40 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     roomMusicError = null;
     notifyListeners();
     try {
+      // Every field clamped to the Firestore rules limits so a long song
+      // name or nickname can never make the publish permission-denied.
       final music = RoomMusicState(
         url: item.url,
-        title: item.title,
+        title: _clampMusicText(item.title, 80),
         ownerUid: uid,
-        ownerName: myProfile?.nickname ?? me.name,
+        ownerName: _clampMusicText(myProfile?.nickname ?? me.name, 40),
         playing: true,
-        positionMs: 0,
+        positionMs: positionMs < 0 ? 0 : positionMs,
         startedAtEpochMs: DateTime.now().millisecondsSinceEpoch,
         loop: roomMusic?.loop ?? false,
-        libraryId: item.id,
-        category: item.category,
+        libraryId: _clampMusicText(item.id, 128),
+        category: MusicLibraryItem.categories.contains(item.category)
+            ? item.category
+            : 'Trending',
       );
-      await roomMusicService.publish(room.id, music);
+      await _ensureRoomMusicMembership();
+      try {
+        await roomMusicService.publish(room.id, music);
+      } on FirebaseException catch (error) {
+        if (error.code != 'permission-denied') rethrow;
+        // Member doc may have gone stale mid-upload: rejoin and retry once.
+        await roomService.joinRoom(room, myProfile!);
+        if (micIndex >= 0) {
+          await roomService.updateSeat(
+            roomId: room.id,
+            uid: uid,
+            seatIndex: micIndex,
+            muted: muted,
+          );
+        }
+        await roomMusicService.publish(room.id, music);
+      }
+      _localMusicPreview = false;
       roomMusic = music;
       await roomMusicService.setVolume(roomMusicVolume);
       await roomMusicService.sync(music);
@@ -2495,14 +2615,31 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (text.trim().isEmpty || currentRoom == null) return;
     final room = currentRoom!;
     if (room.isReal && myProfile != null && Firebase.apps.isNotEmpty) {
+      final messageId =
+          '${authUid}_${DateTime.now().microsecondsSinceEpoch}_${_random.nextInt(1 << 30)}';
+      _localSentRoomMessageIds.add(messageId);
+      final pending = ChatMessage(
+        id: messageId,
+        senderUid: authUid ?? '',
+        sender: myProfile!.nickname,
+        text: text.trim(),
+        isMe: true,
+        avatarUrl: myProfile!.avatarUrl,
+      );
+      _pendingRoomChat.add(pending);
+      roomChat = [...roomChat, pending];
+      notifyListeners();
       roomService
           .sendMessage(
             roomId: room.id,
             sender: myProfile!,
             text: text,
             hostUid: room.hostUid,
+            messageId: messageId,
           )
           .catchError((Object error) {
+            _pendingRoomChat.removeWhere((m) => m.id == messageId);
+            roomChat = roomChat.where((m) => m.id != messageId).toList();
             backendError = friendlyErrorText('Message could not send', error);
             notifyListeners();
           });

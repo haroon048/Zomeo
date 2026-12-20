@@ -70,6 +70,17 @@ void main() {
     final rules = File('firestore.rules').readAsStringSync();
     expect(rules, contains('match /musicLibrary/{itemId}'));
     expect(rules, contains('match /music/{musicId}'));
+    expect(rules, contains('res[.]cloudinary[.]com'));
+    expect(
+      RoomMusicService.streamUrlFor(
+        'https://res.cloudinary.com/lvjjcyef/video/upload/v1/song.mp3',
+      ),
+      'https://res.cloudinary.com/lvjjcyef/video/upload/br_96k/v1/song.mp3',
+    );
+    expect(
+      RoomMusicService.streamUrlFor('https://example.com/song.mp3'),
+      'https://example.com/song.mp3',
+    );
   });
 
   testWidgets('music library sheet and mini player render', (tester) async {
