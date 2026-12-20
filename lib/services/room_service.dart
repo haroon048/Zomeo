@@ -657,6 +657,7 @@ class RoomService {
     required UserProfile sender,
     required String text,
     String hostUid = '',
+    String messageId = '',
   }) async {
     final clean = text.trim();
     if (clean.isEmpty) return;
@@ -676,7 +677,8 @@ class RoomService {
         sender,
       );
     }
-    await _rooms.doc(roomId).collection('messages').add({
+    final messages = _rooms.doc(roomId).collection('messages');
+    final data = {
       'senderUid': sender.uid,
       'senderName': Phase2Service.safeName(sender.nickname),
       'senderCountry': sender.country,
@@ -684,7 +686,12 @@ class RoomService {
       'text': clean.length > 500 ? clean.substring(0, 500) : clean,
       'type': 'text',
       'createdAt': FieldValue.serverTimestamp(),
-    });
+    };
+    if (messageId.isEmpty) {
+      await messages.add(data);
+    } else {
+      await messages.doc(messageId).set(data);
+    }
   }
 
   Future<void> sendImageMessage({
@@ -692,6 +699,7 @@ class RoomService {
     required UserProfile sender,
     required String imageUrl,
     String hostUid = '',
+    String messageId = '',
   }) async {
     final memberRef = _rooms.doc(roomId).collection('members').doc(sender.uid);
     final member = await memberRef.get();
@@ -709,7 +717,8 @@ class RoomService {
         sender,
       );
     }
-    await _rooms.doc(roomId).collection('messages').add({
+    final messages = _rooms.doc(roomId).collection('messages');
+    final data = {
       'senderUid': sender.uid,
       'senderName': Phase2Service.safeName(sender.nickname),
       'senderCountry': sender.country,
@@ -718,7 +727,12 @@ class RoomService {
       'type': 'image',
       'imageUrl': imageUrl,
       'createdAt': FieldValue.serverTimestamp(),
-    });
+    };
+    if (messageId.isEmpty) {
+      await messages.add(data);
+    } else {
+      await messages.doc(messageId).set(data);
+    }
   }
 
   Future<void> clearChat({

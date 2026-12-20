@@ -1474,9 +1474,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
                 alwaysShowIds: _localSentRoomMessageIds,
               );
               final visibleIds = visible.map((m) => m.id).toSet();
-              _pendingRoomChat.removeWhere(
-                (m) => visibleIds.contains(m.id),
-              );
+              _pendingRoomChat.removeWhere((m) => visibleIds.contains(m.id));
               roomChat = [
                 ChatMessage(
                   sender: '',
@@ -2653,14 +2651,32 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (imageUrl.isEmpty || currentRoom == null) return;
     final room = currentRoom!;
     if (room.isReal && myProfile != null && Firebase.apps.isNotEmpty) {
+      final messageId =
+          '${authUid}_${DateTime.now().microsecondsSinceEpoch}_${_random.nextInt(1 << 30)}';
+      _localSentRoomMessageIds.add(messageId);
+      final pending = ChatMessage(
+        id: messageId,
+        senderUid: authUid ?? '',
+        sender: myProfile!.nickname,
+        text: '[Image]',
+        isMe: true,
+        imageUrl: imageUrl,
+        avatarUrl: myProfile!.avatarUrl,
+      );
+      _pendingRoomChat.add(pending);
+      roomChat = [...roomChat, pending];
+      notifyListeners();
       roomService
           .sendImageMessage(
             roomId: room.id,
             sender: myProfile!,
             imageUrl: imageUrl,
             hostUid: room.hostUid,
+            messageId: messageId,
           )
           .catchError((Object error) {
+            _pendingRoomChat.removeWhere((m) => m.id == messageId);
+            roomChat = roomChat.where((m) => m.id != messageId).toList();
             backendError = friendlyErrorText('Image could not send', error);
             notifyListeners();
           });

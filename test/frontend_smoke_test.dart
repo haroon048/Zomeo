@@ -859,6 +859,31 @@ void main() {
     expect(AppState.visibleRoomChat([msg('a', 0), msg('b', 1)]).length, 2);
   });
 
+  test('room chat new messages show even if phone clock is ahead', () {
+    final t = DateTime(2026, 12, 20, 23, 0);
+    ChatMessage at(String id, String text, int minutes) => ChatMessage(
+      id: id,
+      senderUid: 'u1',
+      sender: 'Haroon',
+      text: text,
+      createdAt: t.add(Duration(minutes: minutes)),
+    );
+    // Phone clock 10 minutes ahead of server: sessionStart is t, but
+    // server timestamps land at t-10min. Old baseline chat stays hidden,
+    // messages arriving after entry and own sent messages show.
+    final visible = AppState.visibleRoomChat(
+      [
+        at('old', 'old hello', -30),
+        at('new', 'salam', -10),
+        at('mine', 'mera msg', -10),
+      ],
+      sessionStart: t,
+      baselineIds: {'old'},
+      alwaysShowIds: {'mine'},
+    );
+    expect(visible.map((m) => m.text), ['salam', 'mera msg']);
+  });
+
   test('room cover DP field is in model, service and rules', () {
     final model = File('lib/models/room_model.dart').readAsStringSync();
     final service = File('lib/services/room_service.dart').readAsStringSync();
