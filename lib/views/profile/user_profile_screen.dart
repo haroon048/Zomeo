@@ -6,24 +6,27 @@ import 'package:provider/provider.dart';
 import '../../data/economy_catalog.dart';
 import '../../models/app_user.dart';
 import '../../models/moment_model.dart';
+import '../../models/relationship_model.dart';
 import '../../models/room_model.dart';
 import '../../models/user_profile.dart';
 import '../../models/wallet_model.dart';
 import '../../providers/app_state.dart';
 import '../../services/error_text.dart';
 import '../../services/profile_stats_service.dart';
+import '../../services/relationship_service.dart';
 import '../../services/social_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../widgets/gold_button.dart';
 import '../../widgets/profile_badges.dart';
-import '../family/family_screen.dart';
+import '../../widgets/relationship_banner.dart';
 import '../messages/chat_screen.dart';
 import '../room/room_screen.dart';
 import 'edit_profile_screen.dart';
 import 'follows_screen.dart';
 import 'medal_gallery_screen.dart';
 import 'my_dress_screen.dart';
+import 'relationship_tab.dart';
 
 class UserProfileScreen extends StatefulWidget {
   final int userId;
@@ -290,6 +293,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                   ),
                   const SizedBox(height: 14),
                   _statsCard(state, user, isOwn),
+                  if (profile != null) _cpBanner(),
                   if (!isOwn && profile != null) ...[
                     const SizedBox(height: 14),
                     Row(
@@ -347,6 +351,36 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _cpBanner() {
+    final owner = profile!;
+    if (Firebase.apps.isEmpty) return const SizedBox.shrink();
+    final service = RelationshipService();
+    return StreamBuilder<List<RelationshipRecord>>(
+      stream: service.relationshipsStream(owner.uid),
+      builder: (context, snapshot) {
+        RelationshipRecord? cp;
+        for (final record in snapshot.data ?? const <RelationshipRecord>[]) {
+          if (record.type == RelationshipType.cp && record.isActive)
+            cp = record;
+        }
+        if (cp == null) return const SizedBox.shrink();
+        final partnerUid = cp.partnerFor(owner.uid);
+        return Padding(
+          padding: const EdgeInsets.only(top: 14),
+          child: StreamBuilder<UserProfile?>(
+            stream: service.profileStream(partnerUid),
+            builder: (context, partnerSnapshot) => RelationshipBanner(
+              type: RelationshipType.cp,
+              owner: owner,
+              partner: partnerSnapshot.data,
+              days: cp!.daysAt(DateTime.now()),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -639,7 +673,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           'Posts(${posts.length})',
           'Dress',
           'Medal gallery',
-          'Relation',
+          'Relationship',
         ];
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -701,7 +735,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                 ),
                 1 => _dressTab(context, isOwn),
                 2 => _medalTab(context, user, isOwn),
-                _ => _relationTab(context, state, user, isOwn),
+                _ =>
+                  profile == null
+                      ? _emptyTab('Relationship available nahi hai.')
+                      : RelationshipTab(profile: profile!),
               },
             ),
           ],
@@ -877,65 +914,6 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
             ),
           ),
         ],
-      ],
-    );
-  }
-
-  Widget _relationTab(
-    BuildContext context,
-    AppState state,
-    AppUser user,
-    bool isOwn,
-  ) {
-    final inFamily = profile?.familyId == 'sweet-family';
-    final following =
-        profile != null && state.followingUids.contains(profile!.uid);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: AppTheme.cardShadow,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Icon(Icons.shield, color: AppTheme.gold2),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      inFamily ? 'Sweet Family member' : 'Sweet Family',
-                      style: AppTheme.body(15, weight: FontWeight.w800),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const FamilyScreen()),
-                    ),
-                    child: const Text('View clan'),
-                  ),
-                ],
-              ),
-              Text(
-                isOwn
-                    ? 'Ye aapki apni profile hai.'
-                    : following
-                    ? 'Aap ${user.name} ko follow kar rahe hain.'
-                    : 'Aap ${user.name} ko abhi follow nahi kar rahe.',
-                style: AppTheme.body(
-                  13.5,
-                  weight: FontWeight.w600,
-                  color: const Color(0xFF8A8A96),
-                ),
-              ),
-            ],
-          ),
-        ),
       ],
     );
   }

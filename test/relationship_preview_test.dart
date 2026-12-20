@@ -1,0 +1,161 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:zomeo/models/relationship_model.dart';
+import 'package:zomeo/models/user_profile.dart';
+import 'package:zomeo/services/relationship_service.dart';
+import 'package:zomeo/widgets/relationship_banner.dart';
+
+UserProfile profile(String uid, String name, String preset) => UserProfile(
+  uid: uid,
+  email: '',
+  nickname: name,
+  gender: '',
+  country: 'PK',
+  level: 12,
+  bio: '',
+  isAnonymous: false,
+  avatarPreset: preset,
+);
+
+void main() {
+  setUpAll(() async {
+    final icons = FontLoader('MaterialIcons');
+    final iconFile = File(
+      '${Platform.environment['HOME']}/flutter/bin/cache/artifacts/'
+      'material_fonts/MaterialIcons-Regular.otf',
+    );
+    if (iconFile.existsSync()) {
+      icons.addFont(
+        Future.value(ByteData.sublistView(iconFile.readAsBytesSync())),
+      );
+      await icons.load();
+    }
+    for (final entry in {
+      'Baloo2': ['Baloo2-Bold', 'Baloo2-ExtraBold'],
+      'Nunito': ['Nunito-Regular', 'Nunito-Bold', 'Nunito-ExtraBold'],
+    }.entries) {
+      final loader = FontLoader(entry.key);
+      for (final name in entry.value) {
+        loader.addFont(rootBundle.load('assets/fonts/$name.ttf'));
+      }
+      await loader.load();
+    }
+  });
+  test('relationship ids and days', () {
+    expect(
+      RelationshipService.relationshipId(RelationshipType.cp, 'b', 'a'),
+      'cp_a_b',
+    );
+    expect(
+      RelationshipRecord.relationshipDays(
+        DateTime(2026, 12, 20, 23),
+        DateTime(2026, 12, 22, 1),
+      ),
+      2,
+    );
+    expect(RelationshipRecord.relationshipDays(null, DateTime.now()), 0);
+  });
+
+  testWidgets('relationship banners preview', (tester) async {
+    tester.view.physicalSize = const Size(760, 1500);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final key = GlobalKey();
+    final owner = profile('owner', 'Haroon', 'preset-1');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RepaintBoundary(
+          key: key,
+          child: Scaffold(
+            backgroundColor: const Color(0xFF1D1203),
+            body: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'Relationship',
+                    style: TextStyle(
+                      color: Color(0xFFFFE6A3),
+                      fontSize: 28,
+                      fontFamily: 'Nunito',
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  const Text(
+                    'CP',
+                    style: TextStyle(
+                      color: Color(0xFFFFE6A3),
+                      fontSize: 21,
+                      fontFamily: 'Nunito',
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  RelationshipBanner(
+                    type: RelationshipType.cp,
+                    owner: owner,
+                    partner: profile('partner', 'Farisa', 'preset-5'),
+                    days: 62,
+                  ),
+                  const SizedBox(height: 22),
+                  const Text(
+                    'Brother',
+                    style: TextStyle(
+                      color: Color(0xFFFFE6A3),
+                      fontSize: 21,
+                      fontFamily: 'Nunito',
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  RelationshipBanner(
+                    type: RelationshipType.brother,
+                    owner: owner,
+                    partner: profile('brother', 'Prince', 'preset-3'),
+                  ),
+                  const SizedBox(height: 22),
+                  const Text(
+                    'Sister',
+                    style: TextStyle(
+                      color: Color(0xFFFFE6A3),
+                      fontSize: 21,
+                      fontFamily: 'Nunito',
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  RelationshipBanner(
+                    type: RelationshipType.sister,
+                    owner: owner,
+                    partner: profile('sister', 'Farisa', 'preset-7'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('62'), findsOneWidget);
+    expect(find.text('Days'), findsOneWidget);
+    expect(find.text('Prince'), findsOneWidget);
+    await tester.runAsync(() async {
+      final boundary =
+          key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final image = await boundary.toImage(pixelRatio: 1);
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      await File(
+        '../zomeo-relationship-preview.png',
+      ).writeAsBytes(bytes!.buffer.asUint8List());
+    });
+  });
+}
