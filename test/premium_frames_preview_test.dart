@@ -24,8 +24,9 @@ void main() {
       'pagoda-girl-frame',
       'twin-dragon-frame',
       'warrior-queen-frame',
+      'mrs-joker-frame',
     ];
-    expect(EconomyCatalog.storeItemsFor('Frame').length, 8);
+    expect(EconomyCatalog.storeItemsFor('Frame').length, 9);
     expect(EconomyCatalog.storeItemById('golden-frame'), isNull);
     for (final id in ids) {
       final item = EconomyCatalog.storeItemById(id);
@@ -34,7 +35,7 @@ void main() {
       expect(item.price, greaterThan(0));
     }
     final key = GlobalKey();
-    tester.view.physicalSize = const Size(450, 620);
+    tester.view.physicalSize = const Size(450, 760);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -126,6 +127,8 @@ void main() {
                 framed('pagoda-girl-frame', 92, 'Profile 92'),
                 framed('ice-dragon-frame', 92, 'Profile 92'),
                 framed('twin-dragon-frame', 42, 'Seat 42'),
+                framed('mrs-joker-frame', 42, 'Seat 42'),
+                framed('mrs-joker-frame', 92, 'Profile 92'),
               ],
             ),
           ),

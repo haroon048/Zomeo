@@ -9,7 +9,7 @@ import 'entry_effect.dart';
 /// Premium decoration system for the Zomeo earning platform.
 ///
 /// Avatar frames are ONLY the supplied real artworks in
-/// assets/frames (8 client frames in the store; ADMIN + official
+/// assets/frames (9 client frames in the store; ADMIN + official
 /// frames are grant-only and never sold). Seat frames, mic waves
 /// and car previews have no supplied artwork, so they are drawn as
 /// premium metallic/glass cosmetics — beveled metal rings, glass
@@ -36,6 +36,7 @@ enum DecorationMotif {
   pagodaGirl, // Pagoda Girl
   twinDragon, // Twin Dragon — black & white
   warriorQueen, // Warrior Queen — queen + horse
+  mrsJoker, // MRS JOKER — purple diamond crown, wings, roses
   generic,
 }
 
@@ -69,6 +70,7 @@ class DecorationStyle {
       'pagoda-girl-frame' => DecorationMotif.pagodaGirl,
       'twin-dragon-frame' => DecorationMotif.twinDragon,
       'warrior-queen-frame' => DecorationMotif.warriorQueen,
+      'mrs-joker-frame' => DecorationMotif.mrsJoker,
       _ => DecorationMotif.generic,
     };
     return DecorationStyle(item.colors, motif);
@@ -212,6 +214,14 @@ const _twin = _Pal(
   Color(0xFFFFFFFF),
   Color(0xFFD4AF37),
 );
+const _mrsJoker = _Pal(
+  Color(0xFF1E0533),
+  Color(0xFF3B0764),
+  Color(0xFFB026FF),
+  Color(0xFFF0ABFC),
+  Color(0xFFFAE8FF),
+  Color(0xFFD4AF37),
+);
 const _warrior = _Pal(
   Color(0xFF200A08),
   Color(0xFF6D1F16),
@@ -237,6 +247,7 @@ _Pal _palFor(DecorationMotif motif) => switch (motif) {
   DecorationMotif.pagodaGirl => _pagodaRose,
   DecorationMotif.twinDragon => _twin,
   DecorationMotif.warriorQueen => _warrior,
+  DecorationMotif.mrsJoker => _mrsJoker,
   DecorationMotif.generic => _gold,
 };
 
@@ -316,7 +327,7 @@ class _AnimatedDecorationState extends State<_AnimatedDecoration>
 // ---------------------------------------------------------------------------
 
 /// Avatar frame using ONLY the thirteen supplied frame artworks
-/// (8 client frames + ADMIN + 4 official grant-only frames).
+/// (9 client frames + ADMIN + 4 official grant-only frames).
 /// Each asset keeps its full original art; the per-frame geometry
 /// below is the measured hole centre/radius inside that asset, so
 /// the avatar sits exactly in the hole (also for asymmetric frames
@@ -348,6 +359,7 @@ class AnimatedDecorationFrame extends StatelessWidget {
     'pagoda-girl-frame': (0.6122, 0.5003, 0.2721, 1.4035),
     'twin-dragon-frame': (0.5530, 0.5000, 0.3600, 1.0375),
     'warrior-queen-frame': (0.6900, 0.5300, 0.2500, 1.0000),
+    'mrs-joker-frame': (0.4996, 0.4710, 0.2715, 1.0000),
     'official-cs-team-frame': (0.5000, 0.4200, 0.3000, 0.9781),
     'official-assistant-frame': (0.5000, 0.4300, 0.2900, 0.9953),
     'official-cs-frame': (0.5000, 0.4400, 0.3000, 1.0155),

@@ -801,6 +801,14 @@ class EconomyCatalog {
       icon: Icons.crop_portrait,
       colors: [Color(0xFFC98A3D), Color(0xFF6D1F16)],
     ),
+    StoreItem(
+      id: 'mrs-joker-frame',
+      name: 'MRS JOKER',
+      price: 8888,
+      category: 'Frame',
+      icon: Icons.crop_portrait,
+      colors: [Color(0xFFB026FF), Color(0xFF3B0764)],
+    ),
     // Grant-only frames: real supplied artwork, assigned by
     // managers/admins only. storeItemsFor() excludes these, so
     // they never appear in the store or My Dress.
@@ -913,60 +921,20 @@ class EconomyCatalog {
       colors: [Color(0xFF38BDF8), Color(0xFF155E8A)],
     ),
     StoreItem(
-      id: 'entry-pink-crystal-castle',
-      name: 'Pink Crystal Castle',
-      price: 3888,
+      id: 'entry-dancing-cat-princess',
+      name: 'Dancing Cat Princess',
+      price: 5777,
       category: 'Entry',
-      icon: Icons.castle,
+      icon: Icons.play_circle_fill,
       colors: [Color(0xFFFF6FB5), Color(0xFF8E2A7A)],
     ),
     StoreItem(
-      id: 'entry-red-palace-racer',
-      name: 'Red Palace Racer',
-      price: 5777,
+      id: 'entry-rose-cat',
+      name: 'Rose Cat',
+      price: 3888,
       category: 'Entry',
-      icon: Icons.directions_car,
+      icon: Icons.play_circle_fill,
       colors: [Color(0xFFE53935), Color(0xFFB8860B)],
-    ),
-    StoreItem(
-      id: 'entry-golden-dragon-clouds',
-      name: 'Golden Dragon Clouds',
-      price: 7777,
-      category: 'Entry',
-      icon: Icons.cloud,
-      colors: [Color(0xFFFFC107), Color(0xFF27408B)],
-    ),
-    StoreItem(
-      id: 'entry-red-dragon-throne',
-      name: 'Red Dragon Throne',
-      price: 9777,
-      category: 'Entry',
-      icon: Icons.chair,
-      colors: [Color(0xFFD32F2F), Color(0xFFFFB300)],
-    ),
-    StoreItem(
-      id: 'entry-royal-gold-vault',
-      name: 'Royal Gold Vault',
-      price: 6777,
-      category: 'Entry',
-      icon: Icons.lock,
-      colors: [Color(0xFFFFC107), Color(0xFF4A3200)],
-    ),
-    StoreItem(
-      id: 'entry-purple-crystal-moon-racer',
-      name: 'Purple Crystal Moon Racer',
-      price: 5777,
-      category: 'Entry',
-      icon: Icons.nightlight_round,
-      colors: [Color(0xFF9B5CFF), Color(0xFF3B1D7A)],
-    ),
-    StoreItem(
-      id: 'entry-golden-dragon-coins',
-      name: 'Golden Dragon Coins',
-      price: 12777,
-      category: 'Entry',
-      icon: Icons.monetization_on,
-      colors: [Color(0xFFFFB300), Color(0xFF8A5A00)],
     ),
     StoreItem(
       id: 'cp-love-card',
@@ -1034,7 +1002,7 @@ class EconomyCatalog {
   ];
 
   /// Items shown in the store / My Dress for [category]. Frame
-  /// shows ONLY the 8 client-supplied asset frames; the ADMIN and
+  /// shows ONLY the 9 client-supplied asset frames; the ADMIN and
   /// official frames stay grant-only via the manager panel.
   static List<StoreItem> storeItemsFor(String category) => storeItems
       .where(

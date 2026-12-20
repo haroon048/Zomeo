@@ -7,7 +7,7 @@ void main() {
   test('all frame catalog entries match firestore rules maps', () {
     final rules = File('firestore.rules').readAsStringSync();
     final frames = EconomyCatalog.storeItemsFor('Frame');
-    expect(frames.length, 8);
+    expect(frames.length, 9);
     for (final frame in frames) {
       expect(rules, contains("'${frame.id}': ${frame.price}"));
       expect(rules, contains("'${frame.id}': '${frame.name}'"));
