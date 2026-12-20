@@ -219,9 +219,16 @@ class RoomService {
             'hostUid': owner.uid,
             'createdAt': FieldValue.serverTimestamp(),
           });
+          final title = (current.data()?['title'] as String? ?? room.title)
+              .trim();
           transaction.update(roomRef, {
             'roomNumber': number,
             'hostZomeoId': owner.zomeoId,
+            // Legacy rooms may miss title/titleLower; the published host
+            // update rule compares them, so repair in the same write or
+            // every room-number/seat-lock update is permission-denied.
+            if (title.isNotEmpty) 'title': title,
+            if (title.isNotEmpty) 'titleLower': title.toLowerCase(),
             'updatedAt': FieldValue.serverTimestamp(),
           });
         });
@@ -233,6 +240,16 @@ class RoomService {
       }
     }
     return room;
+  }
+
+  /// Host-only room-number backfill for any legacy room (personal or
+  /// created before numeric ids), so the header never shows a dash.
+  Future<RoomModel> backfillRoomNumberIfHost(
+    RoomModel room,
+    UserProfile owner,
+  ) async {
+    if (room.roomNumber.isNotEmpty || room.hostUid != owner.uid) return room;
+    return _backfillRoomNumber(room, owner);
   }
 
   Future<RoomModel?> personalRoomOf(String uid) async {
@@ -309,7 +326,7 @@ class RoomService {
           ? 'PK'
           : country.substring(0, country.length > 8 ? 8 : country.length),
       'level': profile.level.clamp(1, 100),
-      'zomeoId': profile.zomeoId,
+      'zomeoId': profile.zomeoId.trim(),
       if (includeRole) 'role': isHost ? 'host' : 'member',
       'seatIndex': seatIndex,
       'muted': muted,
@@ -330,7 +347,7 @@ class RoomService {
     // Core presence only, in its own transaction. No room-doc write, no
     // profile pointer, no entrance message, no cosmetic field in here:
     // none of those may fail the join.
-    await firestore.runTransaction((transaction) async {
+    Future<void> coreJoin() => firestore.runTransaction((transaction) async {
       final member = await transaction.get(memberRef);
       final roomSnapshot = await transaction.get(roomRef);
       if (!roomSnapshot.exists) {
@@ -360,11 +377,40 @@ class RoomService {
           includeRole: !member.exists,
           seatIndex: keptSeat,
           muted: keptMuted,
-          liveSeconds: (existing['liveSeconds'] as num?)?.toInt() ?? 0,
+          liveSeconds: existing['liveSeconds'] is num
+              ? (existing['liveSeconds'] as num).toInt()
+              : 0,
         ),
         SetOptions(merge: true),
       );
     });
+    try {
+      await coreJoin();
+    } on FirebaseException catch (error) {
+      if (error.code != 'permission-denied') rethrow;
+      // A legacy member doc can poison every self-update: rules validate
+      // the whole resulting doc, so an old invalid equipped id, avatar
+      // url, reaction or seat-request field denies join/seat/message
+      // forever. Minimal presence first, then delete + recreate core.
+      var repaired = false;
+      try {
+        await memberRef.update({
+          'online': true,
+          'seatIndex': keptSeat,
+          'muted': keptMuted,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+        repaired = true;
+      } catch (_) {}
+      if (!repaired) {
+        await memberRef.delete();
+        existing = const {};
+        wasOnline = false;
+        keptSeat = -1;
+        keptMuted = true;
+        await coreJoin();
+      }
+    }
 
     if (!wasOnline) {
       // Best-effort count; entry must not depend on it.
@@ -563,7 +609,19 @@ class RoomService {
       await attempt(false);
     } on FirebaseException catch (error) {
       if (error.code != 'permission-denied') rethrow;
-      await attempt(true);
+      try {
+        await attempt(true);
+      } on FirebaseException catch (retryError) {
+        if (retryError.code != 'permission-denied') rethrow;
+        // Host/stale-cleanup branches in published rules do not allow
+        // updatedAt in affectedKeys.
+        await memberRef.update({
+          'online': false,
+          'seatIndex': -1,
+          'muted': true,
+        });
+        wasOnline = true;
+      }
     }
     if (wasOnline) await _bumpOnlineCount(roomId, -1);
     await _clearCurrentRoomPointer(roomId, uid);
@@ -601,15 +659,12 @@ class RoomService {
   /// covers the app being killed without a clean leave.
   Future<void> heartbeat(String roomId, String uid) async {
     final ref = _rooms.doc(roomId).collection('members').doc(uid);
+    // Published self-update only allows core fields; updatedAt is the
+    // heartbeat (RoomMember falls back to it for staleness).
+    await ref.update({'updatedAt': FieldValue.serverTimestamp()});
     try {
-      await ref.update({
-        'lastSeenAt': FieldValue.serverTimestamp(),
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
-    } on FirebaseException catch (error) {
-      if (error.code != 'permission-denied') rethrow;
-      await ref.update({'updatedAt': FieldValue.serverTimestamp()});
-    }
+      await ref.update({'lastSeenAt': FieldValue.serverTimestamp()});
+    } catch (_) {}
   }
 
   /// Best-effort cleanup of a stale member (app killed while seated):
@@ -652,7 +707,17 @@ class RoomService {
       await attempt(false);
     } on FirebaseException catch (error) {
       if (error.code != 'permission-denied') rethrow;
-      await attempt(true);
+      try {
+        await attempt(true);
+      } on FirebaseException catch (retryError) {
+        if (retryError.code != 'permission-denied') rethrow;
+        await memberRef.update({
+          'online': false,
+          'seatIndex': -1,
+          'muted': true,
+        });
+        cleaned = true;
+      }
     }
     if (cleaned) await _bumpOnlineCount(roomId, -1);
   }
@@ -682,6 +747,19 @@ class RoomService {
     }
   }
 
+  static Map<String, dynamic> seatUpdatePayload({
+    required int seatIndex,
+    required bool muted,
+    bool includeUpdatedAt = true,
+  }) => {
+    'seatIndex': seatIndex.clamp(-1, 14),
+    'muted': muted,
+    if (includeUpdatedAt) 'updatedAt': FieldValue.serverTimestamp(),
+  };
+
+  static List<bool> normalizedSeatLocks(List<bool> locks) =>
+      List<bool>.generate(15, (index) => index < locks.length && locks[index]);
+
   Future<void> updateSeat({
     required String roomId,
     required String uid,
@@ -689,22 +767,30 @@ class RoomService {
     required bool muted,
   }) async {
     final ref = _rooms.doc(roomId).collection('members').doc(uid);
+    // Core fields first: published self-update allows exactly these.
+    // Sending seatSinceAt/lastSeenAt first made every move/unmute a
+    // permission-denied, so the seat never reached Firestore and the
+    // other phone never built a voice peer for this user.
     try {
-      await ref.update({
-        'seatIndex': seatIndex,
-        'muted': muted,
-        'seatSinceAt': seatIndex >= 0 ? FieldValue.serverTimestamp() : null,
-        'lastSeenAt': FieldValue.serverTimestamp(),
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
+      await ref.update(seatUpdatePayload(seatIndex: seatIndex, muted: muted));
     } on FirebaseException catch (error) {
       if (error.code != 'permission-denied') rethrow;
-      await ref.update({
-        'seatIndex': seatIndex,
-        'muted': muted,
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
+      // Host moving/muting/kicking another member: the published host
+      // branch allows seatIndex/muted but not updatedAt.
+      await ref.update(
+        seatUpdatePayload(
+          seatIndex: seatIndex,
+          muted: muted,
+          includeUpdatedAt: false,
+        ),
+      );
     }
+    try {
+      await ref.update({
+        'seatSinceAt': seatIndex >= 0 ? FieldValue.serverTimestamp() : null,
+        'lastSeenAt': FieldValue.serverTimestamp(),
+      });
+    } catch (_) {}
   }
 
   Future<void> updateMemberSeat({
@@ -715,11 +801,36 @@ class RoomService {
   }) =>
       updateSeat(roomId: roomId, uid: uid, seatIndex: seatIndex, muted: muted);
 
-  Future<void> updateSeatLocks(String roomId, List<bool> locks) {
-    return _rooms.doc(roomId).update({
-      'seatLocks': locks,
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
+  Future<void> updateSeatLocks(
+    String roomId,
+    List<bool> locks, {
+    String title = '',
+  }) async {
+    final ref = _rooms.doc(roomId);
+    final normalized = normalizedSeatLocks(locks);
+    final cleanTitle = title.trim();
+    final attempts = <Map<String, dynamic>>[
+      {'seatLocks': normalized, 'updatedAt': FieldValue.serverTimestamp()},
+      {'seatLocks': normalized},
+      if (cleanTitle.isNotEmpty)
+        {
+          'seatLocks': normalized,
+          'title': cleanTitle,
+          'titleLower': cleanTitle.toLowerCase(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        },
+    ];
+    FirebaseException? lastError;
+    for (final payload in attempts) {
+      try {
+        await ref.update(payload);
+        return;
+      } on FirebaseException catch (error) {
+        if (error.code != 'permission-denied') rethrow;
+        lastError = error;
+      }
+    }
+    throw lastError!;
   }
 
   Stream<List<ChatMessage>> messagesStream(String roomId, String myUid) {
@@ -754,6 +865,77 @@ class RoomService {
         });
   }
 
+  Future<void> _ensureMemberForMessage({
+    required String roomId,
+    required UserProfile sender,
+    required String hostUid,
+  }) async {
+    final memberRef = _rooms.doc(roomId).collection('members').doc(sender.uid);
+    final member = await memberRef.get();
+    final seen = member.data()?['lastSeenAt'] ?? member.data()?['updatedAt'];
+    final stale =
+        seen is Timestamp &&
+        DateTime.now().difference(seen.toDate()) > RoomMember.staleAfter;
+    if (!member.exists || member.data()?['online'] != true || stale) {
+      await joinRoom(
+        RoomModel(
+          id: roomId,
+          title: '',
+          hostId: 0,
+          hostUid: hostUid,
+          category: '',
+          country: sender.country,
+          online: 0,
+        ),
+        sender,
+      );
+    }
+  }
+
+  Future<void> _writeMessageWithRepair({
+    required String roomId,
+    required UserProfile sender,
+    required String hostUid,
+    required String messageId,
+    required Map<String, dynamic> data,
+  }) async {
+    final messages = _rooms.doc(roomId).collection('messages');
+    Future<void> write() => messageId.isEmpty
+        ? messages.add(data)
+        : messages.doc(messageId).set(data);
+    await _ensureMemberForMessage(
+      roomId: roomId,
+      sender: sender,
+      hostUid: hostUid,
+    );
+    try {
+      await write();
+    } on FirebaseException catch (error) {
+      if (error.code != 'permission-denied') rethrow;
+      // Member doc missing/offline/legacy-poisoned is the usual cause:
+      // repair presence (join falls back to delete+recreate) and retry.
+      await joinRoom(
+        RoomModel(
+          id: roomId,
+          title: '',
+          hostId: 0,
+          hostUid: hostUid,
+          category: '',
+          country: sender.country,
+          online: 0,
+        ),
+        sender,
+      );
+      await write();
+    }
+  }
+
+  static String _messageCountry(String country) {
+    final clean = country.trim();
+    if (clean.isEmpty) return 'PK';
+    return clean.substring(0, clean.length > 8 ? 8 : clean.length);
+  }
+
   Future<void> sendMessage({
     required String roomId,
     required UserProfile sender,
@@ -763,37 +945,21 @@ class RoomService {
   }) async {
     final clean = text.trim();
     if (clean.isEmpty) return;
-    final memberRef = _rooms.doc(roomId).collection('members').doc(sender.uid);
-    final member = await memberRef.get();
-    if (!member.exists || member.data()?['online'] != true) {
-      await joinRoom(
-        RoomModel(
-          id: roomId,
-          title: '',
-          hostId: 0,
-          hostUid: hostUid,
-          category: '',
-          country: sender.country,
-          online: 0,
-        ),
-        sender,
-      );
-    }
-    final messages = _rooms.doc(roomId).collection('messages');
-    final data = {
-      'senderUid': sender.uid,
-      'senderName': Phase2Service.safeName(sender.nickname),
-      'senderCountry': sender.country,
-      'senderLevel': sender.level,
-      'text': clean.length > 500 ? clean.substring(0, 500) : clean,
-      'type': 'text',
-      'createdAt': FieldValue.serverTimestamp(),
-    };
-    if (messageId.isEmpty) {
-      await messages.add(data);
-    } else {
-      await messages.doc(messageId).set(data);
-    }
+    await _writeMessageWithRepair(
+      roomId: roomId,
+      sender: sender,
+      hostUid: hostUid,
+      messageId: messageId,
+      data: {
+        'senderUid': sender.uid,
+        'senderName': Phase2Service.safeName(sender.nickname),
+        'senderCountry': _messageCountry(sender.country),
+        'senderLevel': sender.level.clamp(1, 100),
+        'text': clean.length > 500 ? clean.substring(0, 500) : clean,
+        'type': 'text',
+        'createdAt': FieldValue.serverTimestamp(),
+      },
+    );
   }
 
   Future<void> sendImageMessage({
@@ -803,38 +969,22 @@ class RoomService {
     String hostUid = '',
     String messageId = '',
   }) async {
-    final memberRef = _rooms.doc(roomId).collection('members').doc(sender.uid);
-    final member = await memberRef.get();
-    if (!member.exists || member.data()?['online'] != true) {
-      await joinRoom(
-        RoomModel(
-          id: roomId,
-          title: '',
-          hostId: 0,
-          hostUid: hostUid,
-          category: '',
-          country: sender.country,
-          online: 0,
-        ),
-        sender,
-      );
-    }
-    final messages = _rooms.doc(roomId).collection('messages');
-    final data = {
-      'senderUid': sender.uid,
-      'senderName': Phase2Service.safeName(sender.nickname),
-      'senderCountry': sender.country,
-      'senderLevel': sender.level,
-      'text': '[Image]',
-      'type': 'image',
-      'imageUrl': imageUrl,
-      'createdAt': FieldValue.serverTimestamp(),
-    };
-    if (messageId.isEmpty) {
-      await messages.add(data);
-    } else {
-      await messages.doc(messageId).set(data);
-    }
+    await _writeMessageWithRepair(
+      roomId: roomId,
+      sender: sender,
+      hostUid: hostUid,
+      messageId: messageId,
+      data: {
+        'senderUid': sender.uid,
+        'senderName': Phase2Service.safeName(sender.nickname),
+        'senderCountry': _messageCountry(sender.country),
+        'senderLevel': sender.level.clamp(1, 100),
+        'text': '[Image]',
+        'type': 'image',
+        'imageUrl': imageUrl,
+        'createdAt': FieldValue.serverTimestamp(),
+      },
+    );
   }
 
   Future<void> clearChat({
@@ -842,31 +992,21 @@ class RoomService {
     required UserProfile sender,
     String hostUid = '',
   }) async {
-    final memberRef = _rooms.doc(roomId).collection('members').doc(sender.uid);
-    final member = await memberRef.get();
-    if (!member.exists || member.data()?['online'] != true) {
-      await joinRoom(
-        RoomModel(
-          id: roomId,
-          title: '',
-          hostId: 0,
-          hostUid: hostUid,
-          category: '',
-          country: sender.country,
-          online: 0,
-        ),
-        sender,
-      );
-    }
     final name = Phase2Service.safeName(sender.nickname);
-    await _rooms.doc(roomId).collection('messages').add({
-      'senderUid': sender.uid,
-      'senderName': name,
-      'senderCountry': sender.country,
-      'senderLevel': sender.level,
-      'text': '$name cleared the room chat',
-      'type': 'system',
-      'createdAt': FieldValue.serverTimestamp(),
-    });
+    await _writeMessageWithRepair(
+      roomId: roomId,
+      sender: sender,
+      hostUid: hostUid,
+      messageId: '',
+      data: {
+        'senderUid': sender.uid,
+        'senderName': name,
+        'senderCountry': _messageCountry(sender.country),
+        'senderLevel': sender.level.clamp(1, 100),
+        'text': '$name cleared the room chat',
+        'type': 'system',
+        'createdAt': FieldValue.serverTimestamp(),
+      },
+    );
   }
 }

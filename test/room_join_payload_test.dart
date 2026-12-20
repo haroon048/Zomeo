@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zomeo/models/room_member.dart';
+import 'package:zomeo/models/room_model.dart';
 import 'package:zomeo/models/user_profile.dart';
 import 'package:zomeo/services/room_service.dart';
 
@@ -37,5 +38,30 @@ void main() {
       'updatedAt': DateTime.now(),
     });
     expect(member.isStaleAt(DateTime.now()), isFalse);
+  });
+
+  test('seat update payload only uses published core fields', () {
+    final self = RoomService.seatUpdatePayload(seatIndex: 3, muted: false);
+    expect(self.keys.toSet(), {'seatIndex', 'muted', 'updatedAt'});
+    final host = RoomService.seatUpdatePayload(
+      seatIndex: -1,
+      muted: true,
+      includeUpdatedAt: false,
+    );
+    expect(host.keys.toSet(), {'seatIndex', 'muted'});
+    expect(RoomService.normalizedSeatLocks([true]).length, 15);
+    expect(RoomService.normalizedSeatLocks(List.filled(20, true)).length, 15);
+  });
+
+  test('legacy room display id is numeric, never a dash', () {
+    final room = RoomModel(
+      id: 'personal_u1',
+      title: 'Room',
+      hostId: 0,
+      hostUid: 'u1',
+      category: 'Chat',
+      online: 0,
+    );
+    expect(room.displayRoomId, matches(RegExp(r'^[1-9][0-9]{6}$')));
   });
 }

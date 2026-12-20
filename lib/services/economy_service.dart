@@ -292,8 +292,8 @@ class EconomyService {
         'Guest mode mein gift nahi bhej sakte. Email se login karo.',
       );
     }
-    if (recipientUid.isEmpty || recipientUid == sender.uid) {
-      throw const EconomyException('You cannot send a gift to yourself.');
+    if (recipientUid.isEmpty) {
+      throw const EconomyException('Choose who to send the gift to.');
     }
     if (quantity < 1 || quantity > 1314) {
       throw const EconomyException('Choose a valid gift quantity.');
@@ -383,15 +383,36 @@ class EconomyService {
         'status': 'completed',
         'createdAt': FieldValue.serverTimestamp(),
       });
-      transaction.update(senderWalletRef, {
-        'coins': senderCoins - total + rebate,
-        'totalGiftSent':
-            ((senderWallet.data()?['totalGiftSent'] as num?)?.toInt() ?? 0) +
-            total,
-        'lastTransactionId': giftId,
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
-      if (recipientWallet.exists) {
+      final isSelfGift = recipientUid == sender.uid;
+      if (isSelfGift) {
+        // One combined wallet update: two updates to the same doc in a
+        // transaction would lose fields, and rules have a self-gift
+        // branch for exactly this shape.
+        transaction.update(senderWalletRef, {
+          'coins': senderCoins - total + rebate,
+          'beans':
+              ((senderWallet.data()?['beans'] as num?)?.toInt() ?? 0) + beans,
+          'totalGiftSent':
+              ((senderWallet.data()?['totalGiftSent'] as num?)?.toInt() ?? 0) +
+              total,
+          'totalGiftReceived':
+              ((senderWallet.data()?['totalGiftReceived'] as num?)?.toInt() ??
+                  0) +
+              total,
+          'lastTransactionId': giftId,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      } else {
+        transaction.update(senderWalletRef, {
+          'coins': senderCoins - total + rebate,
+          'totalGiftSent':
+              ((senderWallet.data()?['totalGiftSent'] as num?)?.toInt() ?? 0) +
+              total,
+          'lastTransactionId': giftId,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+      if (!isSelfGift && recipientWallet.exists) {
         transaction.update(recipientWalletRef, {
           'beans':
               ((recipientWallet.data()?['beans'] as num?)?.toInt() ?? 0) +
@@ -404,7 +425,7 @@ class EconomyService {
           'lastTransactionId': giftId,
           'updatedAt': FieldValue.serverTimestamp(),
         });
-      } else {
+      } else if (!isSelfGift) {
         transaction.set(
           recipientWalletRef,
           _walletData(
@@ -459,22 +480,23 @@ class EconomyService {
         'type': 'gift',
         'createdAt': FieldValue.serverTimestamp(),
       });
-      transaction.set(notificationRef, {
-        'recipientUid': recipientUid,
-        'actorUid': sender.uid,
-        'actorName': safeSenderName.length > 40
-            ? safeSenderName.substring(0, 40)
-            : safeSenderName,
-        'type': 'gift_received',
-        'title': 'Gift received',
-        'body':
-            ('$safeSenderName sent you ${gift.name} x$quantity.').length > 180
-            ? 'You received ${gift.name} x$quantity.'
-            : '$safeSenderName sent you ${gift.name} x$quantity.',
-        'relatedId': giftId,
-        'read': false,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
+      if (!isSelfGift)
+        transaction.set(notificationRef, {
+          'recipientUid': recipientUid,
+          'actorUid': sender.uid,
+          'actorName': safeSenderName.length > 40
+              ? safeSenderName.substring(0, 40)
+              : safeSenderName,
+          'type': 'gift_received',
+          'title': 'Gift received',
+          'body':
+              ('$safeSenderName sent you ${gift.name} x$quantity.').length > 180
+              ? 'You received ${gift.name} x$quantity.'
+              : '$safeSenderName sent you ${gift.name} x$quantity.',
+          'relatedId': giftId,
+          'read': false,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
     });
   }
 

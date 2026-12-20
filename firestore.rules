@@ -60,6 +60,33 @@ service cloud.firestore {
         );
     }
 
+    function validSeatFieldsOrUnchanged(data, old) {
+      return validSeatFields(data)
+        || (
+          memberInt(data, 'seatRequestIndex') == memberInt(old, 'seatRequestIndex')
+          && memberInt(data, 'seatInviteIndex') == memberInt(old, 'seatInviteIndex')
+          && memberString(data, 'seatInviteFromUid') == memberString(old, 'seatInviteFromUid')
+        );
+    }
+
+    function validReactionOrUnchanged(data, old) {
+      return validReactionFields(data)
+        || (
+          memberString(data, 'reactionEmoji') == memberString(old, 'reactionEmoji')
+          && data.get('reactionAt', null) == old.get('reactionAt', null)
+        );
+    }
+
+    function validEquippedIdOrUnchanged(data, old, field) {
+      return validEquippedId(data, field)
+        || equippedValue(data, field) == equippedValue(old, field);
+    }
+
+    function validAvatarOrUnchanged(data, old, field) {
+      return validAvatarField(data, field)
+        || equippedValue(data, field) == equippedValue(old, field);
+    }
+
     function isAdmin() {
       return signedIn()
         && exists(/databases/$(database)/documents/adminUsers/$(request.auth.uid))
@@ -515,15 +542,15 @@ service cloud.firestore {
             'pkStatus', 'pkAuid', 'pkAName', 'pkBuid', 'pkBName',
             'pkStartedAt', 'pkEndsAt'
           ])
-          && request.resource.data.titleLower == request.resource.data.title.lower()
+          && request.resource.data.get('titleLower', '') == request.resource.data.get('title', '').lower()
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['roomNumber'])
             || (resource.data.get('roomNumber','') == ''
               && request.resource.data.roomNumber.matches('^[1-9][0-9]{6}$')
               && existsAfter(/databases/$(database)/documents/roomNumbers/$(request.resource.data.roomNumber))
               && getAfter(/databases/$(database)/documents/roomNumbers/$(request.resource.data.roomNumber)).data.roomId == roomId))
           && (request.resource.data.seatLocks.size() == 12 || request.resource.data.seatLocks.size() == 15)
-          && validAvatarField(request.resource.data, 'themeImageUrl')
-          && validAvatarField(request.resource.data, 'coverUrl')
+          && validAvatarOrUnchanged(request.resource.data, resource.data, 'themeImageUrl')
+          && validAvatarOrUnchanged(request.resource.data, resource.data, 'coverUrl')
           && (
             !request.resource.data.diff(resource.data).affectedKeys().hasAny([
               'pkStatus', 'pkAuid', 'pkAName', 'pkBuid', 'pkBName',
@@ -634,8 +661,8 @@ service cloud.firestore {
             && request.resource.data.seatIndex >= -1
             && request.resource.data.seatIndex < 15
             && request.resource.data.muted is bool
-            && validSeatFields(request.resource.data)
-            && validReactionFields(request.resource.data)
+            && validSeatFieldsOrUnchanged(request.resource.data, resource.data)
+            && validReactionOrUnchanged(request.resource.data, resource.data)
             && (
               (
                 memberInt(request.resource.data, 'seatInviteIndex')
@@ -648,18 +675,19 @@ service cloud.firestore {
                 && memberString(request.resource.data, 'seatInviteFromUid') == ''
               )
             )
-            && validAvatarField(request.resource.data, 'avatarUrl')
-            && validEquippedId(request.resource.data, 'equippedFrameId')
-            && validEquippedId(request.resource.data, 'equippedSeatFrameId')
-            && validEquippedId(request.resource.data, 'equippedMicWaveId')
-            && validEquippedId(request.resource.data, 'equippedVehicleId')
-            && validEquippedId(request.resource.data, 'equippedEntryId')
+            && validAvatarOrUnchanged(request.resource.data, resource.data, 'avatarUrl')
+            && validEquippedIdOrUnchanged(request.resource.data, resource.data, 'equippedFrameId')
+            && validEquippedIdOrUnchanged(request.resource.data, resource.data, 'equippedSeatFrameId')
+            && validEquippedIdOrUnchanged(request.resource.data, resource.data, 'equippedMicWaveId')
+            && validEquippedIdOrUnchanged(request.resource.data, resource.data, 'equippedVehicleId')
+            && validEquippedIdOrUnchanged(request.resource.data, resource.data, 'equippedEntryId')
           )
           || (
             isRoomHost(roomId)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
               'seatIndex', 'muted', 'online', 'lastSeenAt', 'seatSinceAt',
-              'seatRequestIndex', 'seatInviteIndex', 'seatInviteFromUid'
+              'seatRequestIndex', 'seatInviteIndex', 'seatInviteFromUid',
+              'updatedAt'
             ])
             && request.resource.data.seatIndex is int
             && request.resource.data.seatIndex >= -1
@@ -687,7 +715,7 @@ service cloud.firestore {
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
               'online', 'seatIndex', 'muted', 'seatSinceAt',
               'seatRequestIndex', 'seatInviteIndex', 'seatInviteFromUid',
-              'reactionEmoji', 'reactionAt'
+              'reactionEmoji', 'reactionAt', 'updatedAt'
             ])
             && request.resource.data.online == false
             && request.resource.data.seatIndex == -1
@@ -1472,6 +1500,28 @@ service cloud.firestore {
               + getAfter(giftPath(request.resource.data.lastTransactionId)).data.totalCoins
           )
           || (
+            // Self gift: one combined wallet update.
+            isSelf(uid)
+            && profileData(uid).get('isAnonymous', false) != true
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'coins', 'beans', 'totalGiftSent', 'totalGiftReceived',
+              'lastTransactionId', 'updatedAt'
+            ])
+            && newGift(request.resource.data.lastTransactionId)
+            && getAfter(giftPath(request.resource.data.lastTransactionId)).data.senderUid == uid
+            && getAfter(giftPath(request.resource.data.lastTransactionId)).data.recipientUid == uid
+            && request.resource.data.coins == resource.data.get('coins', 0)
+              - getAfter(giftPath(request.resource.data.lastTransactionId)).data.totalCoins
+              + getAfter(giftPath(request.resource.data.lastTransactionId)).data.get('rebateCoins', 0)
+            && request.resource.data.coins >= 0
+            && request.resource.data.beans == resource.data.get('beans', 0)
+              + getAfter(giftPath(request.resource.data.lastTransactionId)).data.beansEarned
+            && request.resource.data.totalGiftSent == resource.data.get('totalGiftSent', 0)
+              + getAfter(giftPath(request.resource.data.lastTransactionId)).data.totalCoins
+            && request.resource.data.totalGiftReceived == resource.data.get('totalGiftReceived', 0)
+              + getAfter(giftPath(request.resource.data.lastTransactionId)).data.totalCoins
+          )
+          || (
             uid != request.auth.uid
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
               'beans', 'totalGiftReceived', 'lastTransactionId', 'updatedAt'
@@ -1571,7 +1621,6 @@ service cloud.firestore {
         ])
         && request.resource.data.senderUid == request.auth.uid
         && request.resource.data.senderName == profileData(request.auth.uid).nickname
-        && request.resource.data.recipientUid != request.auth.uid
         && exists(/databases/$(database)/documents/users/$(request.resource.data.recipientUid))
         && request.resource.data.recipientName == profileData(request.resource.data.recipientUid).nickname
         && isRoomMember(request.resource.data.roomId)

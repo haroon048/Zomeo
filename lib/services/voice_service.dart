@@ -246,6 +246,9 @@ class VoiceService {
       _pendingRequestPermission = requestPermission;
       return Future.value(true);
     }
+    if (requestPermission && localSeated && !localMuted) {
+      _restartAttempts.clear();
+    }
     final generation = _generation;
     final snapshot = List<RoomMember>.from(members);
     final run = _updateChain.then(
@@ -361,7 +364,9 @@ class VoiceService {
         _permissionDenied = true;
         _setStatus(
           VoiceStatus.permissionDenied,
-          'Microphone permission denied. Allow microphone access to speak.',
+          permission.isPermanentlyDenied || permission.isRestricted
+              ? 'Microphone permission band hai. Phone Settings > Apps > Zomeo > Permissions mein Microphone allow karo.'
+              : 'Microphone permission denied. Allow microphone access to speak.',
         );
         return false;
       }
@@ -752,7 +757,7 @@ class VoiceService {
   void _scheduleRestart(String otherUid, Duration delay) {
     if (_restartTimers.containsKey(otherUid)) return;
     final attempts = (_restartAttempts[otherUid] ?? 0) + 1;
-    if (attempts > 6) {
+    if (attempts > 12) {
       _setStatus(
         VoiceStatus.error,
         'Voice reconnect failed. Check internet, then leave and rejoin.',

@@ -120,12 +120,46 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _presenceHeartbeat = null;
   }
 
+  DateTime? _lastPresenceRepairAt;
+
+  void _repairPresence() {
+    final room = currentRoom;
+    final profile = myProfile;
+    if (room == null || !room.isReal || profile == null || !inRoom) return;
+    final now = DateTime.now();
+    final last = _lastPresenceRepairAt;
+    if (last != null && now.difference(last) < const Duration(seconds: 10)) {
+      return;
+    }
+    _lastPresenceRepairAt = now;
+    () async {
+      try {
+        await roomService.joinRoom(room, profile);
+        if (micIndex >= 0) {
+          await roomService.updateSeat(
+            roomId: room.id,
+            uid: profile.uid,
+            seatIndex: micIndex,
+            muted: muted,
+          );
+        }
+      } catch (error) {
+        backendError = friendlyErrorText('Could not join room', error);
+        notifyListeners();
+      }
+    }();
+  }
+
   void _sendPresenceHeartbeat() {
     final room = currentRoom;
     final uid = authUid;
     if (room == null || !room.isReal || uid == null || !inRoom) return;
     if (Firebase.apps.isEmpty) return;
-    roomService.heartbeat(room.id, uid).catchError((_) {});
+    roomService.heartbeat(room.id, uid).catchError((Object _) {
+      // Member doc missing/offline/legacy-poisoned: without it every
+      // message, gift, seat and voice signal is permission-denied.
+      _repairPresence();
+    });
   }
 
   void _expireStaleMembers() {
@@ -1239,15 +1273,18 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (!room.isReal || myProfile == null || Firebase.apps.isEmpty) return;
     final session = _roomSession;
     try {
-      try {
-        await roomService.updateSeat(
-          roomId: room.id,
-          uid: authUid!,
-          seatIndex: -1,
-          muted: true,
-        );
-      } catch (_) {}
       await roomService.joinRoom(room, myProfile!);
+      if (room.roomNumber.isEmpty && room.hostUid == authUid) {
+        try {
+          final fixed = await roomService.backfillRoomNumberIfHost(
+            room,
+            myProfile!,
+          );
+          if (currentRoom?.id == room.id && fixed.roomNumber.isNotEmpty) {
+            currentRoom = fixed;
+          }
+        } catch (_) {}
+      }
       // Start voice before member subscription and personal-room
       // auto-seat: updates arriving before start were dropped, so no
       // peer was created until a later member change. A slow or failed
@@ -1293,6 +1330,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           final liveRoom = currentRoom;
           if (liveRoom != null && liveRoom.id == room.id) {
             currentRoom = liveRoom.copyWith(
+              roomNumber: data['roomNumber']?.toString() ?? liveRoom.roomNumber,
+              hostZomeoId:
+                  data['hostZomeoId']?.toString() ?? liveRoom.hostZomeoId,
+              online: (data['onlineCount'] as num?)?.toInt() ?? liveRoom.online,
+              coins:
+                  (data['giftCoinsTotal'] as num?)?.toInt() ?? liveRoom.coins,
               title: data['title'] as String? ?? liveRoom.title,
               themeIndex:
                   (data['themeIndex'] as num?)?.toInt() ?? liveRoom.themeIndex,
@@ -1575,11 +1618,34 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       );
     }
     if (authUid != null &&
-        rawMembers.isNotEmpty &&
+        inRoom &&
         !rawMembers.any((member) => member.uid == authUid)) {
-      backendError = 'You were removed from this room.';
-      leaveRoom();
-      return;
+      // Member doc missing is a presence failure, not a kick (kick sets
+      // online=false). Repair it and keep a synthetic self so members
+      // count, seat and voice peers do not collapse to zero meanwhile.
+      _repairPresence();
+      rawMembers = [
+        ...rawMembers,
+        RoomMember(
+          uid: authUid!,
+          zomeoId: myProfile?.zomeoId ?? '',
+          nickname: myProfile?.nickname ?? me.name,
+          country: myProfile?.country ?? me.country,
+          level: myProfile?.level ?? me.level,
+          role: room.hostUid == authUid ? 'host' : 'member',
+          seatIndex: micIndex,
+          muted: muted,
+          online: true,
+          equippedFrameId: myProfile?.equippedFrameId ?? '',
+          equippedSeatFrameId: myProfile?.equippedSeatFrameId ?? '',
+          equippedMicWaveId: myProfile?.equippedMicWaveId ?? '',
+          equippedVehicleId: myProfile?.equippedVehicleId ?? '',
+          equippedEntryId: myProfile?.equippedEntryId ?? '',
+          avatarUrl: myProfile?.avatarUrl ?? '',
+          avatarPreset: myProfile?.avatarPreset ?? '',
+          lastSeenAt: DateTime.now(),
+        ),
+      ];
     }
     final currentUids = rawMembers.map((member) => member.uid).toSet();
     if (!_membersBaselineDone) {
@@ -1624,7 +1690,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       final intentFresh =
           !force &&
           intentAt != null &&
-          DateTime.now().difference(intentAt) < const Duration(seconds: 2) &&
+          DateTime.now().difference(intentAt) < const Duration(seconds: 15) &&
           (self.seatIndex != _seatIntentIndex ||
               self.muted != _seatIntentMuted);
       if (intentFresh) {
@@ -1640,7 +1706,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
             )
             .toList();
         _seatIntentTimer?.cancel();
-        _seatIntentTimer = Timer(const Duration(milliseconds: 2100), () {
+        _seatIntentTimer = Timer(const Duration(milliseconds: 15100), () {
           if (currentRoom?.id == room.id) {
             _applyRoomMembers(room, _lastRawMembers, force: true);
           }
@@ -2001,6 +2067,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     me.muted = startMuted;
     _markSeatIntent(index, startMuted);
     notifyListeners();
+    // Seat must reach Firestore immediately: the other phone only
+    // builds a voice peer when it sees this member seated. Waiting for
+    // mic-permission/voice setup first left peers unbuilt (no awaz).
+    _syncSeat(index, startMuted);
     _updateVoice(
       localSeated: true,
       localMuted: startMuted,
@@ -2061,6 +2131,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     me.muted = false;
     _markSeatIntent(seat, false);
     notifyListeners();
+    _syncSeat(seat, false);
     _updateVoice(
       localSeated: true,
       localMuted: false,
@@ -2102,12 +2173,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         room.isReal &&
         room.hostUid == authUid &&
         Firebase.apps.isNotEmpty) {
-      roomService.updateSeatLocks(room.id, seatLocked).catchError((
-        Object error,
-      ) {
-        backendError = 'Seat lock update failed.';
-        notifyListeners();
-      });
+      roomService
+          .updateSeatLocks(room.id, seatLocked, title: room.title)
+          .catchError((Object error) {
+            backendError = friendlyErrorText('Seat lock update failed', error);
+            notifyListeners();
+          });
     }
     notifyListeners();
   }
@@ -2138,12 +2209,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         room.isReal &&
         room.hostUid == authUid &&
         Firebase.apps.isNotEmpty) {
-      roomService.updateSeatLocks(room.id, seatLocked).catchError((
-        Object error,
-      ) {
-        backendError = 'Seat lock update failed.';
-        notifyListeners();
-      });
+      roomService
+          .updateSeatLocks(room.id, seatLocked, title: room.title)
+          .catchError((Object error) {
+            backendError = friendlyErrorText('Seat lock update failed', error);
+            notifyListeners();
+          });
     }
     notifyListeners();
   }
@@ -2474,38 +2545,44 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         .doc(room.id)
         .collection('members')
         .doc(uid);
-    try {
-      await ref.update({
-        ...fields,
-        'lastSeenAt': FieldValue.serverTimestamp(),
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
-      return true;
-    } on FirebaseException catch (error) {
-      if (error.code == 'permission-denied') {
-        // Published rules may only know the core member fields; retry
-        // with just those so seat/mute/host actions still land.
-        final core = <String, dynamic>{
-          for (final entry in fields.entries)
-            if (RoomService.publishedMemberFields.contains(entry.key))
-              entry.key: entry.value,
-          'updatedAt': FieldValue.serverTimestamp(),
-        };
-        if (core.length > 1) {
-          try {
-            await ref.update(core);
-            return true;
-          } catch (_) {}
+    final core = <String, dynamic>{
+      for (final entry in fields.entries)
+        if (RoomService.publishedMemberFields.contains(entry.key))
+          entry.key: entry.value,
+    };
+    // Published rules: self-update allows core+updatedAt, host-on-other
+    // allows seat fields without updatedAt, seatRequest/seatInvite
+    // fields need the local rules published. Try each shape so the
+    // seat/mute part always lands even when request fields cannot.
+    final attempts = <Map<String, dynamic>>[
+      {...fields, 'updatedAt': FieldValue.serverTimestamp()},
+      fields,
+      if (core.isNotEmpty) {...core, 'updatedAt': FieldValue.serverTimestamp()},
+      if (core.isNotEmpty) core,
+    ];
+    Object? lastError;
+    for (final payload in attempts) {
+      try {
+        await ref.update(payload);
+        return true;
+      } on FirebaseException catch (error) {
+        lastError = error;
+        if (error.code != 'permission-denied' && error.code != 'not-found') {
+          break;
         }
+        if (error.code == 'not-found' && uid == authUid) {
+          _repairPresence();
+        }
+      } catch (error) {
+        lastError = error;
+        break;
       }
-      backendError = friendlyErrorText('Seat update failed', error);
-      notifyListeners();
-      return false;
-    } catch (error) {
-      backendError = friendlyErrorText('Seat update failed', error);
-      notifyListeners();
-      return false;
     }
+    if (core.isNotEmpty && lastError != null) {
+      backendError = friendlyErrorText('Seat update failed', lastError);
+      notifyListeners();
+    }
+    return false;
   }
 
   Future<void> requestSeat(int index) async {
@@ -2736,9 +2813,18 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       throw const EconomyException('Join a room to send a gift.');
     }
     final gift = gifts[selectedGiftIndex!];
-    final selfMember = roomMembers.where((m) => m.uid == authUid).firstOrNull;
-    if (selfMember == null || !selfMember.online) {
-      await roomService.joinRoom(currentRoom!, myProfile!);
+    // Gift transaction writes a room message, which needs an online
+    // member doc; refresh presence every time (cheap core write).
+    await roomService.joinRoom(currentRoom!, myProfile!);
+    if (micIndex >= 0) {
+      try {
+        await roomService.updateSeat(
+          roomId: currentRoom!.id,
+          uid: authUid!,
+          seatIndex: micIndex,
+          muted: muted,
+        );
+      } catch (_) {}
     }
     final key =
         '${authUid}_${DateTime.now().microsecondsSinceEpoch}_${_random.nextInt(1 << 30)}';
@@ -2753,7 +2839,23 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         idempotencyKey: key,
       );
     } on FirebaseException catch (error) {
-      throw EconomyException(friendlyErrorText('Gift', error));
+      if (error.code != 'permission-denied') {
+        throw EconomyException(friendlyErrorText('Gift', error));
+      }
+      await roomService.joinRoom(currentRoom!, myProfile!);
+      try {
+        await economyService.sendGift(
+          sender: myProfile!,
+          recipientUid: recipientUid,
+          recipientName: recipientName,
+          room: currentRoom!,
+          gift: gift,
+          quantity: giftQuantity,
+          idempotencyKey: key,
+        );
+      } on FirebaseException catch (retryError) {
+        throw EconomyException(friendlyErrorText('Gift', retryError));
+      }
     }
     final mi = missions.indexWhere((m) => m.title == 'Send a gift');
     if (mi >= 0) missions[mi] = missions[mi].copyWith(progress: 1);
@@ -2765,21 +2867,20 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     });
   }
 
-  /// Whole-room gift: every other seated member gets the gift.
-  /// The sender is always excluded; it only blocks when nobody else
-  /// is there to receive it.
+  /// Whole-room gift: every seated member gets the gift, including
+  /// the sender's own seat.
   Future<int> sendGiftToWholeRoom() async {
     final seen = <String>{};
     final recipients = <RoomMember>[];
     for (final m in roomMembers) {
       if (!m.online || m.seatIndex < 0) continue;
-      if (m.uid.isEmpty || m.uid == authUid) continue;
+      if (m.uid.isEmpty) continue;
       if (!seen.add(m.uid)) continue;
       recipients.add(m);
     }
     if (recipients.isEmpty) {
       throw const EconomyException(
-        'Room mein koi aur seat par nahi hai gift bhejne ke liye.',
+        'Room mein koi seat par nahi hai gift bhejne ke liye.',
       );
     }
     var sent = 0;

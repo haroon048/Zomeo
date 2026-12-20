@@ -55,22 +55,14 @@ class _GiftSheetState extends State<GiftSheet> {
         ? state.gifts[state.selectedGiftIndex!]
         : null;
     final seated =
-        state.roomMembers
-            .where(
-              (m) => m.online && m.seatIndex >= 0 && m.uid != state.authUid,
-            )
-            .toList()
+        state.roomMembers.where((m) => m.online && m.seatIndex >= 0).toList()
           ..sort((a, b) => a.seatIndex.compareTo(b.seatIndex));
     RoomMember? recipient;
     for (final m in seated) {
       if (m.uid == _recipientUid) recipient = m;
     }
-    // The room gift button targets the host. When the sender IS the
-    // host, fall back to the first other seated member instead of
-    // blocking with "cannot send to yourself".
-    final fallback = widget.targetUid != state.authUid
-        ? null
-        : seated.firstOrNull;
+    // Self gift is allowed: host targeting their own seat stays self.
+    final fallback = seated.firstOrNull;
     final recipientUid = recipient?.uid ?? fallback?.uid ?? widget.targetUid;
     final recipientName =
         recipient?.nickname ?? fallback?.nickname ?? widget.targetName;

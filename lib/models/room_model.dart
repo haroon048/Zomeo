@@ -49,9 +49,20 @@ class RoomModel {
 
   bool get isReal => hostUid.isNotEmpty;
 
-  String get displayRoomId => roomNumber.isEmpty ? '—' : roomNumber;
+  String get displayRoomId {
+    if (roomNumber.isNotEmpty) return roomNumber;
+    // Legacy room without a reserved number yet: stable numeric
+    // fallback instead of a dash (host entry backfills the real one).
+    var hash = 0;
+    for (final unit in id.codeUnits) {
+      hash = (hash * 31 + unit) & 0x7fffffff;
+    }
+    return '${1000000 + hash % 9000000}';
+  }
 
   RoomModel copyWith({
+    String? roomNumber,
+    String? hostZomeoId,
     String? title,
     int? themeIndex,
     String? themeImageUrl,
@@ -64,8 +75,8 @@ class RoomModel {
   }) {
     return RoomModel(
       id: id,
-      roomNumber: roomNumber,
-      hostZomeoId: hostZomeoId,
+      roomNumber: roomNumber ?? this.roomNumber,
+      hostZomeoId: hostZomeoId ?? this.hostZomeoId,
       title: title ?? this.title,
       hostId: hostId,
       hostUid: hostUid,
