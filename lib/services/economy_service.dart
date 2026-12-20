@@ -520,8 +520,8 @@ class EconomyService {
     } on FirebaseException catch (error) {
       if (error.code == 'permission-denied') {
         throw EconomyException(
-          'Purchase permission denied (${item.id}, ${item.price} coins). '
-          'Login dobara karke try karo; phir bhi aye to ye message '
+          'Purchase nahi ho saka (${item.name}). '
+          'Thodi dair baad dobara try karo; phir bhi na ho to '
           'screenshot bhej do.',
         );
       }
@@ -604,9 +604,8 @@ class EconomyService {
     } on FirebaseException catch (error) {
       if (error.code == 'permission-denied') {
         throw EconomyException(
-          'Permission denied: $itemLabel lag nahi saka '
-          '(${profile.isAnonymous ? 'guest' : 'email'} account). '
-          'Ye message screenshot bhej do.',
+          '$itemLabel lag nahi saka. Thodi dair baad dobara try karo; '
+          'phir bhi na ho to screenshot bhej do.',
         );
       }
       rethrow;
@@ -621,7 +620,7 @@ class EconomyService {
     final profileSnap = await userRef.get();
     if (!profileSnap.exists) {
       throw const EconomyException(
-        'Profile nahi mila. Logout karke dobara login karo.',
+        'Profile load nahi ho saka. Thodi dair baad dobara try karo.',
       );
     }
     final inventorySnap = await userRef

@@ -53,6 +53,26 @@ class AuthService {
     return loadOrCreateProfile(user);
   }
 
+  /// Minimal profile built from the Auth session alone. Used when the
+  /// Firestore profile read fails (rules/offline) but the user is still
+  /// signed in: a database error must never look like a logout.
+  UserProfile fallbackProfile(User user) {
+    final email = user.email ?? '';
+    final nickname = (user.displayName ?? '').trim().isNotEmpty
+        ? user.displayName!.trim()
+        : (email.contains('@') ? email.split('@').first : 'Zomeo user');
+    return UserProfile(
+      uid: user.uid,
+      email: email,
+      nickname: nickname,
+      gender: '',
+      country: 'PK',
+      level: 1,
+      bio: 'New to Zomeo.',
+      isAnonymous: user.isAnonymous,
+    );
+  }
+
   Future<UserProfile> loadOrCreateProfile(User user) async {
     await writeEmailIndex(firestore, user);
     final ref = firestore.collection('users').doc(user.uid);
@@ -71,7 +91,11 @@ class AuthService {
       }
       if (updates.isNotEmpty) {
         updates['updatedAt'] = FieldValue.serverTimestamp();
-        await ref.update(updates);
+        try {
+          await ref.update(updates);
+        } catch (_) {
+          // Profile repair is best-effort; it must never block login.
+        }
       }
       data['email'] = user.email ?? '';
       var profile = UserProfile.fromMap(user.uid, data);
@@ -149,18 +173,33 @@ class AuthService {
         message: 'Please log in again.',
       );
     }
-    await user.updateDisplayName(nickname.trim());
+    try {
+      await user.updateDisplayName(nickname.trim());
+    } catch (_) {}
     final ref = firestore.collection('users').doc(user.uid);
-    await ref.set({
-      'email': FieldValue.delete(),
-      'nickname': nickname.trim(),
-      'nicknameLower': nickname.trim().toLowerCase(),
-      'gender': gender,
-      'country': 'PK',
-      'bio': 'New to Zomeo.',
-      'isAnonymous': user.isAnonymous,
-      'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    try {
+      await ref.set({
+        'email': FieldValue.delete(),
+        'nickname': nickname.trim(),
+        'nicknameLower': nickname.trim().toLowerCase(),
+        'gender': gender,
+        'country': 'PK',
+        'bio': 'New to Zomeo.',
+        'isAnonymous': user.isAnonymous,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } on FirebaseException catch (error) {
+      if (error.code != 'permission-denied') rethrow;
+      // A stale equipped cosmetic or legacy field can make the general
+      // profile rule deny the full write. Retry with only the fields
+      // this screen owns.
+      await ref.update({
+        'nickname': nickname.trim(),
+        'nicknameLower': nickname.trim().toLowerCase(),
+        'gender': gender,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    }
     final snapshot = await ref.get();
     final data = Map<String, dynamic>.from(snapshot.data() ?? {});
     data['email'] = user.email ?? '';
@@ -212,7 +251,8 @@ class AuthService {
       }
     }
     if (error is FirebaseException && error.code == 'permission-denied') {
-      return 'Database permission denied. Please try again later.';
+      return 'Profile load nahi ho saka. Thodi dair baad dobara try karo; '
+          'phir bhi na ho to screenshot bhej do.';
     }
     return 'Something went wrong. Please try again.';
   }

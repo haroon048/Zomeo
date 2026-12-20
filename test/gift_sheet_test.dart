@@ -139,5 +139,7 @@ void main() {
     expect(text, isNot(contains('PERMISSION_DENIED')));
     expect(text, isNot(contains('cloud_firestore')));
     expect(text, contains('dobara try karo'));
+    expect(text, isNot(contains('App update')));
+    expect(text, isNot(contains('login')));
   });
 }

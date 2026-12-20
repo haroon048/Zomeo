@@ -46,8 +46,9 @@ class _SplashScreenState extends State<SplashScreen>
     if (_routing || !mounted) return;
     _routing = true;
     Widget next = const LoginScreen();
+    final authService = AuthService();
     try {
-      final profile = await AuthService().loadCurrentProfile();
+      final profile = await authService.loadCurrentProfile();
       if (profile != null && mounted) {
         context.read<AppState>().setAuthenticatedProfile(profile);
         next = profile.needsSetup
@@ -55,7 +56,16 @@ class _SplashScreenState extends State<SplashScreen>
             : const AppShell();
       }
     } catch (_) {
-      next = const LoginScreen();
+      // A profile/database error is not a logout. If the Auth session
+      // still exists, enter the app with a session-only profile instead
+      // of bouncing the user back to login.
+      final user = authService.currentUser;
+      if (user != null && mounted) {
+        context.read<AppState>().setAuthenticatedProfile(
+          authService.fallbackProfile(user),
+        );
+        next = const AppShell();
+      }
     }
     if (mounted) {
       Navigator.of(

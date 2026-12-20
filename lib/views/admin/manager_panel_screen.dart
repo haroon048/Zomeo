@@ -679,7 +679,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return const Text(
-              'Panel users load nahi hue. Rules publish check karo.',
+              'Panel users load nahi hue. Thodi dair baad dobara try karo.',
               style: TextStyle(color: Colors.white60, fontSize: 12),
             );
           }
@@ -751,7 +751,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return const Text(
-              'History load nahi hui. Rules publish check karo.',
+              'History load nahi hui. Thodi dair baad dobara try karo.',
               style: TextStyle(color: Colors.white60, fontSize: 12),
             );
           }

@@ -245,7 +245,7 @@ class _RelationshipTabState extends State<RelationshipTab> {
           Padding(
             padding: const EdgeInsets.only(top: 14),
             child: Text(
-              'Relationship load nahi ho saka. Rules publish honay ke baad dobara try karein.',
+              'Relationship load nahi ho saka. Thodi dair baad dobara try karein.',
               style: AppTheme.body(
                 13,
                 weight: FontWeight.w700,
