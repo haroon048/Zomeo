@@ -61,7 +61,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       // Quantize levels: glow only needs coarse steps, and notifying on
       // every 250ms stats poll rebuilt the whole room 8x per second.
       final quantized = {
-        for (final e in levels.entries) e.key: (e.value * 5).round() / 5,
+        for (final e in levels.entries) e.key: (e.value * 10).round() / 10,
       };
       var same = quantized.length == speakingLevels.length;
       if (same) {

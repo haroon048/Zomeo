@@ -930,6 +930,7 @@ class _RoomScreenState extends State<RoomScreen> {
                                     AnimatedDecorationFrame(
                                       frameId: _entranceFrameId!,
                                       size: 26,
+                                      displayName: _entranceName,
                                       child: CircleAvatar(
                                         radius: 13,
                                         backgroundColor: Colors.white,
@@ -3949,7 +3950,11 @@ class _RoomScreenState extends State<RoomScreen> {
                     Icons.card_giftcard,
                     color: AppTheme.gold,
                   ),
-                  title: Text('Send a gift', style: AppTheme.body(14)),
+                  title: Text('Send Gift', style: AppTheme.body(14)),
+                  subtitle: Text(
+                    user.name,
+                    style: AppTheme.body(12, color: AppTheme.muted),
+                  ),
                   onTap: () {
                     Navigator.of(context).pop();
                     showModalBottomSheet(

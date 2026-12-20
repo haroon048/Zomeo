@@ -21,7 +21,7 @@ class VoiceService {
   VoiceService({FirebaseFirestore? firestore}) : _firestore = firestore;
 
   static const int maxPublishers = 8;
-  static const double audibleLevelThreshold = 0.02;
+  static const double audibleLevelThreshold = 0.01;
 
   static bool isAudibleLevel(double level) => level >= audibleLevelThreshold;
 
@@ -76,6 +76,7 @@ class VoiceService {
   RTCPeerConnection? _meterSender;
   RTCPeerConnection? _meterReceiver;
   bool _meterStarting = false;
+  bool _pollingSpeaking = false;
   int _meterGeneration = 0;
 
   VoiceStatus get status => _status;
@@ -180,7 +181,7 @@ class VoiceService {
     _limitReached = false;
     _setStatus(VoiceStatus.idle);
     _statsTimer = Timer.periodic(
-      const Duration(milliseconds: 250),
+      const Duration(milliseconds: 150),
       (_) => _pollSpeaking(),
     );
     await setSpeakerphone(_speakerOn);
@@ -981,78 +982,91 @@ class VoiceService {
   }
 
   Future<void> _pollSpeaking() async {
-    final speaking = <String>{};
-    final levels = <String, double>{};
-    // Glow is voice-reactive only: seated/unmuted alone is not speaking.
-    // A uid is added below only when WebRTC stats report an actual
-    // audible audioLevel, so silence and mute stay still.
-    // Self level comes from the local loopback meter first, so it
-    // works alone in a personal room with no remote peer at all.
-    if (_myUid != null && _localSeated && !_localMuted) {
-      _syncMeter();
-      var selfLevel = 0.0;
-      try {
-        final sender = _meterSender;
-        if (sender != null) {
-          selfLevel = audioLevelFromReports(await sender.getStats(), {
-            'media-source',
-            'outbound-rtp',
-          });
-        }
-        final receiver = _meterReceiver;
-        if (selfLevel <= 0 && receiver != null) {
-          selfLevel = audioLevelFromReports(await receiver.getStats(), {
-            'inbound-rtp',
-          });
-        }
-      } catch (_) {}
-      if (isAudibleLevel(selfLevel)) {
-        speaking.add(_myUid!);
-        levels[_myUid!] = selfLevel;
-      }
-    }
-    for (final entry in _peers.entries) {
-      try {
-        final reports = await entry.value.getStats();
-        for (final report in reports) {
-          final level = report.values['audioLevel'];
-          final numeric = level is num
-              ? level.toDouble()
-              : double.tryParse('$level') ?? 0;
-          if (!isAudibleLevel(numeric)) continue;
-          final kind = report.values['kind'] ?? report.values['mediaType'];
-          if (kind != null && kind != 'audio') continue;
-          if (report.type == 'inbound-rtp') {
-            speaking.add(entry.key);
-            levels[entry.key] = numeric.clamp(0.0, 1.0);
-          } else if ((report.type == 'outbound-rtp' ||
-                  report.type == 'media-source') &&
-              _myUid != null &&
-              _localSeated &&
-              !_localMuted) {
-            speaking.add(_myUid!);
-            levels[_myUid!] = numeric.clamp(0.0, 1.0);
+    if (_pollingSpeaking) return;
+    _pollingSpeaking = true;
+    try {
+      final speaking = <String>{};
+      final levels = <String, double>{};
+      // Glow is voice-reactive only: seated/unmuted alone is not speaking.
+      // A uid is added below only when WebRTC stats report an actual
+      // audible audioLevel, so silence and mute stay still.
+      // Self level comes from the local loopback meter first, so it
+      // works alone in a personal room with no remote peer at all.
+      if (_myUid != null && _localSeated && !_localMuted) {
+        _syncMeter();
+        var selfLevel = 0.0;
+        try {
+          final sender = _meterSender;
+          if (sender != null) {
+            selfLevel = audioLevelFromReports(await sender.getStats(), {
+              'media-source',
+              'outbound-rtp',
+            });
           }
+          final receiver = _meterReceiver;
+          if (selfLevel <= 0 && receiver != null) {
+            selfLevel = audioLevelFromReports(await receiver.getStats(), {
+              'inbound-rtp',
+            });
+          }
+        } catch (_) {}
+        if (isAudibleLevel(selfLevel)) {
+          speaking.add(_myUid!);
+          levels[_myUid!] = selfLevel;
         }
-      } catch (_) {}
+      }
+      for (final entry in _peers.entries) {
+        try {
+          final reports = await entry.value.getStats();
+          for (final report in reports) {
+            final level = report.values['audioLevel'];
+            final numeric = level is num
+                ? level.toDouble()
+                : double.tryParse('$level') ?? 0;
+            if (!isAudibleLevel(numeric)) continue;
+            final kind = report.values['kind'] ?? report.values['mediaType'];
+            if (kind != null && kind != 'audio') continue;
+            if (report.type == 'inbound-rtp') {
+              speaking.add(entry.key);
+              levels[entry.key] = numeric.clamp(0.0, 1.0);
+            } else if ((report.type == 'outbound-rtp' ||
+                    report.type == 'media-source') &&
+                _myUid != null &&
+                _localSeated &&
+                !_localMuted) {
+              speaking.add(_myUid!);
+              levels[_myUid!] = numeric.clamp(0.0, 1.0);
+            }
+          }
+        } catch (_) {}
+      }
+      final now = DateTime.now();
+      for (final entry in levels.entries) {
+        _lastAudibleAt[entry.key] = now;
+        _lastAudibleLevels[entry.key] = entry.value;
+      }
+      // Brief hold bridges gaps between stats polls during speech;
+      // after that silence removes the glow completely.
+      _lastAudibleAt.removeWhere((uid, at) {
+        final stale = now.difference(at) > const Duration(milliseconds: 600);
+        final member = _lastMembers.where((m) => m.uid == uid).firstOrNull;
+        final selfSilent = uid == _myUid && (!_localSeated || _localMuted);
+        final remoteSilent =
+            uid != _myUid &&
+            (member == null ||
+                !member.online ||
+                member.seatIndex < 0 ||
+                member.muted);
+        if (stale || selfSilent || remoteSilent) _lastAudibleLevels.remove(uid);
+        return stale || selfSilent || remoteSilent;
+      });
+      speaking.addAll(_lastAudibleAt.keys);
+      levels.addAll(_lastAudibleLevels);
+      onSpeaking?.call(speaking);
+      onSpeakingLevels?.call(levels);
+    } finally {
+      _pollingSpeaking = false;
     }
-    final now = DateTime.now();
-    for (final entry in levels.entries) {
-      _lastAudibleAt[entry.key] = now;
-      _lastAudibleLevels[entry.key] = entry.value;
-    }
-    // Brief hold bridges gaps between stats polls during speech;
-    // after that silence removes the glow completely.
-    _lastAudibleAt.removeWhere((uid, at) {
-      final stale = now.difference(at) > const Duration(milliseconds: 450);
-      final selfSilent = uid == _myUid && (!_localSeated || _localMuted);
-      if (stale || selfSilent) _lastAudibleLevels.remove(uid);
-      return stale || selfSilent;
-    });
-    speaking.addAll(_lastAudibleAt.keys);
-    levels.addAll(_lastAudibleLevels);
-    onSpeaking?.call(speaking);
-    onSpeakingLevels?.call(levels);
   }
 
   Future<void> _closePeer(String otherUid, {required bool deleteSignal}) async {

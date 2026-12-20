@@ -1662,7 +1662,8 @@ void main() {
 
   test('speaking glow needs actual audible level and Diamond is default', () {
     expect(VoiceService.isAudibleLevel(0), isFalse);
-    expect(VoiceService.isAudibleLevel(0.01), isFalse);
+    expect(VoiceService.isAudibleLevel(0.005), isFalse);
+    expect(VoiceService.isAudibleLevel(0.01), isTrue);
     expect(VoiceService.isAudibleLevel(0.02), isTrue);
     expect(VoiceService.isAudibleLevel(0.2), isTrue);
     // Local loopback meter reports: self level is read from
