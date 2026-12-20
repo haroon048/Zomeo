@@ -84,11 +84,11 @@ service cloud.firestore {
     }
 
     function giftPrices() {
-      return {'lucky-clover': 50, 'starry-glimmer': 200, 'purrfect-romance': 7777, 'dolphin-waltz': 62222, 'lion': 600, 'kiss-u': 1000, 'cubby-slide': 1222, 'golden-tree': 5000, 'mystery-guest': 8000, 'love-car': 10777, 'lion-roar': 15000, 'wild-camping': 30000, 'lollipop': 4, 'duck': 10, 'flowers': 10, 'cake': 20, 'crystal-heart': 50, 'moon': 70, 'rose': 277, 'prayer': 1000, 'fireworks-castle': 1077, 'heart-of-sea': 1100, 'send-love': 1777, 'catch-love': 1177, 'wallah': 1377, 'shisha': 1577, 'eggshell': 1600, 'happy-birthday': 7777, 'funny-donkey': 8000, 'elf-rose': 8900, 'valentines-day': 9077, 'wedding-dress': 9777, 'simbas-love': 12000, 'rolex-march': 12000, 'little-simba': 14080, 'suject-3': 16000, 'eternal-love': 17777, 'kings-scepter': 27777, 'color-carnival': 27777, 'star-crescent': 55000, 'dream-wedding': 40000, 'accompany-you': 45000, 'knight-proposes': 50000, 'starry-ode': 60000, 'sea-castle': 66000, 'fantasy-love': 77000, 'rocket': 88000, 'lucky-coin': 20, 'lucky-star': 88, 'lucky-bolt': 188, 'lucky-box': 288, 'bestie-badge': 5200, 'brother-bond': 10000, 'sister-bond': 10000, 'relation-ring': 20777, 'soulmate': 27777, 'family-crown': 38888, 'star': 50, 'spark': 100, 'mic-drop': 200, 'crown': 999, 'diamond': 1999, 'trophy': 4999, 'gold-box': 9999};
+      return {'lucky-clover': 50, 'starry-glimmer': 200, 'purrfect-romance': 7777, 'dolphin-waltz': 62222, 'lion': 600, 'kiss-u': 1000, 'cubby-slide': 1222, 'golden-tree': 5000, 'mystery-guest': 8000, 'love-car': 10777, 'lion-roar': 15000, 'wild-camping': 30000, 'lollipop': 4, 'duck': 10, 'flowers': 10, 'cake': 20, 'crystal-heart': 50, 'moon': 70, 'rose': 277, 'prayer': 1000, 'fireworks-castle': 1077, 'heart-of-sea': 1100, 'send-love': 1777, 'catch-love': 1177, 'wallah': 1377, 'shisha': 1577, 'eggshell': 1600, 'happy-birthday': 7777, 'funny-donkey': 8000, 'elf-rose': 8900, 'valentines-day': 9077, 'wedding-dress': 9777, 'simbas-love': 12000, 'rolex-march': 12000, 'little-simba': 14080, 'suject-3': 16000, 'eternal-love': 17777, 'kings-scepter': 27777, 'color-carnival': 27777, 'star-crescent': 55000, 'dream-wedding': 40000, 'accompany-you': 45000, 'knight-proposes': 50000, 'starry-ode': 60000, 'sea-castle': 66000, 'fantasy-love': 77000, 'rocket': 88000, 'lucky-coin': 20, 'lucky-star': 88, 'lucky-bolt': 188, 'lucky-box': 288, 'bestie-badge': 5200, 'brother-bond': 10000, 'sister-bond': 10000, 'relation-ring': 20777, 'soulmate': 27777, 'family-crown': 38888, 'star': 50, 'spark': 100, 'mic-drop': 200, 'crown': 999, 'diamond': 1999, 'trophy': 4999, 'gold-box': 9999, 'emoji-kiss': 10, 'emoji-heart': 10, 'emoji-clown': 20, 'emoji-laugh': 10, 'emoji-muscle': 30, 'emoji-fire': 20, 'emoji-rose': 10, 'emoji-thumbs-up': 10, 'emoji-clap': 10, 'emoji-party': 30, 'emoji-cool': 20, 'emoji-love-eyes': 20};
     }
 
     function giftNames() {
-      return {'lucky-clover': 'Lucky clover', 'starry-glimmer': 'Starry Glimmer', 'purrfect-romance': 'Purrfect Romance', 'dolphin-waltz': 'Dolphin Waltz', 'lion': 'Lion', 'kiss-u': 'Kiss U', 'cubby-slide': 'Cubby Slide', 'golden-tree': 'Golden Tree', 'mystery-guest': 'Mystery Guest', 'love-car': 'Love car', 'lion-roar': 'Lion roar', 'wild-camping': 'Wild camping', 'lollipop': 'Lollipop', 'duck': 'Duck', 'flowers': 'Flowers', 'cake': 'Cake', 'crystal-heart': 'Crystal heart', 'moon': 'Moon', 'rose': 'Rose', 'prayer': 'Prayer', 'fireworks-castle': 'Fireworks castle', 'heart-of-sea': 'Heart of sea', 'send-love': 'Send love', 'catch-love': 'Catch love', 'wallah': 'Wallah', 'shisha': 'Shisha', 'eggshell': 'Eggshell', 'happy-birthday': 'Happy birthday', 'funny-donkey': 'Funny donkey', 'elf-rose': 'Elf Rose', 'valentines-day': 'Valentine\'s Day', 'wedding-dress': 'Wedding dress', 'simbas-love': 'Simba\'s Love', 'rolex-march': 'Rolex March', 'little-simba': 'Little Simba', 'suject-3': 'Suject 3', 'eternal-love': 'Eternal love', 'kings-scepter': 'King\'s Scepter', 'color-carnival': 'Color Carnival', 'star-crescent': 'Star & Crescent', 'dream-wedding': 'Dream wedding', 'accompany-you': 'Accompany you', 'knight-proposes': 'Knight Proposes', 'starry-ode': 'Starry Ode', 'sea-castle': 'Sea Castle', 'fantasy-love': 'Fantasy Love', 'rocket': 'Rocket', 'lucky-coin': 'Lucky coin', 'lucky-star': 'Lucky star', 'lucky-bolt': 'Lucky bolt', 'lucky-box': 'Lucky box', 'bestie-badge': 'Bestie Badge', 'brother-bond': 'Brother Bond', 'sister-bond': 'Sister Bond', 'relation-ring': 'Relation Ring', 'soulmate': 'Soulmate', 'family-crown': 'Family Crown', 'star': 'Star', 'spark': 'Spark', 'mic-drop': 'Mic drop', 'crown': 'Crown', 'diamond': 'Diamond', 'trophy': 'Trophy', 'gold-box': 'Gold box'};
+      return {'lucky-clover': 'Lucky clover', 'starry-glimmer': 'Starry Glimmer', 'purrfect-romance': 'Purrfect Romance', 'dolphin-waltz': 'Dolphin Waltz', 'lion': 'Lion', 'kiss-u': 'Kiss U', 'cubby-slide': 'Cubby Slide', 'golden-tree': 'Golden Tree', 'mystery-guest': 'Mystery Guest', 'love-car': 'Love car', 'lion-roar': 'Lion roar', 'wild-camping': 'Wild camping', 'lollipop': 'Lollipop', 'duck': 'Duck', 'flowers': 'Flowers', 'cake': 'Cake', 'crystal-heart': 'Crystal heart', 'moon': 'Moon', 'rose': 'Rose', 'prayer': 'Prayer', 'fireworks-castle': 'Fireworks castle', 'heart-of-sea': 'Heart of sea', 'send-love': 'Send love', 'catch-love': 'Catch love', 'wallah': 'Wallah', 'shisha': 'Shisha', 'eggshell': 'Eggshell', 'happy-birthday': 'Happy birthday', 'funny-donkey': 'Funny donkey', 'elf-rose': 'Elf Rose', 'valentines-day': 'Valentine\'s Day', 'wedding-dress': 'Wedding dress', 'simbas-love': 'Simba\'s Love', 'rolex-march': 'Rolex March', 'little-simba': 'Little Simba', 'suject-3': 'Suject 3', 'eternal-love': 'Eternal love', 'kings-scepter': 'King\'s Scepter', 'color-carnival': 'Color Carnival', 'star-crescent': 'Star & Crescent', 'dream-wedding': 'Dream wedding', 'accompany-you': 'Accompany you', 'knight-proposes': 'Knight Proposes', 'starry-ode': 'Starry Ode', 'sea-castle': 'Sea Castle', 'fantasy-love': 'Fantasy Love', 'rocket': 'Rocket', 'lucky-coin': 'Lucky coin', 'lucky-star': 'Lucky star', 'lucky-bolt': 'Lucky bolt', 'lucky-box': 'Lucky box', 'bestie-badge': 'Bestie Badge', 'brother-bond': 'Brother Bond', 'sister-bond': 'Sister Bond', 'relation-ring': 'Relation Ring', 'soulmate': 'Soulmate', 'family-crown': 'Family Crown', 'star': 'Star', 'spark': 'Spark', 'mic-drop': 'Mic drop', 'crown': 'Crown', 'diamond': 'Diamond', 'trophy': 'Trophy', 'gold-box': 'Gold box', 'emoji-kiss': 'Kiss', 'emoji-heart': 'Heart', 'emoji-clown': 'Clown', 'emoji-laugh': 'Laugh', 'emoji-muscle': 'Muscle', 'emoji-fire': 'Fire', 'emoji-rose': 'Rose', 'emoji-thumbs-up': 'Thumbs up', 'emoji-clap': 'Clap', 'emoji-party': 'Party', 'emoji-cool': 'Cool', 'emoji-love-eyes': 'Love eyes'};
     }
 
     function storePrices() {
@@ -265,13 +265,24 @@ service cloud.firestore {
         && (!('settings' in request.resource.data)
           || validUserSettings(request.resource.data.settings));
 
+      allow update: if isSelf(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['zomeoId','updatedAt'])
+        && resource.data.get('zomeoId','') == ''
+        && request.resource.data.zomeoId.matches('^[1-9][0-9]{7}$')
+        && existsAfter(/databases/$(database)/documents/zomeoIds/$(request.resource.data.zomeoId))
+        && getAfter(/databases/$(database)/documents/zomeoIds/$(request.resource.data.zomeoId)).data.uid == uid;
+
       // Manager panel: tags/agency/BD country-scoped; ID/transfer global only.
       allow update: if canManageUser(uid)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tags','agencyId','bdId','updatedAt'])
         && request.resource.data.get('tags',[]) is list
         && request.resource.data.get('tags',[]).size() <= 3;
       allow update: if isGlobalManager()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['zomeoId','hostAgencyId','agencyId','bdId','tags','updatedAt']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['zomeoId','hostAgencyId','agencyId','bdId','tags','updatedAt'])
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['zomeoId'])
+          || (request.resource.data.zomeoId.matches('^[1-9][0-9]{3,11}$')
+            && existsAfter(/databases/$(database)/documents/zomeoIds/$(request.resource.data.zomeoId))
+            && getAfter(/databases/$(database)/documents/zomeoIds/$(request.resource.data.zomeoId)).data.uid == uid));
 
       allow delete: if isSelf(uid);
 
@@ -407,18 +418,48 @@ service cloud.firestore {
       allow read: if signedIn();
     }
 
+    match /zomeoIds/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && id.matches('^[1-9][0-9]{3,11}$')
+        && request.resource.data.keys().hasOnly(['uid','createdAt'])
+        && (request.resource.data.uid == request.auth.uid || isGlobalManager())
+        && existsAfter(/databases/$(database)/documents/users/$(request.resource.data.uid))
+        && getAfter(/databases/$(database)/documents/users/$(request.resource.data.uid)).data.get('zomeoId','') == id;
+      allow delete: if isGlobalManager()
+        || (signedIn() && resource.data.uid == request.auth.uid);
+      allow update: if false;
+    }
+
+    match /roomNumbers/{number} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && number.matches('^[1-9][0-9]{6}$')
+        && request.resource.data.keys().hasOnly(['roomId','hostUid','createdAt'])
+        && request.resource.data.hostUid == request.auth.uid
+        && existsAfter(/databases/$(database)/documents/rooms/$(request.resource.data.roomId))
+        && getAfter(/databases/$(database)/documents/rooms/$(request.resource.data.roomId)).data.get('roomNumber','') == number
+        && getAfter(/databases/$(database)/documents/rooms/$(request.resource.data.roomId)).data.hostUid == request.auth.uid;
+      allow delete: if isGlobalManager()
+        || (signedIn() && resource.data.hostUid == request.auth.uid);
+      allow update: if false;
+    }
+
     match /rooms/{roomId} {
       allow read: if signedIn();
 
       allow create: if notSuspended()
         && request.resource.data.keys().hasOnly([
-          'title', 'titleLower', 'hostUid', 'hostName', 'hostCountry',
+          'title', 'titleLower', 'roomNumber', 'hostZomeoId', 'hostUid', 'hostName', 'hostCountry',
           'hostLevel', 'hostLine', 'category', 'country', 'themeIndex', 'themeImageUrl', 'coverUrl',
           'isVideo', 'isLocked', 'onlineCount', 'heat', 'seatLocks',
           'announcement', 'giftCoinsTotal', 'lastGiftTransactionId',
           'createdAt', 'updatedAt'
         ])
         && request.resource.data.hostUid == request.auth.uid
+        && request.resource.data.get('roomNumber','').matches('^[1-9][0-9]{6}$')
+        && existsAfter(/databases/$(database)/documents/roomNumbers/$(request.resource.data.roomNumber))
+        && getAfter(/databases/$(database)/documents/roomNumbers/$(request.resource.data.roomNumber)).data.roomId == roomId
         && request.resource.data.title is string
         && request.resource.data.title.size() >= 3
         && request.resource.data.title.size() <= 60
@@ -435,12 +476,17 @@ service cloud.firestore {
         (
           resource.data.hostUid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'title', 'titleLower', 'category', 'country', 'themeIndex', 'themeImageUrl', 'coverUrl',
+            'title', 'titleLower', 'roomNumber', 'hostZomeoId', 'category', 'country', 'themeIndex', 'themeImageUrl', 'coverUrl',
             'isVideo', 'isLocked', 'seatLocks', 'announcement', 'updatedAt',
             'pkStatus', 'pkAuid', 'pkAName', 'pkBuid', 'pkBName',
             'pkStartedAt', 'pkEndsAt'
           ])
           && request.resource.data.titleLower == request.resource.data.title.lower()
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['roomNumber'])
+            || (resource.data.get('roomNumber','') == ''
+              && request.resource.data.roomNumber.matches('^[1-9][0-9]{6}$')
+              && existsAfter(/databases/$(database)/documents/roomNumbers/$(request.resource.data.roomNumber))
+              && getAfter(/databases/$(database)/documents/roomNumbers/$(request.resource.data.roomNumber)).data.roomId == roomId))
           && (request.resource.data.seatLocks.size() == 12 || request.resource.data.seatLocks.size() == 15)
           && validAvatarField(request.resource.data, 'themeImageUrl')
           && validAvatarField(request.resource.data, 'coverUrl')
@@ -515,7 +561,7 @@ service cloud.firestore {
 
         allow create: if isSelf(uid) && notSuspended()
           && request.resource.data.keys().hasOnly([
-            'uid', 'nickname', 'country', 'level', 'role', 'seatIndex', 'muted',
+            'uid', 'zomeoId', 'nickname', 'country', 'level', 'role', 'seatIndex', 'muted',
             'online', 'joinedAt', 'lastSeenAt', 'seatSinceAt', 'equippedFrameId',
             'equippedSeatFrameId', 'equippedMicWaveId', 'equippedVehicleId',
             'equippedEntryId', 'avatarUrl', 'avatarPreset', 'seatRequestIndex',
@@ -540,7 +586,7 @@ service cloud.firestore {
             isSelf(uid)
             && (notSuspended() || request.resource.data.online == false)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-              'uid', 'nickname', 'country', 'level', 'seatIndex', 'muted', 'online',
+              'uid', 'zomeoId', 'nickname', 'country', 'level', 'seatIndex', 'muted', 'online',
               'joinedAt', 'lastSeenAt', 'seatSinceAt', 'equippedFrameId',
               'equippedSeatFrameId', 'equippedMicWaveId', 'equippedVehicleId',
               'equippedEntryId', 'avatarUrl', 'avatarPreset', 'seatRequestIndex',
@@ -819,7 +865,8 @@ service cloud.firestore {
         )
         && request.resource.data.type in [
           'follow', 'moment_like', 'moment_comment', 'private_message',
-          'family_join', 'family_summon', 'gift_received', 'support_reply'
+          'family_join', 'family_summon', 'gift_received', 'support_reply',
+          'relationship_request', 'relationship_accepted'
         ]
         && request.resource.data.title is string
         && request.resource.data.title.size() >= 1
@@ -1330,6 +1377,7 @@ service cloud.firestore {
             && getAfter(giftPath(request.resource.data.lastTransactionId)).data.senderUid == uid
             && request.resource.data.coins == resource.data.coins
               - getAfter(giftPath(request.resource.data.lastTransactionId)).data.totalCoins
+              + getAfter(giftPath(request.resource.data.lastTransactionId)).data.get('rebateCoins', 0)
             && request.resource.data.coins >= 0
             && request.resource.data.totalGiftSent == resource.data.totalGiftSent
               + getAfter(giftPath(request.resource.data.lastTransactionId)).data.totalCoins
@@ -1430,7 +1478,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly([
           'senderUid', 'senderName', 'recipientUid', 'recipientName',
           'roomId', 'giftId', 'giftName', 'unitPrice', 'quantity',
-          'totalCoins', 'beansEarned', 'status', 'createdAt'
+          'totalCoins', 'beansEarned', 'rebateCoins', 'status', 'createdAt'
         ])
         && request.resource.data.senderUid == request.auth.uid
         && request.resource.data.senderName == profileData(request.auth.uid).nickname
@@ -1443,9 +1491,10 @@ service cloud.firestore {
         && request.resource.data.unitPrice == giftPrices()[request.resource.data.giftId]
         && request.resource.data.quantity is int
         && request.resource.data.quantity >= 1
-        && request.resource.data.quantity <= 99
+        && request.resource.data.quantity <= 1314
         && request.resource.data.totalCoins == request.resource.data.unitPrice * request.resource.data.quantity
         && request.resource.data.beansEarned == math.floor(request.resource.data.totalCoins * 70 / 100)
+        && request.resource.data.rebateCoins == (request.resource.data.giftId in ['lucky-clover','starry-glimmer','lucky-coin','lucky-star','lucky-bolt','lucky-box','emoji-kiss','emoji-heart','emoji-clown','emoji-laugh','emoji-muscle','emoji-fire','emoji-rose','emoji-thumbs-up','emoji-clap','emoji-party','emoji-cool','emoji-love-eyes'] ? math.floor(request.resource.data.totalCoins * 80 / 100) : 0)
         && request.resource.data.status == 'completed'
         && getAfter(walletPath(request.auth.uid)).data.lastTransactionId == giftId
         && getAfter(walletPath(request.resource.data.recipientUid)).data.lastTransactionId == giftId;
@@ -1510,7 +1559,7 @@ service cloud.firestore {
             && ledgerId == request.resource.data.relatedId + '_sender'
             && newGift(request.resource.data.relatedId)
             && getAfter(giftPath(request.resource.data.relatedId)).data.senderUid == request.resource.data.uid
-            && request.resource.data.amountCoins == -getAfter(giftPath(request.resource.data.relatedId)).data.totalCoins
+            && request.resource.data.amountCoins == -getAfter(giftPath(request.resource.data.relatedId)).data.totalCoins + getAfter(giftPath(request.resource.data.relatedId)).data.get('rebateCoins', 0)
             && request.resource.data.amountBeans == 0
           )
           || (
@@ -1733,6 +1782,82 @@ service cloud.firestore {
         && request.resource.data.liveSeconds <= 86400
         && request.resource.data.updatedAt == request.time;
       allow delete: if false;
+    }
+
+    match /relationships/{relationshipId} {
+      allow read: if signedIn();
+      allow create: if notSuspended()
+        && request.resource.data.keys().hasOnly([
+          'type', 'members', 'memberA', 'memberB', 'requestedBy', 'status',
+          'createdAt', 'acceptedAt', 'updatedAt'
+        ])
+        && request.resource.data.type in ['cp', 'brother', 'sister']
+        && request.resource.data.memberA is string
+        && request.resource.data.memberB is string
+        && request.resource.data.memberA < request.resource.data.memberB
+        && request.resource.data.members == [
+          request.resource.data.memberA,
+          request.resource.data.memberB
+        ]
+        && relationshipId == request.resource.data.type + '_'
+          + request.resource.data.memberA + '_'
+          + request.resource.data.memberB
+        && request.resource.data.requestedBy == request.auth.uid
+        && request.auth.uid in request.resource.data.members
+        && request.resource.data.status == 'pending'
+        && request.resource.data.acceptedAt == null
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/relationshipMembers/$(request.resource.data.type + '_' + request.resource.data.memberA))
+        && existsAfter(/databases/$(database)/documents/relationshipMembers/$(request.resource.data.type + '_' + request.resource.data.memberB))
+        && getAfter(/databases/$(database)/documents/relationshipMembers/$(request.resource.data.type + '_' + request.resource.data.memberA)).data.relationshipId == relationshipId
+        && getAfter(/databases/$(database)/documents/relationshipMembers/$(request.resource.data.type + '_' + request.resource.data.memberB)).data.relationshipId == relationshipId;
+      allow update: if notSuspended()
+        && request.auth.uid in resource.data.members
+        && request.auth.uid != resource.data.requestedBy
+        && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'acceptedAt', 'updatedAt'
+        ])
+        && request.resource.data.status == 'active'
+        && request.resource.data.acceptedAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && getAfter(/databases/$(database)/documents/relationshipMembers/$(resource.data.type + '_' + resource.data.memberA)).data.status == 'active'
+        && getAfter(/databases/$(database)/documents/relationshipMembers/$(resource.data.type + '_' + resource.data.memberB)).data.status == 'active';
+      allow delete: if signedIn()
+        && request.auth.uid in resource.data.members;
+    }
+
+    match /relationshipMembers/{memberId} {
+      allow read: if signedIn();
+      allow create: if notSuspended()
+        && request.resource.data.keys().hasOnly([
+          'relationshipId', 'type', 'uid', 'partnerUid', 'status', 'updatedAt'
+        ])
+        && request.resource.data.type in ['cp', 'brother', 'sister']
+        && memberId == request.resource.data.type + '_' + request.resource.data.uid
+        && request.resource.data.uid is string
+        && request.resource.data.partnerUid is string
+        && request.resource.data.uid != request.resource.data.partnerUid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/relationships/$(request.resource.data.relationshipId))
+        && request.auth.uid in getAfter(/databases/$(database)/documents/relationships/$(request.resource.data.relationshipId)).data.members
+        && request.resource.data.uid in getAfter(/databases/$(database)/documents/relationships/$(request.resource.data.relationshipId)).data.members
+        && request.resource.data.partnerUid in getAfter(/databases/$(database)/documents/relationships/$(request.resource.data.relationshipId)).data.members;
+      allow update: if notSuspended()
+        && exists(/databases/$(database)/documents/relationships/$(resource.data.relationshipId))
+        && request.auth.uid in get(/databases/$(database)/documents/relationships/$(resource.data.relationshipId)).data.members
+        && request.auth.uid != get(/databases/$(database)/documents/relationships/$(resource.data.relationshipId)).data.requestedBy
+        && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'updatedAt'
+        ])
+        && request.resource.data.status == 'active'
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if signedIn()
+        && exists(/databases/$(database)/documents/relationships/$(resource.data.relationshipId))
+        && request.auth.uid in get(/databases/$(database)/documents/relationships/$(resource.data.relationshipId)).data.members;
     }
 
     match /paymentOrders/{orderId} {

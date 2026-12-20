@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'dart:math' as math;
 
 import '../models/user_profile.dart';
 import 'email_index.dart';
@@ -73,7 +74,11 @@ class AuthService {
         await ref.update(updates);
       }
       data['email'] = user.email ?? '';
-      return UserProfile.fromMap(user.uid, data);
+      var profile = UserProfile.fromMap(user.uid, data);
+      if (profile.zomeoId.isEmpty) {
+        profile = await _allocateZomeoId(profile);
+      }
+      return profile;
     }
     final data = <String, dynamic>{
       'nickname': (user.displayName ?? '').trim(),
@@ -88,7 +93,49 @@ class AuthService {
     };
     await ref.set(data);
     data['email'] = user.email ?? '';
-    return UserProfile.fromMap(user.uid, data);
+    return _allocateZomeoId(UserProfile.fromMap(user.uid, data));
+  }
+
+  Future<UserProfile> _allocateZomeoId(UserProfile profile) async {
+    final random = math.Random.secure();
+    for (var attempt = 0; attempt < 12; attempt++) {
+      final id = '${10000000 + random.nextInt(90000000)}';
+      try {
+        await firestore.runTransaction((transaction) async {
+          final userRef = firestore.collection('users').doc(profile.uid);
+          final current = await transaction.get(userRef);
+          final existing = current.data()?['zomeoId']?.toString() ?? '';
+          if (existing.isNotEmpty) return;
+          final reservation = firestore.collection('zomeoIds').doc(id);
+          final reserved = await transaction.get(reservation);
+          if (reserved.exists) {
+            throw StateError('zomeo-id-taken');
+          }
+          transaction.set(reservation, {
+            'uid': profile.uid,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+          transaction.update(userRef, {
+            'zomeoId': id,
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+        });
+        final snapshot = await firestore
+            .collection('users')
+            .doc(profile.uid)
+            .get();
+        final data = Map<String, dynamic>.from(snapshot.data() ?? {});
+        data['email'] = profile.email;
+        return UserProfile.fromMap(profile.uid, data);
+      } on StateError {
+        continue;
+      } catch (_) {
+        // Rules not published yet or offline: login must not break.
+        // ID will be allocated on a later login.
+        return profile;
+      }
+    }
+    return profile;
   }
 
   Future<UserProfile> saveProfile({

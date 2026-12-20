@@ -287,7 +287,7 @@ class _SearchScreenState extends State<SearchScreen> {
     final isFollowing = state.followingUids.contains(profile.uid);
     final isMe = profile.uid == state.authUid;
     final user = AppUser(
-      id: profile.uid.hashCode.abs() % 100000,
+      id: int.tryParse(profile.zomeoId) ?? 0,
       uid: profile.uid,
       name: profile.nickname,
       level: profile.level,

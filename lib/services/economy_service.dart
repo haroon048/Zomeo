@@ -243,20 +243,27 @@ class EconomyService {
     String? label,
   }) async {
     if (!isReady) throw const EconomyException('Wallet is not ready yet.');
+    if (sender.isAnonymous) {
+      throw const EconomyException(
+        'Guest mode mein gift nahi bhej sakte. Email se login karo.',
+      );
+    }
     if (recipientUid.isEmpty || recipientUid == sender.uid) {
       throw const EconomyException('You cannot send a gift to yourself.');
     }
-    if (quantity < 1 || quantity > 99) {
+    if (quantity < 1 || quantity > 1314) {
       throw const EconomyException('Choose a valid gift quantity.');
     }
     await ensureWallet(sender);
     final total = gift.price * quantity;
     final beans = EconomyCatalog.beansForGift(total);
+    final rebate = EconomyCatalog.rebateForGift(gift, total);
     final giftId = idempotencyKey;
     final giftRef = firestore.collection('giftTransactions').doc(giftId);
     final senderWalletRef = _walletRef(sender.uid);
     final recipientWalletRef = _walletRef(recipientUid);
     final recipientProfileRef = firestore.collection('users').doc(recipientUid);
+    final senderProfileRef = firestore.collection('users').doc(sender.uid);
     final roomRef = firestore.collection('rooms').doc(room.id);
     final messageRef = roomRef.collection('messages').doc(giftId);
     final senderLedgerRef = firestore
@@ -276,6 +283,7 @@ class EconomyService {
       final senderWallet = await transaction.get(senderWalletRef);
       final recipientWallet = await transaction.get(recipientWalletRef);
       final recipientProfile = await transaction.get(recipientProfileRef);
+      final senderProfile = await transaction.get(senderProfileRef);
       final roomSnapshot = await transaction.get(roomRef);
       if (!senderWallet.exists) {
         throw const EconomyException('Your wallet is not ready yet.');
@@ -293,15 +301,31 @@ class EconomyService {
         );
       }
       final recipientData = recipientProfile.data() ?? {};
+      final senderData = senderProfile.data() ?? {};
+      // Rules compare names exactly with the stored profile nickname.
+      // Never trim or use a stale in-memory nickname here, otherwise
+      // the whole gift transaction is permission-denied.
       final safeRecipientName =
-          (recipientData['nickname'] as String? ?? recipientName).trim();
-      final recipientProfileModel = UserProfile.fromMap(
-        recipientUid,
-        recipientData,
+          recipientData['nickname'] as String? ?? recipientName;
+      final safeSenderName =
+          senderData['nickname'] as String? ?? sender.nickname;
+      final safeSenderCountry =
+          senderData['country'] as String? ?? sender.country;
+      final safeSenderLevel =
+          (senderData['level'] as num?)?.toInt() ?? sender.level;
+      final recipientProfileModel = UserProfile(
+        uid: recipientUid,
+        email: '',
+        nickname: safeRecipientName,
+        gender: recipientData['gender'] as String? ?? '',
+        country: recipientData['country'] as String? ?? '',
+        level: (recipientData['level'] as num?)?.toInt() ?? 1,
+        bio: recipientData['bio'] as String? ?? '',
+        isAnonymous: recipientData['isAnonymous'] as bool? ?? false,
       );
       transaction.set(giftRef, {
         'senderUid': sender.uid,
-        'senderName': sender.nickname,
+        'senderName': safeSenderName,
         'recipientUid': recipientUid,
         'recipientName': safeRecipientName,
         'roomId': room.id,
@@ -311,11 +335,12 @@ class EconomyService {
         'quantity': quantity,
         'totalCoins': total,
         'beansEarned': beans,
+        'rebateCoins': rebate,
         'status': 'completed',
         'createdAt': FieldValue.serverTimestamp(),
       });
       transaction.update(senderWalletRef, {
-        'coins': senderCoins - total,
+        'coins': senderCoins - total + rebate,
         'totalGiftSent':
             ((senderWallet.data()?['totalGiftSent'] as num?)?.toInt() ?? 0) +
             total,
@@ -358,8 +383,11 @@ class EconomyService {
       transaction.set(senderLedgerRef, {
         'uid': sender.uid,
         'type': 'gift_sent',
-        'label': 'Gift: ${gift.name} x$quantity to $safeRecipientName',
-        'amountCoins': -total,
+        'label':
+            'Gift: ${gift.name} x$quantity to $safeRecipientName'.length > 140
+            ? 'Gift: ${gift.name} x$quantity'
+            : 'Gift: ${gift.name} x$quantity to $safeRecipientName',
+        'amountCoins': -total + rebate,
         'amountBeans': 0,
         'relatedId': giftId,
         'createdAt': FieldValue.serverTimestamp(),
@@ -367,7 +395,10 @@ class EconomyService {
       transaction.set(recipientLedgerRef, {
         'uid': recipientUid,
         'type': 'gift_received',
-        'label': 'Gift: ${gift.name} x$quantity from ${sender.nickname}',
+        'label':
+            'Gift: ${gift.name} x$quantity from $safeSenderName'.length > 140
+            ? 'Gift: ${gift.name} x$quantity'
+            : 'Gift: ${gift.name} x$quantity from $safeSenderName',
         'amountCoins': 0,
         'amountBeans': beans,
         'relatedId': giftId,
@@ -375,21 +406,22 @@ class EconomyService {
       });
       transaction.set(messageRef, {
         'senderUid': sender.uid,
-        'senderName': sender.nickname,
-        'senderCountry': sender.country,
-        'senderLevel': sender.level,
-        'text':
-            'sent ${gift.name} x$quantity to $safeRecipientName (${total} coins)',
+        'senderName': safeSenderName,
+        'senderCountry': safeSenderCountry,
+        'senderLevel': safeSenderLevel,
+        'text': rebate > 0
+            ? 'sent ${gift.name} x$quantity to $safeRecipientName (${total} coins) rebate $rebate'
+            : 'sent ${gift.name} x$quantity to $safeRecipientName (${total} coins)',
         'type': 'gift',
         'createdAt': FieldValue.serverTimestamp(),
       });
       transaction.set(notificationRef, {
         'recipientUid': recipientUid,
         'actorUid': sender.uid,
-        'actorName': sender.nickname,
+        'actorName': safeSenderName,
         'type': 'gift_received',
         'title': 'Gift received',
-        'body': '${sender.nickname} sent you ${gift.name} x$quantity.',
+        'body': '$safeSenderName sent you ${gift.name} x$quantity.',
         'relatedId': giftId,
         'read': false,
         'createdAt': FieldValue.serverTimestamp(),

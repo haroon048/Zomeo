@@ -457,13 +457,65 @@ class Phase5Service {
     required String applicationId,
     required String adminUid,
     required String status,
-  }) {
-    return firestore.collection('applications').doc(applicationId).update({
+  }) async {
+    final appRef = firestore.collection('applications').doc(applicationId);
+    final appSnap = await appRef.get();
+    final app = appSnap.data() ?? {};
+    final targetUid = app['uid'] as String? ?? '';
+    final type = app['type'] as String? ?? '';
+    final batch = firestore.batch();
+    batch.update(appRef, {
       'status': status,
       'reviewedBy': adminUid,
       'reviewedAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
     });
+    // Approving an Agency/BD application activates the manager panel
+    // in the same batch (Super Admin / Global Manager only, enforced
+    // by rules on adminUsers). Host approval adds the Host tag.
+    if (status == 'approved' && targetUid.isNotEmpty && targetUid != adminUid) {
+      final userSnap = await firestore.collection('users').doc(targetUid).get();
+      final user = userSnap.data() ?? {};
+      final country = user['country'] as String? ?? 'PK';
+      final nickname = user['nickname'] as String? ?? '';
+      final tags = user['tags'] is List
+          ? List<String>.from(user['tags'] as List)
+          : <String>[];
+      if (type == 'agency' || type == 'bd') {
+        batch.set(firestore.collection('adminUsers').doc(targetUid), {
+          'role': type,
+          'country': country,
+          'global': false,
+          'email': '',
+          'nickname': nickname,
+          'grantedBy': adminUid,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+        batch.set(firestore.collection('adminAuditLog').doc(), {
+          'action': 'grant_role',
+          'actorUid': adminUid,
+          'targetUid': targetUid,
+          'targetNickname': nickname,
+          'role': type,
+          'country': country,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
+      final tag = type == 'agency'
+          ? 'Agency'
+          : type == 'bd'
+          ? 'BD'
+          : type == 'host'
+          ? 'Host'
+          : '';
+      if (tag.isNotEmpty && !tags.contains(tag) && tags.length < 3) {
+        batch.update(firestore.collection('users').doc(targetUid), {
+          'tags': [...tags, tag],
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+    }
+    await batch.commit();
   }
 
   Future<void> saveAvatarPreset(String uid, String presetId) {

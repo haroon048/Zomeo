@@ -4,6 +4,7 @@ import '../data/emoji_reactions.dart';
 
 class RoomMember {
   final String uid;
+  final String zomeoId;
   final String nickname;
   final String country;
   final int level;
@@ -29,6 +30,7 @@ class RoomMember {
 
   const RoomMember({
     required this.uid,
+    this.zomeoId = '',
     required this.nickname,
     required this.country,
     required this.level,
@@ -71,6 +73,7 @@ class RoomMember {
   factory RoomMember.fromMap(String uid, Map<String, dynamic> data) {
     return RoomMember(
       uid: uid,
+      zomeoId: data['zomeoId']?.toString() ?? '',
       nickname: data['nickname'] as String? ?? 'Zomeo user',
       country: data['country'] as String? ?? 'PK',
       level: (data['level'] as num?)?.toInt() ?? 1,

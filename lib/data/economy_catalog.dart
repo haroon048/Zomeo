@@ -8,6 +8,21 @@ class EconomyCatalog {
   static const testTopUpCoins = 100000;
   static const dailyRewardCoins = 50;
   static const hostBeansPercent = 70;
+  static const luckyRebatePercent = 80;
+
+  static bool isLuckyRebateGift(GiftModel gift) =>
+      gift.id.startsWith('emoji-') ||
+      const {
+        'lucky-clover',
+        'starry-glimmer',
+        'lucky-coin',
+        'lucky-star',
+        'lucky-bolt',
+        'lucky-box',
+      }.contains(gift.id);
+
+  static int rebateForGift(GiftModel gift, int totalCoins) =>
+      isLuckyRebateGift(gift) ? (totalCoins * luckyRebatePercent) ~/ 100 : 0;
   static const rentalDays = 7;
 
   static int beansForGift(int totalCoins) =>
@@ -418,6 +433,102 @@ class EconomyCatalog {
       name: 'Lucky box',
       icon: 'gift',
       price: 288,
+      category: 'Lucky',
+      badge: 'Lucky',
+    ),
+    GiftModel(
+      id: 'emoji-kiss',
+      name: 'Kiss',
+      icon: '😘',
+      price: 10,
+      category: 'Lucky',
+      badge: 'Lucky',
+    ),
+    GiftModel(
+      id: 'emoji-heart',
+      name: 'Heart',
+      icon: '❤️',
+      price: 10,
+      category: 'Lucky',
+      badge: 'Lucky',
+    ),
+    GiftModel(
+      id: 'emoji-clown',
+      name: 'Clown',
+      icon: '🤡',
+      price: 20,
+      category: 'Lucky',
+      badge: 'Lucky',
+    ),
+    GiftModel(
+      id: 'emoji-laugh',
+      name: 'Laugh',
+      icon: '😂',
+      price: 10,
+      category: 'Lucky',
+      badge: 'Lucky',
+    ),
+    GiftModel(
+      id: 'emoji-muscle',
+      name: 'Muscle',
+      icon: '💪',
+      price: 30,
+      category: 'Lucky',
+      badge: 'Lucky',
+    ),
+    GiftModel(
+      id: 'emoji-fire',
+      name: 'Fire',
+      icon: '🔥',
+      price: 20,
+      category: 'Lucky',
+      badge: 'Lucky',
+    ),
+    GiftModel(
+      id: 'emoji-rose',
+      name: 'Rose',
+      icon: '🌹',
+      price: 10,
+      category: 'Lucky',
+      badge: 'Lucky',
+    ),
+    GiftModel(
+      id: 'emoji-thumbs-up',
+      name: 'Thumbs up',
+      icon: '👍',
+      price: 10,
+      category: 'Lucky',
+      badge: 'Lucky',
+    ),
+    GiftModel(
+      id: 'emoji-clap',
+      name: 'Clap',
+      icon: '👏',
+      price: 10,
+      category: 'Lucky',
+      badge: 'Lucky',
+    ),
+    GiftModel(
+      id: 'emoji-party',
+      name: 'Party',
+      icon: '🥳',
+      price: 30,
+      category: 'Lucky',
+      badge: 'Lucky',
+    ),
+    GiftModel(
+      id: 'emoji-cool',
+      name: 'Cool',
+      icon: '😎',
+      price: 20,
+      category: 'Lucky',
+      badge: 'Lucky',
+    ),
+    GiftModel(
+      id: 'emoji-love-eyes',
+      name: 'Love eyes',
+      icon: '😍',
+      price: 20,
       category: 'Lucky',
       badge: 'Lucky',
     ),

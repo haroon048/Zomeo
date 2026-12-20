@@ -263,7 +263,9 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                   : 'Send ${_selectedItem!.name} to ID',
               _target == null || _selectedItem == null || _busy
                   ? null
-                  : () => _run(
+                  : () => _runConfirm(
+                      'Send ${_selectedItem!.name}?',
+                      '${_selectedItem!.name} will be sent to ${_target!.nickname} (ID ${_target!.zomeoId}) inventory.',
                       () => _service.grantItem(
                         manager: manager,
                         target: _target!,
@@ -337,7 +339,9 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                 'Change ID Number',
                 _target == null || _busy
                     ? null
-                    : () => _run(
+                    : () => _runConfirm(
+                        'Change ID number?',
+                        '${_target!.nickname} ID ${_target!.zomeoId} will become ${_newIdCtrl.text.trim()}.',
                         () => _service.changeZomeoId(
                           manager: manager,
                           target: _target!,
@@ -362,7 +366,9 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                       label: Text('VIP$t'),
                       onPressed: _target == null
                           ? null
-                          : () => _run(
+                          : () => _runConfirm(
+                              'Grant VIP$t?',
+                              'VIP$t (30 days) will be sent to ${_target!.nickname} (ID ${_target!.zomeoId}).',
                               () => _service.grantTier(
                                 manager: manager,
                                 target: _target!,
@@ -390,7 +396,9 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                       label: Text('SVIP$t'),
                       onPressed: _target == null
                           ? null
-                          : () => _run(
+                          : () => _runConfirm(
+                              'Grant SVIP$t?',
+                              'SVIP$t (30 days) will be sent to ${_target!.nickname} (ID ${_target!.zomeoId}).',
                               () => _service.grantTier(
                                 manager: manager,
                                 target: _target!,
@@ -517,6 +525,23 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _runConfirm(
+    String title,
+    String message,
+    Future<void> Function() fn,
+    String ok,
+  ) async {
+    final confirmed = await _confirm(title, message);
+    if (!confirmed) return;
+    await _run(fn, ok);
+    if (_target != null) {
+      final refreshed = await _service.findUser(_target!.uid);
+      if (mounted && refreshed != null) {
+        setState(() => _target = refreshed);
+      }
+    }
   }
 
   Future<bool> _confirm(String title, String message) async {

@@ -454,7 +454,7 @@ class _RoomScreenState extends State<RoomScreen> {
     }
     final host = room.isReal
         ? AppUser(
-            id: room.hostUid.hashCode.abs() % 100000,
+            id: int.tryParse(room.hostZomeoId) ?? 0,
             uid: room.hostUid,
             name: room.hostName,
             level: room.hostLevel,
@@ -621,7 +621,7 @@ class _RoomScreenState extends State<RoomScreen> {
                                       child: Row(
                                         children: [
                                           Text(
-                                            'Room:${room.id.length > 8 ? room.id.substring(0, 8) : room.id}',
+                                            'Room:${room.displayRoomId}',
                                             style: AppTheme.body(
                                               12,
                                               weight: FontWeight.w600,
@@ -2295,7 +2295,7 @@ class _RoomScreenState extends State<RoomScreen> {
 
   Widget _giftBannerRow(ChatMessage gift) {
     final match = RegExp(
-      r'^sent (.+) x(\d+) to (.+) \((\d+) coins\)$',
+      r'^sent (.+) x(\d+) to (.+) \((\d+) coins\)(?: rebate (\d+))?$',
     ).firstMatch(gift.text.trim());
     final giftName = match?.group(1) ?? 'Gift';
     final qty = match?.group(2) ?? '1';
@@ -2364,7 +2364,9 @@ class _RoomScreenState extends State<RoomScreen> {
                 ),
               ),
               Text(
-                receiver,
+                match?.group(5) == null
+                    ? receiver
+                    : '$receiver • Rebate 80% +${match!.group(5)}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: AppTheme.body(
@@ -4341,7 +4343,7 @@ class _RoomScreenState extends State<RoomScreen> {
                               ? 'Requested seat ${requested + 1}'
                               : 'Listening';
                           final user = AppUser(
-                            id: member.uid.hashCode.abs() % 100000,
+                            id: int.tryParse(member.zomeoId) ?? 0,
                             uid: member.uid,
                             name: member.nickname,
                             level: member.level,

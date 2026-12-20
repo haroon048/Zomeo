@@ -59,6 +59,11 @@ class ManagerService {
     int days = 30,
   }) async {
     _scope(manager, target);
+    if ((item.category == 'VIP' || item.category == 'SVIP') &&
+        !manager.isGlobalManager) {
+      throw Exception('Only global manager can grant VIP/SVIP.');
+    }
+    final effectiveDays = item.perDay ? days : 0;
     final ref = _db
         .collection('users')
         .doc(target.uid)
@@ -73,9 +78,11 @@ class ManagerService {
       'lastTransactionId':
           'manager_${manager.uid}_${DateTime.now().millisecondsSinceEpoch}',
       'acquiredAt': FieldValue.serverTimestamp(),
-      'expiresAt': days <= 0
+      'expiresAt': effectiveDays <= 0
           ? null
-          : Timestamp.fromDate(DateTime.now().add(Duration(days: days))),
+          : Timestamp.fromDate(
+              DateTime.now().add(Duration(days: effectiveDays)),
+            ),
       'grantedBy': manager.uid,
       'grantSource': 'manager_panel',
     }, SetOptions(merge: true));
@@ -158,18 +165,31 @@ class ManagerService {
     if (!manager.isGlobalManager)
       throw Exception('Only global manager can change ID number.');
     final id = newId.trim();
-    if (!RegExp(r'^\d{4,12}$').hasMatch(id))
-      throw Exception('ID must be 4-12 digits.');
-    final existing = await _db
-        .collection('users')
-        .where('zomeoId', isEqualTo: id)
-        .limit(1)
-        .get();
-    if (existing.docs.isNotEmpty && existing.docs.first.id != target.uid)
-      throw Exception('This ID is already taken.');
-    await _db.collection('users').doc(target.uid).update({
-      'zomeoId': id,
-      'updatedAt': FieldValue.serverTimestamp(),
+    if (!RegExp(r'^[1-9]\d{3,11}$').hasMatch(id))
+      throw Exception('ID must be 4-12 digits and not start with 0.');
+    if (id == target.zomeoId) return;
+    await _db.runTransaction((transaction) async {
+      final userRef = _db.collection('users').doc(target.uid);
+      final current = await transaction.get(userRef);
+      final oldId = current.data()?['zomeoId']?.toString() ?? '';
+      final reservation = _db.collection('zomeoIds').doc(id);
+      final reserved = await transaction.get(reservation);
+      if (reserved.exists && reserved.data()?['uid'] != target.uid) {
+        throw Exception('This ID is already taken.');
+      }
+      if (!reserved.exists) {
+        transaction.set(reservation, {
+          'uid': target.uid,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
+      if (oldId.isNotEmpty && oldId != id) {
+        transaction.delete(_db.collection('zomeoIds').doc(oldId));
+      }
+      transaction.update(userRef, {
+        'zomeoId': id,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
     });
   }
 

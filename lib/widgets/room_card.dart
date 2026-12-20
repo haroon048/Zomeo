@@ -19,7 +19,7 @@ class RoomCard extends StatelessWidget {
     final state = context.read<AppState>();
     final host = room.isReal
         ? AppUser(
-            id: room.hostUid.hashCode.abs() % 100000,
+            id: int.tryParse(room.hostZomeoId) ?? 0,
             uid: room.hostUid,
             name: room.hostName,
             level: room.hostLevel,
@@ -233,7 +233,7 @@ class RoomCard extends StatelessWidget {
                                 ),
                               ),
                               Text(
-                                'Room:${room.id}',
+                                'Room:${room.displayRoomId}',
                                 style: AppTheme.body(
                                   12,
                                   weight: FontWeight.w700,

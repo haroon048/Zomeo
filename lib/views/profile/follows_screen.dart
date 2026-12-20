@@ -87,9 +87,6 @@ class _ProfileStatsScreenState extends State<ProfileStatsScreen> {
     return _profilesFuture!;
   }
 
-  static String zomeoId(String uid) =>
-      '${uid.hashCode.abs() % 100000000}'.padLeft(8, '0');
-
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
@@ -301,7 +298,7 @@ class _ProfileStatsScreenState extends State<ProfileStatsScreen> {
           final name = (profile?.nickname ?? row.gift?.name ?? '')
               .toLowerCase();
           return name.contains(query) ||
-              zomeoId(row.uid).contains(query) ||
+              (profile?.zomeoId ?? '').contains(query) ||
               (profile?.country.toLowerCase().contains(query) ?? false);
         }).toList();
         if (visible.isEmpty) {
@@ -326,7 +323,7 @@ class _ProfileStatsScreenState extends State<ProfileStatsScreen> {
         ? profile!.nickname.trim()
         : (row.gift?.name ?? 'Zomeo user');
     final user = AppUser(
-      id: row.uid.hashCode.abs() % 100000000,
+      id: int.tryParse(profile?.zomeoId ?? '') ?? 0,
       uid: row.uid,
       name: name,
       level: profile?.level ?? 1,
@@ -405,7 +402,7 @@ class _ProfileStatsScreenState extends State<ProfileStatsScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Zomeo ID:${zomeoId(row.uid)}',
+                    'Zomeo ID:${profile?.zomeoId.isNotEmpty == true ? profile!.zomeoId : '—'}',
                     style: AppTheme.body(12.5, color: AppTheme.muted),
                   ),
                 ],

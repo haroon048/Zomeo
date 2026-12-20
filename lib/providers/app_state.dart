@@ -1487,7 +1487,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     for (final member in members) {
       if (member.seatIndex >= 0 && member.seatIndex < 15) {
         nextSeats[member.seatIndex] = AppUser(
-          id: member.uid.hashCode.abs() % 100000,
+          id: int.tryParse(member.zomeoId) ?? 0,
           uid: member.uid,
           name: member.nickname,
           level: member.level,
@@ -2608,7 +2608,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     authEmail = profile.email;
     isGuest = profile.isAnonymous;
     me = AppUser(
-      id: profile.uid.hashCode.abs() % 100000000,
+      id: int.tryParse(profile.zomeoId) ?? 0,
       name: profile.nickname.isEmpty ? 'Zomeo user' : profile.nickname,
       level: profile.level,
       country: profile.country,

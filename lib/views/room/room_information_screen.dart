@@ -88,7 +88,7 @@ class RoomInformationScreen extends StatelessWidget {
                     ),
             ),
           ),
-          row('Room ID', room.id),
+          row('Room ID', room.displayRoomId),
           row('Room name', room.title),
           row('Room level', 'Lv${room.hostLevel}'),
           row('Room country', room.country),

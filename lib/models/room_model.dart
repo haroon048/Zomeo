@@ -1,5 +1,7 @@
 class RoomModel {
   final String id;
+  final String roomNumber;
+  final String hostZomeoId;
   final String title;
   final int hostId;
   final String hostUid;
@@ -22,6 +24,8 @@ class RoomModel {
 
   RoomModel({
     required this.id,
+    this.roomNumber = '',
+    this.hostZomeoId = '',
     required this.title,
     required this.hostId,
     this.hostUid = '',
@@ -45,6 +49,8 @@ class RoomModel {
 
   bool get isReal => hostUid.isNotEmpty;
 
+  String get displayRoomId => roomNumber.isEmpty ? '—' : roomNumber;
+
   RoomModel copyWith({
     String? title,
     int? themeIndex,
@@ -58,6 +64,8 @@ class RoomModel {
   }) {
     return RoomModel(
       id: id,
+      roomNumber: roomNumber,
+      hostZomeoId: hostZomeoId,
       title: title ?? this.title,
       hostId: hostId,
       hostUid: hostUid,
@@ -85,6 +93,8 @@ class RoomModel {
     final created = data['createdAt'];
     return RoomModel(
       id: id,
+      roomNumber: data['roomNumber']?.toString() ?? '',
+      hostZomeoId: data['hostZomeoId']?.toString() ?? '',
       title: data['title'] as String? ?? 'Zomeo room',
       hostId: 0,
       hostUid: data['hostUid'] as String? ?? '',

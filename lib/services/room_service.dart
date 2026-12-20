@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'dart:math' as math;
 
 import '../models/chat_message.dart';
 import '../models/room_member.dart';
@@ -41,6 +42,15 @@ class RoomService {
   Future<List<RoomModel>> searchRooms(String query) async {
     final q = query.trim().toLowerCase();
     if (q.isEmpty) return [];
+    if (RegExp(r'^\d+$').hasMatch(q)) {
+      final byNumber = await _rooms
+          .where('roomNumber', isEqualTo: q)
+          .limit(10)
+          .get();
+      if (byNumber.docs.isNotEmpty) {
+        return byNumber.docs.map(_roomFromSnapshot).toList();
+      }
+    }
     final snapshot = await _rooms
         .where('titleLower', isGreaterThanOrEqualTo: q)
         .where('titleLower', isLessThan: '$q\uf8ff')
@@ -62,36 +72,53 @@ class RoomService {
     required bool isVideo,
     required int themeIndex,
   }) async {
-    final ref = _rooms.doc();
     final cleanTitle = title.trim();
-    await ref.set({
-      'title': cleanTitle,
-      'titleLower': cleanTitle.toLowerCase(),
-      'hostUid': host.uid,
-      'hostName': host.nickname,
-      'hostCountry': host.country,
-      'hostLevel': host.level,
-      'hostLine': '${host.nickname} - $category',
-      'category': category,
-      'country': host.country,
-      'themeIndex': themeIndex,
-      'themeImageUrl': '',
-      'isVideo': isVideo,
-      'isLocked': isLocked,
-      'onlineCount': 0,
-      'heat': 0,
-      'giftCoinsTotal': 0,
-      'lastGiftTransactionId': '',
-      'seatLocks': List<bool>.filled(15, false),
-      'announcement': 'Welcome! Tell people what your room is about.',
-      'createdAt': FieldValue.serverTimestamp(),
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
-    final snapshot = await ref.get();
-    final data = Map<String, dynamic>.from(snapshot.data() ?? {});
-    final created = data['createdAt'];
-    if (created is Timestamp) data['createdAt'] = created.toDate();
-    return RoomModel.fromMap(ref.id, data);
+    final random = math.Random.secure();
+    for (var attempt = 0; attempt < 12; attempt++) {
+      final ref = _rooms.doc();
+      final number = '${1000000 + random.nextInt(9000000)}';
+      try {
+        await firestore.runTransaction((transaction) async {
+          final reservation = firestore.collection('roomNumbers').doc(number);
+          final reserved = await transaction.get(reservation);
+          if (reserved.exists) throw StateError('room-number-taken');
+          transaction.set(reservation, {
+            'roomId': ref.id,
+            'hostUid': host.uid,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+          transaction.set(ref, {
+            'title': cleanTitle,
+            'titleLower': cleanTitle.toLowerCase(),
+            'roomNumber': number,
+            'hostZomeoId': host.zomeoId,
+            'hostUid': host.uid,
+            'hostName': host.nickname,
+            'hostCountry': host.country,
+            'hostLevel': host.level,
+            'hostLine': '${host.nickname} - $category',
+            'category': category,
+            'country': host.country,
+            'themeIndex': themeIndex,
+            'themeImageUrl': '',
+            'isVideo': isVideo,
+            'isLocked': isLocked,
+            'onlineCount': 0,
+            'heat': 0,
+            'giftCoinsTotal': 0,
+            'lastGiftTransactionId': '',
+            'seatLocks': List<bool>.filled(15, false),
+            'announcement': 'Welcome! Tell people what your room is about.',
+            'createdAt': FieldValue.serverTimestamp(),
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+        });
+        return _roomFromSnapshot(await ref.get());
+      } on StateError {
+        continue;
+      }
+    }
+    throw StateError('Could not allocate a room number. Try again.');
   }
 
   static String personalRoomId(String uid) => 'personal_$uid';
@@ -111,7 +138,13 @@ class RoomService {
   Future<RoomModel> ensurePersonalRoom(UserProfile owner) async {
     final ref = _rooms.doc(personalRoomId(owner.uid));
     final existing = await ref.get();
-    if (existing.exists) return _roomFromSnapshot(existing);
+    if (existing.exists) {
+      final room = _roomFromSnapshot(existing);
+      if (room.roomNumber.isEmpty && room.hostUid == owner.uid) {
+        return _backfillRoomNumber(room, owner);
+      }
+      return room;
+    }
     final name = owner.nickname.trim().isEmpty
         ? 'Zomeo user'
         : owner.nickname.trim();
@@ -119,8 +152,17 @@ class RoomService {
     final cover = owner.avatarUrl.contains('res.cloudinary.com')
         ? owner.avatarUrl
         : '';
+    final number = '${1000000 + math.Random.secure().nextInt(9000000)}';
     try {
-      await ref.set({
+      final batch = firestore.batch();
+      batch.set(firestore.collection('roomNumbers').doc(number), {
+        'roomId': ref.id,
+        'hostUid': owner.uid,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      batch.set(ref, {
+        'roomNumber': number,
+        'hostZomeoId': owner.zomeoId,
         'title': title.length > 60 ? title.substring(0, 60) : title,
         'titleLower': (title.length > 60 ? title.substring(0, 60) : title)
             .toLowerCase(),
@@ -145,6 +187,7 @@ class RoomService {
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       });
+      await batch.commit();
     } catch (_) {
       // Lost a create race: the room now exists, read it back.
       final raced = await ref.get();
@@ -152,6 +195,44 @@ class RoomService {
       rethrow;
     }
     return _roomFromSnapshot(await ref.get());
+  }
+
+  Future<RoomModel> _backfillRoomNumber(
+    RoomModel room,
+    UserProfile owner,
+  ) async {
+    final random = math.Random.secure();
+    for (var attempt = 0; attempt < 12; attempt++) {
+      final number = '${1000000 + random.nextInt(9000000)}';
+      try {
+        await firestore.runTransaction((transaction) async {
+          final roomRef = _rooms.doc(room.id);
+          final current = await transaction.get(roomRef);
+          if ((current.data()?['roomNumber']?.toString() ?? '').isNotEmpty) {
+            return;
+          }
+          final reservation = firestore.collection('roomNumbers').doc(number);
+          final reserved = await transaction.get(reservation);
+          if (reserved.exists) throw StateError('room-number-taken');
+          transaction.set(reservation, {
+            'roomId': room.id,
+            'hostUid': owner.uid,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+          transaction.update(roomRef, {
+            'roomNumber': number,
+            'hostZomeoId': owner.zomeoId,
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+        });
+        return _roomFromSnapshot(await _rooms.doc(room.id).get());
+      } on StateError {
+        continue;
+      } catch (_) {
+        return room;
+      }
+    }
+    return room;
   }
 
   Future<RoomModel?> personalRoomOf(String uid) async {
@@ -218,6 +299,7 @@ class RoomService {
       final keptSeat = wasOnline ? seatValue(existing['seatIndex']) : -1;
       transaction.set(memberRef, {
         'uid': profile.uid,
+        'zomeoId': profile.zomeoId,
         'nickname': Phase2Service.safeName(profile.nickname),
         'country': profile.country,
         'level': profile.level,

@@ -14,6 +14,15 @@ class GiftArt extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (gift.id.startsWith('emoji-')) {
+      return SizedBox(
+        width: size,
+        height: size,
+        child: Center(
+          child: Text(gift.icon, style: TextStyle(fontSize: size * 0.78)),
+        ),
+      );
+    }
     return SizedBox(
       width: size,
       height: size,
