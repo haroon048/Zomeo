@@ -2227,6 +2227,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       throw const EconomyException('Join a room to send a gift.');
     }
     final gift = gifts[selectedGiftIndex!];
+    final selfMember = roomMembers.where((m) => m.uid == authUid).firstOrNull;
+    if (selfMember == null || !selfMember.online) {
+      await roomService.joinRoom(currentRoom!, myProfile!);
+    }
     final key =
         '${authUid}_${DateTime.now().microsecondsSinceEpoch}_${_random.nextInt(1 << 30)}';
     await economyService.sendGift(

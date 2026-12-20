@@ -1375,11 +1375,11 @@ service cloud.firestore {
             ])
             && newGift(request.resource.data.lastTransactionId)
             && getAfter(giftPath(request.resource.data.lastTransactionId)).data.senderUid == uid
-            && request.resource.data.coins == resource.data.coins
+            && request.resource.data.coins == resource.data.get('coins', 0)
               - getAfter(giftPath(request.resource.data.lastTransactionId)).data.totalCoins
               + getAfter(giftPath(request.resource.data.lastTransactionId)).data.get('rebateCoins', 0)
             && request.resource.data.coins >= 0
-            && request.resource.data.totalGiftSent == resource.data.totalGiftSent
+            && request.resource.data.totalGiftSent == resource.data.get('totalGiftSent', 0)
               + getAfter(giftPath(request.resource.data.lastTransactionId)).data.totalCoins
           )
           || (
@@ -1390,9 +1390,9 @@ service cloud.firestore {
             && newGift(request.resource.data.lastTransactionId)
             && getAfter(giftPath(request.resource.data.lastTransactionId)).data.senderUid == request.auth.uid
             && getAfter(giftPath(request.resource.data.lastTransactionId)).data.recipientUid == uid
-            && request.resource.data.beans == resource.data.beans
+            && request.resource.data.beans == resource.data.get('beans', 0)
               + getAfter(giftPath(request.resource.data.lastTransactionId)).data.beansEarned
-            && request.resource.data.totalGiftReceived == resource.data.totalGiftReceived
+            && request.resource.data.totalGiftReceived == resource.data.get('totalGiftReceived', 0)
               + getAfter(giftPath(request.resource.data.lastTransactionId)).data.totalCoins
           )
           || (
@@ -1404,7 +1404,7 @@ service cloud.firestore {
             && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.uid == uid
             && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.type == 'store'
             && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.amountCoins < 0
-            && request.resource.data.coins == resource.data.coins
+            && request.resource.data.coins == resource.data.get('coins', 0)
               + getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.amountCoins
             && request.resource.data.coins >= 0
           )
@@ -1414,7 +1414,7 @@ service cloud.firestore {
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
               'coins', 'lastTransactionId', 'updatedAt'
             ])
-            && request.resource.data.coins == resource.data.coins + 100000
+            && request.resource.data.coins == resource.data.get('coins', 0) + 100000
             && request.resource.data.lastTransactionId == uid + '_test_topup_v1'
             && newLedger(request.resource.data.lastTransactionId)
           )
@@ -1425,7 +1425,7 @@ service cloud.firestore {
             ])
             && resource.data.lastDailyCheckInDate != pktDateKey()
             && request.resource.data.lastDailyCheckInDate == pktDateKey()
-            && request.resource.data.coins == resource.data.coins + 50
+            && request.resource.data.coins == resource.data.get('coins', 0) + 50
             && request.resource.data.lastTransactionId == uid + '_daily_' + pktDateKey()
             && newLedger(request.resource.data.lastTransactionId)
           )
@@ -1438,7 +1438,7 @@ service cloud.firestore {
             && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.uid == uid
             && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.type == 'withdrawal_hold'
             && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.amountBeans <= -1000
-            && request.resource.data.beans == resource.data.beans
+            && request.resource.data.beans == resource.data.get('beans', 0)
               + getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.amountBeans
             && request.resource.data.beans >= 0
             && existsAfter(/databases/$(database)/documents/withdrawalRequests/$(request.resource.data.lastTransactionId))
@@ -1456,7 +1456,7 @@ service cloud.firestore {
             && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.uid == uid
             && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.type == 'withdrawal_refund'
             && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.amountBeans >= 1000
-            && request.resource.data.beans == resource.data.beans
+            && request.resource.data.beans == resource.data.get('beans', 0)
               + getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.amountBeans
             && existsAfter(/databases/$(database)/documents/withdrawalRequests/$(getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.relatedId))
             && getAfter(/databases/$(database)/documents/withdrawalRequests/$(getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.relatedId)).data.uid == uid

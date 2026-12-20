@@ -418,10 +418,15 @@ class EconomyService {
       transaction.set(notificationRef, {
         'recipientUid': recipientUid,
         'actorUid': sender.uid,
-        'actorName': safeSenderName,
+        'actorName': safeSenderName.length > 40
+            ? safeSenderName.substring(0, 40)
+            : safeSenderName,
         'type': 'gift_received',
         'title': 'Gift received',
-        'body': '$safeSenderName sent you ${gift.name} x$quantity.',
+        'body':
+            ('$safeSenderName sent you ${gift.name} x$quantity.').length > 180
+            ? 'You received ${gift.name} x$quantity.'
+            : '$safeSenderName sent you ${gift.name} x$quantity.',
         'relatedId': giftId,
         'read': false,
         'createdAt': FieldValue.serverTimestamp(),
