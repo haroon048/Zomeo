@@ -1196,7 +1196,7 @@ void main() {
           (item) => ['Frame', 'Seat Frame', 'Mic Wave'].contains(item.category),
         )
         .toList();
-    expect(items.length, 21);
+    expect(items.length, 22);
     expect(
       items.map((item) => DecorationStyle.forItem(item).motif).toSet().length,
       greaterThanOrEqualTo(17),
@@ -1629,7 +1629,7 @@ void main() {
     expect(find.text('Posts(0)'), findsOneWidget);
     expect(find.text('Dress'), findsOneWidget);
     expect(find.text('Medal gallery'), findsOneWidget);
-    expect(find.text('Relation'), findsOneWidget);
+    expect(find.text('Relationship'), findsOneWidget);
     expect(find.text('Sent'), findsOneWidget);
     expect(find.text('Received'), findsOneWidget);
     expect(tester.takeException(), isNull);

@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/app_state.dart';
+import '../../services/audio_picker_service.dart';
 import '../../services/error_text.dart';
 import '../../services/room_music_service.dart';
 import '../../theme/app_theme.dart';
@@ -111,23 +111,14 @@ class _RoomMusicSheetState extends State<RoomMusicSheet> {
   Future<void> _addMusic(AppState state) async {
     if (_busy || state.roomMusicLoading) return;
     try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.audio,
-        allowMultiple: false,
-        withData: false,
-      );
-      if (result == null || result.files.isEmpty || !mounted) return;
-      final file = result.files.single;
+      final file = await AudioPickerService.pickAudio();
+      if (file == null || !mounted) return;
       if (file.size > 25 * 1024 * 1024) {
         _show('Song 25 MB se bara hai. Chhota song select karo.');
         return;
       }
       setState(() => _busy = true);
-      final bytes =
-          file.bytes ??
-          (file.path == null
-              ? throw StateError('Selected music file read nahi ho saki.')
-              : await File(file.path!).readAsBytes());
+      final bytes = await File(file.path).readAsBytes();
       final item = await state.addMusicToLibrary(
         bytes: bytes,
         filename: file.name,
