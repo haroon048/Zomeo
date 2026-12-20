@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../models/gift_model.dart';
 import '../../models/room_member.dart';
 import '../../providers/app_state.dart';
+import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/gift_art.dart';
 import '../profile/my_dress_screen.dart';
@@ -30,6 +31,7 @@ class GiftSheet extends StatefulWidget {
 class _GiftSheetState extends State<GiftSheet> {
   String _category = 'Popular';
   String? _recipientUid;
+  bool _wholeRoom = false;
   String? _error;
   bool _sending = false;
   int? _expPopup;
@@ -52,7 +54,6 @@ class _GiftSheetState extends State<GiftSheet> {
             state.selectedGiftIndex! < state.gifts.length
         ? state.gifts[state.selectedGiftIndex!]
         : null;
-    final total = selected == null ? 0 : selected.price * state.giftQuantity;
     final seated =
         state.roomMembers
             .where(
@@ -64,8 +65,19 @@ class _GiftSheetState extends State<GiftSheet> {
     for (final m in seated) {
       if (m.uid == _recipientUid) recipient = m;
     }
-    final recipientUid = recipient?.uid ?? widget.targetUid;
-    final recipientName = recipient?.nickname ?? widget.targetName;
+    // The room gift button targets the host. When the sender IS the
+    // host, fall back to the first other seated member instead of
+    // blocking with "cannot send to yourself".
+    final fallback = widget.targetUid != state.authUid
+        ? null
+        : seated.firstOrNull;
+    final recipientUid = recipient?.uid ?? fallback?.uid ?? widget.targetUid;
+    final recipientName =
+        recipient?.nickname ?? fallback?.nickname ?? widget.targetName;
+    final recipientCount = _wholeRoom ? seated.length : 1;
+    final total = selected == null
+        ? 0
+        : selected.price * state.giftQuantity * recipientCount;
     final level = state.myProfile?.level ?? 1;
     final exp = state.wallet?.totalGiftSent ?? 0;
     final levelSpan = math.max(1000, level * 10000);
@@ -140,6 +152,10 @@ class _GiftSheetState extends State<GiftSheet> {
                         children: [
                           _collapseButton(),
                           const SizedBox(width: 10),
+                          if (seated.length > 1) ...[
+                            _wholeRoomChip(),
+                            const SizedBox(width: 10),
+                          ],
                           if (seated.isEmpty)
                             _recipientChip(
                               name: widget.targetName,
@@ -153,9 +169,11 @@ class _GiftSheetState extends State<GiftSheet> {
                               name: m.nickname,
                               seat: m.seatIndex + 1,
                               avatarUrl: m.avatarUrl,
-                              selected: m.uid == recipientUid,
-                              onTap: () =>
-                                  setState(() => _recipientUid = m.uid),
+                              selected: !_wholeRoom && m.uid == recipientUid,
+                              onTap: () => setState(() {
+                                _wholeRoom = false;
+                                _recipientUid = m.uid;
+                              }),
                             ),
                             const SizedBox(width: 10),
                           ],
@@ -379,6 +397,51 @@ class _GiftSheetState extends State<GiftSheet> {
     );
   }
 
+  Widget _wholeRoomChip() {
+    return GestureDetector(
+      onTap: () => setState(() {
+        _wholeRoom = true;
+        _error = null;
+      }),
+      child: SizedBox(
+        width: 46,
+        child: Column(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: _wholeRoom
+                    ? const Color(0xFF123B3A)
+                    : const Color(0xFF2A1458),
+                border: Border.all(
+                  color: _wholeRoom ? _teal : Colors.white24,
+                  width: _wholeRoom ? 2.2 : 1,
+                ),
+              ),
+              child: Icon(
+                Icons.groups,
+                size: 22,
+                color: _wholeRoom ? _teal : Colors.white70,
+              ),
+            ),
+            Text(
+              'Whole room',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTheme.body(
+                8,
+                weight: FontWeight.w700,
+                color: _wholeRoom ? _teal : Colors.white54,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _recipientChip({
     required String name,
     required int? seat,
@@ -598,8 +661,12 @@ class _GiftSheetState extends State<GiftSheet> {
                 setState(() => _error = 'Choose a gift first.');
                 return;
               }
-              if (recipientUid.isEmpty || recipientUid == state.authUid) {
-                setState(() => _error = 'You cannot send a gift to yourself.');
+              if (!_wholeRoom &&
+                  (recipientUid.isEmpty || recipientUid == state.authUid)) {
+                setState(
+                  () => _error =
+                      'Room mein koi aur seat par nahi hai gift bhejne ke liye.',
+                );
                 return;
               }
               if (total > state.coins) {
@@ -614,10 +681,15 @@ class _GiftSheetState extends State<GiftSheet> {
                 _error = null;
               });
               try {
-                await state.sendGiftTo(
-                  recipientUid: recipientUid,
-                  recipientName: recipientName,
-                );
+                final sentCount = _wholeRoom
+                    ? await state.sendGiftToWholeRoom()
+                    : 1;
+                if (!_wholeRoom) {
+                  await state.sendGiftTo(
+                    recipientUid: recipientUid,
+                    recipientName: recipientName,
+                  );
+                }
                 if (!mounted) return;
                 setState(() => _expPopup = total);
                 await Future<void>.delayed(const Duration(milliseconds: 1100));
@@ -626,7 +698,11 @@ class _GiftSheetState extends State<GiftSheet> {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text(
-                      'Sent ${selected.name} x${state.giftQuantity} to $recipientName',
+                      _wholeRoom
+                          ? 'Sent ${selected.name} x${state.giftQuantity} '
+                                'to whole room ($sentCount logo ko)'
+                          : 'Sent ${selected.name} x${state.giftQuantity} '
+                                'to $recipientName',
                     ),
                   ),
                 );
@@ -634,10 +710,7 @@ class _GiftSheetState extends State<GiftSheet> {
                 if (!mounted) return;
                 setState(() {
                   _sending = false;
-                  _error = error.toString().replaceFirst(
-                    'EconomyException: ',
-                    '',
-                  );
+                  _error = friendlyErrorText('Gift', error);
                 });
               }
             },

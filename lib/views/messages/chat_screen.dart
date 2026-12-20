@@ -11,6 +11,7 @@ import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
 import '../profile/user_profile_screen.dart';
+import '../room/gift_sheet.dart';
 import '../room/room_screen.dart';
 
 /// Ayome-style private chat: orange name title, Report/Block popup,
@@ -801,97 +802,19 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   void _giftSheet(AppState state, UserProfile me) {
+    // Same Ayome Popular panel as the room. Gifts are sent inside a
+    // room, so outside one we track the user into their room first.
+    if (state.currentRoom == null) {
+      _track(state);
+      return;
+    }
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Send a gift to ${widget.profile.nickname}',
-                style: AppTheme.display(18),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Gift room ke andar bheja jata hai. User jis room mein hoga, wahan le jayenge.',
-                style: AppTheme.body(13, color: AppTheme.muted),
-              ),
-              const SizedBox(height: 14),
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 4,
-                  mainAxisSpacing: 10,
-                  crossAxisSpacing: 10,
-                  childAspectRatio: 0.82,
-                ),
-                itemCount: state.gifts.length.clamp(0, 8),
-                itemBuilder: (_, index) {
-                  final gift = state.gifts[index];
-                  return InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: () async {
-                      Navigator.of(sheetContext).pop();
-                      state.selectedGiftIndex = index;
-                      state.giftQuantity = 1;
-                      if (state.currentRoom != null) {
-                        try {
-                          await state.sendGiftTo(
-                            recipientUid: widget.profile.uid,
-                            recipientName: widget.profile.nickname,
-                          );
-                          if (mounted) _snack('${gift.name} gift bhej diya.');
-                        } catch (error) {
-                          if (mounted) {
-                            _snack(friendlyErrorText('Gift nahi gaya', error));
-                          }
-                        }
-                      } else {
-                        await _track(state);
-                      }
-                    },
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFFF6DC),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: const Color(0xFFF2D98C)),
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(
-                            Icons.card_giftcard,
-                            size: 34,
-                            color: Color(0xFFF24E9E),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            gift.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTheme.body(12, weight: FontWeight.w700),
-                          ),
-                          Text(
-                            '${gift.price} coins',
-                            style: AppTheme.body(11, color: AppTheme.muted),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ],
-          ),
-        ),
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => GiftSheet(
+        targetUid: widget.profile.uid,
+        targetName: widget.profile.nickname,
       ),
     );
   }

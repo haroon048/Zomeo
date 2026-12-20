@@ -5,10 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
 import 'package:zomeo/data/economy_catalog.dart';
 import 'package:zomeo/models/room_member.dart';
 import 'package:zomeo/providers/app_state.dart';
+import 'package:zomeo/services/error_text.dart';
 import 'package:zomeo/theme/app_theme.dart';
 import 'package:zomeo/views/room/gift_sheet.dart';
 
@@ -108,6 +110,7 @@ void main() {
     expect(find.text('RelationShip'), findsOneWidget);
     expect(find.text('Lucky clover'), findsOneWidget);
     expect(find.text('Send'), findsOneWidget);
+    expect(find.text('Whole room'), findsOneWidget);
     expect(find.textContaining('Exp lefts'), findsOneWidget);
     await tester.tap(find.text('Lucky clover'));
     await tester.pump();
@@ -122,5 +125,19 @@ void main() {
         '../zomeo-gift-panel-preview.png',
       ).writeAsBytes(bytes!.buffer.asUint8List());
     });
+  });
+
+  test('permission denied never reaches the user raw', () {
+    final text = friendlyErrorText(
+      'Gift',
+      FirebaseException(
+        plugin: 'cloud_firestore',
+        code: 'permission-denied',
+        message: 'PERMISSION_DENIED: Missing or insufficient permissions.',
+      ),
+    );
+    expect(text, isNot(contains('PERMISSION_DENIED')));
+    expect(text, isNot(contains('cloud_firestore')));
+    expect(text, contains('dobara try karo'));
   });
 }

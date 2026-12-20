@@ -2233,15 +2233,19 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
     final key =
         '${authUid}_${DateTime.now().microsecondsSinceEpoch}_${_random.nextInt(1 << 30)}';
-    await economyService.sendGift(
-      sender: myProfile!,
-      recipientUid: recipientUid,
-      recipientName: recipientName,
-      room: currentRoom!,
-      gift: gift,
-      quantity: giftQuantity,
-      idempotencyKey: key,
-    );
+    try {
+      await economyService.sendGift(
+        sender: myProfile!,
+        recipientUid: recipientUid,
+        recipientName: recipientName,
+        room: currentRoom!,
+        gift: gift,
+        quantity: giftQuantity,
+        idempotencyKey: key,
+      );
+    } on FirebaseException catch (error) {
+      throw EconomyException(friendlyErrorText('Gift', error));
+    }
     final mi = missions.indexWhere((m) => m.title == 'Send a gift');
     if (mi >= 0) missions[mi] = missions[mi].copyWith(progress: 1);
     giftFlyText = '${gift.name} x$giftQuantity';
@@ -2250,6 +2254,41 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       giftFlyText = null;
       notifyListeners();
     });
+  }
+
+  /// Whole-room gift: every other seated member gets the gift.
+  /// The sender is always excluded; it only blocks when nobody else
+  /// is there to receive it.
+  Future<int> sendGiftToWholeRoom() async {
+    final seen = <String>{};
+    final recipients = <RoomMember>[];
+    for (final m in roomMembers) {
+      if (!m.online || m.seatIndex < 0) continue;
+      if (m.uid.isEmpty || m.uid == authUid) continue;
+      if (!seen.add(m.uid)) continue;
+      recipients.add(m);
+    }
+    if (recipients.isEmpty) {
+      throw const EconomyException(
+        'Room mein koi aur seat par nahi hai gift bhejne ke liye.',
+      );
+    }
+    var sent = 0;
+    try {
+      for (final m in recipients) {
+        await sendGiftTo(recipientUid: m.uid, recipientName: m.nickname);
+        sent++;
+      }
+    } catch (error) {
+      if (sent > 0) {
+        throw EconomyException(
+          '$sent logo ko gift chala gaya, baqi nahi gaya. '
+          '${friendlyErrorText('Gift', error)}',
+        );
+      }
+      rethrow;
+    }
+    return sent;
   }
 
   void claimTreasureBox() {
