@@ -1,10 +1,8 @@
 import 'dart:async';
 import 'dart:math';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart'
     show AppLifecycleState, WidgetsBinding, WidgetsBindingObserver;
-
 import '../data/app_catalog.dart';
 import '../data/economy_catalog.dart';
 import '../data/emoji_reactions.dart';
@@ -27,6 +25,7 @@ import '../services/profile_stats_service.dart';
 import '../services/social_service.dart';
 import '../services/phase2_service.dart';
 import '../services/voice_service.dart';
+import '../services/room_music_service.dart';
 import '../services/economy_service.dart';
 import '../services/phase5_service.dart';
 import '../services/push_service.dart';
@@ -34,7 +33,6 @@ import '../services/host_stats_service.dart';
 import '../widgets/decoration_frame.dart';
 import '../services/cloudinary_service.dart';
 import '../services/error_text.dart';
-
 import 'package:image_picker/image_picker.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -77,6 +75,17 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       if (same) return;
       speakingLevels = quantized;
       notifyListeners();
+    };
+    roomMusicService.onCompleted = () {
+      if (_disposed) return;
+      final room = currentRoom;
+      final music = roomMusic;
+      if (room != null &&
+          music != null &&
+          music.ownerUid == authUid &&
+          music.playing) {
+        stopRoomMusic().catchError((_) {});
+      }
     };
   }
 
@@ -170,6 +179,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   final SocialService socialService = SocialService();
   final Phase2Service phase2Service = Phase2Service();
   final VoiceService voiceService = VoiceService();
+  final RoomMusicService roomMusicService = RoomMusicService();
   final EconomyService economyService = EconomyService();
   final Phase5Service phase5Service = Phase5Service();
   final PushService pushService = PushService();
@@ -328,8 +338,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           !DateTime.now().isBefore(pkEndsAt!));
 
   static (String, int)? parseGiftText(String text) {
-    final match = RegExp(r'^sent .+ x\d+ to (.+) \((\d+) coins\)$')
-        .firstMatch(text.trim());
+    final match = RegExp(
+      r'^sent .+ x\d+ to (.+) \((\d+) coins\)$',
+    ).firstMatch(text.trim());
     if (match == null) return null;
     return (match.group(1)!.trim(), int.parse(match.group(2)!));
   }
@@ -367,6 +378,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _membersSub;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _messagesSub;
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _roomDocSub;
+  StreamSubscription<RoomMusicState?>? _roomMusicSub;
+  StreamSubscription<List<MusicLibraryItem>>? _musicLibrarySub;
   StreamSubscription<WalletModel?>? _walletSub;
   StreamSubscription<List<LedgerEntry>>? _ledgerSub;
   StreamSubscription<List<InventoryItem>>? _inventorySub;
@@ -518,6 +531,15 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   List<ChatMessage> roomChat = [];
   bool inRoom = false;
   bool roomMinimised = false;
+  RoomMusicState? roomMusic;
+  bool roomMusicLoading = false;
+  String? roomMusicError;
+  double roomMusicVolume = 0.8;
+  List<MusicLibraryItem> musicLibrary = [];
+  String? musicLibraryError;
+  bool get isRoomMusicOwner =>
+      roomMusic != null && roomMusic!.ownerUid == authUid;
+  bool get canControlRoomMusic => isRoomMusicOwner || _isRoomHost;
   String? giftFlyText;
   Timer? _roomTimer;
   int _tick = 0;
@@ -766,6 +788,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _visitorsSub?.cancel();
     _notificationsSub?.cancel();
     _blockedSub?.cancel();
+    _musicLibrarySub?.cancel();
     roomsLoading = true;
     roomsError = null;
     _roomsSub = roomService.roomsStream().listen(
@@ -951,6 +974,19 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       receivedGifts = gifts;
       notifyListeners();
     }, onError: (Object error) {});
+    _musicLibrarySub = roomMusicService
+        .watchLibrary(authUid!)
+        .listen(
+          (items) {
+            musicLibrary = items;
+            musicLibraryError = null;
+            notifyListeners();
+          },
+          onError: (Object error) {
+            musicLibraryError = 'Music library load nahi ho saki.';
+            notifyListeners();
+          },
+        );
     pushService.start(authUid!);
   }
 
@@ -988,6 +1024,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _moderationSub?.cancel();
     _hostDaysSub?.cancel();
     _receivedGiftsSub?.cancel();
+    _musicLibrarySub?.cancel();
+    musicLibrary = [];
     _membersSub?.cancel();
     _messagesSub?.cancel();
     _roomDocSub?.cancel();
@@ -1008,6 +1046,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _moderationSub = null;
     _hostDaysSub = null;
     _receivedGiftsSub = null;
+    _musicLibrarySub = null;
     _membersSub = null;
     _messagesSub = null;
     _roomDocSub = null;
@@ -1155,6 +1194,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     pkEndsAt = null;
     _pkEndWritten = false;
     announcement = room.announcement;
+    roomMusic = null;
+    roomMusicLoading = false;
+    roomMusicError = null;
     roomChat = [
       ChatMessage(
         sender: '',
@@ -1268,6 +1310,37 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           notifyListeners();
         },
       );
+      _roomMusicSub?.cancel();
+      _roomMusicSub = roomMusicService
+          .watch(room.id)
+          .listen(
+            (music) async {
+              if (currentRoom?.id != room.id || session != _roomSession) {
+                return;
+              }
+              roomMusic = music;
+              roomMusicError = null;
+              notifyListeners();
+              try {
+                await roomMusicService.setVolume(roomMusicVolume);
+                await roomMusicService.sync(music);
+              } catch (_) {
+                if (currentRoom?.id != room.id || session != _roomSession) {
+                  return;
+                }
+                roomMusicError =
+                    'Music play nahi ho saka. Internet check karke dobara try karo.';
+                notifyListeners();
+              }
+            },
+            onError: (Object error) {
+              if (currentRoom?.id != room.id || session != _roomSession) {
+                return;
+              }
+              roomMusicError = 'Room music load nahi ho saka.';
+              notifyListeners();
+            },
+          );
       _membersSub?.cancel();
       _messagesSub?.cancel();
       _membersSub = roomRef
@@ -1664,9 +1737,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _membersSub?.cancel();
     _messagesSub?.cancel();
     _roomDocSub?.cancel();
+    _roomMusicSub?.cancel();
     _membersSub = null;
     _messagesSub = null;
     _roomDocSub = null;
+    _roomMusicSub = null;
     _seatIntentTimer?.cancel();
     _seatIntentAt = null;
     voiceStatus = VoiceStatus.idle;
@@ -1681,6 +1756,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     pkBuid = '';
     pkStartedAt = null;
     pkEndsAt = null;
+    final wasMusicOwner = isRoomMusicOwner;
+    roomMusic = null;
+    roomMusicLoading = false;
+    roomMusicError = null;
     if (currentRoom?.id == leaving?.id && session == _roomSession) {
       currentRoom = null;
       roomMembers = [];
@@ -1690,6 +1769,15 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       muted = true;
     }
     await _stopLiveSession();
+    await roomMusicService.stopLocal();
+    if (wasMusicOwner &&
+        leaving != null &&
+        leaving.isReal &&
+        Firebase.apps.isNotEmpty) {
+      try {
+        await roomMusicService.stopBroadcast(leaving.id);
+      } catch (_) {}
+    }
     if (session == _roomSession) {
       await voiceService.stop();
     }
@@ -2059,6 +2147,183 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     voiceSpeakerOn = !voiceSpeakerOn;
     notifyListeners();
     await voiceService.setSpeakerphone(voiceSpeakerOn);
+  }
+
+  bool get canPlayRoomMusic =>
+      inRoom &&
+      currentRoom?.isReal == true &&
+      authUid != null &&
+      !isGuest &&
+      (micIndex >= 0 || _isRoomHost);
+
+  String _cleanMusicTitle(String name) {
+    final withoutExtension = name.replaceFirst(RegExp(r'\.[^.]+$'), '');
+    final clean = withoutExtension.trim();
+    if (clean.isEmpty) return 'Untitled song';
+    return clean.length > 80 ? clean.substring(0, 80) : clean;
+  }
+
+  Future<MusicLibraryItem> addMusicToLibrary({
+    required List<int> bytes,
+    required String filename,
+    required String category,
+  }) async {
+    final uid = authUid;
+    if (uid == null || isGuest) {
+      throw StateError('Music add karne ke liye login karo.');
+    }
+    if (!MusicLibraryItem.categories.contains(category)) {
+      throw StateError('Music category select karo.');
+    }
+    roomMusicLoading = true;
+    roomMusicError = null;
+    notifyListeners();
+    try {
+      final url = await cloudinaryService.uploadRoomMusic(bytes, filename, uid);
+      final item = await roomMusicService.addToLibrary(
+        uid,
+        MusicLibraryItem(
+          id: '',
+          title: _cleanMusicTitle(filename),
+          url: url,
+          category: category,
+          sizeBytes: bytes.length,
+        ),
+      );
+      if (!musicLibrary.any((existing) => existing.id == item.id)) {
+        musicLibrary = [item, ...musicLibrary];
+      }
+      return item;
+    } catch (error) {
+      roomMusicError = friendlyErrorText('Music upload nahi ho saka', error);
+      rethrow;
+    } finally {
+      roomMusicLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> deleteMusicFromLibrary(MusicLibraryItem item) async {
+    final uid = authUid;
+    if (uid == null) return;
+    await roomMusicService.deleteFromLibrary(uid, item.id);
+    musicLibrary = musicLibrary
+        .where((existing) => existing.id != item.id)
+        .toList();
+    notifyListeners();
+  }
+
+  Future<void> playRoomMusicItem(MusicLibraryItem item) async {
+    final room = currentRoom;
+    final uid = authUid;
+    if (!canPlayRoomMusic || room == null || uid == null) {
+      throw StateError('Music chalane ke liye pehle mic seat lo.');
+    }
+    roomMusicLoading = true;
+    roomMusicError = null;
+    notifyListeners();
+    try {
+      final music = RoomMusicState(
+        url: item.url,
+        title: item.title,
+        ownerUid: uid,
+        ownerName: myProfile?.nickname ?? me.name,
+        playing: true,
+        positionMs: 0,
+        startedAtEpochMs: DateTime.now().millisecondsSinceEpoch,
+        loop: roomMusic?.loop ?? false,
+        libraryId: item.id,
+        category: item.category,
+      );
+      await roomMusicService.publish(room.id, music);
+      roomMusic = music;
+      await roomMusicService.setVolume(roomMusicVolume);
+      await roomMusicService.sync(music);
+    } catch (error) {
+      roomMusicError = friendlyErrorText('Music play nahi ho saka', error);
+      rethrow;
+    } finally {
+      roomMusicLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _publishRoomMusic(RoomMusicState music) async {
+    final room = currentRoom;
+    if (room == null || !canControlRoomMusic) return;
+    await roomMusicService.publish(room.id, music);
+    roomMusic = music;
+    await roomMusicService.sync(music);
+    notifyListeners();
+  }
+
+  Future<void> toggleRoomMusicPlayback() async {
+    final music = roomMusic;
+    if (music == null || !canControlRoomMusic) return;
+    final now = DateTime.now();
+    final position = music.playing
+        ? music.positionAt(now)
+        : roomMusicService.player.position;
+    await _publishRoomMusic(
+      music.copyWith(
+        playing: !music.playing,
+        positionMs: position.inMilliseconds,
+        startedAtEpochMs: music.playing ? 0 : now.millisecondsSinceEpoch,
+      ),
+    );
+  }
+
+  Future<void> seekRoomMusic(Duration position) async {
+    final music = roomMusic;
+    if (music == null || !canControlRoomMusic) return;
+    await _publishRoomMusic(
+      music.copyWith(
+        positionMs: position.inMilliseconds,
+        startedAtEpochMs: music.playing
+            ? DateTime.now().millisecondsSinceEpoch
+            : 0,
+      ),
+    );
+  }
+
+  Future<void> toggleRoomMusicLoop() async {
+    final music = roomMusic;
+    if (music == null || !canControlRoomMusic) return;
+    final now = DateTime.now();
+    await _publishRoomMusic(
+      music.copyWith(
+        loop: !music.loop,
+        positionMs: music.positionAt(now).inMilliseconds,
+        startedAtEpochMs: music.playing ? now.millisecondsSinceEpoch : 0,
+      ),
+    );
+  }
+
+  Future<void> playAdjacentRoomMusic(int direction) async {
+    final music = roomMusic;
+    if (music == null || musicLibrary.isEmpty || !isRoomMusicOwner) return;
+    final index = musicLibrary.indexWhere(
+      (item) => item.id == music.libraryId || item.url == music.url,
+    );
+    final nextIndex = index < 0 ? 0 : (index + direction) % musicLibrary.length;
+    await playRoomMusicItem(
+      musicLibrary[nextIndex < 0 ? nextIndex + musicLibrary.length : nextIndex],
+    );
+  }
+
+  Future<void> stopRoomMusic() async {
+    final room = currentRoom;
+    if (room == null || !canControlRoomMusic) return;
+    await roomMusicService.stopBroadcast(room.id);
+    roomMusic = null;
+    await roomMusicService.stopLocal();
+    notifyListeners();
+  }
+
+  Future<void> setRoomMusicVolume(double volume) async {
+    roomMusicVolume = volume.clamp(0, 1).toDouble();
+    notifyListeners();
+    await roomMusicService.setVolume(roomMusicVolume);
   }
 
   void toggleRoomLock() {
@@ -2799,7 +3064,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _liveHeartbeat?.cancel();
     voiceService.onStatus = null;
     voiceService.onSpeaking = null;
+    roomMusicService.onCompleted = null;
     voiceService.dispose();
+    roomMusicService.dispose();
     pushService.dispose();
     stopBackendSync();
     super.dispose();

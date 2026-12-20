@@ -30,6 +30,7 @@ import '../profile/upload_room_theme_screen.dart';
 import '../profile/user_profile_screen.dart';
 import 'edit_room_screen.dart';
 import 'gift_sheet.dart';
+import 'room_music_sheet.dart';
 
 class RoomScreen extends StatefulWidget {
   const RoomScreen({super.key});
@@ -42,6 +43,7 @@ class _RoomScreenState extends State<RoomScreen> {
   final _scrollCtrl = ScrollController();
   final _inputFocus = FocusNode();
   bool _showInput = false;
+  bool _showMusicBar = false;
   int _lastChatCount = -1;
   String _chatTab = 'All';
   String? _entranceName;
@@ -1012,6 +1014,8 @@ class _RoomScreenState extends State<RoomScreen> {
                           },
                         ),
                       ],
+                      if (_showMusicBar || state.roomMusic != null)
+                        const RoomMusicMiniPlayer(),
                       Expanded(
                         flex: 2,
                         child: _inlineChatPanel(state, chat, broadcastText),
@@ -3166,65 +3170,8 @@ class _RoomScreenState extends State<RoomScreen> {
   }
 
   void _playMusicSheet(BuildContext context, AppState state) {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (_) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFFFFCC80), Color(0xFFFB8C00)],
-                      ),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: const Icon(
-                      Icons.music_note,
-                      size: 28,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Text('Play music', style: AppTheme.display(20)),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Background music playback is not live yet. Your room '
-                'voice stays on the speaker setting below.',
-                style: AppTheme.body(14, color: AppTheme.muted),
-              ),
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                child: GoldButton(
-                  label: state.voiceSpeakerOn
-                      ? 'Speaker on — tap for earpiece'
-                      : 'Earpiece on — tap for speaker',
-                  onPressed: () {
-                    state.toggleSpeaker();
-                    Navigator.of(context).pop();
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+    setState(() => _showMusicBar = true);
+    showRoomMusicSheet(context);
   }
 
   Future<void> _shareRoom(BuildContext context, String roomId) async {
