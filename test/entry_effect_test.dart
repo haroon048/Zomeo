@@ -23,20 +23,12 @@ void main() {
     }
   });
 
-  test('seven entry effects in catalog with rules sync', () {
+  test('only two video entry effects in catalog with rules sync', () {
     final entries = EconomyCatalog.storeItemsFor('Entry');
-    expect(entries.length, 7);
+    expect(entries.length, 2);
     expect(
       entries.map((e) => e.id),
-      containsAll([
-        'entry-pink-crystal-castle',
-        'entry-red-palace-racer',
-        'entry-golden-dragon-clouds',
-        'entry-red-dragon-throne',
-        'entry-royal-gold-vault',
-        'entry-purple-crystal-moon-racer',
-        'entry-golden-dragon-coins',
-      ]),
+      containsAll(['entry-dancing-cat-princess', 'entry-rose-cat']),
     );
     final rules = File('firestore.rules').readAsStringSync();
     for (final item in entries) {
@@ -57,7 +49,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: EntryEffectOverlay(
-          effectId: 'entry-golden-dragon-coins',
+          effectId: 'entry-rose-cat',
           name: 'Haroon',
           avatarUrl: '',
           onDone: () => done = true,
@@ -90,13 +82,14 @@ void main() {
               children: [
                 Text(
                   'Zomeo Entry Effects',
-                  style: AppTheme.display(28)
-                      .copyWith(color: const Color(0xFFFFD54F)),
+                  style: AppTheme.display(
+                    28,
+                  ).copyWith(color: const Color(0xFFFFD54F)),
                 ),
                 const SizedBox(height: 14),
                 Expanded(
                   child: GridView.count(
-                    crossAxisCount: 3,
+                    crossAxisCount: 2,
                     mainAxisSpacing: 14,
                     crossAxisSpacing: 14,
                     childAspectRatio: 1.18,
@@ -141,8 +134,9 @@ void main() {
           key.currentContext!.findRenderObject() as RenderRepaintBoundary;
       final image = await boundary.toImage(pixelRatio: 1.2);
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-      await File('../zomeo-entry-effects-preview.png')
-          .writeAsBytes(bytes!.buffer.asUint8List());
+      await File(
+        '../zomeo-entry-effects-preview.png',
+      ).writeAsBytes(bytes!.buffer.asUint8List());
     });
   });
 
@@ -156,7 +150,7 @@ void main() {
         home: RepaintBoundary(
           key: key,
           child: EntryEffectOverlay(
-            effectId: 'entry-golden-dragon-coins',
+            effectId: 'entry-rose-cat',
             name: 'Haroon',
             avatarUrl: '',
             onDone: () {},
@@ -170,8 +164,9 @@ void main() {
           key.currentContext!.findRenderObject() as RenderRepaintBoundary;
       final image = await boundary.toImage(pixelRatio: 1.2);
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-      await File('../zomeo-entry-overlay-preview.png')
-          .writeAsBytes(bytes!.buffer.asUint8List());
+      await File(
+        '../zomeo-entry-overlay-preview.png',
+      ).writeAsBytes(bytes!.buffer.asUint8List());
     });
   });
 }
