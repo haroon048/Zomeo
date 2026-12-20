@@ -28,8 +28,8 @@ class _StoreScreenState extends State<StoreScreen> {
   // Mint / teal palette (Ayome store look), kept local to this screen.
   static const _teal = Color(0xFF0DBB9B);
   static const _tealDark = Color(0xFF07856F);
-  static const _mintHeaderTop = Color(0xFFA9EED6);
-  static const _mintHeaderBottom = Color(0xFFE2FBF1);
+  static const _mintHeaderTop = Color(0xFF2A1454);
+  static const _mintHeaderBottom = Color(0xFF120A2E);
   static const _palePill = Color(0xFFF1F4F3);
   static const _palePillSelected = Color(0xFFD9F6EC);
   static const _priceOrange = Color(0xFFF57C00);
@@ -170,7 +170,7 @@ class _StoreScreenState extends State<StoreScreen> {
                         icon: const Icon(
                           Icons.arrow_back_ios_new_rounded,
                           size: 20,
-                          color: Color(0xFF173B33),
+                          color: Colors.white,
                         ),
                         onPressed: () => Navigator.of(context).maybePop(),
                       ),
@@ -179,10 +179,7 @@ class _StoreScreenState extends State<StoreScreen> {
                           'Store',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: AppTheme.display(
-                            21,
-                            color: const Color(0xFF173B33),
-                          ),
+                          style: AppTheme.display(21, color: Colors.white),
                         ),
                       ),
                       Stack(
@@ -193,7 +190,7 @@ class _StoreScreenState extends State<StoreScreen> {
                             icon: const Icon(
                               Icons.shopping_bag_outlined,
                               size: 25,
-                              color: Color(0xFF173B33),
+                              color: Colors.white,
                             ),
                             onPressed: () => _selectSubTab('Exhibits'),
                           ),
@@ -236,13 +233,17 @@ class _StoreScreenState extends State<StoreScreen> {
                   ),
                 ),
               ),
-              // Shop-awning motif along the bottom edge of the header.
-              // Tall enough that the stripe bodies read as one continuous
-              // band above the scalloped hem.
-              const SizedBox(
-                height: 30,
-                width: double.infinity,
-                child: CustomPaint(painter: _AwningPainter()),
+              Container(
+                height: 3,
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      Color(0xFF7C3AED),
+                      Color(0xFFF5D76E),
+                      Color(0xFFEC4899),
+                    ],
+                  ),
+                ),
               ),
             ],
           ),
@@ -256,7 +257,7 @@ class _StoreScreenState extends State<StoreScreen> {
     height: size,
     decoration: BoxDecoration(
       shape: BoxShape.circle,
-      color: Colors.white.withValues(alpha: 0.28),
+      color: const Color(0xFFF5D76E).withValues(alpha: 0.14),
     ),
   );
 
@@ -390,7 +391,9 @@ class _StoreScreenState extends State<StoreScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final crossAxisCount = width >= 720
+        final crossAxisCount = _tab == 'Car'
+            ? 2
+            : width >= 720
             ? 5
             : width >= 520
             ? 4
@@ -398,7 +401,9 @@ class _StoreScreenState extends State<StoreScreen> {
         // Taller cells on narrow screens / large text so the name and price
         // rows below the card never squeeze it into an overflow.
         final textScale = MediaQuery.textScalerOf(context).scale(1);
-        final childAspectRatio = textScale > 1.15
+        final childAspectRatio = _tab == 'Car'
+            ? 0.98
+            : textScale > 1.15
             ? 0.62
             : width < 340
             ? 0.70
@@ -1122,67 +1127,4 @@ class _StoreScreenState extends State<StoreScreen> {
       ),
     );
   }
-}
-
-/// Alternating teal / pale-mint shop-awning stripes with a scalloped
-/// hem, drawn along the bottom edge of the mint header.
-///
-/// The pale stripes are mint, never white: white stripes vanished into
-/// the white page below, leaving the teal scallops looking like broken,
-/// disjointed semicircles. Stripes divide the width exactly so the band
-/// starts and ends flush with the screen edges, and a soft shadow under
-/// the hem lifts the whole awning off the page as one piece.
-class _AwningPainter extends CustomPainter {
-  const _AwningPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    // Whole stripes only, flush with both edges.
-    final stripeCount = (size.width / 36).round().clamp(8, 16);
-    final stripeWidth = size.width / stripeCount;
-    final hemRadius = stripeWidth / 2;
-    final stripeHeight = size.height - hemRadius;
-    final teal = Paint()..color = const Color(0xFF10BFA0);
-    final mint = Paint()..color = const Color(0xFFCFF3E4);
-    final shadow = Paint()
-      ..color = const Color(0xFF07856F).withValues(alpha: 0.18);
-    final hemOutline = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1
-      ..color = const Color(0xFF07856F).withValues(alpha: 0.22);
-
-    for (var index = 0; index < stripeCount; index++) {
-      final x = index * stripeWidth;
-      final paint = index.isEven ? teal : mint;
-      final hemRect = Rect.fromCircle(
-        center: Offset(x + hemRadius, stripeHeight),
-        radius: hemRadius,
-      );
-      // Soft shadow first, slightly below the hem.
-      canvas.drawArc(
-        hemRect.shift(const Offset(0, 2.5)),
-        0,
-        3.141592653589793,
-        true,
-        shadow,
-      );
-      // Stripe body.
-      canvas.drawRect(
-        Rect.fromLTWH(x, 0, stripeWidth + 0.5, stripeHeight + 1),
-        paint,
-      );
-      // Scalloped hem: a semicircle hanging below the stripe, outlined
-      // so pale stripes stay visible against the white page.
-      canvas.drawArc(hemRect, 0, 3.141592653589793, true, paint);
-      canvas.drawArc(hemRect, 0, 3.141592653589793, false, hemOutline);
-    }
-    // Clean top edge where the awning meets the mint header.
-    canvas.drawRect(
-      Rect.fromLTWH(0, 0, size.width, 1.5),
-      Paint()..color = const Color(0xFF07856F).withValues(alpha: 0.15),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

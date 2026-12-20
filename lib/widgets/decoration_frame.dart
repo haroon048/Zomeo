@@ -525,6 +525,8 @@ class SeatDecoration extends StatelessWidget {
   final String seatFrameId;
   final bool speaking;
   final bool animate;
+  final double width;
+  final double height;
   final Widget child;
   const SeatDecoration({
     super.key,
@@ -532,47 +534,40 @@ class SeatDecoration extends StatelessWidget {
     required this.child,
     this.speaking = false,
     this.animate = true,
+    this.width = 66,
+    this.height = 62,
   });
 
   @override
   Widget build(BuildContext context) {
     if (seatFrameId.isEmpty) return child;
-    final style = DecorationStyle.forId(seatFrameId);
     return SizedBox(
-      width: 62,
-      height: 58,
-      child: _AnimatedDecoration(
-        duration: const Duration(seconds: 6),
-        animate: animate,
-        builder: (_, t) => Stack(
-          alignment: Alignment.center,
-          clipBehavior: Clip.none,
-          children: [
+      width: width,
+      height: height,
+      child: Stack(
+        alignment: Alignment.center,
+        clipBehavior: Clip.none,
+        children: [
+          if (speaking)
             Positioned.fill(
-              child: CustomPaint(
-                painter: _SeatPainter(
-                  style: style,
-                  t: t,
-                  speaking: speaking,
-                  front: false,
-                ),
+              child: MicWaveRings(
+                micWaveId: seatFrameId,
+                speaking: true,
+                animate: animate,
               ),
             ),
-            Padding(padding: const EdgeInsets.only(bottom: 6), child: child),
-            Positioned.fill(
-              child: IgnorePointer(
-                child: CustomPaint(
-                  painter: _SeatPainter(
-                    style: style,
-                    t: t,
-                    speaking: speaking,
-                    front: true,
-                  ),
-                ),
+          child,
+          Positioned.fill(
+            child: IgnorePointer(
+              child: Image.asset(
+                'assets/seat_frames/$seatFrameId.webp',
+                fit: BoxFit.contain,
+                filterQuality: FilterQuality.medium,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -675,13 +670,25 @@ class DecorationPreview extends StatelessWidget {
           ),
         );
       case 'Seat Frame':
-        return Transform.scale(
-          scale: 1.45,
-          child: SeatDecoration(
-            seatFrameId: item.id,
-            speaking: true,
-            animate: animate,
-            child: sampleAvatar,
+        return SeatDecoration(
+          seatFrameId: item.id,
+          speaking: true,
+          animate: animate,
+          width: 112,
+          height: 104,
+          child: sampleAvatar,
+        );
+      case 'Car':
+        return SizedBox(
+          width: 230,
+          height: 104,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Image.asset(
+              'assets/cars/${item.id}.webp',
+              fit: BoxFit.contain,
+              filterQuality: FilterQuality.medium,
+            ),
           ),
         );
       case 'Entry':
@@ -837,210 +844,6 @@ void _gem(Canvas canvas, Offset c, double s, Color color, Color light) {
 // and ring construction (double ring / gem studs / hairlines), the
 // way real platform seat frames differ.
 // ---------------------------------------------------------------------------
-
-class _SeatPainter extends CustomPainter {
-  final DecorationStyle style;
-  final double t;
-  final bool speaking;
-  final bool front;
-  const _SeatPainter({
-    required this.style,
-    required this.t,
-    required this.speaking,
-    required this.front,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final pal = _palFor(style.motif);
-    final c = Offset(size.width / 2, size.height / 2 - 3);
-    final r = size.width * 0.40;
-    final ringW = size.width * 0.062;
-
-    if (!front) {
-      // Soft contact shadow + speaking glow behind the ring.
-      canvas.drawCircle(
-        c + const Offset(0, 2),
-        r * 1.16,
-        Paint()
-          ..shader = RadialGradient(
-            colors: [
-              Colors.black.withValues(alpha: 0.45),
-              Colors.black.withValues(alpha: 0),
-            ],
-          ).createShader(Rect.fromCircle(center: c, radius: r * 1.16)),
-      );
-      canvas.drawCircle(
-        c,
-        r * 1.30,
-        Paint()
-          ..shader = RadialGradient(
-            colors: [
-              pal.primary.withValues(alpha: speaking ? 0.40 : 0.16),
-              pal.primary.withValues(alpha: 0),
-            ],
-          ).createShader(Rect.fromCircle(center: c, radius: r * 1.30)),
-      );
-      // Dark glass disc the avatar rests on.
-      canvas.drawCircle(
-        c,
-        r * 0.99,
-        Paint()
-          ..shader = RadialGradient(
-            center: const Alignment(-0.4, -0.5),
-            colors: [pal.dark, pal.deep],
-          ).createShader(Rect.fromCircle(center: c, radius: r)),
-      );
-      return;
-    }
-
-    // Knurled outer edge: fine machined ticks around the ring.
-    final tickPaint = Paint()
-      ..strokeWidth = math.max(0.8, size.width * 0.016)
-      ..strokeCap = StrokeCap.round
-      ..color = pal.secondary.withValues(alpha: 0.55);
-    for (var i = 0; i < 48; i++) {
-      final a = i * math.pi / 24;
-      final dir = Offset(math.cos(a), math.sin(a));
-      canvas.drawLine(
-        c + dir * (r + ringW * 0.62),
-        c + dir * (r + ringW * 0.95),
-        tickPaint,
-      );
-    }
-
-    _ring(canvas, c, r, ringW, pal, t);
-
-    // Variant construction.
-    switch (style.motif) {
-      case DecorationMotif.goldSeat:
-        // Double polished ring.
-        _ring(canvas, c, r - ringW * 1.15, ringW * 0.34, pal, -t);
-      case DecorationMotif.throne:
-        // Faceted ruby studs set into the metal.
-        for (var i = 0; i < 8; i++) {
-          final a = i * math.pi / 4 + math.pi / 8;
-          _gem(
-            canvas,
-            c + Offset(math.cos(a), math.sin(a)) * r,
-            size.width * 0.030,
-            pal.accent,
-            pal.light,
-          );
-        }
-      case DecorationMotif.flower:
-        // Platinum: twin hairlines inside the main ring.
-        for (final f in [0.95, 1.45]) {
-          canvas.drawCircle(
-            c,
-            r - ringW * f,
-            Paint()
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = math.max(0.7, size.width * 0.014)
-              ..color = pal.light.withValues(alpha: 0.65),
-          );
-        }
-      default:
-        break;
-    }
-
-    // Glass sheen across the top-left of the avatar.
-    canvas.save();
-    canvas.clipPath(
-      Path()..addOval(Rect.fromCircle(center: c, radius: r - ringW * 0.4)),
-    );
-    final sheen = Path()
-      ..moveTo(c.dx - r, c.dy - r * 0.25)
-      ..quadraticBezierTo(
-        c.dx - r * 0.1,
-        c.dy - r * 1.05,
-        c.dx + r * 0.75,
-        c.dy - r * 0.72,
-      )
-      ..quadraticBezierTo(
-        c.dx - r * 0.05,
-        c.dy - r * 0.55,
-        c.dx - r,
-        c.dy + r * 0.28,
-      )
-      ..close();
-    canvas.drawPath(
-      sheen,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Colors.white.withValues(alpha: 0.20),
-            Colors.white.withValues(alpha: 0),
-          ],
-        ).createShader(Rect.fromCircle(center: c, radius: r)),
-    );
-    canvas.restore();
-
-    // Polished nameplate at the bottom of the ring.
-    final plateW = size.width * 0.40;
-    final plateH = size.height * 0.115;
-    final plate = RRect.fromRectAndRadius(
-      Rect.fromCenter(
-        center: Offset(c.dx, c.dy + r + ringW * 0.15),
-        width: plateW,
-        height: plateH,
-      ),
-      Radius.circular(plateH / 2),
-    );
-    canvas.drawRRect(
-      plate.shift(const Offset(0, 1.2)),
-      Paint()..color = Colors.black.withValues(alpha: 0.35),
-    );
-    canvas.drawRRect(
-      plate,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [pal.light, pal.primary, pal.dark],
-          stops: const [0, 0.45, 1],
-        ).createShader(plate.outerRect),
-    );
-    canvas.drawRRect(
-      plate,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.8
-        ..color = pal.deep.withValues(alpha: 0.65),
-    );
-    _gem(
-      canvas,
-      Offset(c.dx, c.dy + r + ringW * 0.15),
-      plateH * 0.34,
-      pal.accent,
-      pal.light,
-    );
-
-    // Travelling specular arc on the metal.
-    canvas.drawArc(
-      Rect.fromCircle(center: c, radius: r),
-      t * math.pi * 2 - math.pi / 2,
-      0.85,
-      false,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = ringW * 0.42
-        ..strokeCap = StrokeCap.round
-        ..color = Colors.white.withValues(alpha: 0.45),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_SeatPainter old) =>
-      old.t != t ||
-      old.style != style ||
-      old.speaking != speaking ||
-      old.front != front;
-}
-
-// ---------------------------------------------------------------------------
 // Mic wave painters — dark glass capsule, glowing gradient bars with a
 // mirrored reflection; speaking rings are thin metallic sweeps.
 // ---------------------------------------------------------------------------
@@ -1095,7 +898,25 @@ class _MicWavePainter extends CustomPainter {
         ..color = Colors.white.withValues(alpha: 0.28),
     );
 
-    const bars = 13;
+    if (speaking) {
+      for (var i = 0; i < 14; i++) {
+        final f = i / 13;
+        final x = size.width * (0.06 + 0.88 * f);
+        final y =
+            size.height *
+            (0.18 +
+                0.58 * ((i * 37 % 10) / 10) +
+                0.08 * math.sin((t * 2 + f) * math.pi * 2));
+        canvas.drawCircle(
+          Offset(x, y),
+          0.8 + (i % 3) * 0.45,
+          Paint()
+            ..color = pal.light.withValues(alpha: 0.75)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.2),
+        );
+      }
+    }
+    const bars = 17;
     final barW = size.width / (bars * 2.1);
     final midY = size.height * 0.52;
     for (var i = 0; i < bars; i++) {
@@ -1124,8 +945,14 @@ class _MicWavePainter extends CustomPainter {
           ..shader = LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [pal.light, pal.primary, pal.dark],
-            stops: const [0, 0.55, 1],
+            colors: [
+              Colors.white,
+              pal.light,
+              pal.primary,
+              pal.accent,
+              pal.dark,
+            ],
+            stops: const [0, 0.18, 0.52, 0.82, 1],
           ).createShader(rect.outerRect),
       );
       final refl = RRect.fromRectAndRadius(
@@ -1169,6 +996,15 @@ class _RingPainter extends CustomPainter {
       final alpha = (speaking ? 0.85 : 0.32) * (1 - phase);
       final rect = Rect.fromCircle(center: c, radius: r);
       // Metallic sweep stroke, fading as the ring expands.
+      canvas.drawCircle(
+        c,
+        r,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 5.5 - phase * 3
+          ..color = pal.primary.withValues(alpha: alpha * 0.55)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+      );
       canvas.saveLayer(
         rect.inflate(4),
         Paint()..color = Colors.white.withValues(alpha: alpha),

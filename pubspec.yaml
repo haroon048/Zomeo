@@ -29,6 +29,8 @@ flutter:
   assets:
     - assets/frames/
     - assets/entries/
+    - assets/cars/
+    - assets/seat_frames/
   fonts:
     - family: Baloo2
       fonts:
