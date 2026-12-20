@@ -84,16 +84,8 @@ class _RelationshipTabState extends State<RelationshipTab> {
 
   Widget _shell(BuildContext context, AppState state, Widget child) {
     return Container(
-      decoration: BoxDecoration(
-        gradient: const RadialGradient(
-          center: Alignment(0, -0.7),
-          radius: 1.25,
-          colors: [Color(0xFF3B2708), Color(0xFF1D1203), Color(0xFF120B02)],
-        ),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFF8A5A08)),
-      ),
-      padding: const EdgeInsets.fromLTRB(14, 16, 14, 18),
+      color: const Color(0xFF211503),
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -121,7 +113,7 @@ class _RelationshipTabState extends State<RelationshipTab> {
           ),
           const SizedBox(height: 20),
           Container(
-            height: 42,
+            height: 38,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(999),
               border: Border.all(color: const Color(0xFFC99A2E)),
@@ -145,7 +137,7 @@ class _RelationshipTabState extends State<RelationshipTab> {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
-                        colors: [Color(0xFFFFE0A3), Color(0xFFD9A514)],
+                        colors: [Color(0xFFF2D59A), Color(0xFFE4BE78)],
                       ),
                       borderRadius: BorderRadius.circular(999),
                     ),
@@ -543,41 +535,11 @@ class _HonorBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
+    return Image.asset(
+      'assets/relationship/honors_badge.png',
       width: 86,
-      height: 64,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          const Icon(
-            Icons.workspace_premium,
-            size: 64,
-            color: Color(0xFFFFD66B),
-            shadows: [Shadow(color: Colors.black, blurRadius: 8)],
-          ),
-          Positioned(
-            bottom: 2,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF35C8FF), Color(0xFF1266B3)],
-                ),
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: const Color(0xFFFFD66B)),
-              ),
-              child: Text(
-                'Lv.$level',
-                style: AppTheme.body(
-                  10,
-                  weight: FontWeight.w900,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+      height: 66,
+      fit: BoxFit.contain,
     );
   }
 }

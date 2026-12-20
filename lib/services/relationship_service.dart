@@ -38,6 +38,19 @@ class RelationshipService {
         );
   }
 
+  Stream<Set<String>> activeCpUidsStream() {
+    return _relationships.where('type', isEqualTo: 'cp').snapshots().map((
+      snapshot,
+    ) {
+      final uids = <String>{};
+      for (final doc in snapshot.docs) {
+        final record = RelationshipRecord.fromMap(doc.id, doc.data());
+        if (record.isActive) uids.addAll(record.members);
+      }
+      return uids;
+    });
+  }
+
   Stream<UserProfile?> profileStream(String uid) {
     if (uid.isEmpty) return Stream.value(null);
     return firestore.collection('users').doc(uid).snapshots().map((doc) {

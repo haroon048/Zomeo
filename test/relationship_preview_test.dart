@@ -144,6 +144,9 @@ void main() {
         ),
       ),
     );
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    });
     await tester.pumpAndSettle();
     expect(find.text('62'), findsOneWidget);
     expect(find.text('Days'), findsOneWidget);

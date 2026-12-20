@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -14,6 +15,7 @@ import '../../models/user_profile.dart';
 import '../../providers/app_state.dart';
 import '../../services/cloudinary_service.dart';
 import '../../services/error_text.dart';
+import '../../services/relationship_service.dart';
 import '../../services/voice_service.dart';
 import '../../theme/app_theme.dart';
 import 'room_information_screen.dart';
@@ -53,6 +55,7 @@ class _RoomScreenState extends State<RoomScreen> {
   String? _entranceAvatarUrl;
   String? _entranceEntryId;
   Timer? _entranceTimer;
+  Stream<Set<String>>? _cpUidsStream;
 
   // Order matches AppCatalog.roomThemes (Edit room background picker).
   static const List<List<Color>> _bgGradients = [
@@ -983,8 +986,13 @@ class _RoomScreenState extends State<RoomScreen> {
                               ),
                             ),
                           ),
-                        Builder(
-                          builder: (context) {
+                        StreamBuilder<Set<String>>(
+                          stream: Firebase.apps.isEmpty
+                              ? null
+                              : (_cpUidsStream ??= RelationshipService()
+                                    .activeCpUidsStream()),
+                          builder: (context, cpSnapshot) {
+                            final cpUids = cpSnapshot.data ?? const <String>{};
                             final grid = Padding(
                               padding: const EdgeInsets.fromLTRB(10, 2, 10, 0),
                               child: GridView.builder(
@@ -998,7 +1006,8 @@ class _RoomScreenState extends State<RoomScreen> {
                                       childAspectRatio: 0.68,
                                     ),
                                 itemCount: 15,
-                                itemBuilder: (_, i) => _seat(context, state, i),
+                                itemBuilder: (_, i) =>
+                                    _seat(context, state, i, cpUids),
                               ),
                             );
                             return Flexible(
@@ -2004,7 +2013,12 @@ class _RoomScreenState extends State<RoomScreen> {
     );
   }
 
-  Widget _seat(BuildContext context, AppState state, int i) {
+  Widget _seat(
+    BuildContext context,
+    AppState state,
+    int i, [
+    Set<String> cpUids = const {},
+  ]) {
     final user = state.seats[i];
     final locked = state.seatLocked[i];
     final speaking =
@@ -2082,16 +2096,19 @@ class _RoomScreenState extends State<RoomScreen> {
     } else {
       // One frame at a time on a seat: when a seat frame is equipped
       // it IS the frame, so the avatar frame is not layered inside it.
+      final isCp = cpUids.contains(user.uid);
+      final effectiveFrameId = isCp
+          ? 'cp-matching-frame'
+          : user.equippedFrameId;
       avatarCore = AvatarWidget(
         user: user,
-        // Framed seats use a smaller avatar so the supplied frame
-        // art fits the seat cell instead of overlapping neighbours.
-        size: user.equippedFrameId.isEmpty
+        frameId: effectiveFrameId,
+        size: effectiveFrameId.isEmpty
             ? (seatBoxW - 16 > 48 ? 48 : seatBoxW - 16)
             : seatBoxW / 1.62,
-        framed: user.equippedSeatFrameId.isEmpty,
+        framed: isCp || user.equippedSeatFrameId.isEmpty,
       );
-      if (!speaking && user.equippedFrameId.isEmpty) {
+      if (!speaking && effectiveFrameId.isEmpty) {
         avatarCore = Container(
           width: seatBoxW - 10,
           height: seatBoxW - 10,
@@ -2117,7 +2134,10 @@ class _RoomScreenState extends State<RoomScreen> {
       width: seatBoxW,
       height: seatBoxH,
       child: Center(
-        child: user != null && user.equippedSeatFrameId.isNotEmpty
+        child:
+            user != null &&
+                !cpUids.contains(user.uid) &&
+                user.equippedSeatFrameId.isNotEmpty
             ? FittedBox(
                 fit: BoxFit.scaleDown,
                 child: SeatDecoration(
