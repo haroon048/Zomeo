@@ -1,0 +1,41 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:zomeo/models/room_member.dart';
+import 'package:zomeo/models/user_profile.dart';
+import 'package:zomeo/services/room_service.dart';
+
+void main() {
+  test('core join payload only uses published member fields', () {
+    final payload = RoomService.coreMemberPayload(
+      profile: const UserProfile(
+        uid: 'u1',
+        email: '',
+        nickname: 'Haroon',
+        gender: '',
+        country: 'PK',
+        level: 5,
+        bio: '',
+        isAnonymous: false,
+        zomeoId: '12345678',
+        avatarUrl: 'https://example.com/a.png',
+        equippedFrameId: 'ice-dragon-frame',
+      ),
+      isHost: true,
+      includeRole: true,
+      seatIndex: -1,
+      muted: true,
+      liveSeconds: 0,
+    );
+    expect(payload.keys.toSet(), RoomService.publishedMemberFields);
+    expect(payload['role'], 'host');
+    expect(payload['online'], isTrue);
+  });
+
+  test('member without lastSeenAt uses updatedAt for staleness', () {
+    final member = RoomMember.fromMap('u1', {
+      'nickname': 'Haroon',
+      'online': true,
+      'updatedAt': DateTime.now(),
+    });
+    expect(member.isStaleAt(DateTime.now()), isFalse);
+  });
+}

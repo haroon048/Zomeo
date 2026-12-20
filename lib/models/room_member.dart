@@ -88,7 +88,7 @@ class RoomMember {
       equippedEntryId: data['equippedEntryId'] as String? ?? '',
       avatarUrl: data['avatarUrl'] as String? ?? '',
       avatarPreset: data['avatarPreset'] as String? ?? '',
-      lastSeenAt: _date(data['lastSeenAt']),
+      lastSeenAt: _date(data['lastSeenAt']) ?? _date(data['updatedAt']),
       seatSinceAt: _date(data['seatSinceAt']),
       reactionEmoji: data['reactionEmoji'] as String? ?? '',
       reactionAt: _date(data['reactionAt']),

@@ -276,94 +276,98 @@ class RoomService {
     return future.whenComplete(() => _joinInFlight.remove(key));
   }
 
+  /// The only fields the currently published member-create rule allows.
+  /// Join writes exactly these first; everything cosmetic is best-effort
+  /// afterwards so a rules/client skew can never block entry again.
+  static const Set<String> publishedMemberFields = {
+    'uid',
+    'nickname',
+    'country',
+    'level',
+    'zomeoId',
+    'role',
+    'seatIndex',
+    'muted',
+    'online',
+    'liveSeconds',
+    'updatedAt',
+  };
+
+  static Map<String, dynamic> coreMemberPayload({
+    required UserProfile profile,
+    required bool isHost,
+    required bool includeRole,
+    required int seatIndex,
+    required bool muted,
+    required int liveSeconds,
+  }) {
+    final country = profile.country.trim();
+    return <String, dynamic>{
+      'uid': profile.uid,
+      'nickname': Phase2Service.safeName(profile.nickname),
+      'country': country.isEmpty
+          ? 'PK'
+          : country.substring(0, country.length > 8 ? 8 : country.length),
+      'level': profile.level.clamp(1, 100),
+      'zomeoId': profile.zomeoId,
+      if (includeRole) 'role': isHost ? 'host' : 'member',
+      'seatIndex': seatIndex,
+      'muted': muted,
+      'online': true,
+      'liveSeconds': liveSeconds < 0 ? 0 : liveSeconds,
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+  }
+
   Future<void> _joinRoom(RoomModel room, UserProfile profile) async {
     final roomRef = _rooms.doc(room.id);
     final memberRef = roomRef.collection('members').doc(profile.uid);
     var wasOnline = false;
+    var keptSeat = -1;
+    var keptMuted = true;
+    Map<String, dynamic> existing = const {};
 
-    // Join must never fail because of a cosmetic/count field. Published
-    // rules have lagged the client before (member zomeoId was written
-    // before the published member hasOnly list knew it, so every join
-    // was permission-denied and the room showed 0 seated). So: the join
-    // transaction writes only core presence fields, cosmetic fields go
-    // best-effort afterwards, and the onlineCount bump is a separate
-    // best-effort write that cannot block entry.
-    Future<void> attempt({required bool minimal}) async {
-      await firestore.runTransaction((transaction) async {
-        final member = await transaction.get(memberRef);
-        final roomSnapshot = await transaction.get(roomRef);
-        if (!roomSnapshot.exists) {
-          throw StateError('This room no longer exists.');
-        }
-        final existing = member.data() ?? const <String, dynamic>{};
-        wasOnline = member.exists && existing['online'] == true;
-        int seatValue(Object? value) {
-          final parsed = value is num ? value.toInt() : -1;
-          return parsed >= -1 && parsed < 15 ? parsed : -1;
-        }
+    // Core presence only, in its own transaction. No room-doc write, no
+    // profile pointer, no entrance message, no cosmetic field in here:
+    // none of those may fail the join.
+    await firestore.runTransaction((transaction) async {
+      final member = await transaction.get(memberRef);
+      final roomSnapshot = await transaction.get(roomRef);
+      if (!roomSnapshot.exists) {
+        throw StateError('This room no longer exists.');
+      }
+      existing = member.data() ?? const <String, dynamic>{};
+      wasOnline = member.exists && existing['online'] == true;
+      int seatValue(Object? value) {
+        final parsed = value is num ? value.toInt() : -1;
+        return parsed >= -1 && parsed < 15 ? parsed : -1;
+      }
 
-        final inviteFrom = existing['seatInviteFromUid'];
-        // A member who was offline (left, or app was killed and the doc
-        // went stale) rejoins as a listener: never resurrect old seat.
-        final keptSeat = wasOnline ? seatValue(existing['seatIndex']) : -1;
-        final hostUid =
-            roomSnapshot.data()?['hostUid']?.toString() ?? room.hostUid;
-        final data = <String, dynamic>{
-          'uid': profile.uid,
-          'nickname': Phase2Service.safeName(profile.nickname),
-          'country': profile.country,
-          'level': profile.level,
-          'seatIndex': keptSeat,
-          'muted': wasOnline && existing['muted'] is bool
-              ? existing['muted']
-              : true,
-          'online': true,
-          'joinedAt': existing['joinedAt'] ?? FieldValue.serverTimestamp(),
-          'lastSeenAt': FieldValue.serverTimestamp(),
-          'seatSinceAt': keptSeat >= 0
-              ? (existing['seatSinceAt'] ?? FieldValue.serverTimestamp())
-              : null,
-          'avatarUrl': Phase2Service.safeAvatarUrl(profile.avatarUrl),
-          'seatRequestIndex': wasOnline
-              ? seatValue(existing['seatRequestIndex'])
-              : -1,
-          'seatInviteIndex': wasOnline
-              ? seatValue(existing['seatInviteIndex'])
-              : -1,
-          'seatInviteFromUid':
-              wasOnline && inviteFrom is String && inviteFrom.length <= 128
-              ? inviteFrom
-              : '',
-        };
-        // Role only on first create: update rules pin role to the stored
-        // value, and legacy member docs may store a stale/missing role.
-        if (!member.exists) {
-          data['role'] = hostUid == profile.uid ? 'host' : 'member';
-        }
-        if (!minimal) {
-          data.addAll({
-            'equippedFrameId': safeEquippedId(profile.equippedFrameId),
-            'equippedSeatFrameId': safeEquippedId(profile.equippedSeatFrameId),
-            'equippedMicWaveId': safeEquippedId(profile.equippedMicWaveId),
-            'equippedVehicleId': safeEquippedId(profile.equippedVehicleId),
-            'avatarPreset': profile.avatarPreset,
-          });
-        }
-        transaction.set(memberRef, data, SetOptions(merge: true));
-      });
-    }
+      // Offline members rejoin as listeners; never resurrect an old seat.
+      keptSeat = wasOnline ? seatValue(existing['seatIndex']) : -1;
+      keptMuted = wasOnline && existing['muted'] is bool
+          ? existing['muted'] as bool
+          : true;
+      final hostUid =
+          roomSnapshot.data()?['hostUid']?.toString() ?? room.hostUid;
+      transaction.set(
+        memberRef,
+        coreMemberPayload(
+          profile: profile,
+          isHost: hostUid == profile.uid,
+          // Update rules may pin role to the stored value; only set it
+          // on first create.
+          includeRole: !member.exists,
+          seatIndex: keptSeat,
+          muted: keptMuted,
+          liveSeconds: (existing['liveSeconds'] as num?)?.toInt() ?? 0,
+        ),
+        SetOptions(merge: true),
+      );
+    });
 
-    try {
-      await attempt(minimal: false);
-    } on FirebaseException catch (error) {
-      if (error.code != 'permission-denied') rethrow;
-      // A cosmetic field is unknown/invalid in the published rules:
-      // retry with core presence only so the user still enters.
-      await attempt(minimal: true);
-    }
     if (!wasOnline) {
-      // Best-effort count: legacy rooms may lack onlineCount/heat, which
-      // makes the published count rule error; entry must not depend on it.
+      // Best-effort count; entry must not depend on it.
       try {
         await firestore.runTransaction((transaction) async {
           final roomSnapshot = await transaction.get(roomRef);
@@ -378,27 +382,42 @@ class RoomService {
         });
       } catch (_) {}
     }
-    // Best-effort cosmetic/pointer fields, each isolated: if published
-    // rules do not know a field yet it fails quietly and entry stands.
+    // Best-effort cosmetic fields in one isolated update. Published
+    // rules that do not know these fields reject only this write.
+    try {
+      final inviteFrom = existing['seatInviteFromUid'];
+      await memberRef.update({
+        'joinedAt': existing['joinedAt'] ?? FieldValue.serverTimestamp(),
+        'lastSeenAt': FieldValue.serverTimestamp(),
+        'seatSinceAt': keptSeat >= 0
+            ? (existing['seatSinceAt'] ?? FieldValue.serverTimestamp())
+            : null,
+        'avatarUrl': Phase2Service.safeAvatarUrl(profile.avatarUrl),
+        'avatarPreset': profile.avatarPreset,
+        'equippedFrameId': safeEquippedId(profile.equippedFrameId),
+        'equippedSeatFrameId': safeEquippedId(profile.equippedSeatFrameId),
+        'equippedMicWaveId': safeEquippedId(profile.equippedMicWaveId),
+        'equippedVehicleId': safeEquippedId(profile.equippedVehicleId),
+        'equippedEntryId': safeEquippedId(profile.equippedEntryId),
+        'seatRequestIndex': wasOnline
+            ? ((existing['seatRequestIndex'] as num?)?.toInt() ?? -1)
+            : -1,
+        'seatInviteIndex': wasOnline
+            ? ((existing['seatInviteIndex'] as num?)?.toInt() ?? -1)
+            : -1,
+        'seatInviteFromUid':
+            wasOnline && inviteFrom is String && inviteFrom.length <= 128
+            ? inviteFrom
+            : '',
+      });
+    } catch (_) {}
     try {
       await firestore.collection('users').doc(profile.uid).update({
         'currentRoomId': room.id,
         'updatedAt': FieldValue.serverTimestamp(),
       });
     } catch (_) {}
-    try {
-      await memberRef.update({
-        'equippedEntryId': safeEquippedId(profile.equippedEntryId),
-      });
-    } catch (_) {}
-    if (profile.zomeoId.isNotEmpty) {
-      try {
-        await memberRef.update({'zomeoId': profile.zomeoId});
-      } catch (_) {}
-    }
     if (!wasOnline) {
-      // Entrance after member commits online; message rules check
-      // committed membership.
       try {
         final window = DateTime.now().millisecondsSinceEpoch ~/ (5 * 60 * 1000);
         await roomRef
@@ -471,7 +490,7 @@ class RoomService {
 
   bool _isPresent(Map<String, dynamic>? data) {
     if (data == null || data['online'] != true) return false;
-    final seen = data['lastSeenAt'];
+    final seen = data['lastSeenAt'] ?? data['updatedAt'];
     if (seen is Timestamp &&
         DateTime.now().difference(seen.toDate()) > RoomMember.staleAfter) {
       return false;
@@ -516,23 +535,36 @@ class RoomService {
     final roomRef = _rooms.doc(roomId);
     final memberRef = roomRef.collection('members').doc(uid);
     var wasOnline = false;
-    await firestore.runTransaction((transaction) async {
-      final member = await transaction.get(memberRef);
-      if (!member.exists || member.data()?['online'] != true) return;
-      wasOnline = true;
-      transaction.update(memberRef, {
-        'online': false,
-        'seatIndex': -1,
-        'muted': true,
-        'seatSinceAt': null,
-        'seatRequestIndex': -1,
-        'seatInviteIndex': -1,
-        'seatInviteFromUid': '',
-        'reactionEmoji': '',
-        'reactionAt': null,
-        'lastSeenAt': FieldValue.serverTimestamp(),
+    Future<void> attempt(bool minimal) async {
+      wasOnline = false;
+      await firestore.runTransaction((transaction) async {
+        final member = await transaction.get(memberRef);
+        if (!member.exists || member.data()?['online'] != true) return;
+        wasOnline = true;
+        transaction.update(memberRef, {
+          'online': false,
+          'seatIndex': -1,
+          'muted': true,
+          'updatedAt': FieldValue.serverTimestamp(),
+          if (!minimal) ...{
+            'seatSinceAt': null,
+            'seatRequestIndex': -1,
+            'seatInviteIndex': -1,
+            'seatInviteFromUid': '',
+            'reactionEmoji': '',
+            'reactionAt': null,
+            'lastSeenAt': FieldValue.serverTimestamp(),
+          },
+        });
       });
-    });
+    }
+
+    try {
+      await attempt(false);
+    } on FirebaseException catch (error) {
+      if (error.code != 'permission-denied') rethrow;
+      await attempt(true);
+    }
     if (wasOnline) await _bumpOnlineCount(roomId, -1);
     await _clearCurrentRoomPointer(roomId, uid);
   }
@@ -567,40 +599,61 @@ class RoomService {
   /// Presence heartbeat while in a room. Other clients treat a member
   /// whose lastSeenAt is older than RoomMember.staleAfter as gone, which
   /// covers the app being killed without a clean leave.
-  Future<void> heartbeat(String roomId, String uid) {
-    return _rooms.doc(roomId).collection('members').doc(uid).update({
-      'lastSeenAt': FieldValue.serverTimestamp(),
-    });
+  Future<void> heartbeat(String roomId, String uid) async {
+    final ref = _rooms.doc(roomId).collection('members').doc(uid);
+    try {
+      await ref.update({
+        'lastSeenAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } on FirebaseException catch (error) {
+      if (error.code != 'permission-denied') rethrow;
+      await ref.update({'updatedAt': FieldValue.serverTimestamp()});
+    }
   }
 
   /// Best-effort cleanup of a stale member (app killed while seated):
   /// mark them offline, free the seat and fix the room online count.
   /// Rules only allow this when their heartbeat is truly stale.
   Future<void> cleanupStaleMember(String roomId, String uid) async {
-    final roomRef = _rooms.doc(roomId);
-    final memberRef = roomRef.collection('members').doc(uid);
+    final memberRef = _rooms.doc(roomId).collection('members').doc(uid);
     var cleaned = false;
-    await firestore.runTransaction((transaction) async {
-      final member = await transaction.get(memberRef);
-      if (!member.exists || member.data()?['online'] != true) return;
-      final seen = member.data()?['lastSeenAt'];
-      if (seen is Timestamp &&
-          DateTime.now().difference(seen.toDate()) <= RoomMember.staleAfter) {
-        return;
-      }
-      cleaned = true;
-      transaction.update(memberRef, {
-        'online': false,
-        'seatIndex': -1,
-        'muted': true,
-        'seatSinceAt': null,
-        'seatRequestIndex': -1,
-        'seatInviteIndex': -1,
-        'seatInviteFromUid': '',
-        'reactionEmoji': '',
-        'reactionAt': null,
+    Future<void> attempt(bool minimal) async {
+      cleaned = false;
+      await firestore.runTransaction((transaction) async {
+        final member = await transaction.get(memberRef);
+        if (!member.exists || member.data()?['online'] != true) return;
+        final seen =
+            member.data()?['lastSeenAt'] ?? member.data()?['updatedAt'];
+        // No timestamp at all: cannot prove staleness, never kick.
+        if (seen is! Timestamp) return;
+        if (DateTime.now().difference(seen.toDate()) <= RoomMember.staleAfter) {
+          return;
+        }
+        cleaned = true;
+        transaction.update(memberRef, {
+          'online': false,
+          'seatIndex': -1,
+          'muted': true,
+          'updatedAt': FieldValue.serverTimestamp(),
+          if (!minimal) ...{
+            'seatSinceAt': null,
+            'seatRequestIndex': -1,
+            'seatInviteIndex': -1,
+            'seatInviteFromUid': '',
+            'reactionEmoji': '',
+            'reactionAt': null,
+          },
+        });
       });
-    });
+    }
+
+    try {
+      await attempt(false);
+    } on FirebaseException catch (error) {
+      if (error.code != 'permission-denied') rethrow;
+      await attempt(true);
+    }
     if (cleaned) await _bumpOnlineCount(roomId, -1);
   }
 
@@ -611,15 +664,22 @@ class RoomService {
     required String roomId,
     required String uid,
     required String emoji,
-  }) {
+  }) async {
     if (!EmojiReactions.isValid(emoji)) {
       throw ArgumentError.value(emoji, 'emoji', 'Unknown reaction');
     }
-    return _rooms.doc(roomId).collection('members').doc(uid).update({
-      'reactionEmoji': emoji,
-      'reactionAt': FieldValue.serverTimestamp(),
-      'lastSeenAt': FieldValue.serverTimestamp(),
-    });
+    final ref = _rooms.doc(roomId).collection('members').doc(uid);
+    try {
+      await ref.update({
+        'reactionEmoji': emoji,
+        'reactionAt': FieldValue.serverTimestamp(),
+        'lastSeenAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } on FirebaseException catch (error) {
+      if (error.code != 'permission-denied') rethrow;
+      await ref.update({'updatedAt': FieldValue.serverTimestamp()});
+    }
   }
 
   Future<void> updateSeat({
@@ -627,13 +687,24 @@ class RoomService {
     required String uid,
     required int seatIndex,
     required bool muted,
-  }) {
-    return _rooms.doc(roomId).collection('members').doc(uid).update({
-      'seatIndex': seatIndex,
-      'muted': muted,
-      'seatSinceAt': seatIndex >= 0 ? FieldValue.serverTimestamp() : null,
-      'lastSeenAt': FieldValue.serverTimestamp(),
-    });
+  }) async {
+    final ref = _rooms.doc(roomId).collection('members').doc(uid);
+    try {
+      await ref.update({
+        'seatIndex': seatIndex,
+        'muted': muted,
+        'seatSinceAt': seatIndex >= 0 ? FieldValue.serverTimestamp() : null,
+        'lastSeenAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } on FirebaseException catch (error) {
+      if (error.code != 'permission-denied') rethrow;
+      await ref.update({
+        'seatIndex': seatIndex,
+        'muted': muted,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    }
   }
 
   Future<void> updateMemberSeat({

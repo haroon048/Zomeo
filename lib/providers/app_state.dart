@@ -1393,7 +1393,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
                     (data['seatInviteIndex'] as num?)?.toInt() ?? -1;
                 seatInviteFromByUid[doc.id] =
                     data['seatInviteFromUid'] as String? ?? '';
-                final seen = data['seatSinceAt'] ?? data['lastSeenAt'];
+                final seen =
+                    data['seatSinceAt'] ??
+                    data['lastSeenAt'] ??
+                    data['updatedAt'];
                 _memberSeatSince[doc.id] = seen is Timestamp
                     ? seen.toDate()
                     : null;
@@ -2466,14 +2469,38 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   ) async {
     final room = currentRoom;
     if (room == null || !room.isReal || Firebase.apps.isEmpty) return false;
+    final ref = FirebaseFirestore.instance
+        .collection('rooms')
+        .doc(room.id)
+        .collection('members')
+        .doc(uid);
     try {
-      await FirebaseFirestore.instance
-          .collection('rooms')
-          .doc(room.id)
-          .collection('members')
-          .doc(uid)
-          .update({...fields, 'lastSeenAt': FieldValue.serverTimestamp()});
+      await ref.update({
+        ...fields,
+        'lastSeenAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
       return true;
+    } on FirebaseException catch (error) {
+      if (error.code == 'permission-denied') {
+        // Published rules may only know the core member fields; retry
+        // with just those so seat/mute/host actions still land.
+        final core = <String, dynamic>{
+          for (final entry in fields.entries)
+            if (RoomService.publishedMemberFields.contains(entry.key))
+              entry.key: entry.value,
+          'updatedAt': FieldValue.serverTimestamp(),
+        };
+        if (core.length > 1) {
+          try {
+            await ref.update(core);
+            return true;
+          } catch (_) {}
+        }
+      }
+      backendError = friendlyErrorText('Seat update failed', error);
+      notifyListeners();
+      return false;
     } catch (error) {
       backendError = friendlyErrorText('Seat update failed', error);
       notifyListeners();

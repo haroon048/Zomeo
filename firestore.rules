@@ -600,7 +600,8 @@ service cloud.firestore {
             'online', 'joinedAt', 'lastSeenAt', 'seatSinceAt', 'equippedFrameId',
             'equippedSeatFrameId', 'equippedMicWaveId', 'equippedVehicleId',
             'equippedEntryId', 'avatarUrl', 'avatarPreset', 'seatRequestIndex',
-            'seatInviteIndex', 'seatInviteFromUid', 'reactionEmoji', 'reactionAt'
+            'seatInviteIndex', 'seatInviteFromUid', 'reactionEmoji', 'reactionAt',
+            'liveSeconds', 'updatedAt'
           ])
           && validSeatFields(request.resource.data)
           && validReactionFields(request.resource.data)
@@ -626,7 +627,7 @@ service cloud.firestore {
               'equippedSeatFrameId', 'equippedMicWaveId', 'equippedVehicleId',
               'equippedEntryId', 'avatarUrl', 'avatarPreset', 'seatRequestIndex',
               'seatInviteIndex', 'seatInviteFromUid', 'reactionEmoji',
-              'reactionAt'
+              'reactionAt', 'liveSeconds', 'updatedAt'
             ])
             && request.resource.data.get('role', 'member') == resource.data.get('role', request.resource.data.get('role', 'member'))
             && request.resource.data.seatIndex is int
