@@ -65,6 +65,14 @@ void main() {
         ),
       ),
     );
+    await tester.runAsync(() async {
+      for (final g in gifts) {
+        await precacheImage(
+          AssetImage('assets/gifts/${g.id}.webp'),
+          tester.element(find.byType(MaterialApp)),
+        );
+      }
+    });
     await tester.pump();
     expect(find.byType(GiftArt), findsWidgets);
     await tester.runAsync(() async {

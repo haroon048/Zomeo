@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../models/gift_model.dart';
 
-/// Original, per-gift drawn artwork. Every gift is painted from its own
-/// shapes (a duck looks like a duck, a rocket like a rocket) instead of a
-/// generic orb with a glyph. No third-party gift assets are used.
+/// Premium photorealistic per-gift artwork bundled as transparent WebP
+/// assets (one detailed render per catalog gift, emoji gifts included).
+/// The drawn painter below remains only as a fallback for unknown gift ids.
 class GiftArt extends StatelessWidget {
   final GiftModel gift;
   final double size;
@@ -14,19 +14,22 @@ class GiftArt extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (gift.id.startsWith('emoji-')) {
-      return SizedBox(
-        width: size,
-        height: size,
-        child: Center(
-          child: Text(gift.icon, style: TextStyle(fontSize: size * 0.78)),
-        ),
-      );
-    }
     return SizedBox(
       width: size,
       height: size,
-      child: CustomPaint(painter: _GiftPainter(gift)),
+      child: Image.asset(
+        'assets/gifts/${gift.id}.webp',
+        width: size,
+        height: size,
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.medium,
+        errorBuilder: (context, error, stackTrace) =>
+            gift.id.startsWith('emoji-')
+            ? Center(
+                child: Text(gift.icon, style: TextStyle(fontSize: size * 0.78)),
+              )
+            : CustomPaint(painter: _GiftPainter(gift)),
+      ),
     );
   }
 }
