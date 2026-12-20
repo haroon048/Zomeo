@@ -75,6 +75,7 @@ class AvatarWidget extends StatelessWidget {
       return AnimatedDecorationFrame(
         frameId: effectiveFrameId,
         size: size,
+        displayName: user.name,
         child: circle,
       );
     }

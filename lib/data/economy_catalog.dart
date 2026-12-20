@@ -809,6 +809,30 @@ class EconomyCatalog {
       icon: Icons.crop_portrait,
       colors: [Color(0xFFB026FF), Color(0xFF3B0764)],
     ),
+    StoreItem(
+      id: 'joker-frame',
+      name: 'JOKER',
+      price: 8888,
+      category: 'Frame',
+      icon: Icons.crop_portrait,
+      colors: [Color(0xFFB026FF), Color(0xFF3B0764)],
+    ),
+    StoreItem(
+      id: 'malik-sab-frame',
+      name: 'Malik Sab',
+      price: 8888,
+      category: 'Frame',
+      icon: Icons.crop_portrait,
+      colors: [Color(0xFFD4AF37), Color(0xFF7A0C1E)],
+    ),
+    StoreItem(
+      id: 'mrs-malik-frame',
+      name: 'Mrs Malik',
+      price: 8888,
+      category: 'Frame',
+      icon: Icons.crop_portrait,
+      colors: [Color(0xFFF5D76E), Color(0xFF9D1239)],
+    ),
     // Grant-only frames: real supplied artwork, assigned by
     // managers/admins only. storeItemsFor() excludes these, so
     // they never appear in the store or My Dress.
@@ -1002,7 +1026,7 @@ class EconomyCatalog {
   ];
 
   /// Items shown in the store / My Dress for [category]. Frame
-  /// shows ONLY the 9 client-supplied asset frames; the ADMIN and
+  /// shows ONLY the 12 client-supplied asset frames; the ADMIN and
   /// official frames stay grant-only via the manager panel.
   static List<StoreItem> storeItemsFor(String category) => storeItems
       .where(

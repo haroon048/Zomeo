@@ -13,6 +13,9 @@ void main() {
     final loader = FontLoader('Nunito');
     loader.addFont(rootBundle.load('assets/fonts/Nunito-Bold.ttf'));
     await loader.load();
+    final baloo = FontLoader('Baloo2');
+    baloo.addFont(rootBundle.load('assets/fonts/Baloo2-ExtraBold.ttf'));
+    await baloo.load();
   });
   testWidgets('store frame grid renders frame only, no admin', (tester) async {
     const ids = [
@@ -25,8 +28,11 @@ void main() {
       'twin-dragon-frame',
       'warrior-queen-frame',
       'mrs-joker-frame',
+      'joker-frame',
+      'malik-sab-frame',
+      'mrs-malik-frame',
     ];
-    expect(EconomyCatalog.storeItemsFor('Frame').length, 9);
+    expect(EconomyCatalog.storeItemsFor('Frame').length, 12);
     expect(EconomyCatalog.storeItemById('golden-frame'), isNull);
     for (final id in ids) {
       final item = EconomyCatalog.storeItemById(id);
@@ -54,6 +60,7 @@ void main() {
                       DecorationPreview(
                         item: EconomyCatalog.storeItemById(id)!,
                         animate: false,
+                        displayName: 'Haroon',
                         sampleAvatar: const CircleAvatar(radius: 50),
                       ),
                       Text(
@@ -89,7 +96,7 @@ void main() {
 
   testWidgets('frames fit seat store and profile sizes', (tester) async {
     final key = GlobalKey();
-    await tester.binding.setSurfaceSize(const Size(900, 420));
+    await tester.binding.setSurfaceSize(const Size(900, 760));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     Widget framed(String id, double size, String label) => Column(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -98,6 +105,7 @@ void main() {
           frameId: id,
           size: size,
           animate: false,
+          displayName: 'Haroon',
           child: CircleAvatar(
             radius: size / 2,
             backgroundColor: const Color(0xFF3B2A63),
@@ -129,6 +137,11 @@ void main() {
                 framed('twin-dragon-frame', 42, 'Seat 42'),
                 framed('mrs-joker-frame', 42, 'Seat 42'),
                 framed('mrs-joker-frame', 92, 'Profile 92'),
+                framed('joker-frame', 42, 'Seat 42'),
+                framed('joker-frame', 92, 'Profile 92'),
+                framed('malik-sab-frame', 42, 'Seat 42'),
+                framed('malik-sab-frame', 92, 'Profile 92'),
+                framed('mrs-malik-frame', 92, 'Profile 92'),
               ],
             ),
           ),

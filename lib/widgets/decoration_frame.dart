@@ -9,7 +9,7 @@ import 'entry_effect.dart';
 /// Premium decoration system for the Zomeo earning platform.
 ///
 /// Avatar frames are ONLY the supplied real artworks in
-/// assets/frames (9 client frames in the store; ADMIN + official
+/// assets/frames (12 client frames in the store; ADMIN + official
 /// frames are grant-only and never sold). Seat frames, mic waves
 /// and car previews have no supplied artwork, so they are drawn as
 /// premium metallic/glass cosmetics — beveled metal rings, glass
@@ -37,6 +37,9 @@ enum DecorationMotif {
   twinDragon, // Twin Dragon — black & white
   warriorQueen, // Warrior Queen — queen + horse
   mrsJoker, // MRS JOKER — purple diamond crown, wings, roses
+  joker, // JOKER — purple diamond crown, wings, roses
+  malikSab, // Malik Sab — golden lions, crown, red gems
+  mrsMalik, // Mrs Malik — golden lions, crown, pink gems
   generic,
 }
 
@@ -71,6 +74,9 @@ class DecorationStyle {
       'twin-dragon-frame' => DecorationMotif.twinDragon,
       'warrior-queen-frame' => DecorationMotif.warriorQueen,
       'mrs-joker-frame' => DecorationMotif.mrsJoker,
+      'joker-frame' => DecorationMotif.joker,
+      'malik-sab-frame' => DecorationMotif.malikSab,
+      'mrs-malik-frame' => DecorationMotif.mrsMalik,
       _ => DecorationMotif.generic,
     };
     return DecorationStyle(item.colors, motif);
@@ -222,6 +228,14 @@ const _mrsJoker = _Pal(
   Color(0xFFFAE8FF),
   Color(0xFFD4AF37),
 );
+const _malik = _Pal(
+  Color(0xFF2A0505),
+  Color(0xFF7A0C1E),
+  Color(0xFFD4AF37),
+  Color(0xFFF5D76E),
+  Color(0xFFFFF3C4),
+  Color(0xFFE11D48),
+);
 const _warrior = _Pal(
   Color(0xFF200A08),
   Color(0xFF6D1F16),
@@ -247,7 +261,8 @@ _Pal _palFor(DecorationMotif motif) => switch (motif) {
   DecorationMotif.pagodaGirl => _pagodaRose,
   DecorationMotif.twinDragon => _twin,
   DecorationMotif.warriorQueen => _warrior,
-  DecorationMotif.mrsJoker => _mrsJoker,
+  DecorationMotif.mrsJoker || DecorationMotif.joker => _mrsJoker,
+  DecorationMotif.malikSab || DecorationMotif.mrsMalik => _malik,
   DecorationMotif.generic => _gold,
 };
 
@@ -327,7 +342,7 @@ class _AnimatedDecorationState extends State<_AnimatedDecoration>
 // ---------------------------------------------------------------------------
 
 /// Avatar frame using ONLY the thirteen supplied frame artworks
-/// (9 client frames + ADMIN + 4 official grant-only frames).
+/// (12 client frames + ADMIN + 4 official grant-only frames).
 /// Each asset keeps its full original art; the per-frame geometry
 /// below is the measured hole centre/radius inside that asset, so
 /// the avatar sits exactly in the hole (also for asymmetric frames
@@ -339,12 +354,18 @@ class AnimatedDecorationFrame extends StatelessWidget {
   final double size;
   final Widget child;
   final bool animate;
+
+  /// Owner nickname shown on the banner plate of named frames
+  /// (JOKER / MRS JOKER / Malik Sab / Mrs Malik), covering the
+  /// baked-in name. Null/empty keeps the supplied artwork as-is.
+  final String? displayName;
   const AnimatedDecorationFrame({
     super.key,
     required this.frameId,
     required this.size,
     required this.child,
     this.animate = true,
+    this.displayName,
   });
 
   // frameId: (holeCx, holeCy, holeRadius, aspect) as fractions of
@@ -360,6 +381,10 @@ class AnimatedDecorationFrame extends StatelessWidget {
     'twin-dragon-frame': (0.5530, 0.5000, 0.3600, 1.0375),
     'warrior-queen-frame': (0.6900, 0.5300, 0.2500, 1.0000),
     'mrs-joker-frame': (0.4996, 0.4710, 0.2715, 1.0000),
+    'joker-frame': (0.4931, 0.4382, 0.2792, 1.0000),
+    'malik-sab-frame': (0.4993, 0.4661, 0.2590, 1.2500),
+    'mrs-malik-frame': (0.4993, 0.4792, 0.2590, 1.2500),
+    'cp-matching-frame': (0.5000, 0.5233, 0.3813, 0.9302),
     'official-cs-team-frame': (0.5000, 0.4200, 0.3000, 0.9781),
     'official-assistant-frame': (0.5000, 0.4300, 0.2900, 0.9953),
     'official-cs-frame': (0.5000, 0.4400, 0.3000, 1.0155),
@@ -435,11 +460,121 @@ class AnimatedDecorationFrame extends StatelessWidget {
                         holeRadius: radius,
                       ),
                     ),
+                    if ((displayName ?? '').trim().isNotEmpty)
+                      _FrameNamePlate(
+                        frameId: frameId,
+                        name: displayName!.trim(),
+                        frameWidth: frameW,
+                        frameHeight: frameH,
+                      ),
                   ],
                 ),
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Banner name plate for named supplied frames. Covers the baked
+/// banner name with a plate matched to that frame's banner (purple
+/// diamond for JOKER / MRS JOKER, cream ribbon for Malik Sab /
+/// Mrs Malik) and shows the owner's own nickname instead. The rest
+/// of the supplied artwork is untouched.
+class _FrameNamePlate extends StatelessWidget {
+  final String frameId;
+  final String name;
+  final double frameWidth;
+  final double frameHeight;
+  const _FrameNamePlate({
+    required this.frameId,
+    required this.name,
+    required this.frameWidth,
+    required this.frameHeight,
+  });
+
+  // frameId: (left, top, width, height) fractions of the frame rect,
+  // measured over the baked banner text in the supplied artwork.
+  static const _rects = <String, (double, double, double, double)>{
+    'joker-frame': (0.200, 0.745, 0.600, 0.150),
+    'mrs-joker-frame': (0.165, 0.690, 0.670, 0.185),
+    'malik-sab-frame': (0.220, 0.735, 0.560, 0.150),
+    'mrs-malik-frame': (0.195, 0.730, 0.610, 0.155),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final rect = _rects[frameId];
+    if (rect == null || name.isEmpty) return const SizedBox.shrink();
+    final (left, top, width, height) = rect;
+    final plateW = width * frameWidth;
+    final plateH = height * frameHeight;
+    final cream = frameId.contains('malik');
+    return Positioned(
+      left: left * frameWidth,
+      top: top * frameHeight,
+      width: plateW,
+      height: plateH,
+      child: Container(
+        padding: EdgeInsets.symmetric(horizontal: plateW * 0.04),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: cream
+                ? const [
+                    Color(0xFFFFFBEB),
+                    Color(0xFFF7E7C3),
+                    Color(0xFFE8C87E),
+                  ]
+                : const [
+                    Color(0xFF7E22CE),
+                    Color(0xFF4C1D95),
+                    Color(0xFF2E1065),
+                  ],
+          ),
+          borderRadius: BorderRadius.circular(plateH * 0.30),
+          border: Border.all(
+            color: const Color(0xFFD4AF37),
+            width: (plateH * 0.055).clamp(0.8, 2.4),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.35),
+              blurRadius: plateH * 0.18,
+              offset: Offset(0, plateH * 0.06),
+            ),
+          ],
+        ),
+        child: Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              name,
+              maxLines: 1,
+              style: TextStyle(
+                fontFamily: 'Baloo2',
+                fontSize: plateH * 0.62,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.4,
+                height: 1.0,
+                color: cream
+                    ? const Color(0xFF7A0C1E)
+                    : const Color(0xFFF5D76E),
+                shadows: [
+                  Shadow(
+                    color: cream
+                        ? const Color(0x66D4AF37)
+                        : const Color(0x99000000),
+                    blurRadius: 2,
+                    offset: const Offset(0, 1),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -636,11 +771,15 @@ class DecorationPreview extends StatelessWidget {
   final StoreItem item;
   final Widget sampleAvatar;
   final bool animate;
+
+  /// Owner nickname for the banner plate of named frames.
+  final String? displayName;
   const DecorationPreview({
     super.key,
     required this.item,
     required this.sampleAvatar,
     this.animate = true,
+    this.displayName,
   });
 
   @override
@@ -650,23 +789,51 @@ class DecorationPreview extends StatelessWidget {
         // Store / dress cards show ONLY the frame artwork, fitted
         // whole and centred — no DP inside, nothing cropped. The
         // DP overlay is for room seats and profiles.
+        // Contained art rect inside the 116x104 box (2px padding),
+        // so the banner name plate lands exactly on the banner.
+        final aspect = AnimatedDecorationFrame._geometry[item.id]?.$4 ?? 1.0;
+        var artW = 112.0;
+        var artH = artW / aspect;
+        if (artH > 100) {
+          artH = 100;
+          artW = artH * aspect;
+        }
         return SizedBox(
           width: 116,
           height: 104,
-          child: Padding(
-            padding: const EdgeInsets.all(2),
-            child: Image.asset(
-              'assets/frames/${item.id}.png',
-              fit: BoxFit.contain,
-              alignment: Alignment.center,
-              filterQuality: FilterQuality.medium,
-              errorBuilder: (_, _, _) => AnimatedDecorationFrame(
-                frameId: item.id,
-                size: 58,
-                animate: animate,
-                child: sampleAvatar,
+          child: Stack(
+            children: [
+              Positioned(
+                left: (116 - artW) / 2,
+                top: (104 - artH) / 2,
+                width: artW,
+                height: artH,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Image.asset(
+                      'assets/frames/${item.id}.png',
+                      fit: BoxFit.fill,
+                      filterQuality: FilterQuality.medium,
+                      errorBuilder: (_, _, _) => AnimatedDecorationFrame(
+                        frameId: item.id,
+                        size: 58,
+                        animate: animate,
+                        displayName: displayName,
+                        child: sampleAvatar,
+                      ),
+                    ),
+                    if ((displayName ?? '').trim().isNotEmpty)
+                      _FrameNamePlate(
+                        frameId: item.id,
+                        name: displayName!.trim(),
+                        frameWidth: artW,
+                        frameHeight: artH,
+                      ),
+                  ],
+                ),
               ),
-            ),
+            ],
           ),
         );
       case 'Seat Frame':

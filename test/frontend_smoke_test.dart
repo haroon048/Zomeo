@@ -1221,7 +1221,7 @@ void main() {
           (item) => ['Frame', 'Seat Frame', 'Mic Wave'].contains(item.category),
         )
         .toList();
-    expect(items.length, 22);
+    expect(items.length, 25);
     expect(
       items.map((item) => DecorationStyle.forItem(item).motif).toSet().length,
       greaterThanOrEqualTo(17),
