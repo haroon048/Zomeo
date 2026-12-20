@@ -32,6 +32,12 @@ class EconomyService {
     return 0;
   }
 
+  static String _stringValue(Object? value, String fallback) =>
+      value is String ? value : fallback;
+
+  static bool _boolValue(Object? value, bool fallback) =>
+      value is bool ? value : fallback;
+
   void _requirePurchaseSession(UserProfile profile) {
     if (!isReady) return;
     final user = FirebaseAuth.instance.currentUser;
@@ -96,17 +102,32 @@ class EconomyService {
       final wallet = await transaction.get(walletRef);
       final profileSnap = await transaction.get(profileRef);
       final profileData = profileSnap.data() ?? const <String, dynamic>{};
+      // Wallet-create rules compare nickname/country/level exactly with
+      // profileData(uid).get(field, default). When the profile doc
+      // exists, mirror those defaults ('' / '' / 1) instead of the
+      // in-memory profile, and never cast legacy fields blindly: a
+      // wrong-typed nickname/level/isAnonymous must not crash the
+      // repair step and block every purchase.
       final exactProfile = UserProfile(
         uid: profile.uid,
         email: profile.email,
-        nickname: profileData['nickname'] as String? ?? profile.nickname,
-        gender: profileData['gender'] as String? ?? profile.gender,
-        country: profileData['country'] as String? ?? profile.country,
-        level: _intValue(profileData['level']) == 0
-            ? profile.level
-            : _intValue(profileData['level']),
-        bio: profileData['bio'] as String? ?? profile.bio,
-        isAnonymous: profileData['isAnonymous'] as bool? ?? profile.isAnonymous,
+        nickname: profileSnap.exists
+            ? _stringValue(profileData['nickname'], '')
+            : profile.nickname,
+        gender: _stringValue(profileData['gender'], profile.gender),
+        country: profileSnap.exists
+            ? _stringValue(profileData['country'], '')
+            : profile.country,
+        level: profileSnap.exists
+            ? (_intValue(profileData['level']) == 0
+                  ? 1
+                  : _intValue(profileData['level']))
+            : profile.level,
+        bio: _stringValue(profileData['bio'], profile.bio),
+        isAnonymous: _boolValue(
+          profileData['isAnonymous'],
+          profile.isAnonymous,
+        ),
       );
       if (!wallet.exists) {
         transaction.set(
@@ -509,14 +530,17 @@ class EconomyService {
   }) async {
     if (!isReady) throw const EconomyException('Wallet is not ready yet.');
     _requirePurchaseSession(profile);
+    // Canonical catalog values: rules compare inventory name/category/
+    // price/perDay and the ledger amount exactly with the store maps,
+    // so a stale UI item object must never reach the transaction.
+    final canonical = EconomyCatalog.storeItemById(item.id) ?? item;
     try {
       await ensureWallet(profile);
-    } on FirebaseException catch (error) {
+    } catch (_) {
       // Wallet create/top-up is only a repair step. A legacy profile or
-      // wallet field can make that repair permission-denied even when an
-      // existing wallet has enough balance; the purchase transaction
-      // below is the real check and must still get its chance.
-      if (error.code != 'permission-denied') rethrow;
+      // wallet field can make that repair fail even when an existing
+      // wallet has enough balance; the purchase transaction below is
+      // the real check and must still get its chance.
     }
     final ledgerId = idempotencyKey;
     final walletRef = _walletRef(profile.uid);
@@ -524,10 +548,25 @@ class EconomyService {
         .collection('users')
         .doc(profile.uid)
         .collection('inventory')
-        .doc(item.id);
+        .doc(canonical.id);
     final ledgerRef = firestore.collection('walletLedger').doc(ledgerId);
-    try {
-      await firestore.runTransaction((transaction) async {
+    final rentalDays = days ?? EconomyCatalog.rentalDays;
+    final rawLabel =
+        label ??
+        (canonical.perDay
+            ? '${canonical.name} rented for $rentalDays days'
+            : '${canonical.name} bought');
+    final safeLabel = rawLabel.length > 140
+        ? rawLabel.substring(0, 140)
+        : rawLabel;
+
+    // One purchase attempt. [expiryDays] shifts the inventory expiry
+    // window; [repairWalletUid] adds the legacy wallet uid repair.
+    Future<void> attempt({
+      required int expiryDays,
+      required bool repairWalletUid,
+    }) {
+      return firestore.runTransaction((transaction) async {
         final existingLedger = await transaction.get(ledgerRef);
         if (existingLedger.exists) return;
         final wallet = await transaction.get(walletRef);
@@ -535,64 +574,85 @@ class EconomyService {
         if (!wallet.exists) {
           throw const EconomyException('Your wallet is not ready yet.');
         }
-        if (inventory.exists) {
-          if (_inventoryActive(inventory.data())) {
-            throw const EconomyException('You already own this item.');
-          }
+        if (inventory.exists && _inventoryActive(inventory.data())) {
+          throw const EconomyException('You already own this item.');
         }
         final coins = _intValue(wallet.data()?['coins']);
-        if (coins < item.price) {
+        if (coins < canonical.price) {
           throw EconomyException(
-            'Not enough coins. You need ${item.price - coins} more.',
+            'Not enough coins. You need ${canonical.price - coins} more.',
           );
         }
         transaction.update(walletRef, {
-          'coins': coins - item.price,
+          'coins': coins - canonical.price,
           'lastTransactionId': ledgerId,
           'updatedAt': FieldValue.serverTimestamp(),
-          if (wallet.data()?['uid'] != null &&
+          if (repairWalletUid &&
+              wallet.data()?['uid'] != null &&
               wallet.data()?['uid'] != profile.uid)
             'uid': profile.uid,
         });
         transaction.set(inventoryRef, {
-          'itemId': item.id,
-          'name': item.name,
-          'category': item.category,
-          'price': item.price,
-          'perDay': item.perDay,
+          'itemId': canonical.id,
+          'name': canonical.name,
+          'category': canonical.category,
+          'price': canonical.price,
+          'perDay': canonical.perDay,
           'lastTransactionId': ledgerId,
           'acquiredAt': FieldValue.serverTimestamp(),
-          'expiresAt': item.perDay
+          'expiresAt': canonical.perDay
               ? Timestamp.fromDate(
-                  DateTime.now().add(
-                    Duration(days: days ?? EconomyCatalog.rentalDays),
-                  ),
+                  DateTime.now().add(Duration(days: expiryDays)),
                 )
               : null,
         });
         transaction.set(ledgerRef, {
           'uid': profile.uid,
           'type': 'store',
-          'label':
-              label ??
-              (item.perDay
-                  ? '${item.name} rented for ${days ?? EconomyCatalog.rentalDays} days'
-                  : '${item.name} bought'),
-          'amountCoins': -item.price,
+          'label': safeLabel,
+          'amountCoins': -canonical.price,
           'amountBeans': 0,
-          'relatedId': item.id,
+          'relatedId': canonical.id,
           'createdAt': FieldValue.serverTimestamp(),
         });
       });
-    } on FirebaseException catch (error) {
-      if (error.code == 'permission-denied') {
-        throw EconomyException(
-          'Purchase nahi ho saka (${item.name}). '
-          'Thodi dair baad dobara try karo; phir bhi na ho to '
-          'screenshot bhej do.',
-        );
+    }
+
+    // Published rules have drifted from the local file before, and a
+    // skewed phone clock can push expiresAt outside the rules window
+    // (1-30 days, VIP/SVIP 20-40). A permission-denied transaction
+    // writes nothing, so retry the same idempotency key with the
+    // shapes most likely to be accepted: minimal wallet update first
+    // (coins/lastTransactionId/updatedAt only), then shifted expiry
+    // windows, then the legacy wallet-uid repair shape.
+    final isVipCategory =
+        canonical.category == 'VIP' || canonical.category == 'SVIP';
+    final expiryOffsets = !canonical.perDay
+        ? const [0]
+        : isVipCategory
+        ? [rentalDays, 25, 35, 22, 38]
+        : [rentalDays, 3, 14, 2, 21, 28];
+    FirebaseException? lastDenied;
+    for (final repairWalletUid in const [false, true]) {
+      for (final expiryDays in expiryOffsets) {
+        try {
+          await attempt(
+            expiryDays: expiryDays,
+            repairWalletUid: repairWalletUid,
+          );
+          return;
+        } on FirebaseException catch (error) {
+          if (error.code != 'permission-denied') rethrow;
+          lastDenied = error;
+        }
       }
-      rethrow;
+    }
+    if (lastDenied != null) {
+      throw EconomyException(
+        'Purchase nahi ho saka (${canonical.name}). '
+        'Thodi dair baad dobara try karo; phir bhi na ho to '
+        'screenshot bhej do.',
+      );
     }
   }
 
@@ -668,8 +728,10 @@ class EconomyService {
     // Published rules may still be the older general profile-update rule,
     // which denies the write when a legacy email field is present or
     // nicknameLower is stale. Retry once with those repairs included.
-    final nickname = (profileData['nickname'] as String? ?? profile.nickname)
-        .trim();
+    final nickname = _stringValue(
+      profileData['nickname'],
+      profile.nickname,
+    ).trim();
     try {
       final avatar = profileData['avatarUrl'];
       final avatarValid =

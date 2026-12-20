@@ -39,4 +39,17 @@ void main() {
     );
     expect(service, contains("FieldValue.delete()"));
   });
+
+  test('purchase retries permission-denied with rules-safe shapes', () {
+    final service = File(
+      'lib/services/economy_service.dart',
+    ).readAsStringSync();
+    // Canonical catalog payload, minimal wallet update first, shifted
+    // expiry windows for skewed phone clocks, legacy uid repair last.
+    expect(service, contains('EconomyCatalog.storeItemById(item.id)'));
+    expect(service, contains('repairWalletUid'));
+    expect(service, contains('expiryOffsets'));
+    expect(service, contains('_stringValue(profileData['));
+    expect(service, contains('safeLabel'));
+  });
 }
