@@ -302,8 +302,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                                 tier: isOwn
                                     ? state.svipTier
                                     : (profile?.svipTier ?? 0),
-                              )
-                            else
+                              ),
+                            if ((isOwn ? state.vipTier : user.vipTier) >= 1)
                               VipTag(
                                 tier: isOwn ? state.vipTier : user.vipTier,
                               ),

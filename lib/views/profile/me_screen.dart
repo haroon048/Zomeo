@@ -458,6 +458,7 @@ class MeScreen extends StatelessWidget {
                         size: 84,
                         ring: true,
                         framed: true,
+                        svipTier: state.svipTier,
                       ),
                     ),
                     Positioned(
@@ -572,9 +573,8 @@ class MeScreen extends StatelessWidget {
                           ),
                           const SizedBox(width: 4),
                           if (state.svipTier >= 1)
-                            SvipTag(tier: state.svipTier)
-                          else
-                            VipTag(tier: state.vipTier),
+                            SvipTag(tier: state.svipTier),
+                          if (state.vipTier >= 1) VipTag(tier: state.vipTier),
                         ],
                       ),
                       const SizedBox(height: 6),

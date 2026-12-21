@@ -13,7 +13,7 @@ class DecoratedName extends StatelessWidget {
     super.key,
     required this.name,
     this.size = 21,
-    this.color = const Color(0xFFFFB020),
+    this.color = const Color(0xFF5C2E00),
   });
 
   @override
@@ -451,10 +451,8 @@ class ProfileTags extends StatelessWidget {
       children: [
         LevelPill(level: level),
         if (charm > 0) CharmPill(value: charm),
-        if (showTierTag && SvipDecor.isValid(svipTier))
-          SvipTag(tier: svipTier)
-        else if (showTierTag && vipTag != null)
-          vipTag!,
+        if (showTierTag && SvipDecor.isValid(svipTier)) SvipTag(tier: svipTier),
+        if (showTierTag && vipTag != null) vipTag!,
         if (familyName.isNotEmpty && familyName != 'No family')
           FamilyPill(name: familyName),
         for (final r in roles) RoleTagPill(label: r),

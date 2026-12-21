@@ -516,12 +516,20 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     return best;
   }
 
-  int get vipTier => _tierFor('vip', 8);
+  // Display tier: inventory purchase OR panel-granted profile tier,
+  // whichever is higher, so VIP/SVIP frame/tag/badge/cards show
+  // everywhere even when the panel granted it.
+  int get vipTier {
+    final inv = _tierFor('vip', 8);
+    final prof = (myProfile?.vipTier ?? 0).clamp(0, 8);
+    return inv > prof ? inv : prof;
+  }
+
   int _syncedVipTier = -1;
   int _syncedSvipTier = -1;
   void _syncVipTier() {
-    final tier = vipTier;
-    final sTier = svipTier;
+    final tier = _tierFor('vip', 8);
+    final sTier = _tierFor('svip', 5);
     if (authUid == null || (tier == _syncedVipTier && sTier == _syncedSvipTier))
       return;
     _syncedVipTier = tier;
@@ -544,7 +552,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }();
   }
 
-  int get svipTier => _tierFor('svip', 5);
+  int get svipTier {
+    final inv = _tierFor('svip', 5);
+    final prof = (myProfile?.svipTier ?? 0).clamp(0, 5);
+    return inv > prof ? inv : prof;
+  }
+
   int get vip => svipTier;
   DateTime? get vipExpiresAt {
     DateTime? best;
@@ -2036,7 +2049,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           equippedVehicleId: member.equippedVehicleId,
           equippedEntryId: member.equippedEntryId,
           vipTier: member.uid == authUid ? vipTier : member.vipTier,
-          svipTier: member.svipTier,
+          svipTier: member.uid == authUid ? svipTier : member.svipTier,
           goldenId: member.goldenId,
           zomeoId: member.zomeoId,
           avatarUrl: member.avatarUrl,
@@ -3921,6 +3934,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       equippedEntryId: profile.equippedEntryId,
       avatarPreset: profile.avatarPreset,
       avatarUrl: profile.avatarUrl,
+      vipTier: profile.vipTier.clamp(0, 8),
+      svipTier: profile.svipTier.clamp(0, 5),
+      goldenId: profile.goldenId,
+      zomeoId: profile.zomeoId,
+      tags: profile.tags,
     );
     startBackendSync();
     notifyListeners();

@@ -992,7 +992,12 @@ class _RoomScreenState extends State<RoomScreen> {
                               child: _giftBannerRow(latestGift),
                             ),
                           ),
-                        if (_entranceName != null)
+                        // Car entry has its own name pill; the generic
+                        // banner must not duplicate it.
+                        if (_entranceName != null &&
+                            !CarEntryEffect.hasVehicle(
+                              _entranceVehicleId ?? '',
+                            ))
                           Padding(
                             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                             child: Container(
@@ -1103,16 +1108,15 @@ class _RoomScreenState extends State<RoomScreen> {
                                     _seat(context, state, i, cpUids),
                               ),
                             );
-                            return Flexible(
-                              flex: 4,
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.topCenter,
-                                child: SizedBox(
-                                  width: MediaQuery.sizeOf(context).width,
-                                  child: grid,
-                                ),
-                              ),
+                            // Fixed grid height from width alone, from
+                            // the first frame: banners/chat/music
+                            // appearing can never rescale or move
+                            // the seats (mic layout jump).
+                            final gridW = MediaQuery.sizeOf(context).width;
+                            final cellW = (gridW - 20 - 8) / 5;
+                            return SizedBox(
+                              height: cellW / 0.66 * 3 + 4,
+                              child: grid,
                             );
                           },
                         ),

@@ -578,12 +578,7 @@ class VoiceService {
           init: RTCRtpTransceiverInit(direction: TransceiverDirection.RecvOnly),
         );
       }
-      _signalSubs[otherUid] = _signalRef(otherUid).snapshots().listen(
-        (snapshot) => _queueSignal(otherUid, snapshot.data()),
-        onError: (Object error) {
-          _setStatus(VoiceStatus.error, 'Voice signaling could not load.');
-        },
-      );
+      _listenSignal(otherUid, 0);
       if (offerer) {
         final sessionId = '${DateTime.now().millisecondsSinceEpoch}_$myUid';
         _peerSessions[otherUid] = sessionId;
@@ -615,6 +610,40 @@ class VoiceService {
       await _closePeer(otherUid, deleteSignal: false);
       _setStatus(VoiceStatus.error, 'Voice connection could not start.');
     }
+  }
+
+  /// Signaling listener with silent retry. Right after joining,
+  /// the member doc can still be flipping online, so the first
+  /// listen may be denied for a moment; the old code surfaced a
+  /// permanent red "Voice signaling could not load" and never
+  /// retried, so voice stayed dead. Retry quietly with backoff
+  /// and only report an error if it never recovers.
+  void _listenSignal(String otherUid, int attempt) {
+    _signalSubs[otherUid]?.cancel();
+    _signalSubs[otherUid] = _signalRef(otherUid).snapshots().listen(
+      (snapshot) {
+        if (_status == VoiceStatus.error) _refreshStatus();
+        _queueSignal(otherUid, snapshot.data());
+      },
+      onError: (Object error) {
+        if (!_peers.containsKey(otherUid) || !_peerStillDesired(otherUid)) {
+          return;
+        }
+        if (attempt >= 8) {
+          _setStatus(
+            VoiceStatus.error,
+            'Voice could not connect. Leave and rejoin the room.',
+          );
+          return;
+        }
+        _setStatus(VoiceStatus.connecting);
+        Timer(Duration(milliseconds: 700 + attempt * 500), () {
+          if (_peers.containsKey(otherUid) && _peerStillDesired(otherUid)) {
+            _listenSignal(otherUid, attempt + 1);
+          }
+        });
+      },
+    );
   }
 
   void _queueSignal(String otherUid, Map<String, dynamic>? data) {
