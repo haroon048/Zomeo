@@ -304,7 +304,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
             ]),
             _userActionsCard(manager),
             if (manager.isGlobalManager) _panelAccessCard(manager),
-            _card('Tag & Frame Powers (Up to 3 Tags + Frames)', [
+            _card('Tag & Frame Powers (All Tags + Frames)', [
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -315,7 +315,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                       selected: _tags.contains(tag),
                       selectedColor: const Color(0xFFFFC400),
                       onSelected: (v) => setState(() {
-                        if (v && _tags.length < 3) _tags.add(tag);
+                        if (v) _tags.add(tag);
                         if (!v) _tags.remove(tag);
                       }),
                     ),

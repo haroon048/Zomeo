@@ -473,6 +473,8 @@ class ProfileTags extends StatelessWidget {
       'agent',
       'agency',
       'host',
+      'co-host',
+      'supervisor',
     ];
     roles.sort((a, b) {
       final ai = order.indexOf(a.toLowerCase()),

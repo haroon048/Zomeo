@@ -118,7 +118,9 @@ class ManagerService {
   }) async {
     _scope(manager, target);
     if (item.id == 'global-manager-frame' && !manager.isGlobalManager) {
-      throw Exception('Only global manager can grant the Global Manager frame.');
+      throw Exception(
+        'Only global manager can grant the Global Manager frame.',
+      );
     }
     if ((item.category == 'VIP' || item.category == 'SVIP') &&
         !manager.isGlobalManager) {
@@ -169,7 +171,9 @@ class ManagerService {
   }) async {
     _scope(manager, target);
     if (item.id == 'global-manager-frame' && !manager.isGlobalManager) {
-      throw Exception('Only global manager can remove the Global Manager frame.');
+      throw Exception(
+        'Only global manager can remove the Global Manager frame.',
+      );
     }
     if ((item.category == 'VIP' || item.category == 'SVIP') &&
         !manager.isGlobalManager) {
@@ -290,6 +294,20 @@ class ManagerService {
     }
   }
 
+  /// No tag limit: every panel tag can be ticked together
+  /// (Global Manager, Admin, Super Admin, Host, Agency, BD, CS...).
+  /// Only blanks and case-insensitive duplicates are dropped.
+  static List<String> cleanTags(List<String> tags) {
+    final seen = <String>{};
+    final clean = <String>[];
+    for (final tag in tags) {
+      final value = tag.trim();
+      if (value.isEmpty || !seen.add(value.toLowerCase())) continue;
+      clean.add(value);
+    }
+    return clean;
+  }
+
   Future<void> setTags({
     required AdminUser manager,
     required UserProfile target,
@@ -303,10 +321,12 @@ class ManagerService {
       (t) => t.trim().toLowerCase() == 'global manager',
     );
     if ((hasGm || hadGm) && !manager.isGlobalManager) {
-      throw Exception('Only global manager can grant or remove the Global Manager tag.');
+      throw Exception(
+        'Only global manager can grant or remove the Global Manager tag.',
+      );
     }
     await _db.collection('users').doc(target.uid).update({
-      'tags': tags.take(3).toList(),
+      'tags': cleanTags(tags),
       'agencyId': agencyId.trim(),
       'bdId': bdId.trim(),
       'updatedAt': FieldValue.serverTimestamp(),
@@ -437,9 +457,6 @@ class ManagerService {
         final tags = target.tags
             .where((t) => t != 'Host' && t != 'Co-Host')
             .toList();
-        if (tags.length >= 3) {
-          throw Exception('Remove one tag first; there can be at most 3 tags.');
-        }
         tags.add(tag);
         await setTags(
           manager: manager,
@@ -630,7 +647,7 @@ class ManagerService {
     }, SetOptions(merge: true));
     if (cleanRole == 'globalmanager' &&
         !target.tags.any((t) => t.toLowerCase() == 'global manager')) {
-      final tags = [...target.tags, 'Global Manager'].take(3).toList();
+      final tags = cleanTags([...target.tags, 'Global Manager']);
       batch.update(_db.collection('users').doc(target.uid), {
         'tags': tags,
         'updatedAt': FieldValue.serverTimestamp(),

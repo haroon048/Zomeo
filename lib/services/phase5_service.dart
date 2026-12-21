@@ -508,7 +508,7 @@ class Phase5Service {
           : type == 'host'
           ? 'Host'
           : '';
-      if (tag.isNotEmpty && !tags.contains(tag) && tags.length < 3) {
+      if (tag.isNotEmpty && !tags.contains(tag)) {
         batch.update(firestore.collection('users').doc(targetUid), {
           'tags': [...tags, tag],
           'updatedAt': FieldValue.serverTimestamp(),
