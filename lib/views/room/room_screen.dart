@@ -66,9 +66,6 @@ class _RoomScreenState extends State<RoomScreen> {
   int _entranceSvipTier = 0;
   Timer? _entranceTimer;
   Stream<Set<String>>? _cpUidsStream;
-  // Gift ids whose seat "Sending..." badge already finished, so
-  // the ID badge under the seat comes back right after.
-  final Set<String> _hiddenSeatGiftIds = {};
 
   // Order matches AppCatalog.roomThemes (Edit room background picker).
   static const List<List<Color>> _bgGradients = [
@@ -2298,14 +2295,13 @@ class _RoomScreenState extends State<RoomScreen> {
         user.uid == state.currentRoom!.hostUid;
     final showWave =
         user != null && user.equippedMicWaveId.isNotEmpty && speaking;
-    // Fresh gift for this seat: "Sending..." shows under the seat
-    // for a few seconds. No ID number under a seat: name, tag and
-    // sending only.
+    // Latest gift to this seat in this room session: "Sending..."
+    // stays under the seat until this user leaves the room. No ID
+    // number under a seat: name, tag and sending only.
     final seatGift = user == null
         ? null
         : state.recentGiftFor(user.uid, user.name);
-    final showSending =
-        seatGift != null && !_hiddenSeatGiftIds.contains(seatGift.id);
+    final showSending = seatGift != null;
     final screenW = MediaQuery.sizeOf(context).width;
     final cellW = (screenW - 28) / 5;
     final seatBoxW = cellW - 2 > 68 ? 68.0 : cellW - 2;
@@ -2632,27 +2628,14 @@ class _RoomScreenState extends State<RoomScreen> {
                   ),
                 ),
               ),
+            // No tag under a mic seat: name and Sending only. Tags
+            // show on the profile (and in chat), not under the seat.
             if (user != null && showSending)
               _GiftSeatBadge(
                 key: ValueKey('giftseat_${seatGift.id}'),
                 gift: seatGift,
                 maxWidth: cellW + 24,
-                onDone: () {
-                  if (mounted) {
-                    setState(() => _hiddenSeatGiftIds.add(seatGift.id));
-                  }
-                },
-              )
-            else ...[
-              // Premium role badge under the seat (Global Manager
-              // exact art, Admin/Super Admin/Host/Agency/BD/CS
-              // golden badges), first role only so seats stay neat.
-              if (user != null && user.tags.isNotEmpty)
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: RoleTagPill(label: user.tags.first),
-                ),
-            ],
+              ),
           ],
         ),
       ),
@@ -6473,20 +6456,15 @@ class _SwipeToReplyState extends State<_SwipeToReply>
   }
 }
 
-/// Animated "gift sending" pill shown under the recipient's seat
-/// for a few seconds after a gift lands, visible to everyone in
-/// the room. Shows the gift art, gift name/quantity and sender, so
-/// it is clear exactly who the gift is going to.
+/// "Gift sending" box under the recipient's seat, visible to
+/// everyone in the room. It stays there for the rest of this room
+/// session (leaving and re-entering starts with no sending until a
+/// new gift); only the glow pulse settles after a few seconds so
+/// seats are not animating forever.
 class _GiftSeatBadge extends StatefulWidget {
   final ChatMessage gift;
   final double maxWidth;
-  final VoidCallback? onDone;
-  const _GiftSeatBadge({
-    super.key,
-    required this.gift,
-    required this.maxWidth,
-    this.onDone,
-  });
+  const _GiftSeatBadge({super.key, required this.gift, required this.maxWidth});
 
   @override
   State<_GiftSeatBadge> createState() => _GiftSeatBadgeState();
@@ -6494,8 +6472,7 @@ class _GiftSeatBadge extends StatefulWidget {
 
 class _GiftSeatBadgeState extends State<_GiftSeatBadge>
     with SingleTickerProviderStateMixin {
-  bool _visible = true;
-  Timer? _hide;
+  Timer? _settle;
   late final AnimationController _pulse = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 380),
@@ -6504,24 +6481,22 @@ class _GiftSeatBadgeState extends State<_GiftSeatBadge>
   @override
   void initState() {
     super.initState();
-    _hide = Timer(const Duration(seconds: 5), () {
+    _settle = Timer(const Duration(seconds: 5), () {
       if (!mounted) return;
-      setState(() => _visible = false);
-      // Tell the seat so the ID badge comes back at once.
-      widget.onDone?.call();
+      _pulse.stop();
+      _pulse.value = 0.5;
     });
   }
 
   @override
   void dispose() {
-    _hide?.cancel();
+    _settle?.cancel();
     _pulse.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!_visible) return const SizedBox.shrink();
     final gift = widget.gift;
     var giftName = gift.giftName;
     var quantity = gift.giftQuantity;

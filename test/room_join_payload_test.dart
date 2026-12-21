@@ -187,6 +187,8 @@ void main() {
   test('aborted join contention is transient, permission is not', () {
     expect(RoomService.isTransientJoinCode('aborted'), isTrue);
     expect(RoomService.isTransientJoinCode('unavailable'), isTrue);
+    expect(RoomService.isTransientJoinCode('cancelled'), isTrue);
+    expect(const RoomJoinException('x', code: 'aborted').isTransient, isTrue);
     expect(RoomService.isTransientJoinCode('permission-denied'), isFalse);
     expect(RoomService.isTransientJoinCode('not-found'), isFalse);
   });
@@ -203,7 +205,7 @@ void main() {
     expect(service, contains("'senderTags': rulesTags(profile.tags)"));
   });
 
-  test('no ID chip under a seat, only name tag and sending', () {
+  test('no ID chip or tag under a seat, only name and sending', () {
     final screen = File('lib/views/room/room_screen.dart').readAsStringSync();
     final seat = screen.substring(
       screen.indexOf('Widget _seat('),
@@ -211,6 +213,11 @@ void main() {
     );
     expect(seat, isNot(contains('GoldenIdBadge')));
     expect(seat, contains('_GiftSeatBadge'));
-    expect(seat, contains('RoleTagPill'));
+    expect(seat, isNot(contains('RoleTagPill')));
+    final state = File('lib/providers/app_state.dart').readAsStringSync();
+    expect(state, contains('_clearStaleJoinError()'));
+    expect(state, contains('transientJoinError'));
+    final service = File('lib/services/room_service.dart').readAsStringSync();
+    expect(service, contains('error.isTransient'));
   });
 }

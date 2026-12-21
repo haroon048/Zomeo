@@ -383,6 +383,7 @@ class ExactRoleTag extends StatelessWidget {
   });
 
   static const Map<String, String> assets = {
+    'owner': 'assets/tags/owner-tag.png',
     'super admin': 'assets/tags/super-admin-tag.png',
     'superadmin': 'assets/tags/super-admin-tag.png',
     'agency': 'assets/tags/agency-tag.png',
@@ -390,6 +391,11 @@ class ExactRoleTag extends StatelessWidget {
     'host': 'assets/tags/host-tag.png',
     'admin': 'assets/tags/admin-tag.png',
     'bd': 'assets/tags/bd-tag.png',
+    'cs leader': 'assets/tags/cs-leader-tag.png',
+    'csleader': 'assets/tags/cs-leader-tag.png',
+    'cs': 'assets/tags/cs-tag.png',
+    'cs host': 'assets/tags/cs-host-tag.png',
+    'cshost': 'assets/tags/cs-host-tag.png',
   };
 
   @override
@@ -445,6 +451,10 @@ class RoleTagPill extends StatelessWidget {
         const [Color(0xFF00897B), Color(0xFF004D40)],
       ),
       'cs' => (Icons.headset_mic, const [Color(0xFF26A69A), Color(0xFF00695C)]),
+      'cs host' => (
+        Icons.headset_mic,
+        const [Color(0xFF00897B), Color(0xFF004D40)],
+      ),
       'bd' => (
         Icons.business_center,
         const [Color(0xFFFFB300), Color(0xFFB45309)],
@@ -513,6 +523,7 @@ class ProfileTags extends StatelessWidget {
       'admin',
       'cs leader',
       'cs',
+      'cs host',
       'bd',
       'agent',
       'agency',

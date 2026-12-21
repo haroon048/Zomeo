@@ -14,12 +14,18 @@ import '../models/user_profile.dart';
 import 'phase2_service.dart';
 
 class RoomJoinException implements Exception {
-  const RoomJoinException(this.message, {this.kickedUntil});
+  const RoomJoinException(this.message, {this.kickedUntil, this.code = ''});
 
   final String message;
   final DateTime? kickedUntil;
+  final String code;
 
   bool get isKickBlock => kickedUntil != null;
+
+  /// Transient Firestore failure (contention / network blip), not a
+  /// real join blocker: retrying in the background is safe and the
+  /// user already inside the room must not see a join banner for it.
+  bool get isTransient => RoomService.isTransientJoinCode(code);
 
   @override
   String toString() => message;
@@ -316,7 +322,23 @@ class RoomService {
     final key = '${room.id}_${profile.uid}';
     final running = _joinInFlight[key];
     if (running != null) return running;
-    final future = _joinRoom(room, profile);
+    // Retry the WHOLE join on transient codes: the first reads
+    // (room/member/kicked) sit outside the transaction retry, so an
+    // 'aborted' there used to surface "Could not join this room
+    // right now" over a user already seated in the room.
+    final future = () async {
+      for (var attempt = 0; ; attempt++) {
+        try {
+          await _joinRoom(room, profile);
+          return;
+        } on RoomJoinException catch (error) {
+          if (!error.isTransient || attempt >= 3) rethrow;
+          await Future<void>.delayed(
+            Duration(milliseconds: 400 * (attempt + 1)),
+          );
+        }
+      }
+    }();
     _joinInFlight[key] = future;
     return future.whenComplete(() => _joinInFlight.remove(key));
   }
@@ -455,7 +477,7 @@ class RoomService {
       _ =>
         'Could not join this room right now. '
             'Please try again in a little while.',
-    });
+    }, code: error.code);
   }
 
   /// Transaction contention (heartbeat/seat/member-sync writes landing
@@ -467,7 +489,9 @@ class RoomService {
       code == 'unavailable' ||
       code == 'deadline-exceeded' ||
       code == 'internal' ||
-      code == 'resource-exhausted';
+      code == 'resource-exhausted' ||
+      code == 'cancelled' ||
+      code == 'already-exists';
 
   /// Rules require member/message tags to equal the profile doc tags
   /// exactly. Sending take(3) broke that equality for anyone with

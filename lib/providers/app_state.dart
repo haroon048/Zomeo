@@ -139,6 +139,16 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   DateTime? _lastPresenceRepairAt;
 
+  /// A join banner must never stay over a user who is in the room:
+  /// once presence/seat/member sync succeeds, the stale transient
+  /// "Could not join" error is cleared.
+  void _clearStaleJoinError() {
+    final error = backendError;
+    if (error != null && error.startsWith('Could not join')) {
+      backendError = null;
+    }
+  }
+
   void _repairPresence() {
     if (_kickedFromRoomId != null && _kickedFromRoomId == currentRoom?.id) {
       return;
@@ -163,6 +173,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
             muted: muted,
           );
         }
+        _clearStaleJoinError();
+        if (!_disposed) notifyListeners();
       } catch (_) {
         // Background repair while already in the room: never banner
         // "Could not join" over a seated user. The heartbeat timer
@@ -396,6 +408,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   // for every selected seated recipient at once, instead of waiting
   // for each gift transaction + chat stream round-trip in sequence.
   final Map<String, ChatMessage> _optimisticSeatGifts = {};
+  // Latest confirmed gift per recipient in THIS room session. The
+  // sending box stays under the recipient's seat for as long as this
+  // user stays in the room; leaving clears it, so re-entering never
+  // replays an old sending until a new gift is sent in the new
+  // session. Keyed by recipient uid, or 'name:<name>' for gift lines
+  // written before recipientUid existed.
+  final Map<String, ChatMessage> _sessionSeatGifts = {};
   DateTime? _giftPresenceAt;
   String _giftPresenceRoomId = '';
   int _giftPresenceSeat = -2;
@@ -426,36 +445,86 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   ChatMessage? get latestGiftMessage =>
       giftMessages.isEmpty ? null : giftMessages.last;
 
-  /// Latest fresh gift for one seated user, for the sending badge
-  /// under that user's seat. Matches by recipient uid, with a name
-  /// fallback for gift lines written before recipientUid existed.
-  /// Only gifts from the last few seconds count, so entering a room
-  /// never replays an old gift under a seat.
+  /// Latest gift for one seated user in this room session, for the
+  /// sending badge under that user's seat. Matches by recipient uid,
+  /// with a name fallback for gift lines written before recipientUid
+  /// existed. There is no time expiry: the badge stays while this
+  /// user remains in the room. Gifts from before this session never
+  /// count, so leaving and re-entering shows no old sending until a
+  /// new gift is sent.
   ChatMessage? recentGiftFor(String uid, String name) {
-    final now = DateTime.now();
     final optimistic = _optimisticSeatGifts[uid];
-    if (optimistic != null) {
-      final at = optimistic.createdAt;
-      if (at == null || now.difference(at).inMilliseconds <= 5200) {
-        return optimistic;
-      }
-      _optimisticSeatGifts.remove(uid);
-    }
+    if (optimistic != null) return optimistic;
+    final session =
+        _sessionSeatGifts[uid] ??
+        (name.isEmpty ? null : _sessionSeatGifts['name:$name']);
+    if (session != null) return session;
+    final from = _roomChatSessionStart;
     for (final m in giftMessages.reversed) {
       final mine = m.recipientUid.isNotEmpty
           ? m.recipientUid == uid
           : name.isNotEmpty && m.recipientName == name;
       if (!mine) continue;
+      // Entry-baseline lines are previous chat, even if clock skew
+      // puts their timestamp after this session started.
+      final baseline = _roomChatBaselineIds;
+      if (baseline != null &&
+          baseline.contains(m.id) &&
+          !_localSentRoomMessageIds.contains(m.id)) {
+        continue;
+      }
       final at = m.createdAt;
-      if (at != null && now.difference(at).inSeconds > 8) return null;
+      if (from != null && at != null && at.isBefore(from)) continue;
+      _sessionSeatGifts[uid] = m;
       return m;
     }
     return null;
   }
 
+  /// Remember confirmed gift lines from this room session so their
+  /// sending badge stays under the recipient's seat even after the
+  /// lines scroll out of the loaded chat window. Callers pass only
+  /// gifts that arrived during this session (never the entry
+  /// baseline), so a previous visit's sending cannot come back.
+  void rememberSessionSeatGifts(Iterable<ChatMessage> messages) {
+    for (final m in messages) {
+      if (!m.isGift) continue;
+      final key = m.recipientUid.isNotEmpty
+          ? m.recipientUid
+          : m.recipientName.isNotEmpty
+          ? 'name:${m.recipientName}'
+          : '';
+      if (key.isEmpty) continue;
+      final existing = _sessionSeatGifts[key];
+      final at = m.createdAt;
+      final existingAt = existing?.createdAt;
+      if (existing != null &&
+          at != null &&
+          existingAt != null &&
+          at.isBefore(existingAt)) {
+        continue;
+      }
+      _sessionSeatGifts[key] = m;
+      // The confirmed line replaces the optimistic box for the same
+      // seat, including when a newer gift from someone else lands.
+      if (m.recipientUid.isNotEmpty) {
+        _optimisticSeatGifts.remove(m.recipientUid);
+      }
+    }
+  }
+
+  /// Drop every seat sending badge. Called when leaving a room and
+  /// when entering one, so each room visit starts with no sending
+  /// under any seat.
+  void clearSeatSendingSession() {
+    _optimisticSeatGifts.clear();
+    _sessionSeatGifts.clear();
+  }
+
   /// Show the sending box under every selected seat right now.
-  /// A fresh box for the same gift is kept as-is so the sequential
-  /// per-recipient transactions never restart its animation.
+  /// A box for the same gift is kept as-is so the sequential
+  /// per-recipient transactions never restart its animation. The box
+  /// then stays for the rest of this room session.
   void showSeatSendingNow(
     List<({String uid, String name})> recipients, {
     required GiftModel gift,
@@ -468,9 +537,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       final existing = _optimisticSeatGifts[r.uid];
       if (existing != null &&
           existing.giftName == gift.name &&
-          existing.giftQuantity == quantity &&
-          existing.createdAt != null &&
-          now.difference(existing.createdAt!).inMilliseconds <= 5200) {
+          existing.giftQuantity == quantity) {
         continue;
       }
       final total = gift.price * quantity;
@@ -492,6 +559,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (changed) notifyListeners();
   }
 
+  /// Remove only the optimistic box (a gift that failed to send).
+  /// An earlier confirmed sending from this session, if any, shows
+  /// again underneath instead of the seat losing its badge.
   void clearSeatSending(Iterable<String> uids) {
     var changed = false;
     for (final uid in uids) {
@@ -1499,6 +1569,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
     leaveRoom(silent: true);
     _roomSession++;
+    clearSeatSendingSession();
     _roomChatSessionStart = DateTime.now();
     _roomChatBaselineIds = null;
     _localSentRoomMessageIds.clear();
@@ -1596,8 +1667,19 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _joinRealRoom(RoomModel room) async {
     if (!room.isReal || myProfile == null || Firebase.apps.isEmpty) return;
     final session = _roomSession;
+    RoomJoinException? transientJoinError;
     try {
-      await roomService.joinRoom(room, myProfile!);
+      try {
+        await roomService.joinRoom(room, myProfile!);
+      } on RoomJoinException catch (error) {
+        // Transient contention/network blip: the user is already in
+        // the room locally, so keep going (voice, heartbeat, member
+        // and chat subscriptions, auto-seat) and retry the join in
+        // the background instead of leaving a stale "Could not join"
+        // banner over the seats with no live room data.
+        if (!error.isTransient || error.isKickBlock) rethrow;
+        transientJoinError = error;
+      }
       if (_kickedFromRoomId == room.id) _kickedFromRoomId = null;
       if (room.roomNumber.isEmpty && room.hostUid == authUid) {
         try {
@@ -1930,6 +2012,19 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
                 alwaysShowIds: _localSentRoomMessageIds,
               );
               final visibleIds = visible.map((m) => m.id).toSet();
+              // Seat sending badges persist for this session only:
+              // remember gifts that arrived after entering, never
+              // the entry baseline (a previous visit's sending).
+              final baseline = _roomChatBaselineIds;
+              rememberSessionSeatGifts(
+                visible.where(
+                  (m) =>
+                      m.isGift &&
+                      (baseline == null ||
+                          !baseline.contains(m.id) ||
+                          _localSentRoomMessageIds.contains(m.id)),
+                ),
+              );
               _pendingRoomChat.removeWhere((m) => visibleIds.contains(m.id));
               roomChat = [
                 ChatMessage(
@@ -1969,6 +2064,28 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       }
       backendError = null;
       notifyListeners();
+      final pendingJoin = transientJoinError;
+      if (pendingJoin != null) {
+        Timer(const Duration(seconds: 2), () async {
+          if (currentRoom?.id != room.id || session != _roomSession) return;
+          try {
+            await roomService.joinRoom(room, myProfile!);
+            _clearStaleJoinError();
+          } catch (_) {
+            // Only banner when presence really is missing; a seated
+            // online member never sees a join error.
+            final selfPresent = roomMembers.any(
+              (member) => member.uid == authUid && member.online,
+            );
+            if (!selfPresent &&
+                currentRoom?.id == room.id &&
+                session == _roomSession) {
+              backendError = pendingJoin.message;
+            }
+          }
+          if (!_disposed) notifyListeners();
+        });
+      }
     } catch (error) {
       if (error is RoomJoinException && error.isKickBlock) {
         _kickedFromRoomId = room.id;
@@ -2112,9 +2229,15 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     final currentUids = rawMembers.map((member) => member.uid).toSet();
     if (!_membersBaselineDone) {
       _membersBaselineDone = true;
+    } else {
+      // A recipient who left the room loses their sending badge, so
+      // coming back in does not revive it; a new gift shows it again.
+      // Name-keyed legacy entries cannot be matched to a uid here.
+      _sessionSeatGifts.removeWhere(
+        (key, _) => !key.startsWith('name:') && !currentUids.contains(key),
+      );
+      _optimisticSeatGifts.removeWhere((uid, _) => !currentUids.contains(uid));
     }
-    // currentUids kept for future presence diffing.
-    assert(currentUids.isNotEmpty || rawMembers.isEmpty);
     final bySeat = <int, List<RoomMember>>{};
     for (final member in rawMembers) {
       if (member.seatIndex >= 0 && member.seatIndex < 15) {
@@ -2185,6 +2308,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       }
     }
     roomMembers = members;
+    if (members.any((member) => member.uid == authUid && member.online)) {
+      _clearStaleJoinError();
+    }
     final nextSeats = List<AppUser?>.filled(15, null);
     for (final member in members) {
       if (member.seatIndex >= 0 && member.seatIndex < 15) {
@@ -2300,6 +2426,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> leaveRoom({bool silent = false}) async {
     final leaving = currentRoom;
     final session = _roomSession;
+    // Sending badges belong to this room visit only: leaving drops
+    // them, and re-entering starts with none until a new gift.
+    clearSeatSendingSession();
     if (leaving != null) lastExitedRoomId = leaving.id;
     _roomTimer?.cancel();
     _roomTimer = null;
@@ -2442,6 +2571,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           seatIndex: seatIndex,
           muted: isMuted,
         );
+        _clearStaleJoinError();
       } catch (error) {
         // Member doc may be missing/offline if the join write failed earlier;
         // re-join once, then retry the seat update.
@@ -2455,6 +2585,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
               seatIndex: seatIndex,
               muted: isMuted,
             );
+            _clearStaleJoinError();
             return;
           } catch (retryError) {
             backendError = friendlyErrorText('Seat update failed', retryError);
@@ -2622,6 +2753,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       }
     }
     roomMembers = roomMembers.where((m) => m.uid != uid).toList();
+    _sessionSeatGifts.remove(uid);
+    _optimisticSeatGifts.remove(uid);
     for (var i = 0; i < seats.length; i++) {
       if (seats[i]?.uid == uid) seats[i] = null;
     }
@@ -3490,7 +3623,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         _giftPresenceAt != null &&
         DateTime.now().difference(_giftPresenceAt!).inSeconds < 15;
     if (room != null && !presenceFresh) {
-      await roomService.joinRoom(room, myProfile!);
+      try {
+        await roomService.joinRoom(room, myProfile!);
+      } catch (_) {
+        // No gift went out, so no sending box may stay on the seat.
+        clearSeatSending([recipientUid]);
+        rethrow;
+      }
       if (micIndex >= 0) {
         try {
           await roomService.updateSeat(
@@ -3527,7 +3666,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         );
       }
       if (room != null) {
-        await roomService.joinRoom(room, myProfile!);
+        try {
+          await roomService.joinRoom(room, myProfile!);
+        } catch (_) {
+          clearSeatSending([recipientUid]);
+          rethrow;
+        }
         _giftPresenceAt = DateTime.now();
         _giftPresenceRoomId = room.id;
         _giftPresenceSeat = micIndex;
@@ -3548,7 +3692,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         throw EconomyException(
           friendlyErrorText('Gift could not be sent', retryError),
         );
+      } catch (_) {
+        clearSeatSending([recipientUid]);
+        rethrow;
       }
+    } catch (_) {
+      clearSeatSending([recipientUid]);
+      rethrow;
     }
     if (room != null) {
       // Show the gift in room chat right away; the server copy has
@@ -3578,6 +3728,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         giftQuantity: giftQuantity,
         createdAt: DateTime.now(),
       );
+      rememberSessionSeatGifts([line]);
       _pendingRoomChat.removeWhere((m) => m.id == key);
       _pendingRoomChat.add(line);
       if (!roomChat.any((m) => m.id == key)) {

@@ -33,6 +33,33 @@ void main() {
       'mrs-malik-frame',
     ];
     expect(EconomyCatalog.storeItemsFor('Frame').length, 15);
+    // CS / Owner / Official frames are panel grant only, never store.
+    for (final id in [
+      'cs-frame',
+      'cs-leader-frame',
+      'cs-host-frame',
+      'owner-frame',
+      'official-frame',
+    ]) {
+      expect(EconomyCatalog.storeItemById(id), isNotNull, reason: id);
+      expect(
+        EconomyCatalog.storeItemsFor('Frame').any((item) => item.id == id),
+        isFalse,
+        reason: id,
+      );
+      expect(AnimatedDecorationFrame.isSuppliedFrame(id), isTrue, reason: id);
+      expect(File('assets/frames/$id.png').lengthSync(), greaterThan(100000));
+    }
+    final rules = File('firestore.rules').readAsStringSync();
+    for (final id in [
+      'cs-frame',
+      'cs-leader-frame',
+      'cs-host-frame',
+      'owner-frame',
+      'official-frame',
+    ]) {
+      expect(rules, contains("'$id': 0"), reason: id);
+    }
     expect(EconomyCatalog.storeItemById('golden-frame'), isNull);
     for (final id in ids) {
       final item = EconomyCatalog.storeItemById(id);

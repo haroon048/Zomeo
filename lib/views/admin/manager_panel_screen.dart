@@ -78,6 +78,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
   String _role = 'agency';
   String _roleCountry = 'PK';
   static const _allTags = [
+    'Owner',
     'Global Manager',
     'Manager',
     'Host',
@@ -88,6 +89,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
     'Super Admin',
     'CS',
     'CS Leader',
+    'CS Host',
   ];
 
   @override

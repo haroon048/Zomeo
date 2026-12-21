@@ -122,6 +122,9 @@ class ManagerService {
         'Only global manager can grant the Global Manager frame.',
       );
     }
+    if (item.id == 'owner-frame' && !manager.isGlobalManager) {
+      throw Exception('Only global manager can grant the Owner frame.');
+    }
     if ((item.category == 'VIP' || item.category == 'SVIP') &&
         !manager.isGlobalManager) {
       throw Exception('Only global manager can grant VIP/SVIP.');
@@ -174,6 +177,9 @@ class ManagerService {
       throw Exception(
         'Only global manager can remove the Global Manager frame.',
       );
+    }
+    if (item.id == 'owner-frame' && !manager.isGlobalManager) {
+      throw Exception('Only global manager can remove the Owner frame.');
     }
     if ((item.category == 'VIP' || item.category == 'SVIP') &&
         !manager.isGlobalManager) {
@@ -324,6 +330,11 @@ class ManagerService {
       throw Exception(
         'Only global manager can grant or remove the Global Manager tag.',
       );
+    }
+    final hasOwner = tags.any((t) => t.trim().toLowerCase() == 'owner');
+    final hadOwner = target.tags.any((t) => t.trim().toLowerCase() == 'owner');
+    if ((hasOwner || hadOwner) && !manager.isGlobalManager) {
+      throw Exception('Only global manager can grant or remove the Owner tag.');
     }
     await _db.collection('users').doc(target.uid).update({
       'tags': cleanTags(tags),

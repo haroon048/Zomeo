@@ -24,11 +24,11 @@ void main() {
         ),
       ),
     );
-    for (final t in ['18', '29', 'Owner', 'Agent', 'CS', 'Sweet Family']) {
+    for (final t in ['18', '29', 'Agent', 'Sweet Family']) {
       expect(find.text(t), findsOneWidget, reason: t);
     }
     // Exact supplied artwork tags render as images, not text pills.
-    for (final t in ['BD', 'Admin', 'Host', 'Agency']) {
+    for (final t in ['BD', 'Admin', 'Host', 'Agency', 'CS', 'Owner']) {
       expect(find.bySemanticsLabel(t), findsOneWidget, reason: t);
     }
     expect(find.byType(SvipBadge), findsOneWidget);
@@ -48,6 +48,7 @@ void main() {
 
   testWidgets('all panel tags show together and wrap', (tester) async {
     const tags = [
+      'Owner',
       'Global Manager',
       'Admin',
       'Super Admin',
@@ -57,6 +58,7 @@ void main() {
       'BD',
       'CS',
       'CS Leader',
+      'CS Host',
       'Manager',
     ];
     await tester.pumpWidget(
@@ -68,16 +70,20 @@ void main() {
     );
     expect(find.byType(GlobalManagerTag), findsOneWidget);
     for (final tag in [
+      'Owner',
       'Admin',
       'Super Admin',
       'Host',
       'Agency',
       'BD',
       'Manager',
+      'CS',
+      'CS Leader',
+      'CS Host',
     ]) {
       expect(find.bySemanticsLabel(tag), findsOneWidget, reason: tag);
     }
-    for (final tag in ['Co-Host', 'CS', 'CS Leader']) {
+    for (final tag in ['Co-Host']) {
       expect(find.text(tag), findsOneWidget, reason: tag);
     }
     expect(tester.takeException(), isNull);
@@ -101,6 +107,8 @@ void main() {
     final panel = File(
       'lib/views/admin/manager_panel_screen.dart',
     ).readAsStringSync();
+    expect(panel, contains("'CS Host'"));
+    expect(panel, contains("'Owner'"));
     expect(panel, isNot(contains('Up to 3')));
     expect(panel, isNot(contains('_tags.length < 3')));
     final manager = File(

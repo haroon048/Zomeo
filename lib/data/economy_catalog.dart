@@ -915,6 +915,52 @@ class EconomyCatalog {
       colors: [Color(0xFFB91C1C), Color(0xFFD4AF37)],
       perDay: false,
     ),
+    // Exact supplied CS role frames, panel grant only.
+    StoreItem(
+      id: 'cs-frame',
+      name: 'CS',
+      price: 0,
+      category: 'Frame',
+      icon: Icons.headset_mic,
+      colors: [Color(0xFFB91C1C), Color(0xFFD4AF37)],
+      perDay: false,
+    ),
+    StoreItem(
+      id: 'cs-leader-frame',
+      name: 'CS LEADER',
+      price: 0,
+      category: 'Frame',
+      icon: Icons.support_agent,
+      colors: [Color(0xFFB91C1C), Color(0xFFD4AF37)],
+      perDay: false,
+    ),
+    StoreItem(
+      id: 'cs-host-frame',
+      name: 'CS HOST',
+      price: 0,
+      category: 'Frame',
+      icon: Icons.headset_mic,
+      colors: [Color(0xFFB91C1C), Color(0xFFD4AF37)],
+      perDay: false,
+    ),
+    StoreItem(
+      id: 'owner-frame',
+      name: 'OWNER',
+      price: 0,
+      category: 'Frame',
+      icon: Icons.workspace_premium,
+      colors: [Color(0xFFB91C1C), Color(0xFFD4AF37)],
+      perDay: false,
+    ),
+    StoreItem(
+      id: 'official-frame',
+      name: 'OFFICIAL',
+      price: 0,
+      category: 'Frame',
+      icon: Icons.verified,
+      colors: [Color(0xFFB91C1C), Color(0xFFD4AF37)],
+      perDay: false,
+    ),
     StoreItem(
       id: 'fire-wave',
       name: 'Phoenix Wave',
@@ -1037,6 +1083,10 @@ class EconomyCatalog {
             item.category == category &&
             item.id != 'admin-dragon-frame' &&
             item.id != 'global-manager-frame' &&
+            item.id != 'cs-frame' &&
+            item.id != 'cs-leader-frame' &&
+            item.id != 'cs-host-frame' &&
+            item.id != 'owner-frame' &&
             !item.id.startsWith('official-'),
       )
       .toList();
