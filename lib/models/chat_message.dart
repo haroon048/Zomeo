@@ -19,6 +19,9 @@ class ChatMessage {
   final String avatarUrl;
   final bool goldenId;
   final String senderZomeoId;
+  final String replyToId;
+  final String replyToSender;
+  final String replyToText;
 
   ChatMessage({
     this.id = '',
@@ -41,5 +44,10 @@ class ChatMessage {
     this.avatarUrl = '',
     this.goldenId = false,
     this.senderZomeoId = '',
+    this.replyToId = '',
+    this.replyToSender = '',
+    this.replyToText = '',
   });
+
+  bool get hasReply => replyToSender.isNotEmpty && replyToText.isNotEmpty;
 }

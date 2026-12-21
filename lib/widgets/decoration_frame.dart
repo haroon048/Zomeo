@@ -741,19 +741,7 @@ class DecorationPreview extends StatelessWidget {
           ),
         );
       case 'Car':
-        return SizedBox(
-          width: 260,
-          height: 104,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: Image.asset(
-              'assets/cars/${item.id}.webp',
-              cacheWidth: 620,
-              fit: BoxFit.cover,
-              filterQuality: FilterQuality.medium,
-            ),
-          ),
-        );
+        return _AnimatedCarPreview(item: item, animate: animate);
       case 'Entry':
         return SizedBox(
           width: 120,
@@ -807,6 +795,97 @@ class DecorationPreview extends StatelessWidget {
           ),
         );
     }
+  }
+}
+
+/// Store / My Dress car preview: the car actually drives in place —
+/// slides side to side, bounces on its suspension, headlight glow
+/// pulses and a light trail sweeps under it, the same motion the
+/// room entry uses, so the preview shows how it will really look.
+class _AnimatedCarPreview extends StatelessWidget {
+  final StoreItem item;
+  final bool animate;
+  const _AnimatedCarPreview({required this.item, required this.animate});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 260,
+      height: 104,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: _AnimatedDecoration(
+          duration: const Duration(milliseconds: 2800),
+          animate: animate,
+          builder: (_, t) {
+            final drive = math.sin(t * math.pi * 2);
+            final bounce = math.sin(t * math.pi * 10).abs() * -2.4;
+            final glow = 0.55 + 0.45 * math.sin(t * math.pi * 6);
+            return Stack(
+              alignment: Alignment.center,
+              children: [
+                Positioned(
+                  bottom: 10,
+                  left: 26 + drive * 10,
+                  right: 26 - drive * 10,
+                  child: Container(
+                    height: 5,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          Colors.transparent,
+                          item.colors.first.withValues(alpha: 0.75 * glow),
+                          Colors.transparent,
+                        ],
+                      ),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+                Transform.translate(
+                  offset: Offset(drive * 16, bounce),
+                  child: Transform.scale(
+                    scale: 1 + 0.02 * math.sin(t * math.pi * 2),
+                    child: Image.asset(
+                      'assets/cars/${item.id}.webp',
+                      cacheWidth: 620,
+                      width: 252,
+                      height: 100,
+                      fit: BoxFit.cover,
+                      filterQuality: FilterQuality.high,
+                      errorBuilder: (_, _, _) => Icon(
+                        Icons.directions_car,
+                        size: 72,
+                        color: item.colors.first,
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  right: 14 + drive * 16,
+                  bottom: 30 + bounce,
+                  child: IgnorePointer(
+                    child: Container(
+                      width: 58,
+                      height: 17,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            Colors.white.withValues(alpha: 0.80 * glow),
+                            Colors.transparent,
+                          ],
+                        ),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
   }
 }
 
@@ -1055,8 +1134,8 @@ class _RingPainter extends CustomPainter {
     final maxR = math.min(size.width, size.height) / 2;
     for (var i = 0; i < 3; i++) {
       final phase = (t + i / 3) % 1.0;
-      final r = maxR * (0.54 + 0.46 * phase);
-      final alpha = (speaking ? 0.85 : 0.32) * (1 - phase);
+      final r = maxR * (0.58 + 0.42 * phase);
+      final alpha = (speaking ? 1.0 : 0.32) * (1 - phase * 0.85);
       final rect = Rect.fromCircle(center: c, radius: r);
       // Metallic sweep stroke, fading as the ring expands.
       canvas.drawCircle(
@@ -1064,8 +1143,8 @@ class _RingPainter extends CustomPainter {
         r,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 5.5 - phase * 3
-          ..color = pal.primary.withValues(alpha: alpha * 0.55)
+          ..strokeWidth = 7 - phase * 3.5
+          ..color = pal.primary.withValues(alpha: alpha * 0.65)
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
       );
       canvas.saveLayer(

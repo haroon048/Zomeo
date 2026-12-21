@@ -1119,6 +1119,9 @@ class RoomService {
               equippedEntryId: data['equippedEntryId'] as String? ?? '',
               avatarUrl: data['avatarUrl'] as String? ?? '',
               imageUrl: data['imageUrl'] as String? ?? '',
+              replyToId: data['replyToId'] as String? ?? '',
+              replyToSender: data['replyToSender'] as String? ?? '',
+              replyToText: data['replyToText'] as String? ?? '',
               isMe: data['senderUid'] == myUid,
               createdAt: created is Timestamp ? created.toDate() : null,
             );
@@ -1202,7 +1205,10 @@ class RoomService {
         // yet; the message itself must still go through.
         final stripped = Map<String, dynamic>.from(data)
           ..remove('goldenId')
-          ..remove('senderZomeoId');
+          ..remove('senderZomeoId')
+          ..remove('replyToId')
+          ..remove('replyToSender')
+          ..remove('replyToText');
         await (messageId.isEmpty
             ? messages.add(stripped)
             : messages.doc(messageId).set(stripped));
@@ -1222,6 +1228,9 @@ class RoomService {
     required String text,
     String hostUid = '',
     String messageId = '',
+    String replyToId = '',
+    String replyToSender = '',
+    String replyToText = '',
   }) async {
     var clean = text.trim();
     if (clean.isEmpty) return;
@@ -1250,6 +1259,15 @@ class RoomService {
         'svipTier': sender.svipTier.clamp(0, 5),
         'text': clean.length > 500 ? clean.substring(0, 500) : clean,
         'type': 'text',
+        if (replyToSender.isNotEmpty && replyToText.isNotEmpty) ...{
+          'replyToId': replyToId.length > 120
+              ? replyToId.substring(0, 120)
+              : replyToId,
+          'replyToSender': Phase2Service.safeName(replyToSender),
+          'replyToText': replyToText.length > 200
+              ? replyToText.substring(0, 200)
+              : replyToText,
+        },
         'createdAt': FieldValue.serverTimestamp(),
       },
     );

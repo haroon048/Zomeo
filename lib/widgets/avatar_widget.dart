@@ -61,17 +61,23 @@ class AvatarWidget extends StatelessWidget {
               ),
             ),
     );
+    // Decode at the physical pixel size (logical size x device
+    // pixel ratio, min 3x) so seat/profile DPs stay sharp instead
+    // of being upscaled from a small cached bitmap.
+    final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 3;
+    final decodePx = (size * (dpr < 3 ? 3 : dpr)).round();
     final circle = CloudinaryService.isValidAvatarUrl(user.avatarUrl)
         ? ClipOval(
             child: Image.network(
               user.avatarUrl.replaceFirst(
                 '/upload/',
-                '/upload/w_${(size * 3).round()},h_${(size * 3).round()},c_fill,f_auto,q_auto/',
+                '/upload/w_$decodePx,h_$decodePx,c_fill,g_face,f_auto,q_auto:best/',
               ),
               width: size,
               height: size,
-              cacheWidth: (size * 2).round(),
-              cacheHeight: (size * 2).round(),
+              cacheWidth: decodePx,
+              cacheHeight: decodePx,
+              filterQuality: FilterQuality.high,
               fit: BoxFit.cover,
               errorBuilder: (_, _, _) => fallback,
               loadingBuilder: (_, child, progress) =>

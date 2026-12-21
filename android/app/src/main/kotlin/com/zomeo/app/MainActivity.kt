@@ -19,7 +19,7 @@ class MainActivity : FlutterFragmentActivity() {
             .setMethodCallHandler { call, result ->
                 if (call.method == "pickAudio") {
                     if (pendingResult != null) {
-                        result.error("already_active", "Music picker already open hai.", null)
+                        result.error("already_active", "The music picker is already open.", null)
                     } else {
                         pendingResult = result
                         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -51,7 +51,7 @@ class MainActivity : FlutterFragmentActivity() {
         try {
             result.success(copyPickedAudio(uri))
         } catch (error: Exception) {
-            result.error("pick_failed", error.message ?: "Music file read nahi ho saki.", null)
+            result.error("pick_failed", error.message ?: "The music file could not be read.", null)
         }
     }
 
@@ -77,12 +77,12 @@ class MainActivity : FlutterFragmentActivity() {
             }
         }
         if (size > MAX_BYTES) {
-            throw IllegalArgumentException("Song 25 MB se bara hai. Chhota song select karo.")
+            throw IllegalArgumentException("This song is larger than 25 MB. Please select a smaller song.")
         }
         val safeName = name.replace(Regex("[^A-Za-z0-9._-]"), "_")
         val target = File(cacheDir, "picked_${System.currentTimeMillis()}_$safeName")
         val input = contentResolver.openInputStream(uri)
-            ?: throw IllegalStateException("Selected music file read nahi ho saki.")
+            ?: throw IllegalStateException("The selected music file could not be read.")
         input.use { stream ->
             FileOutputStream(target).use { output ->
                 val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
@@ -94,7 +94,7 @@ class MainActivity : FlutterFragmentActivity() {
                     if (total > MAX_BYTES) {
                         target.delete()
                         throw IllegalArgumentException(
-                            "Song 25 MB se bara hai. Chhota song select karo."
+                            "This song is larger than 25 MB. Please select a smaller song."
                         )
                     }
                     output.write(buffer, 0, read)

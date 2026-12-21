@@ -1664,6 +1664,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
                   avatarUrl: data['avatarUrl'] as String? ?? '',
                   goldenId: data['goldenId'] == true,
                   senderZomeoId: data['senderZomeoId']?.toString() ?? '',
+                  replyToId: data['replyToId'] as String? ?? '',
+                  replyToSender: data['replyToSender'] as String? ?? '',
+                  replyToText: data['replyToText'] as String? ?? '',
                   isMe: data['senderUid'] == authUid,
                   createdAt: created is Timestamp ? created.toDate() : null,
                 );
@@ -3051,7 +3054,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  void sendRoomChat(String rawText) {
+  void sendRoomChat(String rawText, {ChatMessage? replyTo}) {
     if (rawText.trim().isEmpty || currentRoom == null) return;
     if (isGloballyMuted) {
       backendError = globalMuteMessage;
@@ -3081,6 +3084,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         avatarUrl: myProfile!.avatarUrl,
         vipTier: vipTier,
         equippedFrameId: myProfile!.equippedFrameId,
+        replyToId: replyTo?.id ?? '',
+        replyToSender: replyTo?.sender ?? '',
+        replyToText: replyTo == null
+            ? ''
+            : (replyTo.imageUrl.isNotEmpty ? '[Image]' : replyTo.text),
       );
       _pendingRoomChat.add(pending);
       roomChat = [...roomChat, pending];
@@ -3092,6 +3100,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
             text: text,
             hostUid: room.hostUid,
             messageId: messageId,
+            replyToId: replyTo?.id ?? '',
+            replyToSender: replyTo?.sender ?? '',
+            replyToText: replyTo == null
+                ? ''
+                : (replyTo.imageUrl.isNotEmpty ? '[Image]' : replyTo.text),
           )
           .catchError((Object error) {
             _pendingRoomChat.removeWhere((m) => m.id == messageId);
@@ -3103,7 +3116,18 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           });
       return;
     }
-    roomChat.add(ChatMessage(sender: me.name, text: text.trim(), isMe: true));
+    roomChat.add(
+      ChatMessage(
+        sender: me.name,
+        text: text.trim(),
+        isMe: true,
+        replyToId: replyTo?.id ?? '',
+        replyToSender: replyTo?.sender ?? '',
+        replyToText: replyTo == null
+            ? ''
+            : (replyTo.imageUrl.isNotEmpty ? '[Image]' : replyTo.text),
+      ),
+    );
     notifyListeners();
   }
 

@@ -1051,14 +1051,33 @@ service cloud.firestore {
             'senderUid', 'senderName', 'senderCountry', 'senderLevel',
             'text', 'type', 'createdAt', 'equippedFrameId',
             'equippedMicWaveId', 'equippedVehicleId', 'equippedEntryId', 'vipTier',
-            'svipTier', 'avatarUrl', 'imageUrl', 'goldenId', 'senderZomeoId'
+            'svipTier', 'avatarUrl', 'imageUrl', 'goldenId', 'senderZomeoId',
+            'replyToId', 'replyToSender', 'replyToText'
           ])
           && request.resource.data.senderUid == request.auth.uid
           && request.resource.data.text is string
           && request.resource.data.text.size() >= 1
           && request.resource.data.text.size() <= 500
           && (
-            request.resource.data.type == 'text'
+            (
+              request.resource.data.type == 'text'
+              && request.resource.data.get('replyToId', '') is string
+              && request.resource.data.get('replyToId', '').size() <= 120
+              && request.resource.data.get('replyToSender', '') is string
+              && request.resource.data.get('replyToSender', '').size() <= 60
+              && request.resource.data.get('replyToText', '') is string
+              && request.resource.data.get('replyToText', '').size() <= 200
+              && (
+                (
+                  request.resource.data.get('replyToSender', '') == ''
+                  && request.resource.data.get('replyToText', '') == ''
+                )
+                || (
+                  request.resource.data.get('replyToSender', '').size() >= 1
+                  && request.resource.data.get('replyToText', '').size() >= 1
+                )
+              )
+            )
             || (
               request.resource.data.type == 'image'
               && request.resource.data.text == '[Image]'
