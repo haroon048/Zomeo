@@ -18,8 +18,10 @@ import '../models/blocked_user.dart';
 import '../models/store_item.dart';
 import '../models/wallet_model.dart';
 import '../models/admin_user.dart';
+import '../models/app_config.dart';
 import '../models/moderation_status.dart';
 import '../models/host_stats.dart';
+import '../services/app_config_service.dart';
 import '../services/room_service.dart';
 import '../services/profile_stats_service.dart';
 import '../services/social_service.dart';
@@ -227,6 +229,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   final PushService pushService = PushService();
   final CloudinaryService cloudinaryService = CloudinaryService();
   final HostStatsService hostStatsService = HostStatsService();
+  final AppConfigService appConfigService = AppConfigService();
   List<HostDayStats> hostDays = [];
   List<GiftReceipt> receivedGifts = [];
   DateTime? _liveSessionStart;
@@ -305,8 +308,27 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       HostStatsCalc.summarizeGifts(receivedGifts, DateTime.now().toUtc());
   bool avatarUploading = false;
   AdminUser? adminUser;
+  bool adminLoaded = false;
+  AppConfig appConfig = const AppConfig();
   ModerationStatus? moderationStatus;
   bool get isAdmin => adminUser?.isAdmin ?? false;
+  bool get isGlobalManager => adminUser?.isGlobalManager ?? false;
+
+  /// Maintenance mode from the Global Manager Panel. Normal users see
+  /// the maintenance screen; a global manager keeps full access so
+  /// the mode can be switched off again from the panel.
+  bool get maintenanceBlocked => appConfig.maintenanceMode && !isGlobalManager;
+
+  int vipPrice(int tier) => appConfig.priceFor(
+    svip: false,
+    tier: tier,
+    fallback: EconomyCatalog.vipPrices[tier.clamp(1, 8) - 1],
+  );
+  int svipPrice(int tier) => appConfig.priceFor(
+    svip: true,
+    tier: tier,
+    fallback: EconomyCatalog.svipPrices[tier.clamp(1, 5) - 1],
+  );
   bool get isSuspended => moderationStatus?.isSuspended ?? false;
   String get suspensionMessage => moderationStatus?.message ?? '';
   WalletModel? wallet;
@@ -431,6 +453,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   StreamSubscription<List<LedgerEntry>>? _ledgerSub;
   StreamSubscription<List<InventoryItem>>? _inventorySub;
   StreamSubscription<AdminUser?>? _adminSub;
+  StreamSubscription<AppConfig>? _configSub;
   StreamSubscription<ModerationStatus>? _moderationSub;
   StreamSubscription<List<HostDayStats>>? _hostDaysSub;
   StreamSubscription<List<GiftReceipt>>? _receivedGiftsSub;
@@ -1019,15 +1042,28 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         );
     _adminSub?.cancel();
     _moderationSub?.cancel();
+    _configSub?.cancel();
+    _configSub = appConfigService.stream().listen(
+      (config) {
+        appConfig = config;
+        notifyListeners();
+      },
+      onError: (Object error) {
+        // Keep the last known settings; defaults apply until the
+        // appConfig rules are published.
+      },
+    );
     _adminSub = phase5Service
         .adminStream(authUid!)
         .listen(
           (value) {
             adminUser = value;
+            adminLoaded = true;
             notifyListeners();
           },
           onError: (Object error) {
             adminUser = null;
+            adminLoaded = true;
             notifyListeners();
           },
         );
@@ -1098,6 +1134,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _ledgerSub?.cancel();
     _inventorySub?.cancel();
     _adminSub?.cancel();
+    _configSub?.cancel();
     _moderationSub?.cancel();
     _hostDaysSub?.cancel();
     _receivedGiftsSub?.cancel();
@@ -1121,6 +1158,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _ledgerSub = null;
     _inventorySub = null;
     _adminSub = null;
+    _configSub = null;
     _moderationSub = null;
     _hostDaysSub = null;
     _receivedGiftsSub = null;
@@ -1328,6 +1366,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           equippedVehicleId: profile.equippedVehicleId,
           equippedEntryId: profile.equippedEntryId,
           vipTier: profile.vipTier.clamp(0, 8),
+          svipTier: profile.svipTier.clamp(0, 5),
           avatarUrl: profile.avatarUrl,
           isMe: true,
           createdAt: DateTime.now(),
@@ -1589,6 +1628,14 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
                   vipTier: ((data['vipTier'] as num?)?.toInt() ?? 0).clamp(
                     0,
                     8,
+                  ),
+                  svipTier: ((data['svipTier'] as num?)?.toInt() ?? 0).clamp(
+                    0,
+                    5,
+                  ),
+                  level: ((data['senderLevel'] as num?)?.toInt() ?? 1).clamp(
+                    1,
+                    100,
                   ),
                   avatarUrl: data['avatarUrl'] as String? ?? '',
                   isMe: data['senderUid'] == authUid,
@@ -3083,21 +3130,30 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> sendGiftTo({
     required String recipientUid,
     required String recipientName,
+    bool personal = false,
   }) async {
     if (selectedGiftIndex == null) {
       throw const EconomyException('Choose a gift first.');
     }
-    if (myProfile == null || currentRoom == null) {
+    if (myProfile == null) {
+      throw const EconomyException('Sign in to send a gift.');
+    }
+    // Personal gift from a profile: the recipient does not need to
+    // be seated or in a room, and neither does the sender.
+    final room = personal ? null : currentRoom;
+    if (!personal && room == null) {
       throw const EconomyException('Join a room to send a gift.');
     }
     final gift = gifts[selectedGiftIndex!];
-    // Gift transaction writes a room message, which needs an online
-    // member doc; refresh presence every time (cheap core write).
-    await roomService.joinRoom(currentRoom!, myProfile!);
-    if (micIndex >= 0) {
+    if (room != null) {
+      // Gift transaction writes a room message, which needs an
+      // online member doc; refresh presence every time.
+      await roomService.joinRoom(room, myProfile!);
+    }
+    if (room != null && micIndex >= 0) {
       try {
         await roomService.updateSeat(
-          roomId: currentRoom!.id,
+          roomId: room.id,
           uid: authUid!,
           seatIndex: micIndex,
           muted: muted,
@@ -3111,7 +3167,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         sender: myProfile!,
         recipientUid: recipientUid,
         recipientName: recipientName,
-        room: currentRoom!,
+        room: room,
         gift: gift,
         quantity: giftQuantity,
         idempotencyKey: key,
@@ -3122,13 +3178,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           friendlyErrorText('Gift could not be sent', error),
         );
       }
-      await roomService.joinRoom(currentRoom!, myProfile!);
+      if (room != null) await roomService.joinRoom(room, myProfile!);
       try {
         await economyService.sendGift(
           sender: myProfile!,
           recipientUid: recipientUid,
           recipientName: recipientName,
-          room: currentRoom!,
+          room: room,
           gift: gift,
           quantity: giftQuantity,
           idempotencyKey: key,
@@ -3600,6 +3656,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     stopBackendSync();
     myProfile = null;
     adminUser = null;
+    adminLoaded = false;
+    appConfig = const AppConfig();
     moderationStatus = null;
     wallet = null;
     ledgerEntries = [];

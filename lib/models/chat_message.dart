@@ -11,6 +11,8 @@ class ChatMessage {
   final bool isEntrance;
   final String equippedFrameId;
   final int vipTier;
+  final int svipTier;
+  final int level;
   final String equippedMicWaveId;
   final String equippedVehicleId;
   final String equippedEntryId;
@@ -29,6 +31,8 @@ class ChatMessage {
     this.isEntrance = false,
     this.equippedFrameId = '',
     this.vipTier = 0,
+    this.svipTier = 0,
+    this.level = 1,
     this.equippedMicWaveId = '',
     this.equippedVehicleId = '',
     this.equippedEntryId = '',

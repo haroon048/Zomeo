@@ -20,10 +20,15 @@ const _sendBlue = Color(0xFF38BDF8);
 class GiftSheet extends StatefulWidget {
   final String targetUid;
   final String targetName;
+
+  /// Personal gift from a profile: the recipient is fixed and does
+  /// not need to be seated or in a room. No Whole room option.
+  final bool personal;
   const GiftSheet({
     super.key,
     required this.targetUid,
     required this.targetName,
+    this.personal = false,
   });
   @override
   State<GiftSheet> createState() => _GiftSheetState();
@@ -56,14 +61,24 @@ class _GiftSheetState extends State<GiftSheet> {
         ? state.gifts[state.selectedGiftIndex!]
         : null;
     final seated =
-        state.roomMembers.where((m) => m.online && m.seatIndex >= 0).toList()
+        widget.personal
+              ? <RoomMember>[]
+              : state.roomMembers
+                    .where((m) => m.online && m.seatIndex >= 0)
+                    .toList()
           ..sort((a, b) => a.seatIndex.compareTo(b.seatIndex));
     RoomMember? recipient;
     for (final m in seated) {
       if (m.uid == _recipientUid) recipient = m;
     }
-    // Self gift is allowed: host targeting their own seat stays self.
-    final fallback = seated.firstOrNull;
+    // Self-gifting is allowed: when the target is not seated, default
+    // to yourself if you are seated, so being alone in the room never
+    // blocks sending a gift (including Whole room).
+    RoomMember? self;
+    for (final m in seated) {
+      if (m.uid == state.authUid) self = m;
+    }
+    final fallback = self ?? seated.firstOrNull;
     final recipientUid = recipient?.uid ?? fallback?.uid ?? widget.targetUid;
     final recipientName =
         recipient?.nickname ?? fallback?.nickname ?? widget.targetName;
@@ -139,13 +154,13 @@ class _GiftSheetState extends State<GiftSheet> {
                     ),
                     const SizedBox(height: 12),
                     SizedBox(
-                      height: 52,
+                      height: 64,
                       child: ListView(
                         scrollDirection: Axis.horizontal,
                         children: [
                           _collapseButton(),
                           const SizedBox(width: 10),
-                          if (seated.length > 1) ...[
+                          if (seated.isNotEmpty) ...[
                             _wholeRoomChip(),
                             const SizedBox(width: 10),
                           ],
@@ -177,42 +192,50 @@ class _GiftSheetState extends State<GiftSheet> {
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        for (final tab in _tabs)
-                          Padding(
-                            padding: const EdgeInsets.only(right: 18),
-                            child: GestureDetector(
-                              onTap: () => setState(() {
-                                _category = tab;
-                                state.selectedGiftIndex = null;
-                              }),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    tab,
-                                    style: AppTheme.body(
-                                      15,
-                                      weight: _category == tab
-                                          ? FontWeight.w800
-                                          : FontWeight.w600,
-                                      color: _category == tab
-                                          ? _teal
-                                          : Colors.white70,
+                        Expanded(
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                for (final tab in _tabs)
+                                  Padding(
+                                    padding: const EdgeInsets.only(right: 18),
+                                    child: GestureDetector(
+                                      onTap: () => setState(() {
+                                        _category = tab;
+                                        state.selectedGiftIndex = null;
+                                      }),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            tab,
+                                            style: AppTheme.body(
+                                              15,
+                                              weight: _category == tab
+                                                  ? FontWeight.w800
+                                                  : FontWeight.w600,
+                                              color: _category == tab
+                                                  ? _teal
+                                                  : Colors.white70,
+                                            ),
+                                          ),
+                                          if (tab == 'Popular')
+                                            Icon(
+                                              Icons.swap_vert,
+                                              size: 14,
+                                              color: _category == tab
+                                                  ? _teal
+                                                  : Colors.white54,
+                                            ),
+                                        ],
+                                      ),
                                     ),
                                   ),
-                                  if (tab == 'Popular')
-                                    Icon(
-                                      Icons.swap_vert,
-                                      size: 14,
-                                      color: _category == tab
-                                          ? _teal
-                                          : Colors.white54,
-                                    ),
-                                ],
-                              ),
+                              ],
                             ),
                           ),
-                        const Spacer(),
+                        ),
                         IconButton(
                           visualDensity: VisualDensity.compact,
                           icon: const Icon(
@@ -278,12 +301,16 @@ class _GiftSheetState extends State<GiftSheet> {
                       color: Color(0xFFFFC107),
                     ),
                     const SizedBox(width: 5),
-                    Text(
-                      state.formatNumber(state.coins),
-                      style: AppTheme.body(
-                        15,
-                        weight: FontWeight.w800,
-                        color: Colors.white,
+                    Flexible(
+                      child: Text(
+                        state.formatNumber(state.coins),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTheme.body(
+                          15,
+                          weight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                     IconButton(
@@ -447,73 +474,93 @@ class _GiftSheetState extends State<GiftSheet> {
     return GestureDetector(
       onTap: onTap,
       child: SizedBox(
-        width: 46,
-        child: Stack(
-          clipBehavior: Clip.none,
+        width: 52,
+        child: Column(
           children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: selected ? _teal : Colors.white24,
-                  width: selected ? 2.2 : 1,
-                ),
-              ),
-              child: CircleAvatar(
-                backgroundColor: const Color(0xFF2A1458),
-                backgroundImage: avatarUrl.isEmpty
-                    ? null
-                    : NetworkImage(avatarUrl),
-                onBackgroundImageError: avatarUrl.isEmpty ? null : (_, _) {},
-                child: avatarUrl.isEmpty
-                    ? Text(
-                        name.isEmpty ? '?' : name.characters.first,
-                        style: AppTheme.body(
-                          15,
-                          weight: FontWeight.w800,
-                          color: Colors.white,
-                        ),
-                      )
-                    : null,
-              ),
-            ),
-            if (seat != null)
-              Positioned(
-                right: 0,
-                bottom: 6,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 5,
-                    vertical: 1,
-                  ),
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
                   decoration: BoxDecoration(
-                    color: selected ? _teal : const Color(0xFF334155),
-                    borderRadius: BorderRadius.circular(99),
-                  ),
-                  child: Text(
-                    '$seat',
-                    style: AppTheme.body(
-                      10,
-                      weight: FontWeight.w800,
-                      color: selected ? const Color(0xFF04211C) : Colors.white,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: selected ? _teal : Colors.white24,
+                      width: selected ? 2.2 : 1,
                     ),
                   ),
+                  child: CircleAvatar(
+                    backgroundColor: const Color(0xFF2A1458),
+                    backgroundImage: avatarUrl.isEmpty
+                        ? null
+                        : NetworkImage(avatarUrl),
+                    onBackgroundImageError: avatarUrl.isEmpty
+                        ? null
+                        : (_, _) {},
+                    child: avatarUrl.isEmpty
+                        ? Text(
+                            name.isEmpty ? '?' : name.characters.first,
+                            style: AppTheme.body(
+                              15,
+                              weight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          )
+                        : null,
+                  ),
                 ),
+                if (seat != null)
+                  Positioned(
+                    right: 0,
+                    bottom: 6,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 1,
+                      ),
+                      decoration: BoxDecoration(
+                        color: selected ? _teal : const Color(0xFF334155),
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      child: Text(
+                        '$seat',
+                        style: AppTheme.body(
+                          10,
+                          weight: FontWeight.w800,
+                          color: selected
+                              ? const Color(0xFF04211C)
+                              : Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                if (vipTier > 0)
+                  Positioned(
+                    left: -2,
+                    top: -2,
+                    child: VipBadge(tier: vipTier, scale: 0.62),
+                  ),
+                if (selected)
+                  const Positioned(
+                    left: 0,
+                    bottom: 4,
+                    child: Icon(Icons.check_circle, size: 15, color: _teal),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 3),
+            Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: AppTheme.body(
+                9,
+                weight: FontWeight.w700,
+                color: selected ? _teal : Colors.white70,
               ),
-            if (vipTier > 0)
-              Positioned(
-                left: -2,
-                top: -2,
-                child: VipBadge(tier: vipTier, scale: 0.62),
-              ),
-            if (selected)
-              const Positioned(
-                left: 0,
-                bottom: 4,
-                child: Icon(Icons.check_circle, size: 15, color: _teal),
-              ),
+            ),
           ],
         ),
       ),
@@ -662,11 +709,10 @@ class _GiftSheetState extends State<GiftSheet> {
                 setState(() => _error = 'Choose a gift first.');
                 return;
               }
-              if (!_wholeRoom &&
-                  (recipientUid.isEmpty || recipientUid == state.authUid)) {
+              if (!_wholeRoom && recipientUid.isEmpty) {
                 setState(
                   () => _error =
-                      'No one else is seated in the room to send a gift to.',
+                      'No one is seated in the room to send a gift to.',
                 );
                 return;
               }
@@ -689,6 +735,7 @@ class _GiftSheetState extends State<GiftSheet> {
                   await state.sendGiftTo(
                     recipientUid: recipientUid,
                     recipientName: recipientName,
+                    personal: widget.personal,
                   );
                 }
                 if (!mounted) return;

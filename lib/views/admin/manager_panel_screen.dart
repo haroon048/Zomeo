@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../data/economy_catalog.dart';
 import '../../models/admin_user.dart';
+import '../../models/app_config.dart';
 import '../../models/report_item.dart';
 import '../../models/room_member.dart';
 import '../../models/room_model.dart';
@@ -58,6 +59,9 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
   bool _priceSvip = false;
   int _priceTier = 1;
   bool _entryEnabled = true;
+  bool _levelEntryEnabled = true;
+  bool _bannerEnabled = true;
+  AppConfig _config = const AppConfig();
   bool _giftEnabled = true;
   bool _maintenance = false;
   bool _configError = false;
@@ -90,8 +94,15 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
       (config) {
         if (!mounted || config.isEmpty) return;
         setState(() {
-          _entryEnabled = config['entryEffectsEnabled'] != false;
+          _config = AppConfig.fromMap(config);
+          _entryEnabled = _config.entryEffectsEnabled;
+          _levelEntryEnabled = _config.entryEnabled(
+            svip: _priceSvip,
+            tier: _priceTier.clamp(1, _priceSvip ? 5 : 8),
+          );
+          _bannerEnabled = _config.bannerEnabled;
           _maintenance = config['maintenanceMode'] == true;
+          _syncPriceField();
           _badWordsCtrl.text = config['badWords'] is List
               ? (config['badWords'] as List).join(', ')
               : _badWordsCtrl.text;
@@ -140,6 +151,20 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
       c.dispose();
     }
     super.dispose();
+  }
+
+  int _panelPrice(bool svip, int tier) => _config.priceFor(
+    svip: svip,
+    tier: tier,
+    fallback: svip
+        ? EconomyCatalog.svipPrices[tier.clamp(1, 5) - 1]
+        : EconomyCatalog.vipPrices[tier.clamp(1, 8) - 1],
+  );
+
+  void _syncPriceField() {
+    final tier = _priceTier.clamp(1, _priceSvip ? 5 : 8);
+    _priceCtrl.text = '${_panelPrice(_priceSvip, tier)}';
+    _levelEntryEnabled = _config.entryEnabled(svip: _priceSvip, tier: tier);
   }
 
   Future<void> _run(Future<void> Function() fn, String ok) async {
@@ -1705,11 +1730,14 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
   Widget _priceCard(AdminUser manager) {
     final maxTier = _priceSvip ? 5 : 8;
     final tier = _priceTier.clamp(1, maxTier);
+    final label = _priceSvip ? 'SVIP' : 'VIP';
     return _card('VIP / SVIP Price + Entry ON/OFF', [
       _note(
-        'The price is saved in appConfig. The price in the app/catalog and rules is '
-        'currently fixed, so the new price will apply after the config '
-        'wiring is done. Purchases are made with coins only from the VIP section.',
+        'The price saved here shows in the VIP section and purchases '
+        'are charged at this price. The entry switch controls only '
+        'the selected level: OFF means that level\'s entry effect '
+        'will not show in rooms. Only a Global Manager can save '
+        'these settings.',
       ),
       const SizedBox(height: 10),
       Wrap(
@@ -1721,8 +1749,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
             selectedColor: const Color(0xFFFFC400),
             onSelected: (_) => setState(() {
               _priceSvip = false;
-              _priceCtrl.text =
-                  '${EconomyCatalog.vipPrices[_priceTier.clamp(1, 8) - 1]}';
+              _syncPriceField();
             }),
           ),
           ChoiceChip(
@@ -1732,37 +1759,58 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
             onSelected: (_) => setState(() {
               _priceSvip = true;
               _priceTier = _priceTier.clamp(1, 5);
-              _priceCtrl.text = '${EconomyCatalog.svipPrices[_priceTier - 1]}';
+              _syncPriceField();
             }),
           ),
           for (var t = 1; t <= maxTier; t++)
             ChoiceChip(
-              label: Text('${_priceSvip ? 'SVIP' : 'VIP'}$t'),
+              label: Text('$label$t'),
               selected: tier == t,
               selectedColor: const Color(0xFFFFC400),
               onSelected: (_) => setState(() {
                 _priceTier = t;
-                _priceCtrl.text =
-                    '${_priceSvip ? EconomyCatalog.svipPrices[t - 1] : EconomyCatalog.vipPrices[t - 1]}';
+                _syncPriceField();
               }),
             ),
         ],
       ),
       const SizedBox(height: 10),
-      _field(_priceCtrl, 'New price (coins)'),
+      _field(_priceCtrl, '$label$tier price (coins)'),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text(
+          '$label$tier entry ON',
+          style: const TextStyle(color: Colors.white),
+        ),
+        subtitle: const Text(
+          'OFF: this level\'s entry effect will not show in rooms.',
+          style: TextStyle(color: Colors.white70),
+        ),
+        value: _levelEntryEnabled,
+        activeThumbColor: const Color(0xFFFFC400),
+        onChanged: manager.isGlobalManager
+            ? (v) => setState(() => _levelEntryEnabled = v)
+            : null,
+      ),
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
         title: const Text(
-          'Entry effects ON',
+          'All entry effects ON',
           style: TextStyle(color: Colors.white),
+        ),
+        subtitle: const Text(
+          'Master switch for every VIP and SVIP entry effect.',
+          style: TextStyle(color: Colors.white70),
         ),
         value: _entryEnabled,
         activeThumbColor: const Color(0xFFFFC400),
-        onChanged: (v) => setState(() => _entryEnabled = v),
+        onChanged: manager.isGlobalManager
+            ? (v) => setState(() => _entryEnabled = v)
+            : null,
       ),
       _goldButton(
         'Save Price + Entry Setting',
-        _busy
+        _busy || !manager.isGlobalManager
             ? null
             : () async {
                 final price = int.tryParse(_priceCtrl.text.trim()) ?? 0;
@@ -1777,10 +1825,13 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                     manager: manager,
                     values: {
                       _priceSvip ? 'svipPrices' : 'vipPrices': {'$tier': price},
+                      _priceSvip ? 'svipEntryEnabled' : 'vipEntryEnabled': {
+                        '$tier': _levelEntryEnabled,
+                      },
                       'entryEffectsEnabled': _entryEnabled,
                     },
                   ),
-                  'The ${_priceSvip ? 'SVIP' : 'VIP'}$tier price has been saved.',
+                  'The $label$tier price and entry setting have been saved.',
                 );
               },
       ),
@@ -2005,6 +2056,22 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
         title: const Text(
+          'Show banner / notice on home',
+          style: TextStyle(color: Colors.white),
+        ),
+        subtitle: const Text(
+          'OFF hides the banner and notice for all users.',
+          style: TextStyle(color: Colors.white70),
+        ),
+        value: _bannerEnabled,
+        activeThumbColor: const Color(0xFFFFC400),
+        onChanged: manager.isGlobalManager
+            ? (v) => setState(() => _bannerEnabled = v)
+            : null,
+      ),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: const Text(
           'Maintenance mode ON',
           style: TextStyle(color: Colors.white),
         ),
@@ -2032,6 +2099,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                     'bannerTitle': _bannerTitleCtrl.text.trim(),
                     'bannerText': _bannerTextCtrl.text.trim(),
                     'notice': _noticeCtrl.text.trim(),
+                    'bannerEnabled': _bannerEnabled,
                     'maintenanceMode': _maintenance,
                     'maintenanceMessage': _maintenanceCtrl.text.trim(),
                   },

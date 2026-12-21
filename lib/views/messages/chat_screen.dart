@@ -802,12 +802,8 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   void _giftSheet(AppState state, UserProfile me) {
-    // Same Ayome Popular panel as the room. Gifts are sent inside a
-    // room, so outside one we track the user into their room first.
-    if (state.currentRoom == null) {
-      _track(state);
-      return;
-    }
+    // Personal gift: sent straight to this user, whether or not
+    // they are seated or in a room.
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -815,6 +811,7 @@ class _ChatScreenState extends State<ChatScreen> {
       builder: (_) => GiftSheet(
         targetUid: widget.profile.uid,
         targetName: widget.profile.nickname,
+        personal: true,
       ),
     );
   }

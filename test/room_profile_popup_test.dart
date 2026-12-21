@@ -109,4 +109,80 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
+
+  testWidgets('chat card name tap opens profile, own card row complete', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final state = AppState();
+    addTearDown(() {
+      state.leaveRoom();
+      state.dispose();
+    });
+    state.authUid = 'host1';
+    state.liveRooms = [
+      RoomModel(
+        id: 'room1',
+        title: 'Friends Room',
+        hostId: 0,
+        hostUid: 'host1',
+        hostName: 'Haroon',
+        category: 'Chat',
+        online: 1,
+      ),
+    ];
+    state.enterRoom('room1');
+    final now = DateTime.now();
+    state.roomMembers = [
+      RoomMember(
+        uid: 'host1',
+        zomeoId: '10000001',
+        nickname: 'Haroon',
+        country: 'PK',
+        level: 9,
+        role: 'host',
+        seatIndex: 0,
+        muted: false,
+        online: true,
+        lastSeenAt: now,
+        vipTier: 3,
+      ),
+    ];
+    state.roomChat = [
+      ChatMessage(
+        sender: 'Haroon',
+        senderUid: 'host1',
+        text: 'Welcome everyone to the room',
+        vipTier: 3,
+        level: 9,
+      ),
+    ];
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>.value(
+        value: state,
+        child: MaterialApp(theme: AppTheme.theme, home: const RoomScreen()),
+      ),
+    );
+    await tester.pump();
+    // Message card shows name, tags below it, then the message.
+    expect(find.text('Welcome everyone to the room'), findsOneWidget);
+    expect(find.byType(ProfileTags), findsWidgets);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Haroon').last);
+    await tester.pump(const Duration(milliseconds: 400));
+    // Own profile card still shows the full Ayome action row.
+    expect(find.byType(GlowingGoldCard), findsOneWidget);
+    expect(find.text('Follow'), findsOneWidget);
+    expect(find.text('Mention'), findsOneWidget);
+    expect(find.text('Chat'), findsWidgets);
+    expect(find.text('Profile'), findsOneWidget);
+    expect(find.text('Gift'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    state.leaveRoom();
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
 }

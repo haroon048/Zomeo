@@ -72,9 +72,10 @@ class _VipScreenState extends State<VipScreen>
   bool get _svip => widget.svip;
   int get _maxTier => _svip ? 5 : 8;
   String get _label => _svip ? 'SVIP' : 'VIP';
-  int _price() => _svip
-      ? EconomyCatalog.svipPrices[_tier - 1]
-      : EconomyCatalog.vipPrices[_tier - 1];
+  // Price set by the Global Manager Panel (appConfig), falling back
+  // to the catalog price when the panel has not changed it.
+  int _price(AppState state) =>
+      _svip ? state.svipPrice(_tier) : state.vipPrice(_tier);
   int _activeTier(AppState st) => _svip ? st.svipTier : st.vipTier;
   bool _buying = false;
   late final AnimationController _anim = AnimationController(
@@ -89,7 +90,7 @@ class _VipScreenState extends State<VipScreen>
   }
 
   Future<void> _join(AppState state) async {
-    final price = _price();
+    final price = _price(state);
     if (_activeTier(state) >= _tier) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -158,7 +159,7 @@ class _VipScreenState extends State<VipScreen>
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final theme = _themes[(_tier - 1) % _themes.length];
-    final price = _price();
+    final price = _price(state);
     final active = _activeTier(state) >= _tier;
     return Scaffold(
       backgroundColor: const Color(0xFF120A24),

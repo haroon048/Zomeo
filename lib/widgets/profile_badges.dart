@@ -185,21 +185,35 @@ class BadgePill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Premium pill: bright top light, deep bottom shade, crisp white
+    // rim and a soft coloured glow, like the Ayome reference tags.
+    final light = Color.lerp(colors.first, Colors.white, 0.38)!;
+    final deep = Color.lerp(colors.last, Colors.black, 0.28)!;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: colors,
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [light, colors.first, colors.last, deep],
+          stops: const [0, 0.38, 0.78, 1],
         ),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.55)),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.85),
+          width: 1.1,
+        ),
         boxShadow: [
           BoxShadow(
-            color: colors.first.withValues(alpha: 0.55),
-            blurRadius: 7,
-            spreadRadius: 0.5,
+            color: colors.first.withValues(alpha: 0.65),
+            blurRadius: 10,
+            spreadRadius: 0.6,
+            offset: const Offset(0, 2),
+          ),
+          const BoxShadow(
+            color: Color(0x33000000),
+            blurRadius: 4,
+            offset: Offset(0, 2),
           ),
         ],
       ),
@@ -207,19 +221,34 @@ class BadgePill extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 12, color: Colors.white),
-            const SizedBox(width: 3),
+            Icon(
+              icon,
+              size: 13,
+              color: Colors.white,
+              shadows: const [Shadow(color: Color(0x66000000), blurRadius: 3)],
+            ),
+            const SizedBox(width: 4),
           ],
           Flexible(
             child: Text(
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: AppTheme.body(
-                11,
-                weight: FontWeight.w800,
-                color: Colors.white,
-              ),
+              style:
+                  AppTheme.body(
+                    11.5,
+                    weight: FontWeight.w800,
+                    color: Colors.white,
+                  ).copyWith(
+                    letterSpacing: 0.2,
+                    shadows: const [
+                      Shadow(
+                        color: Color(0x80000000),
+                        offset: Offset(0, 1),
+                        blurRadius: 3,
+                      ),
+                    ],
+                  ),
             ),
           ),
         ],
@@ -236,7 +265,7 @@ class LevelPill extends StatelessWidget {
   Widget build(BuildContext context) => BadgePill(
     icon: Icons.star,
     label: '$level',
-    colors: const [Color(0xFF2ED3B7), Color(0xFF14A085)],
+    colors: const [Color(0xFF18C8A8), Color(0xFF067A6B)],
   );
 }
 
@@ -248,7 +277,7 @@ class CharmPill extends StatelessWidget {
   Widget build(BuildContext context) => BadgePill(
     icon: Icons.favorite,
     label: '$value',
-    colors: const [Color(0xFFF2B183), Color(0xFFE08A4C)],
+    colors: const [Color(0xFFFF9E57), Color(0xFFD95D0F)],
   );
 }
 
@@ -279,7 +308,7 @@ class FamilyPill extends StatelessWidget {
   Widget build(BuildContext context) => BadgePill(
     icon: Icons.shield,
     label: name,
-    colors: const [Color(0xFF20D8A5), Color(0xFF0E9BB5)],
+    colors: const [Color(0xFF12B981), Color(0xFF0B6E99)],
   );
 }
 
@@ -343,6 +372,7 @@ class ProfileTags extends StatelessWidget {
   final String hostAgencyId;
   final Widget? vipTag;
   final bool showTierTag;
+  final WrapAlignment alignment;
   const ProfileTags({
     super.key,
     required this.level,
@@ -356,6 +386,7 @@ class ProfileTags extends StatelessWidget {
     this.hostAgencyId = '',
     this.vipTag,
     this.showTierTag = true,
+    this.alignment = WrapAlignment.center,
   });
   @override
   Widget build(BuildContext context) {
@@ -389,9 +420,9 @@ class ProfileTags extends StatelessWidget {
       return (ai < 0 ? 99 : ai).compareTo(bi < 0 ? 99 : bi);
     });
     return Wrap(
-      spacing: 5,
-      runSpacing: 5,
-      alignment: WrapAlignment.center,
+      spacing: 6,
+      runSpacing: 6,
+      alignment: alignment,
       children: [
         LevelPill(level: level),
         if (charm > 0) CharmPill(value: charm),

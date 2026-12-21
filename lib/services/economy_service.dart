@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 
 import '../data/economy_catalog.dart';
+import '../models/app_config.dart';
 import '../models/gift_model.dart';
 import '../models/room_model.dart';
 import '../models/store_item.dart';
@@ -300,7 +301,7 @@ class EconomyService {
     required UserProfile sender,
     required String recipientUid,
     required String recipientName,
-    required RoomModel room,
+    RoomModel? room,
     required GiftModel gift,
     required int quantity,
     required String idempotencyKey,
@@ -329,8 +330,14 @@ class EconomyService {
     final recipientWalletRef = _walletRef(recipientUid);
     final recipientProfileRef = firestore.collection('users').doc(recipientUid);
     final senderProfileRef = firestore.collection('users').doc(sender.uid);
-    final roomRef = firestore.collection('rooms').doc(room.id);
-    final messageRef = roomRef.collection('messages').doc(giftId);
+    // Personal gift (from a profile): room is null, the recipient
+    // does not need to be seated or even in a room. No room message
+    // or room total is written; coins/beans/ledger/notification
+    // work exactly like a room gift.
+    final roomRef = room == null
+        ? null
+        : firestore.collection('rooms').doc(room.id);
+    final messageRef = roomRef?.collection('messages').doc(giftId);
     final senderLedgerRef = firestore
         .collection('walletLedger')
         .doc('${giftId}_sender');
@@ -349,14 +356,16 @@ class EconomyService {
       final recipientWallet = await transaction.get(recipientWalletRef);
       final recipientProfile = await transaction.get(recipientProfileRef);
       final senderProfile = await transaction.get(senderProfileRef);
-      final roomSnapshot = await transaction.get(roomRef);
+      final roomSnapshot = roomRef == null
+          ? null
+          : await transaction.get(roomRef);
       if (!senderWallet.exists) {
         throw const EconomyException('Your wallet is not ready yet.');
       }
       if (!recipientProfile.exists) {
         throw const EconomyException('Gift recipient was not found.');
       }
-      if (!roomSnapshot.exists) {
+      if (roomSnapshot != null && !roomSnapshot.exists) {
         throw const EconomyException('This room is no longer available.');
       }
       final senderCoins = (senderWallet.data()?['coins'] as num?)?.toInt() ?? 0;
@@ -393,7 +402,7 @@ class EconomyService {
         'senderName': safeSenderName,
         'recipientUid': recipientUid,
         'recipientName': safeRecipientName,
-        'roomId': room.id,
+        'roomId': room?.id ?? '',
         'giftId': gift.id,
         'giftName': gift.name,
         'unitPrice': gift.price,
@@ -459,13 +468,15 @@ class EconomyService {
           ),
         );
       }
-      final roomGiftTotal =
-          (roomSnapshot.data()?['giftCoinsTotal'] as num?)?.toInt() ?? 0;
-      transaction.update(roomRef, {
-        'giftCoinsTotal': roomGiftTotal + total,
-        'lastGiftTransactionId': giftId,
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
+      if (roomRef != null && roomSnapshot != null) {
+        final roomGiftTotal =
+            (roomSnapshot.data()?['giftCoinsTotal'] as num?)?.toInt() ?? 0;
+        transaction.update(roomRef, {
+          'giftCoinsTotal': roomGiftTotal + total,
+          'lastGiftTransactionId': giftId,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
       transaction.set(senderLedgerRef, {
         'uid': sender.uid,
         'type': 'gift_sent',
@@ -490,17 +501,20 @@ class EconomyService {
         'relatedId': giftId,
         'createdAt': FieldValue.serverTimestamp(),
       });
-      transaction.set(messageRef, {
-        'senderUid': sender.uid,
-        'senderName': safeSenderName,
-        'senderCountry': safeSenderCountry,
-        'senderLevel': safeSenderLevel,
-        'text': rebate > 0
-            ? 'sent ${gift.name} x$quantity to $safeRecipientName (${total} coins) rebate $rebate'
-            : 'sent ${gift.name} x$quantity to $safeRecipientName (${total} coins)',
-        'type': 'gift',
-        'createdAt': FieldValue.serverTimestamp(),
-      });
+      if (messageRef != null)
+        transaction.set(messageRef, {
+          'senderUid': sender.uid,
+          'senderName': safeSenderName,
+          'senderCountry': safeSenderCountry,
+          'senderLevel': safeSenderLevel,
+          'vipTier': sender.vipTier.clamp(0, 8),
+          'svipTier': sender.svipTier.clamp(0, 5),
+          'text': rebate > 0
+              ? 'sent ${gift.name} x$quantity to $safeRecipientName (${total} coins) rebate $rebate'
+              : 'sent ${gift.name} x$quantity to $safeRecipientName (${total} coins)',
+          'type': 'gift',
+          'createdAt': FieldValue.serverTimestamp(),
+        });
       if (!isSelfGift)
         transaction.set(notificationRef, {
           'recipientUid': recipientUid,
@@ -533,7 +547,42 @@ class EconomyService {
     // Canonical catalog values: rules compare inventory name/category/
     // price/perDay and the ledger amount exactly with the store maps,
     // so a stale UI item object must never reach the transaction.
-    final canonical = EconomyCatalog.storeItemById(item.id) ?? item;
+    var canonical = EconomyCatalog.storeItemById(item.id) ?? item;
+    // VIP/SVIP prices are set by the Global Manager Panel in
+    // appConfig/global and the rules validate the purchase against
+    // that same document, so read it fresh here instead of trusting
+    // a possibly stale price shown on screen.
+    if (canonical.category == 'VIP' || canonical.category == 'SVIP') {
+      final tier = int.tryParse(canonical.id.split('-').last) ?? 0;
+      if (tier > 0) {
+        try {
+          final snap = await firestore
+              .collection('appConfig')
+              .doc('global')
+              .get();
+          final config = AppConfig.fromMap(snap.data());
+          final price = config.priceFor(
+            svip: canonical.category == 'SVIP',
+            tier: tier,
+            fallback: canonical.price,
+          );
+          if (price != canonical.price) {
+            canonical = StoreItem(
+              id: canonical.id,
+              name: canonical.name,
+              price: price,
+              category: canonical.category,
+              icon: canonical.icon,
+              colors: canonical.colors,
+              perDay: canonical.perDay,
+            );
+          }
+        } catch (_) {
+          // Config unreadable: fall back to the catalog price, which
+          // is also what the rules use when no price is saved.
+        }
+      }
+    }
     try {
       await ensureWallet(profile);
     } catch (_) {

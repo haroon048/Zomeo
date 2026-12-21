@@ -1,0 +1,91 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:zomeo/models/app_config.dart';
+
+void main() {
+  test('empty config keeps catalog prices and entries ON', () {
+    const config = AppConfig();
+    expect(config.priceFor(svip: false, tier: 1, fallback: 100000), 100000);
+    expect(config.priceFor(svip: true, tier: 5, fallback: 50000000), 50000000);
+    expect(config.entryEnabled(svip: false, tier: 8), isTrue);
+    expect(config.entryEnabled(svip: true, tier: 5), isTrue);
+    expect(config.maintenanceMode, isFalse);
+    expect(config.hasBanner, isFalse);
+  });
+
+  test('panel prices override the catalog per level', () {
+    final config = AppConfig.fromMap({
+      'vipPrices': {'1': 50000, '8': 9000000},
+      'svipPrices': {'3': 123},
+    });
+    expect(config.priceFor(svip: false, tier: 1, fallback: 100000), 50000);
+    expect(config.priceFor(svip: false, tier: 2, fallback: 250000), 250000);
+    expect(config.priceFor(svip: true, tier: 3, fallback: 20000000), 123);
+  });
+
+  test('invalid panel prices are ignored', () {
+    final config = AppConfig.fromMap({
+      'vipPrices': {'1': 0, '2': -5, '9': 10, 'x': 10},
+    });
+    expect(config.priceFor(svip: false, tier: 1, fallback: 100000), 100000);
+    expect(config.priceFor(svip: false, tier: 2, fallback: 250000), 250000);
+  });
+
+  test('entry ON/OFF works per VIP and SVIP level', () {
+    final config = AppConfig.fromMap({
+      'vipEntryEnabled': {'3': false},
+      'svipEntryEnabled': {'5': false, '1': true},
+    });
+    expect(config.entryEnabled(svip: false, tier: 3), isFalse);
+    expect(config.entryEnabled(svip: false, tier: 4), isTrue);
+    expect(config.entryEnabled(svip: true, tier: 5), isFalse);
+    expect(config.entryEnabled(svip: true, tier: 1), isTrue);
+  });
+
+  test('master entry switch turns every level off', () {
+    final config = AppConfig.fromMap({
+      'entryEffectsEnabled': false,
+      'vipEntryEnabled': {'1': true},
+    });
+    expect(config.entryEnabled(svip: false, tier: 1), isFalse);
+    expect(config.entryEnabled(svip: true, tier: 1), isFalse);
+  });
+
+  test('maintenance and banner settings parse', () {
+    final config = AppConfig.fromMap({
+      'maintenanceMode': true,
+      'maintenanceMessage': 'Back soon.',
+      'bannerTitle': 'Event',
+      'bannerText': 'Double coins today.',
+      'notice': 'Be kind.',
+    });
+    expect(config.maintenanceMode, isTrue);
+    expect(config.maintenanceText, 'Back soon.');
+    expect(config.hasBanner, isTrue);
+
+    final hidden = AppConfig.fromMap({
+      'bannerEnabled': false,
+      'bannerText': 'Double coins today.',
+    });
+    expect(hidden.hasBanner, isFalse);
+  });
+
+  test('rules validate VIP/SVIP price against appConfig', () {
+    final rules = File('firestore.rules').readAsStringSync();
+    expect(rules, contains('function effectiveStorePrice(itemId)'));
+    expect(
+      rules,
+      contains('request.resource.data.price == effectiveStorePrice(itemId)'),
+    );
+    expect(
+      rules,
+      contains(
+        'request.resource.data.amountCoins == '
+        '-effectiveStorePrice(request.resource.data.relatedId)',
+      ),
+    );
+    expect(rules, contains("'vipEntryEnabled','svipEntryEnabled'"));
+    expect(rules, contains('allow create, update: if isGlobalManager()'));
+  });
+}

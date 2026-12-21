@@ -240,6 +240,7 @@ class EntryEffectPreview extends StatelessWidget {
 
 class VipEntryEffect extends StatefulWidget {
   final int level;
+  final int svipLevel;
   final String name;
   final String avatarUrl;
   final VoidCallback onDone;
@@ -247,6 +248,7 @@ class VipEntryEffect extends StatefulWidget {
   const VipEntryEffect({
     super.key,
     required this.level,
+    this.svipLevel = 0,
     required this.name,
     this.avatarUrl = '',
     required this.onDone,
@@ -254,10 +256,16 @@ class VipEntryEffect extends StatefulWidget {
 
   static bool hasEffect(int level) => level >= 1 && level <= 8;
 
+  static bool hasSvipEffect(int level) => level >= 1 && level <= 5;
+
   static String assetFor(int level) => 'assets/entries/vip-entry-$level.png';
 
   static Duration durationFor(int level) => hasEffect(level)
       ? Duration(milliseconds: 3000 + (level - 1) * 140)
+      : Duration.zero;
+
+  static Duration svipDurationFor(int level) => hasSvipEffect(level)
+      ? Duration(milliseconds: 3400 + (level - 1) * 160)
       : Duration.zero;
 
   @override
@@ -270,19 +278,22 @@ class _VipEntryEffectState extends State<VipEntryEffect>
   Timer? _timer;
   bool _done = false;
 
+  bool get _isSvip => VipEntryEffect.hasSvipEffect(widget.svipLevel);
+
+  Duration get _duration => _isSvip
+      ? VipEntryEffect.svipDurationFor(widget.svipLevel)
+      : VipEntryEffect.durationFor(widget.level);
+
   @override
   void initState() {
     super.initState();
-    _anim = AnimationController(
-      vsync: this,
-      duration: VipEntryEffect.durationFor(widget.level),
-    );
-    if (!VipEntryEffect.hasEffect(widget.level)) {
+    _anim = AnimationController(vsync: this, duration: _duration);
+    if (!_isSvip && !VipEntryEffect.hasEffect(widget.level)) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _finish());
       return;
     }
     _anim.forward();
-    _timer = Timer(VipEntryEffect.durationFor(widget.level), _finish);
+    _timer = Timer(_duration, _finish);
   }
 
   void _finish() {
@@ -306,10 +317,16 @@ class _VipEntryEffectState extends State<VipEntryEffect>
 
   @override
   Widget build(BuildContext context) {
-    final style = VipStyle.of(widget.level);
+    final style = _isSvip
+        ? SvipDecor.styleOf(widget.svipLevel)
+        : VipStyle.of(widget.level);
     if (style == null) return const SizedBox.shrink();
-    final level = widget.level;
-    final asset = VipEntryEffect.assetFor(level);
+    // SVIP ranks above VIP, so it uses the top end of the scale for
+    // glow/size while showing the supplied SVIP frame art as-is.
+    final level = _isSvip ? widget.svipLevel + 3 : widget.level;
+    final asset = _isSvip
+        ? SvipDecor.frameAsset(widget.svipLevel)
+        : VipEntryEffect.assetFor(level);
     final size = MediaQuery.sizeOf(context);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -325,7 +342,9 @@ class _VipEntryEffectState extends State<VipEntryEffect>
           final zoom = 1 + 0.035 * t * (0.6 + level * 0.09);
           final scale = (0.80 + 0.20 * enter) * zoom;
           final shine = _phase(t, 0.24, 0.64, Curves.easeInOut);
-          final bannerWidth = size.width * (0.92 + level * 0.01);
+          final bannerWidth = _isSvip
+              ? size.width * 0.74
+              : size.width * (0.92 + level * 0.01);
           return Opacity(
             opacity: opacity.clamp(0.0, 1.0),
             child: Material(
@@ -387,7 +406,9 @@ class _VipEntryEffectState extends State<VipEntryEffect>
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(20),
                               child: AspectRatio(
-                                aspectRatio: (level == 4 || level == 6)
+                                aspectRatio: _isSvip
+                                    ? 1.0
+                                    : (level == 4 || level == 6)
                                     ? 2.336
                                     : 2.105,
                                 child: Stack(
@@ -458,7 +479,7 @@ class _VipEntryEffectState extends State<VipEntryEffect>
   }
 
   Widget _namePill(VipStyle style) {
-    final level = widget.level;
+    final level = _isSvip ? widget.svipLevel + 3 : widget.level;
     final avatarSize = 34.0 + level * 1.6;
     final initial = widget.name.trim().isEmpty
         ? '?'
@@ -550,7 +571,7 @@ class _VipEntryEffectState extends State<VipEntryEffect>
               ),
             ),
             child: Text(
-              'VIP $level',
+              _isSvip ? 'SVIP ${widget.svipLevel}' : 'VIP $level',
               style: AppTheme.display(12.5 + level * 0.55).copyWith(
                 color: style.light,
                 shadows: const [Shadow(color: Colors.black54, blurRadius: 4)],

@@ -939,6 +939,57 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
+  /// Banner/notice set from the Global Manager Panel. Shown only
+  /// while the panel has it switched on with some text.
+  Widget _panelNotice(AppState state) {
+    final config = state.appConfig;
+    final title = config.bannerTitle.isNotEmpty
+        ? config.bannerTitle
+        : 'Announcement';
+    final body = [
+      config.bannerText,
+      config.notice,
+    ].where((text) => text.isNotEmpty).join('\n');
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        gradient: AppTheme.goldGradient,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: AppTheme.cardShadow,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(
+            Icons.campaign_outlined,
+            color: AppTheme.darkText,
+            size: 26,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: AppTheme.display(16, color: AppTheme.darkText),
+                ),
+                if (body.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    body,
+                    style: AppTheme.body(13.5, color: AppTheme.darkText),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
@@ -974,6 +1025,7 @@ class _HomeScreenState extends State<HomeScreen>
                       child: ListView(
                         physics: const AlwaysScrollableScrollPhysics(),
                         children: [
+                          if (state.appConfig.hasBanner) _panelNotice(state),
                           _promoBanner(state, banner),
                           _rankingCards(context, state),
                           _countryChips(state),

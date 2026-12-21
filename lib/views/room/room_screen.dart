@@ -34,6 +34,7 @@ import '../messages/chat_screen.dart';
 import '../messages/notifications_screen.dart';
 import '../profile/upload_room_theme_screen.dart';
 import '../profile/user_profile_screen.dart';
+import '../shell/maintenance_screen.dart';
 import 'edit_room_screen.dart';
 import 'gift_sheet.dart';
 import 'room_music_sheet.dart';
@@ -59,6 +60,7 @@ class _RoomScreenState extends State<RoomScreen> {
   String? _entranceAvatarUrl;
   String? _entranceEntryId;
   int _entranceVipTier = 0;
+  int _entranceSvipTier = 0;
   Timer? _entranceTimer;
   Stream<Set<String>>? _cpUidsStream;
 
@@ -80,7 +82,18 @@ class _RoomScreenState extends State<RoomScreen> {
     String avatarUrl = '',
     String entryId = '',
     int vipTier = 0,
+    int svipTier = 0,
   }) {
+    // Global Manager Panel per-level entry ON/OFF: a level switched
+    // OFF in the panel shows no VIP/SVIP entry effect (the normal
+    // "entered the room" banner still shows).
+    final config = context.read<AppState>().appConfig;
+    final showSvip =
+        svipTier > 0 && config.entryEnabled(svip: true, tier: svipTier);
+    final showVip =
+        !showSvip &&
+        vipTier > 0 &&
+        config.entryEnabled(svip: false, tier: vipTier);
     _entranceTimer?.cancel();
     setState(() {
       _entranceName = name;
@@ -89,14 +102,17 @@ class _RoomScreenState extends State<RoomScreen> {
       _entranceFrameId = frameId;
       _entranceAvatarUrl = avatarUrl;
       _entranceEntryId = entryId;
-      _entranceVipTier = vipTier;
+      _entranceVipTier = showVip ? vipTier : 0;
+      _entranceSvipTier = showSvip ? svipTier : 0;
     });
     _entranceTimer = Timer(
       entryId.isNotEmpty
           ? EntryEffectOverlay.duration
           : CarEntryEffect.hasVehicle(vehicleId)
           ? CarEntryEffect.duration
-          : VipEntryEffect.hasEffect(vipTier)
+          : showSvip
+          ? VipEntryEffect.svipDurationFor(svipTier)
+          : showVip
           ? VipEntryEffect.durationFor(vipTier)
           : const Duration(seconds: 4),
       () {
@@ -109,6 +125,7 @@ class _RoomScreenState extends State<RoomScreen> {
             _entranceAvatarUrl = null;
             _entranceEntryId = null;
             _entranceVipTier = 0;
+            _entranceSvipTier = 0;
           });
         }
       },
@@ -129,6 +146,7 @@ class _RoomScreenState extends State<RoomScreen> {
         avatarUrl: e.avatarUrl,
         entryId: e.equippedEntryId,
         vipTier: e.vipTier,
+        svipTier: e.svipTier,
       );
       return;
     }
@@ -140,6 +158,7 @@ class _RoomScreenState extends State<RoomScreen> {
       _entranceAvatarUrl = null;
       _entranceEntryId = null;
       _entranceVipTier = 0;
+      _entranceSvipTier = 0;
     });
   }
 
@@ -464,6 +483,9 @@ class _RoomScreenState extends State<RoomScreen> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
+    if (state.maintenanceBlocked) {
+      return const MaintenanceScreen();
+    }
     final room = state.currentRoom;
     if (room == null) {
       return Scaffold(
@@ -501,6 +523,7 @@ class _RoomScreenState extends State<RoomScreen> {
             avatarUrl: e.avatarUrl,
             entryId: e.equippedEntryId,
             vipTier: e.vipTier,
+            svipTier: e.svipTier,
           );
         }
       });
@@ -1209,14 +1232,16 @@ class _RoomScreenState extends State<RoomScreen> {
                         onDone: _hideEntrance,
                       ),
                     )
-                  else if (VipEntryEffect.hasEffect(_entranceVipTier) &&
+                  else if ((VipEntryEffect.hasEffect(_entranceVipTier) ||
+                          VipEntryEffect.hasSvipEffect(_entranceSvipTier)) &&
                       _entranceName != null)
                     Positioned.fill(
                       child: VipEntryEffect(
                         key: ValueKey(
-                          'vip-entry-$_entranceVipTier-$_entranceName',
+                          'vip-entry-$_entranceVipTier-$_entranceSvipTier-$_entranceName',
                         ),
                         level: _entranceVipTier,
+                        svipLevel: _entranceSvipTier,
                         name: _entranceName!,
                         avatarUrl: _entranceAvatarUrl ?? '',
                         onDone: _hideEntrance,
@@ -1373,11 +1398,42 @@ class _RoomScreenState extends State<RoomScreen> {
               .map((c) => c.withValues(alpha: 0.55))
               .toList();
     final avatarUrl = member?.avatarUrl ?? m.avatarUrl;
+    final vipTier = m.vipTier > 0 ? m.vipTier : (member?.vipTier ?? 0);
+    final roleTags = <String>[
+      if (isHostMsg) 'Host',
+      if (!isHostMsg && member?.role == 'cohost') 'Co-Host',
+      if (m.isGift) 'Gift',
+    ];
+    void openProfile() {
+      if (m.senderUid.isEmpty) return;
+      final seatUser = state.seats
+          .where((u) => u != null && u.uid == m.senderUid)
+          .firstOrNull;
+      _profilePopup(
+        context,
+        state,
+        seatUser ??
+            AppUser(
+              id: int.tryParse(member?.zomeoId ?? '') ?? 0,
+              uid: m.senderUid,
+              name: m.sender,
+              level: member?.level ?? m.level,
+              country: member?.country ?? 'PK',
+              bio: '',
+              muted: member?.muted ?? false,
+              equippedFrameId: member?.equippedFrameId ?? m.equippedFrameId,
+              avatarUrl: avatarUrl,
+              vipTier: vipTier,
+              svipTier: m.svipTier,
+            ),
+      );
+    }
+
     return Align(
       alignment: Alignment.centerLeft,
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxWidth: MediaQuery.sizeOf(context).width * 0.82,
+          maxWidth: MediaQuery.sizeOf(context).width * 0.86,
         ),
         child: Container(
           margin: const EdgeInsets.only(bottom: 6),
@@ -1413,105 +1469,65 @@ class _RoomScreenState extends State<RoomScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               GestureDetector(
-                onTap: member == null
-                    ? null
-                    : () {
-                        final seatUser = state.seats
-                            .where((u) => u != null && u.uid == member.uid)
-                            .firstOrNull;
-                        _profilePopup(
-                          context,
-                          state,
-                          seatUser ??
-                              AppUser(
-                                id: int.tryParse(member.zomeoId) ?? 0,
-                                uid: member.uid,
-                                name: member.nickname,
-                                level: member.level,
-                                country: member.country,
-                                bio: '',
-                                muted: member.muted,
-                                equippedFrameId: member.equippedFrameId,
-                                avatarUrl: member.avatarUrl,
-                                vipTier: member.vipTier,
-                              ),
-                        );
-                      },
-                child: Container(
-                  width: 30,
-                  height: 30,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: const Color(0xFFFFD54F),
-                      width: 1.4,
-                    ),
-                    gradient: LinearGradient(
-                      colors:
-                          AppTheme.roomGradients[m.sender.hashCode.abs() %
-                              AppTheme.roomGradients.length],
-                    ),
-                    image: CloudinaryService.isValidAvatarUrl(avatarUrl)
-                        ? DecorationImage(
-                            image: NetworkImage(avatarUrl),
-                            fit: BoxFit.cover,
-                          )
-                        : null,
+                onTap: m.senderUid.isEmpty ? null : openProfile,
+                child: AvatarWidget(
+                  user: AppUser(
+                    id: int.tryParse(member?.zomeoId ?? '') ?? 0,
+                    uid: m.senderUid,
+                    name: m.sender,
+                    level: member?.level ?? m.level,
+                    country: member?.country ?? 'PK',
+                    bio: '',
+                    avatarUrl: avatarUrl,
+                    vipTier: vipTier,
+                    svipTier: m.svipTier,
                   ),
-                  child: CloudinaryService.isValidAvatarUrl(avatarUrl)
-                      ? null
-                      : Text(
-                          m.sender.characters.first.toUpperCase(),
-                          style: AppTheme.body(
-                            12,
-                            weight: FontWeight.w800,
-                            color: Colors.white,
-                          ),
-                        ),
+                  size: 38,
+                  framed: true,
+                  frameId: member?.equippedFrameId ?? m.equippedFrameId,
+                  svipTier: m.svipTier,
                 ),
               ),
               const SizedBox(width: 8),
               Flexible(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            m.sender,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTheme.body(
-                              13,
+                    GestureDetector(
+                      onTap: m.senderUid.isEmpty ? null : openProfile,
+                      child: Text(
+                        m.sender,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style:
+                            AppTheme.body(
+                              13.5,
                               weight: FontWeight.w800,
                               color: const Color(0xFFFFE082),
+                            ).copyWith(
+                              shadows: const [
+                                Shadow(
+                                  color: Color(0x80000000),
+                                  offset: Offset(0, 1),
+                                  blurRadius: 3,
+                                ),
+                              ],
                             ),
-                          ),
-                        ),
-                        if (isHostMsg) ...[
-                          const SizedBox(width: 5),
-                          _miniBadge('HOST', const Color(0xFFFF6F00)),
-                        ],
-                        if (m.vipTier > 0) ...[
-                          const SizedBox(width: 5),
-                          VipBadge(tier: m.vipTier, scale: 0.85),
-                        ],
-                        if (m.isGift) ...[
-                          const SizedBox(width: 5),
-                          _miniBadge('GIFT', const Color(0xFFD32F2F)),
-                        ],
-                        if (member != null) ...[
-                          const SizedBox(width: 5),
-                          _miniBadge(
-                            'Lv ${member.level}',
-                            const Color(0xFF2E7D32),
-                          ),
-                        ],
-                      ],
+                      ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 4),
+                    ProfileTags(
+                      level: member?.level ?? m.level,
+                      vipTier: vipTier,
+                      svipTier: m.svipTier,
+                      tags: roleTags,
+                      vipTag: vipTier > 0
+                          ? VipBadge(tier: vipTier, scale: 1.15)
+                          : null,
+                      alignment: WrapAlignment.start,
+                    ),
+                    const SizedBox(height: 5),
                     if (CloudinaryService.isValidAvatarUrl(m.imageUrl))
                       ClipRRect(
                         borderRadius: BorderRadius.circular(10),
@@ -1545,21 +1561,6 @@ class _RoomScreenState extends State<RoomScreen> {
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _miniBadge(String label, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.85),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.4)),
-      ),
-      child: Text(
-        label,
-        style: AppTheme.body(9.5, weight: FontWeight.w800, color: Colors.white),
       ),
     );
   }
@@ -4246,18 +4247,41 @@ class _RoomScreenState extends State<RoomScreen> {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Flexible(
-                                  child: DecoratedName(
-                                    name: user.name,
-                                    size: 21,
-                                  ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF3A2403),
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: const Color(0xFFFFD76A),
+                                  width: 1.2,
                                 ),
-                                const SizedBox(width: 7),
-                                FlagChip(country: user.country),
-                              ],
+                                boxShadow: const [
+                                  BoxShadow(
+                                    color: Color(0x55000000),
+                                    blurRadius: 8,
+                                    offset: Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Flexible(
+                                    child: DecoratedName(
+                                      name: user.name,
+                                      size: 21,
+                                      color: const Color(0xFFFFE9A8),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 7),
+                                  FlagChip(country: user.country),
+                                ],
+                              ),
                             ),
                             if (displayId.isNotEmpty) ...[
                               const SizedBox(height: 5),
@@ -4350,24 +4374,21 @@ class _RoomScreenState extends State<RoomScreen> {
                             const SizedBox(height: 10),
                             Row(
                               children: [
-                                if (!isSelf)
-                                  _popupAction(
-                                    Icons.favorite,
-                                    following ? 'Followed' : 'Follow',
-                                    following
-                                        ? const Color(0xFFB0BEC5)
-                                        : const Color(0xFFFF2E88),
-                                    user.uid.isEmpty
-                                        ? null
-                                        : () async {
-                                            await state.toggleFollowUid(
-                                              user.uid,
-                                            );
-                                            if (sheetContext.mounted) {
-                                              setSheetState(() {});
-                                            }
-                                          },
-                                  ),
+                                _popupAction(
+                                  Icons.favorite,
+                                  following ? 'Followed' : 'Follow',
+                                  following
+                                      ? const Color(0xFFB0BEC5)
+                                      : const Color(0xFFFF2E88),
+                                  isSelf || user.uid.isEmpty
+                                      ? null
+                                      : () async {
+                                          await state.toggleFollowUid(user.uid);
+                                          if (sheetContext.mounted) {
+                                            setSheetState(() {});
+                                          }
+                                        },
+                                ),
                                 _popupAction(
                                   Icons.alternate_email,
                                   'Mention',
@@ -4385,36 +4406,35 @@ class _RoomScreenState extends State<RoomScreen> {
                                     _inputFocus.requestFocus();
                                   },
                                 ),
-                                if (!isSelf)
-                                  _popupAction(
-                                    Icons.chat_bubble,
-                                    'Chat',
-                                    const Color(0xFF43A047),
-                                    user.uid.isEmpty
-                                        ? null
-                                        : () {
-                                            Navigator.of(sheetContext).pop();
-                                            Navigator.of(context).push(
-                                              MaterialPageRoute(
-                                                builder: (_) => ChatScreen(
-                                                  profile: UserProfile(
-                                                    uid: user.uid,
-                                                    email: '',
-                                                    nickname: user.name,
-                                                    gender: '',
-                                                    country: user.country,
-                                                    level: user.level,
-                                                    bio: user.bio,
-                                                    isAnonymous: false,
-                                                    avatarUrl: user.avatarUrl,
-                                                    vipTier: user.vipTier,
-                                                    svipTier: user.svipTier,
-                                                  ),
+                                _popupAction(
+                                  Icons.chat_bubble,
+                                  'Chat',
+                                  const Color(0xFF43A047),
+                                  isSelf || user.uid.isEmpty
+                                      ? null
+                                      : () {
+                                          Navigator.of(sheetContext).pop();
+                                          Navigator.of(context).push(
+                                            MaterialPageRoute(
+                                              builder: (_) => ChatScreen(
+                                                profile: UserProfile(
+                                                  uid: user.uid,
+                                                  email: '',
+                                                  nickname: user.name,
+                                                  gender: '',
+                                                  country: user.country,
+                                                  level: user.level,
+                                                  bio: user.bio,
+                                                  isAnonymous: false,
+                                                  avatarUrl: user.avatarUrl,
+                                                  vipTier: user.vipTier,
+                                                  svipTier: user.svipTier,
                                                 ),
                                               ),
-                                            );
-                                          },
-                                  ),
+                                            ),
+                                          );
+                                        },
+                                ),
                                 _popupAction(
                                   Icons.description,
                                   'Profile',
@@ -4461,6 +4481,7 @@ class _RoomScreenState extends State<RoomScreen> {
                                             builder: (_) => GiftSheet(
                                               targetUid: user.uid,
                                               targetName: user.name,
+                                              personal: true,
                                             ),
                                           );
                                         },

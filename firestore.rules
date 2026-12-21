@@ -213,6 +213,52 @@ service cloud.firestore {
       return {'golden-suv': true, 'bomber': true, 'magic-lamp': true, 'cp-swan': true, 'golden-knight': true, 'queen-descends': true, 'hero-descends': true, 'golden-lambor': true, 'spaceship': true, 'fire-wave': true, 'rainbow-wave': true, 'gold-wave': true, 'ice-wave': true, 'entry-dancing-cat-princess': true, 'entry-rose-cat': true, 'cp-love-card': false, 'cp-separation-card': false, 'brother-relation': false, 'brother-separation': false, 'lucky-id-8888': false, 'vip-id-1111': false, 'star-id-7777': false, 'vip-1': true, 'vip-2': true, 'vip-3': true, 'vip-4': true, 'vip-5': true, 'vip-6': true, 'vip-7': true, 'vip-8': true, 'svip-1': true, 'svip-2': true, 'svip-3': true, 'svip-4': true, 'svip-5': true, 'official-cs-team-frame': false, 'official-assistant-frame': false, 'official-cs-frame': false, 'official-helpline-frame': false, 'ice-dragon-frame': true, 'royal-crown-frame': true, 'pagoda-dragon-frame': true, 'white-fire-dragon-frame': true, 'admin-dragon-frame': true, 'dragon-snake-frame': true, 'pagoda-girl-frame': true, 'twin-dragon-frame': true, 'warrior-queen-frame': true, 'mrs-joker-frame': true, 'joker-frame': true, 'malik-sab-frame': true, 'mrs-malik-frame': true};
     }
 
+    // VIP/SVIP price set by the Global Manager Panel in
+    // appConfig/global. Falls back to the catalog price when the
+    // panel has not changed it, so a user can never buy at a price
+    // they made up themselves.
+    function appConfigData() {
+      return exists(/databases/$(database)/documents/appConfig/global)
+        ? get(/databases/$(database)/documents/appConfig/global).data
+        : {};
+    }
+
+    function effectiveStorePrice(itemId) {
+      let field = itemId.matches('svip-.*') ? 'svipPrices' : 'vipPrices';
+      let tier = itemId.split('-')[1];
+      let prices = appConfigData().get(field, {});
+      return (itemId.matches('(s)?vip-[1-8]') && prices is map
+          && tier in prices && prices[tier] is int && prices[tier] > 0)
+        ? prices[tier]
+        : storePrices()[itemId];
+    }
+
+    function validTierPriceMap(value, maxTier) {
+      return value is map
+        && value.size() <= maxTier
+        && (!('1' in value) || (value['1'] is int && value['1'] > 0 && value['1'] <= 100000000))
+        && (!('2' in value) || (value['2'] is int && value['2'] > 0 && value['2'] <= 100000000))
+        && (!('3' in value) || (value['3'] is int && value['3'] > 0 && value['3'] <= 100000000))
+        && (!('4' in value) || (value['4'] is int && value['4'] > 0 && value['4'] <= 100000000))
+        && (!('5' in value) || (value['5'] is int && value['5'] > 0 && value['5'] <= 100000000))
+        && (maxTier < 6 || !('6' in value) || (value['6'] is int && value['6'] > 0 && value['6'] <= 100000000))
+        && (maxTier < 7 || !('7' in value) || (value['7'] is int && value['7'] > 0 && value['7'] <= 100000000))
+        && (maxTier < 8 || !('8' in value) || (value['8'] is int && value['8'] > 0 && value['8'] <= 100000000));
+    }
+
+    function validTierBoolMap(value, maxTier) {
+      return value is map
+        && value.size() <= maxTier
+        && (!('1' in value) || value['1'] is bool)
+        && (!('2' in value) || value['2'] is bool)
+        && (!('3' in value) || value['3'] is bool)
+        && (!('4' in value) || value['4'] is bool)
+        && (!('5' in value) || value['5'] is bool)
+        && (maxTier < 6 || !('6' in value) || value['6'] is bool)
+        && (maxTier < 7 || !('7' in value) || value['7'] is bool)
+        && (maxTier < 8 || !('8' in value) || value['8'] is bool);
+    }
+
     function pktDateKey() {
       let pkt = request.time + duration.value(5, 'h');
       return string(pkt.year()) + '-'
@@ -480,7 +526,7 @@ service cloud.firestore {
           && request.resource.data.itemId == itemId
           && request.resource.data.name == storeNames()[itemId]
           && request.resource.data.category == storeCategories()[itemId]
-          && request.resource.data.price == storePrices()[itemId]
+          && request.resource.data.price == effectiveStorePrice(itemId)
           && request.resource.data.perDay == storePerDay()[itemId]
           && newLedger(request.resource.data.lastTransactionId)
           && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.uid == uid
@@ -510,7 +556,7 @@ service cloud.firestore {
           && request.resource.data.itemId == itemId
           && request.resource.data.name == storeNames()[itemId]
           && request.resource.data.category == storeCategories()[itemId]
-          && request.resource.data.price == storePrices()[itemId]
+          && request.resource.data.price == effectiveStorePrice(itemId)
           && request.resource.data.perDay == storePerDay()[itemId]
           && request.resource.data.lastTransactionId != resource.data.get('lastTransactionId', '')
           && newLedger(request.resource.data.lastTransactionId)
@@ -970,7 +1016,7 @@ service cloud.firestore {
             'senderUid', 'senderName', 'senderCountry', 'senderLevel',
             'text', 'type', 'createdAt', 'equippedFrameId',
             'equippedMicWaveId', 'equippedVehicleId', 'equippedEntryId', 'vipTier',
-            'avatarUrl', 'imageUrl'
+            'svipTier', 'avatarUrl', 'imageUrl'
           ])
           && request.resource.data.senderUid == request.auth.uid
           && request.resource.data.text is string
@@ -997,6 +1043,12 @@ service cloud.firestore {
               && validEquippedId(request.resource.data, 'equippedMicWaveId')
               && validEquippedId(request.resource.data, 'equippedVehicleId')
               && validEquippedId(request.resource.data, 'equippedEntryId')
+              && request.resource.data.get('vipTier', 0) is int
+              && request.resource.data.get('vipTier', 0) >= 0
+              && request.resource.data.get('vipTier', 0) <= 8
+              && request.resource.data.get('svipTier', 0) is int
+              && request.resource.data.get('svipTier', 0) >= 0
+              && request.resource.data.get('svipTier', 0) <= 5
               && validAvatarField(request.resource.data, 'avatarUrl')
             )
             || (
@@ -1809,7 +1861,7 @@ service cloud.firestore {
         && request.resource.data.senderName == profileData(request.auth.uid).nickname
         && exists(/databases/$(database)/documents/users/$(request.resource.data.recipientUid))
         && request.resource.data.recipientName == profileData(request.resource.data.recipientUid).nickname
-        && isRoomMember(request.resource.data.roomId)
+        && (request.resource.data.roomId == '' || isRoomMember(request.resource.data.roomId))
         && request.resource.data.giftId in giftPrices()
         && request.resource.data.giftName == giftNames()[request.resource.data.giftId]
         && request.resource.data.unitPrice == giftPrices()[request.resource.data.giftId]
@@ -1872,7 +1924,7 @@ service cloud.firestore {
             request.resource.data.type == 'store'
             && isSelf(request.resource.data.uid)
             && request.resource.data.relatedId in storePrices()
-            && request.resource.data.amountCoins == -storePrices()[request.resource.data.relatedId]
+            && request.resource.data.amountCoins == -effectiveStorePrice(request.resource.data.relatedId)
             && request.resource.data.amountBeans == 0
             && getAfter(walletPath(request.resource.data.uid)).data.get('lastTransactionId', '') == ledgerId
             && getAfter(/databases/$(database)/documents/users/$(request.resource.data.uid)/inventory/$(request.resource.data.relatedId)).data.get('lastTransactionId', '') == ledgerId
@@ -2200,7 +2252,19 @@ service cloud.firestore {
     match /appConfig/{configId} {
       allow read: if signedIn();
       allow create, update: if isGlobalManager()
-        && request.resource.data.keys().hasOnly(['vipPrices','svipPrices','entryEnabled','giftOverrides','coinPacks','badWords','bannerTitle','bannerText','notice','maintenanceMode','maintenanceMessage','updatedAt','updatedBy']);
+        && request.resource.data.keys().hasOnly(['vipPrices','svipPrices','vipEntryEnabled','svipEntryEnabled','entryEffectsEnabled','entryEnabled','giftOverrides','coinPacks','badWords','bannerEnabled','bannerTitle','bannerText','notice','maintenanceMode','maintenanceMessage','updatedAt','updatedBy'])
+        && request.resource.data.get('updatedBy', request.auth.uid) == request.auth.uid
+        && (!('vipPrices' in request.resource.data) || validTierPriceMap(request.resource.data.vipPrices, 8))
+        && (!('svipPrices' in request.resource.data) || validTierPriceMap(request.resource.data.svipPrices, 5))
+        && (!('vipEntryEnabled' in request.resource.data) || validTierBoolMap(request.resource.data.vipEntryEnabled, 8))
+        && (!('svipEntryEnabled' in request.resource.data) || validTierBoolMap(request.resource.data.svipEntryEnabled, 5))
+        && (!('entryEffectsEnabled' in request.resource.data) || request.resource.data.entryEffectsEnabled is bool)
+        && (!('bannerEnabled' in request.resource.data) || request.resource.data.bannerEnabled is bool)
+        && (!('maintenanceMode' in request.resource.data) || request.resource.data.maintenanceMode is bool)
+        && (!('bannerTitle' in request.resource.data) || (request.resource.data.bannerTitle is string && request.resource.data.bannerTitle.size() <= 120))
+        && (!('bannerText' in request.resource.data) || (request.resource.data.bannerText is string && request.resource.data.bannerText.size() <= 500))
+        && (!('notice' in request.resource.data) || (request.resource.data.notice is string && request.resource.data.notice.size() <= 500))
+        && (!('maintenanceMessage' in request.resource.data) || (request.resource.data.maintenanceMessage is string && request.resource.data.maintenanceMessage.size() <= 500));
       allow delete: if false;
     }
 

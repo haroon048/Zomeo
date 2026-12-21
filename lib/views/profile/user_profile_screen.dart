@@ -22,6 +22,7 @@ import '../../widgets/gold_button.dart';
 import '../../widgets/profile_badges.dart';
 import '../../widgets/relationship_banner.dart';
 import '../messages/chat_screen.dart';
+import '../room/gift_sheet.dart';
 import '../room/room_screen.dart';
 import 'edit_profile_screen.dart';
 import 'follows_screen.dart';
@@ -333,48 +334,68 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                   const SizedBox(height: 14),
                   _statsCard(state, user, isOwn),
                   if (profile != null) _cpBanner(),
-                  if (!isOwn && profile != null) ...[
+                  if (profile != null) ...[
                     const SizedBox(height: 14),
                     Row(
                       children: [
-                        Expanded(
-                          child: GoldButton(
-                            label: following ? 'Following' : 'Follow',
-                            ghost: following,
-                            onPressed: () async {
-                              try {
-                                await state.toggleFollowUid(profile!.uid);
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        following
-                                            ? 'Unfollowed'
-                                            : 'Following ${user.name}',
+                        if (!isOwn)
+                          Expanded(
+                            child: GoldButton(
+                              label: following ? 'Following' : 'Follow',
+                              ghost: following,
+                              onPressed: () async {
+                                try {
+                                  await state.toggleFollowUid(profile!.uid);
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          following
+                                              ? 'Unfollowed'
+                                              : 'Following ${user.name}',
+                                        ),
                                       ),
-                                    ),
-                                  );
+                                    );
+                                  }
+                                } catch (_) {
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text('Follow update failed.'),
+                                      ),
+                                    );
+                                  }
                                 }
-                              } catch (_) {
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text('Follow update failed.'),
-                                    ),
-                                  );
-                                }
-                              }
-                            },
+                              },
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 10),
+                        if (!isOwn) ...[
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: GoldButton(
+                              label: 'Message',
+                              ghost: true,
+                              onPressed: () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => ChatScreen(profile: profile!),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                        if (!isOwn) const SizedBox(width: 10),
                         Expanded(
                           child: GoldButton(
-                            label: 'Message',
+                            label: 'Gift',
                             ghost: true,
-                            onPressed: () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => ChatScreen(profile: profile!),
+                            onPressed: () => showModalBottomSheet<void>(
+                              context: context,
+                              isScrollControlled: true,
+                              backgroundColor: Colors.transparent,
+                              builder: (_) => GiftSheet(
+                                targetUid: profile!.uid,
+                                targetName: profile!.nickname,
+                                personal: true,
                               ),
                             ),
                           ),

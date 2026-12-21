@@ -12,6 +12,7 @@ import '../messages/notifications_screen.dart';
 import '../profile/me_screen.dart';
 import '../room/create_room_screen.dart';
 import '../room/room_screen.dart';
+import 'maintenance_screen.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
@@ -47,6 +48,11 @@ class _AppShellState extends State<AppShell> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
+    // Maintenance mode (Global Manager Panel): normal users wait on
+    // the maintenance screen, a global manager keeps full access.
+    if (state.maintenanceBlocked) {
+      return const MaintenanceScreen();
+    }
     final pages = [
       const HomeScreen(),
       const GameCenterScreen(),

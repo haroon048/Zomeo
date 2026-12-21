@@ -9,6 +9,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
 import 'package:zomeo/data/economy_catalog.dart';
 import 'package:zomeo/models/room_member.dart';
+import 'package:zomeo/models/wallet_model.dart';
 import 'package:zomeo/providers/app_state.dart';
 import 'package:zomeo/services/error_text.dart';
 import 'package:zomeo/theme/app_theme.dart';
@@ -125,6 +126,130 @@ void main() {
         '../zomeo-gift-panel-preview.png',
       ).writeAsBytes(bytes!.buffer.asUint8List());
     });
+  });
+
+  testWidgets('alone seated: self gift and whole room are allowed', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final state = AppState();
+    state.authUid = 'me';
+    state.wallet = const WalletModel(
+      uid: 'me',
+      nickname: 'Haroon',
+      country: 'PK',
+      level: 1,
+      coins: 100000,
+      beans: 0,
+      totalGiftSent: 0,
+      totalGiftReceived: 0,
+      lastDailyCheckInDate: '',
+    );
+    state.roomMembers = [
+      const RoomMember(
+        uid: 'me',
+        nickname: 'Haroon',
+        country: 'PK',
+        level: 1,
+        role: 'host',
+        seatIndex: 0,
+        muted: false,
+        online: true,
+      ),
+    ];
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>.value(
+        value: state,
+        child: MaterialApp(
+          theme: AppTheme.theme,
+          home: const Scaffold(
+            body: Align(
+              alignment: Alignment.bottomCenter,
+              child: GiftSheet(targetUid: 'me', targetName: 'Haroon'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    // Whole room is offered even when alone, and self is a recipient.
+    expect(find.text('Whole room'), findsOneWidget);
+    expect(find.text('Haroon'), findsWidgets);
+    await tester.tap(find.text('Lucky clover'));
+    await tester.pump();
+    await tester.tap(find.text('Send'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    // Self-gifting must not be blocked. The send itself cannot finish
+    // here (no room/profile in the test), but the old "no one else"
+    // message must never appear.
+    expect(find.textContaining('No one else is seated'), findsNothing);
+    expect(find.textContaining('No one is seated'), findsNothing);
+  });
+
+  testWidgets('personal gift needs no room or seat', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final state = AppState();
+    state.authUid = 'me';
+    state.wallet = const WalletModel(
+      uid: 'me',
+      nickname: 'Haroon',
+      country: 'PK',
+      level: 1,
+      coins: 100000,
+      beans: 0,
+      totalGiftSent: 0,
+      totalGiftReceived: 0,
+      lastDailyCheckInDate: '',
+    );
+    // Nobody seated, no room open: profile gift still opens with the
+    // recipient selected and no Whole room option.
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>.value(
+        value: state,
+        child: MaterialApp(
+          theme: AppTheme.theme,
+          home: const Scaffold(
+            body: Align(
+              alignment: Alignment.bottomCenter,
+              child: GiftSheet(
+                targetUid: 'friend1',
+                targetName: 'Farhan',
+                personal: true,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Farhan'), findsWidgets);
+    expect(find.text('Whole room'), findsNothing);
+    await tester.tap(find.text('Lucky clover'));
+    await tester.pump();
+    await tester.tap(find.text('Send'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.textContaining('No one is seated'), findsNothing);
+    expect(find.textContaining('Join a room'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('rules allow personal gift with empty roomId', () {
+    final rules = File('firestore.rules').readAsStringSync();
+    expect(
+      rules,
+      contains(
+        "request.resource.data.roomId == '' || "
+        'isRoomMember(request.resource.data.roomId)',
+      ),
+    );
   });
 
   test('permission denied never reaches the user raw', () {
