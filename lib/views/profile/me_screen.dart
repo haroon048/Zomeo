@@ -431,11 +431,14 @@ class MeScreen extends StatelessWidget {
       child: Stack(
         children: [
           Positioned.fill(child: CustomPaint(painter: _FestiveBannerPainter())),
-          const Positioned(
-            left: -34,
-            top: -6,
-            width: 290,
-            child: GoldenWingsBackdrop(height: 168),
+          // Backdrop hole fitted to the DP (see profile screen):
+          // the old 290-wide art left the DP off-centre in an
+          // empty oval.
+          Positioned(
+            left: 0,
+            top: topInset + 6,
+            width: 168,
+            child: const GoldenWingsBackdrop(height: 122),
           ),
           Padding(
             padding: EdgeInsets.fromLTRB(16, topInset + 26, 10, 30),

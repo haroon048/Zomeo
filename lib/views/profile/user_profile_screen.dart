@@ -59,6 +59,63 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   UserProfile? _liveProfile;
   UserProfile? get profile => _liveProfile ?? widget.profile;
 
+  /// Merge the caller's partial snapshot (seat/chat/members, which
+  /// carries the numeric ID, VIP/SVIP tiers and role tags) with the
+  /// live users document. A field that is empty/zero on one side
+  /// must never erase the real value from the other side — that is
+  /// how the profile showed "ID 0" with no tags.
+  static UserProfile _merge(UserProfile? partial, UserProfile? live) {
+    if (partial == null) return live!;
+    if (live == null) return partial;
+    String pick(String a, String b) => a.trim().isNotEmpty ? a : b;
+    final tags = <String>[...live.tags];
+    for (final t in partial.tags) {
+      if (!tags.any((e) => e.toLowerCase() == t.toLowerCase())) tags.add(t);
+    }
+    return UserProfile(
+      uid: live.uid,
+      email: pick(live.email, partial.email),
+      nickname: pick(live.nickname, partial.nickname),
+      gender: pick(live.gender, partial.gender),
+      country: pick(live.country, partial.country),
+      level: live.level > 1 ? live.level : partial.level,
+      bio: pick(live.bio, partial.bio),
+      isAnonymous: live.isAnonymous,
+      avatarUrl: pick(live.avatarUrl, partial.avatarUrl),
+      familyId: pick(live.familyId, partial.familyId),
+      equippedFrameId: pick(live.equippedFrameId, partial.equippedFrameId),
+      equippedSeatFrameId: pick(
+        live.equippedSeatFrameId,
+        partial.equippedSeatFrameId,
+      ),
+      equippedMicWaveId: pick(
+        live.equippedMicWaveId,
+        partial.equippedMicWaveId,
+      ),
+      equippedVehicleId: pick(
+        live.equippedVehicleId,
+        partial.equippedVehicleId,
+      ),
+      equippedEntryId: pick(live.equippedEntryId, partial.equippedEntryId),
+      avatarPreset: pick(live.avatarPreset, partial.avatarPreset),
+      age: live.age > 0 ? live.age : partial.age,
+      zomeoId: pick(
+        live.zomeoId == '0' ? '' : live.zomeoId,
+        partial.zomeoId == '0' ? '' : partial.zomeoId,
+      ),
+      tags: tags,
+      agencyId: pick(live.agencyId, partial.agencyId),
+      bdId: pick(live.bdId, partial.bdId),
+      hostAgencyId: pick(live.hostAgencyId, partial.hostAgencyId),
+      vipTier: live.vipTier > partial.vipTier ? live.vipTier : partial.vipTier,
+      svipTier: live.svipTier > partial.svipTier
+          ? live.svipTier
+          : partial.svipTier,
+      goldenId: live.goldenId || partial.goldenId,
+      settings: live.settings,
+    );
+  }
+
   Future<void> _openRoom(AppState state, AppUser user) async {
     final target = profile;
     if (target == null || _openingRoom) return;
@@ -151,8 +208,12 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     if (uid.isNotEmpty && Firebase.apps.isNotEmpty) {
       return StreamBuilder<UserProfile?>(
         stream: RelationshipService().profileStream(uid),
-        builder: (context, snapshot) =>
-            _buildWith(state, snapshot.data ?? profile),
+        builder: (context, snapshot) => _buildWith(
+          state,
+          snapshot.data == null
+              ? profile
+              : _merge(widget.profile, snapshot.data),
+        ),
       );
     }
     return _buildWith(state, profile);
@@ -163,7 +224,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     final user = profile == null
         ? state.userById(widget.userId)
         : AppUser(
-            id: widget.userId,
+            // Real numeric Zomeo ID first; callers pass userId 0
+            // from chat/members, which showed as "ID 0".
+            id: int.tryParse(profile!.zomeoId) ?? widget.userId,
             uid: profile!.uid,
             name: profile!.nickname,
             level: profile!.level,
@@ -182,6 +245,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         ? state.following.contains(widget.userId)
         : state.followingUids.contains(profile!.uid);
     final topInset = MediaQuery.viewPaddingOf(context).top;
+    // Never show ID 0: real numeric ID, else a dash until it loads.
+    final displayId = user.zomeoId.isNotEmpty && user.zomeoId != '0'
+        ? user.zomeoId
+        : (user.id > 0 ? '${user.id}' : '—');
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -191,7 +258,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           children: [
             _cover(context, state, user, isOwn, topInset),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+              // Name chip sits lower so the whole frame behind the
+              // DP (crown, wings and bottom banner) stays clear
+              // above it instead of being covered by the chip.
+              padding: const EdgeInsets.fromLTRB(16, 26, 16, 0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -235,12 +305,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                         if (user.goldenId) ...[
                           const SizedBox(height: 4),
                           Center(
-                            child: GoldenIdBadge(
-                              id: user.zomeoId.isNotEmpty
-                                  ? user.zomeoId
-                                  : '${user.id}',
-                              scale: 1.15,
-                            ),
+                            child: GoldenIdBadge(id: displayId, scale: 1.15),
                           ),
                         ],
                         const SizedBox(height: 6),
@@ -266,7 +331,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              '${user.id}',
+                              displayId,
                               style: AppTheme.display(
                                 17,
                                 color: const Color(0xFF3A3A44),
@@ -275,7 +340,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                             InkWell(
                               onTap: () async {
                                 await Clipboard.setData(
-                                  ClipboardData(text: '${user.id}'),
+                                  ClipboardData(text: displayId),
                                 );
                                 if (context.mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
@@ -600,18 +665,21 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               ),
             ),
           ),
+          // Wings backdrop sized/placed so its ring hole matches
+          // the DP exactly: the old 256-wide backdrop left the DP
+          // small and stuck to the left inside a big empty oval.
           const Positioned(
-            left: -40,
-            bottom: -4,
-            width: 256,
-            child: GoldenWingsBackdrop(height: 152),
+            left: 2,
+            bottom: 50,
+            width: 168,
+            child: GoldenWingsBackdrop(height: 122),
           ),
           // No white ring container: it drew a circle OVER the
           // frame art and cut the wings/banner visually. The
           // framed avatar reserves its own box, whole frame shows.
           Positioned(
             left: 10,
-            bottom: 4,
+            bottom: 14,
             child: AvatarWidget(user: user, size: 92, framed: true),
           ),
         ],

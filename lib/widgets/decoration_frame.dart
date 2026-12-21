@@ -420,10 +420,13 @@ class AnimatedDecorationFrame extends StatelessWidget {
     final frameH = frameW / aspect;
     final holeD = frameW * 2 * radius;
     final avatarD = holeD * 1.05;
-    final centerX = (outer / 2).clamp(cx * frameW, outer - (1 - cx) * frameW);
+    final centerX = (outer / 2).clamp(
+      math.min<double>(cx * frameW, outer - (1 - cx) * frameW),
+      math.max<double>(cx * frameW, outer - (1 - cx) * frameW),
+    );
     final centerY = (outer / 2 + size * 0.05).clamp(
-      cy * frameH,
-      outer - (1 - cy) * frameH,
+      math.min<double>(cy * frameH, outer - (1 - cy) * frameH),
+      math.max<double>(cy * frameH, outer - (1 - cy) * frameH),
     );
     return SizedBox(
       width: outer,

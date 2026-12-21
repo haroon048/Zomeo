@@ -110,34 +110,50 @@ class UserProfile {
   bool get needsSetup => nickname.trim().length < 2 || gender.trim().isEmpty;
 
   factory UserProfile.fromMap(String uid, Map<String, dynamic> data) {
+    // Tolerant parsing: one legacy field with a wrong type must
+    // not kill the whole profile stream (that left ID 0 and no
+    // VIP/SVIP/role tags on the profile screen).
+    String str(String key, [String fallback = '']) {
+      final v = data[key];
+      return v == null ? fallback : '$v';
+    }
+
+    int num_(String key, [int fallback = 0]) {
+      final v = data[key];
+      if (v is num) return v.toInt();
+      return int.tryParse('$v') ?? fallback;
+    }
+
     return UserProfile(
       uid: uid,
-      email: data['email'] as String? ?? '',
-      nickname: data['nickname'] as String? ?? '',
-      gender: data['gender'] as String? ?? '',
-      country: data['country'] as String? ?? 'PK',
-      level: (data['level'] as num?)?.toInt() ?? 1,
-      bio: data['bio'] as String? ?? 'New to Zomeo.',
-      isAnonymous: data['isAnonymous'] as bool? ?? false,
-      avatarUrl: data['avatarUrl'] as String? ?? '',
-      familyId: data['familyId'] as String? ?? '',
-      equippedFrameId: data['equippedFrameId'] as String? ?? '',
-      equippedSeatFrameId: data['equippedSeatFrameId'] as String? ?? '',
-      equippedMicWaveId: data['equippedMicWaveId'] as String? ?? '',
-      equippedVehicleId: data['equippedVehicleId'] as String? ?? '',
-      equippedEntryId: data['equippedEntryId'] as String? ?? '',
-      avatarPreset: data['avatarPreset'] as String? ?? '',
+      email: str('email'),
+      nickname: str('nickname'),
+      gender: str('gender'),
+      country: str('country', 'PK'),
+      level: num_('level', 1),
+      bio: str('bio', 'New to Zomeo.'),
+      isAnonymous: data['isAnonymous'] == true,
+      avatarUrl: str('avatarUrl'),
+      familyId: str('familyId'),
+      equippedFrameId: str('equippedFrameId'),
+      equippedSeatFrameId: str('equippedSeatFrameId'),
+      equippedMicWaveId: str('equippedMicWaveId'),
+      equippedVehicleId: str('equippedVehicleId'),
+      equippedEntryId: str('equippedEntryId'),
+      avatarPreset: str('avatarPreset'),
       settings: data['settings'] is Map
           ? Map<String, dynamic>.from(data['settings'] as Map)
           : const {},
-      age: (data['age'] as num?)?.toInt() ?? 0,
-      zomeoId: data['zomeoId']?.toString() ?? '',
-      tags: data['tags'] is List ? List<String>.from(data['tags']) : const [],
-      agencyId: data['agencyId'] as String? ?? '',
-      bdId: data['bdId'] as String? ?? '',
-      hostAgencyId: data['hostAgencyId'] as String? ?? '',
-      vipTier: ((data['vipTier'] as num?)?.toInt() ?? 0).clamp(0, 8),
-      svipTier: ((data['svipTier'] as num?)?.toInt() ?? 0).clamp(0, 5),
+      age: num_('age'),
+      zomeoId: str('zomeoId'),
+      tags: data['tags'] is List
+          ? (data['tags'] as List).map((e) => '$e').toList()
+          : const [],
+      agencyId: str('agencyId'),
+      bdId: str('bdId'),
+      hostAgencyId: str('hostAgencyId'),
+      vipTier: num_('vipTier').clamp(0, 8),
+      svipTier: num_('svipTier').clamp(0, 5),
       goldenId: data['goldenId'] == true,
     );
   }

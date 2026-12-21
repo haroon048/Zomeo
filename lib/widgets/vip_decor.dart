@@ -127,10 +127,13 @@ class _VipFrameOverlayState extends State<VipFrameOverlay>
     var artW = widget.size / ringD;
     if (artW > box) artW = box;
     final avatarD = artW * ringD * 1.04;
-    final centerX = (box / 2).clamp(cx * artW, box - (1 - cx) * artW);
+    final centerX = (box / 2).clamp(
+      math.min<double>(cx * artW, box - (1 - cx) * artW),
+      math.max<double>(cx * artW, box - (1 - cx) * artW),
+    );
     final centerY = (box / 2 + widget.size * 0.04).clamp(
-      cy * artW,
-      box - (1 - cy) * artW,
+      math.min<double>(cy * artW, box - (1 - cy) * artW),
+      math.max<double>(cy * artW, box - (1 - cy) * artW),
     );
     return SizedBox(
       width: box,
@@ -541,10 +544,13 @@ class _SvipFrameOverlayState extends State<SvipFrameOverlay>
     // DP not stuck to the top.
     if (artW > box) artW = box;
     final avatarD = artW * ringD * 1.04;
-    final centerX = (box / 2).clamp(cx * artW, box - (1 - cx) * artW);
+    final centerX = (box / 2).clamp(
+      math.min<double>(cx * artW, box - (1 - cx) * artW),
+      math.max<double>(cx * artW, box - (1 - cx) * artW),
+    );
     final centerY = (box / 2 + widget.size * 0.04).clamp(
-      cy * artW,
-      box - (1 - cy) * artW,
+      math.min<double>(cy * artW, box - (1 - cy) * artW),
+      math.max<double>(cy * artW, box - (1 - cy) * artW),
     );
     return SizedBox(
       width: box,
