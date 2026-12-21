@@ -340,6 +340,9 @@ class RoomService {
     'equippedVehicleId',
     'equippedEntryId',
     'vipTier',
+    'svipTier',
+    'goldenId',
+    'tags',
     'avatarUrl',
     'avatarPreset',
     'seatRequestIndex',
@@ -455,6 +458,23 @@ class RoomService {
     });
   }
 
+  /// Transaction contention (heartbeat/seat/member-sync writes landing
+  /// on the same member doc while a join transaction reads it) surfaces
+  /// as 'aborted'. That is transient: retry, never show a join error
+  /// for it, especially to a user already seated in the room.
+  static bool isTransientJoinCode(String code) =>
+      code == 'aborted' ||
+      code == 'unavailable' ||
+      code == 'deadline-exceeded' ||
+      code == 'internal' ||
+      code == 'resource-exhausted';
+
+  /// Rules require member/message tags to equal the profile doc tags
+  /// exactly. Sending take(3) broke that equality for anyone with
+  /// more than 3 tags (e.g. Global Manager + Admin + Host), so the
+  /// member sync, entrance, chat and gift writes were denied.
+  static List<String> rulesTags(List<String> tags) => List<String>.from(tags);
+
   Future<void> _joinRoom(RoomModel room, UserProfile profile) async {
     final roomRef = _rooms.doc(room.id);
     final memberRef = roomRef.collection('members').doc(profile.uid);
@@ -544,39 +564,65 @@ class RoomService {
       );
     });
 
+    // Already a fresh online member (seated in this room right now):
+    // a re-join from gift/music/presence-repair must never surface a
+    // join error or delete the member doc from under the seat.
+    final alreadyFreshMember = wasFresh;
+    Future<void> coreJoinWithRetry() async {
+      for (var attempt = 0; attempt < 3; attempt++) {
+        try {
+          await coreJoin();
+          return;
+        } on FirebaseException catch (error) {
+          if (!isTransientJoinCode(error.code) || attempt == 2) rethrow;
+          await Future<void>.delayed(
+            Duration(milliseconds: 250 * (attempt + 1)),
+          );
+        }
+      }
+    }
+
     try {
-      await coreJoin();
+      await coreJoinWithRetry();
     } on RoomJoinException {
       rethrow;
     } on FirebaseException catch (error) {
-      if (error.code != 'permission-denied') throw _joinError(error);
-      var repaired = false;
-      if (existing.isNotEmpty) {
-        try {
-          await memberRef.update({
-            'online': true,
-            'seatIndex': keptSeat,
-            'muted': keptMuted,
-            'updatedAt': FieldValue.serverTimestamp(),
-          });
-          repaired = true;
-        } catch (_) {}
-      }
-      if (!repaired) {
-        try {
-          await memberRef.delete();
-        } catch (_) {}
-        existing = const {};
-        wasFresh = false;
-        wasCounted = false;
-        keptSeat = -1;
-        keptMuted = true;
-        try {
-          await coreJoin();
-        } on RoomJoinException {
-          rethrow;
-        } on FirebaseException catch (retryError) {
-          throw _joinError(retryError);
+      if (isTransientJoinCode(error.code)) {
+        if (!alreadyFreshMember) throw _joinError(error);
+        // Seated and online already; heartbeat keeps presence fresh.
+      } else if (error.code != 'permission-denied') {
+        throw _joinError(error);
+      } else {
+        var repaired = false;
+        if (existing.isNotEmpty) {
+          try {
+            await memberRef.update({
+              'online': true,
+              'seatIndex': alreadyFreshMember
+                  ? normalizedSeatRequest(existing['seatIndex'])
+                  : keptSeat,
+              'muted': keptMuted,
+              'updatedAt': FieldValue.serverTimestamp(),
+            });
+            repaired = true;
+          } catch (_) {}
+        }
+        if (!repaired && !alreadyFreshMember) {
+          try {
+            await memberRef.delete();
+          } catch (_) {}
+          existing = const {};
+          wasFresh = false;
+          wasCounted = false;
+          keptSeat = -1;
+          keptMuted = true;
+          try {
+            await coreJoinWithRetry();
+          } on RoomJoinException {
+            rethrow;
+          } on FirebaseException catch (retryError) {
+            throw _joinError(retryError);
+          }
         }
       }
     }
@@ -605,7 +651,7 @@ class RoomService {
                 'vipTier': profile.vipTier.clamp(0, 8),
                 'svipTier': profile.svipTier.clamp(0, 5),
                 'goldenId': profile.goldenId,
-                'tags': profile.tags.take(3).toList(),
+                'senderTags': rulesTags(profile.tags),
                 'senderZomeoId': profile.zomeoId,
                 'avatarUrl': Phase2Service.safeAvatarUrl(profile.avatarUrl),
                 'createdAt': FieldValue.serverTimestamp(),
@@ -633,55 +679,50 @@ class RoomService {
         ? normalizedSeatRequest(existing['seatInviteIndex'])
         : -1;
     final inviteFrom = existing['seatInviteFromUid'];
-    try {
-      unawaited(
-        memberRef
-            .update({
-              'joinedAt': existing['joinedAt'] is Timestamp
-                  ? existing['joinedAt']
-                  : FieldValue.serverTimestamp(),
-              'lastSeenAt': FieldValue.serverTimestamp(),
-              'seatSinceAt': keptSeat >= 0
-                  ? (existing['seatSinceAt'] is Timestamp
-                        ? existing['seatSinceAt']
-                        : FieldValue.serverTimestamp())
-                  : null,
-              'seatRequestIndex': wasFresh
-                  ? normalizedSeatRequest(existing['seatRequestIndex'])
-                  : -1,
-              'seatInviteIndex': inviteIndex,
-              'seatInviteFromUid':
-                  inviteIndex >= 0 &&
-                      inviteFrom is String &&
-                      inviteFrom.length <= 128
-                  ? inviteFrom
-                  : '',
-            })
-            .catchError((_) {}),
-      );
-    } catch (_) {}
-    try {
-      unawaited(
-        memberRef
-            .update({
-              'avatarUrl': Phase2Service.safeAvatarUrl(profile.avatarUrl),
-              'avatarPreset': profile.avatarPreset,
-              'equippedFrameId': safeEquippedId(profile.equippedFrameId),
-              'equippedSeatFrameId': safeEquippedId(
-                profile.equippedSeatFrameId,
-              ),
-              'equippedMicWaveId': safeEquippedId(profile.equippedMicWaveId),
-              'equippedVehicleId': safeEquippedId(profile.equippedVehicleId),
-              'equippedEntryId': safeEquippedId(profile.equippedEntryId),
-              'vipTier': profile.vipTier.clamp(0, 8),
-              'svipTier': profile.svipTier.clamp(0, 5),
-              'goldenId': profile.goldenId,
-                'tags': profile.tags.take(3).toList(),
-              'zomeoId': profile.zomeoId,
-            })
-            .catchError((_) {}),
-      );
-    } catch (_) {}
+    // Sequential, not parallel: two concurrent writes to the same
+    // member doc contended with the next join transaction and
+    // surfaced as an aborted "Could not join" over a seated user.
+    unawaited(() async {
+      try {
+        await memberRef.update({
+          'joinedAt': existing['joinedAt'] is Timestamp
+              ? existing['joinedAt']
+              : FieldValue.serverTimestamp(),
+          'lastSeenAt': FieldValue.serverTimestamp(),
+          'seatSinceAt': keptSeat >= 0
+              ? (existing['seatSinceAt'] is Timestamp
+                    ? existing['seatSinceAt']
+                    : FieldValue.serverTimestamp())
+              : null,
+          'seatRequestIndex': wasFresh
+              ? normalizedSeatRequest(existing['seatRequestIndex'])
+              : -1,
+          'seatInviteIndex': inviteIndex,
+          'seatInviteFromUid':
+              inviteIndex >= 0 &&
+                  inviteFrom is String &&
+                  inviteFrom.length <= 128
+              ? inviteFrom
+              : '',
+        });
+      } catch (_) {}
+      try {
+        await memberRef.update({
+          'avatarUrl': Phase2Service.safeAvatarUrl(profile.avatarUrl),
+          'avatarPreset': profile.avatarPreset,
+          'equippedFrameId': safeEquippedId(profile.equippedFrameId),
+          'equippedSeatFrameId': safeEquippedId(profile.equippedSeatFrameId),
+          'equippedMicWaveId': safeEquippedId(profile.equippedMicWaveId),
+          'equippedVehicleId': safeEquippedId(profile.equippedVehicleId),
+          'equippedEntryId': safeEquippedId(profile.equippedEntryId),
+          'vipTier': profile.vipTier.clamp(0, 8),
+          'svipTier': profile.svipTier.clamp(0, 5),
+          'goldenId': profile.goldenId,
+          'tags': rulesTags(profile.tags),
+          'zomeoId': profile.zomeoId,
+        });
+      } catch (_) {}
+    }());
     try {
       unawaited(
         firestore
@@ -1207,6 +1248,7 @@ class RoomService {
         // yet; the message itself must still go through.
         final stripped = Map<String, dynamic>.from(data)
           ..remove('goldenId')
+          ..remove('senderTags')
           ..remove('senderZomeoId')
           ..remove('replyToId')
           ..remove('replyToSender')
@@ -1257,7 +1299,7 @@ class RoomService {
         'senderLevel': sender.level.clamp(1, 100),
         'vipTier': sender.vipTier.clamp(0, 8),
         'goldenId': sender.goldenId,
-        'senderTags': sender.tags.take(3).toList(),
+        'senderTags': rulesTags(sender.tags),
         'senderZomeoId': sender.zomeoId,
         'svipTier': sender.svipTier.clamp(0, 5),
         'text': clean.length > 500 ? clean.substring(0, 500) : clean,
@@ -1296,7 +1338,7 @@ class RoomService {
         'senderLevel': sender.level.clamp(1, 100),
         'vipTier': sender.vipTier.clamp(0, 8),
         'goldenId': sender.goldenId,
-        'senderTags': sender.tags.take(3).toList(),
+        'senderTags': rulesTags(sender.tags),
         'senderZomeoId': sender.zomeoId,
         'svipTier': sender.svipTier.clamp(0, 5),
         'text': '[Image]',
@@ -1377,7 +1419,7 @@ class RoomService {
         'senderLevel': sender.level.clamp(1, 100),
         'vipTier': sender.vipTier.clamp(0, 8),
         'goldenId': sender.goldenId,
-        'senderTags': sender.tags.take(3).toList(),
+        'senderTags': rulesTags(sender.tags),
         'senderZomeoId': sender.zomeoId,
         'svipTier': sender.svipTier.clamp(0, 5),
         'text': '$name cleared the room chat',

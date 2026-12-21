@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zomeo/models/room_member.dart';
 import 'package:zomeo/models/room_model.dart';
@@ -180,5 +182,35 @@ void main() {
       online: 0,
     );
     expect(room.displayRoomId, matches(RegExp(r'^[1-9][0-9]{6}$')));
+  });
+
+  test('aborted join contention is transient, permission is not', () {
+    expect(RoomService.isTransientJoinCode('aborted'), isTrue);
+    expect(RoomService.isTransientJoinCode('unavailable'), isTrue);
+    expect(RoomService.isTransientJoinCode('permission-denied'), isFalse);
+    expect(RoomService.isTransientJoinCode('not-found'), isFalse);
+  });
+
+  test('rules tags are the full profile list, never truncated to 3', () {
+    final tags = ['Global Manager', 'Admin', 'Host', 'Agency', 'BD'];
+    expect(RoomService.rulesTags(tags), tags);
+    expect(
+      RoomService.memberCreateFields,
+      containsAll(['svipTier', 'goldenId', 'tags']),
+    );
+    final service = File('lib/services/room_service.dart').readAsStringSync();
+    expect(service, isNot(contains('tags.take(3)')));
+    expect(service, contains("'senderTags': rulesTags(profile.tags)"));
+  });
+
+  test('no ID chip under a seat, only name tag and sending', () {
+    final screen = File('lib/views/room/room_screen.dart').readAsStringSync();
+    final seat = screen.substring(
+      screen.indexOf('Widget _seat('),
+      screen.indexOf('void _send(AppState state)'),
+    );
+    expect(seat, isNot(contains('GoldenIdBadge')));
+    expect(seat, contains('_GiftSeatBadge'));
+    expect(seat, contains('RoleTagPill'));
   });
 }

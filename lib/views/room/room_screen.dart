@@ -2298,8 +2298,9 @@ class _RoomScreenState extends State<RoomScreen> {
         user.uid == state.currentRoom!.hostUid;
     final showWave =
         user != null && user.equippedMicWaveId.isNotEmpty && speaking;
-    // Fresh gift for this seat: "Sending..." replaces the ID
-    // badge under the seat for a few seconds, then ID returns.
+    // Fresh gift for this seat: "Sending..." shows under the seat
+    // for a few seconds. No ID number under a seat: name, tag and
+    // sending only.
     final seatGift = user == null
         ? null
         : state.recentGiftFor(user.uid, user.name);
@@ -2650,14 +2651,6 @@ class _RoomScreenState extends State<RoomScreen> {
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   child: RoleTagPill(label: user.tags.first),
-                ),
-              if (user != null && user.goldenId)
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: GoldenIdBadge(
-                    id: user.zomeoId.isNotEmpty ? user.zomeoId : '${user.id}',
-                    scale: 0.52,
-                  ),
                 ),
             ],
           ],

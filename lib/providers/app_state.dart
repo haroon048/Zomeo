@@ -163,9 +163,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
             muted: muted,
           );
         }
-      } catch (error) {
-        backendError = friendlyErrorText('Could not join room', error);
-        notifyListeners();
+      } catch (_) {
+        // Background repair while already in the room: never banner
+        // "Could not join" over a seated user. The heartbeat timer
+        // retries presence on its own.
       }
     }();
   }
