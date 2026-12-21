@@ -59,9 +59,11 @@ class VipBadge extends StatelessWidget {
     if (VipStyle.of(tier) == null) return const SizedBox.shrink();
     return Image.asset(
       VipStyle.tagAsset(tier),
-      cacheHeight: (32 * scale).round(),
+      // No cacheHeight: decoding the 720px tag art down to 32px
+      // then upscaling it on a 3x phone made the badge blurry.
       height: 16 * scale,
       fit: BoxFit.contain,
+      filterQuality: FilterQuality.high,
       errorBuilder: (_, _, _) => const SizedBox.shrink(),
     );
   }
@@ -121,7 +123,9 @@ class _VipFrameOverlayState extends State<VipFrameOverlay>
     // seat size instead of shrinking behind crown/banner.
     final (cx, cy, ringD) = VipStyle.frameGeometry(widget.tier)!;
     var artW = widget.size / ringD;
-    if (artW > box * 1.32) artW = box * 1.32;
+    // Cap the spill: at 1.32x the wings/banner covered the seat
+    // name below and neighbours, so the frame looked unset.
+    if (artW > widget.size * 1.62) artW = widget.size * 1.62;
     final avatarD = artW * ringD * 1.04;
     return SizedBox(
       width: box,
@@ -137,59 +141,56 @@ class _VipFrameOverlayState extends State<VipFrameOverlay>
             height: avatarD,
             child: FittedBox(fit: BoxFit.contain, child: widget.child),
           ),
+          // Glow pulses BEHIND the art. The frame image itself is
+          // static and outside the animation: scaling the bitmap
+          // every frame (old Transform.scale pulse) resampled it
+          // into blur and moved the hole off the DP, so the frame
+          // never looked set or clear.
           IgnorePointer(
             child: AnimatedBuilder(
               animation: _pulse,
               builder: (_, _) {
                 final t = Curves.easeInOut.transform(_pulse.value);
-                return Transform.scale(
-                  scale: 1 + 0.024 * t,
-                  child: Container(
-                    width: box,
-                    height: box,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: style.main.withValues(alpha: 0.45 + 0.35 * t),
-                          blurRadius: 18 + 16 * t,
-                          spreadRadius: 2 + 4 * t,
-                        ),
-                        BoxShadow(
-                          color: const Color(
-                            0xFFFFC107,
-                          ).withValues(alpha: 0.30 + 0.25 * t),
-                          blurRadius: 30 + 18 * t,
-                          spreadRadius: 1 + 3 * t,
-                        ),
-                      ],
-                    ),
-                    child: SizedBox(
-                      width: box,
-                      height: box,
-                      child: Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          Positioned(
-                            left: box / 2 - cx * artW,
-                            top: box / 2 - cy * artW,
-                            width: artW,
-                            height: artW,
-                            child: Image.asset(
-                              VipStyle.frameAsset(widget.tier),
-                              cacheWidth: (artW * 3).round(),
-                              fit: BoxFit.fill,
-                              filterQuality: FilterQuality.high,
-                              errorBuilder: (_, _, _) =>
-                                  const SizedBox.shrink(),
-                            ),
-                          ),
-                        ],
+                return Container(
+                  width: box,
+                  height: box,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: style.main.withValues(alpha: 0.45 + 0.35 * t),
+                        blurRadius: 18 + 16 * t,
+                        spreadRadius: 2 + 4 * t,
                       ),
-                    ),
+                      BoxShadow(
+                        color: const Color(
+                          0xFFFFC107,
+                        ).withValues(alpha: 0.30 + 0.25 * t),
+                        blurRadius: 30 + 18 * t,
+                        spreadRadius: 1 + 3 * t,
+                      ),
+                    ],
                   ),
                 );
               },
+            ),
+          ),
+          Positioned(
+            left: box / 2 - cx * artW,
+            top: box / 2 - cy * artW,
+            width: artW,
+            height: artW,
+            child: IgnorePointer(
+              child: RepaintBoundary(
+                child: Image.asset(
+                  VipStyle.frameAsset(widget.tier),
+                  // Full-res 720px art, single GPU downscale:
+                  // cacheWidth pre-shrink + rescale softened it.
+                  fit: BoxFit.fill,
+                  filterQuality: FilterQuality.high,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                ),
+              ),
             ),
           ),
         ],
@@ -270,7 +271,7 @@ class _VipMicEffectState extends State<VipMicEffect>
               scale: scale,
               child: Image.asset(
                 VipStyle.speakingAsset(widget.tier),
-                cacheWidth: (widget.size * 4).round(),
+                filterQuality: FilterQuality.high,
                 width: widget.size * 1.9,
                 height: widget.size * 1.9,
                 fit: BoxFit.contain,
@@ -413,9 +414,9 @@ class SvipBadge extends StatelessWidget {
     if (!SvipDecor.isValid(tier)) return const SizedBox.shrink();
     return Image.asset(
       SvipDecor.tagAsset(tier),
-      cacheHeight: (36 * scale).round(),
       height: 18 * scale,
       fit: BoxFit.contain,
+      filterQuality: FilterQuality.high,
       errorBuilder: (_, _, _) => const SizedBox.shrink(),
     );
   }
@@ -498,7 +499,9 @@ class _SvipFrameOverlayState extends State<SvipFrameOverlay>
     final amp = 0.45 + 0.55 * widget.level.clamp(0.0, 1.0);
     final (cx, cy, ringD) = SvipDecor.frameGeometry(widget.tier)!;
     var artW = widget.size / ringD;
-    if (artW > box * 1.32) artW = box * 1.32;
+    // Cap the spill: at 1.32x the wings/banner covered the seat
+    // name below and neighbours, so the frame looked unset.
+    if (artW > widget.size * 1.62) artW = widget.size * 1.62;
     final avatarD = artW * ringD * 1.04;
     return SizedBox(
       width: box,
@@ -522,7 +525,6 @@ class _SvipFrameOverlayState extends State<SvipFrameOverlay>
                 final pulse = _speaking
                     ? 0.5 + 0.5 * math.sin(_voice.value * math.pi * 2)
                     : 0.0;
-                final scale = 1 + (_speaking ? 0.04 * amp * pulse : 0.024 * t);
                 return Stack(
                   alignment: Alignment.center,
                   children: [
@@ -552,30 +554,33 @@ class _SvipFrameOverlayState extends State<SvipFrameOverlay>
                           widget.tier,
                         ),
                       ),
-                    Transform.scale(
-                      scale: scale,
-                      child: SizedBox(
-                        width: box,
-                        height: box,
-                        child: Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            Positioned(
-                              left: box / 2 - cx * artW,
-                              top: box / 2 - cy * artW,
-                              width: artW,
-                              height: artW,
+                    // Static art (see VipFrameOverlay): scaling
+                    // the bitmap blurred it and shifted the hole.
+                    SizedBox(
+                      width: box,
+                      height: box,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Positioned(
+                            left: box / 2 - cx * artW,
+                            top: box / 2 - cy * artW,
+                            width: artW,
+                            height: artW,
+                            child: RepaintBoundary(
                               child: Image.asset(
                                 SvipDecor.frameAsset(widget.tier),
-                                cacheWidth: (artW * 3).round(),
+                                // Full-res 720px art, single GPU
+                                // downscale: cacheWidth pre-shrink
+                                // + rescale softened the frame.
                                 fit: BoxFit.fill,
                                 filterQuality: FilterQuality.high,
                                 errorBuilder: (_, _, _) =>
                                     const SizedBox.shrink(),
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                     CustomPaint(
@@ -673,7 +678,7 @@ class _SvipMicEffectState extends State<SvipMicEffect>
                   scale: 0.82 + 0.05 * amp * pulse,
                   child: Image.asset(
                     SvipDecor.frameAsset(widget.tier),
-                    cacheWidth: (box * 2).round(),
+                    filterQuality: FilterQuality.high,
                     width: box,
                     height: box,
                     fit: BoxFit.contain,

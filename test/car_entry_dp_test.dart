@@ -18,8 +18,10 @@ void main() {
     final videoAt = room.indexOf('else if (EntryEffectOverlay.isVideoEntry');
     expect(carAt, greaterThan(0));
     expect(videoAt, greaterThan(carAt));
-    // Seat badge: SVIP wins over VIP next to the name.
-    expect(room, contains('SvipBadge(tier: user.svipTier'));
+    // No duplicate tier badge by seat/chat/profile names: the
+    // frame banner already reads VIP/SVIP.
+    expect(room, isNot(contains('VipBadge(')));
+    expect(room, isNot(contains('SvipBadge(')));
   });
 
   testWidgets('car entry overlay shows moving car and name', (tester) async {

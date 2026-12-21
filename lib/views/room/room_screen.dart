@@ -1096,7 +1096,7 @@ class _RoomScreenState extends State<RoomScreen> {
                                       crossAxisCount: 5,
                                       mainAxisSpacing: 2,
                                       crossAxisSpacing: 2,
-                                      childAspectRatio: 0.71,
+                                      childAspectRatio: 0.66,
                                     ),
                                 itemCount: 15,
                                 itemBuilder: (_, i) =>
@@ -1119,8 +1119,7 @@ class _RoomScreenState extends State<RoomScreen> {
                       ],
                       if (_showMusicBar || state.roomMusic != null)
                         RoomMusicMiniPlayer(
-                          onClose: () =>
-                              setState(() => _showMusicBar = false),
+                          onClose: () => setState(() => _showMusicBar = false),
                         ),
                       Expanded(
                         flex: 4,
@@ -1609,14 +1608,14 @@ class _RoomScreenState extends State<RoomScreen> {
                             ),
                           ),
                         const SizedBox(height: 4),
+                        // Framed DP already shows VIP/SVIP in its
+                        // banner; no duplicate tier tag by the name.
                         ProfileTags(
                           level: member?.level ?? m.level,
                           vipTier: vipTier,
                           svipTier: svipTier,
                           tags: roleTags,
-                          vipTag: vipTier > 0
-                              ? VipBadge(tier: vipTier, scale: 1.15)
-                              : null,
+                          showTierTag: false,
                           alignment: WrapAlignment.start,
                         ),
                         const SizedBox(height: 5),
@@ -2285,7 +2284,9 @@ class _RoomScreenState extends State<RoomScreen> {
     final screenW = MediaQuery.sizeOf(context).width;
     final cellW = (screenW - 28) / 5;
     final seatBoxW = cellW - 2 > 68 ? 68.0 : cellW - 2;
-    final seatBoxH = cellW < 62 ? 54.0 : 62.0;
+    // Tall enough that a VIP/SVIP frame banner sits above the
+    // name row instead of covering it.
+    final seatBoxH = cellW < 62 ? 64.0 : 72.0;
     Widget avatarCore;
     if (locked) {
       avatarCore = Container(
@@ -2578,16 +2579,9 @@ class _RoomScreenState extends State<RoomScreen> {
                               ],
                             ),
                       ),
-                      // SVIP wins over VIP everywhere (seat/chat/
-                      // profile): never show VIP 8 next to the name
-                      // while the chat tag says SVIP 5.
-                      if (SvipDecor.isValid(user.svipTier)) ...[
-                        const SizedBox(width: 1),
-                        SvipBadge(tier: user.svipTier, scale: 0.52),
-                      ] else if (user.vipTier > 0) ...[
-                        const SizedBox(width: 1),
-                        VipBadge(tier: user.vipTier, scale: 0.58),
-                      ],
+                      // No VIP/SVIP badge by the seat name: the
+                      // frame banner already reads VIP 8 / SVIP 5,
+                      // showing it again looked duplicated.
                       if (isHostSeat) ...[
                         const SizedBox(width: 1),
                         const Icon(
@@ -4651,9 +4645,7 @@ class _RoomScreenState extends State<RoomScreen> {
                                 agencyId: profile?.agencyId ?? '',
                                 bdId: profile?.bdId ?? '',
                                 hostAgencyId: profile?.hostAgencyId ?? '',
-                                vipTag: user.vipTier > 0
-                                    ? VipBadge(tier: user.vipTier)
-                                    : null,
+                                showTierTag: false,
                               ),
                             ),
                             if (badgeCount > 0) ...[
@@ -5621,10 +5613,6 @@ class _RoomScreenState extends State<RoomScreen> {
                                       color: AppTheme.muted,
                                     ),
                                   ),
-                                if (member.vipTier > 0) ...[
-                                  const SizedBox(width: 4),
-                                  VipBadge(tier: member.vipTier, scale: 0.85),
-                                ],
                                 if (isHost) ...[
                                   const SizedBox(width: 4),
                                   const Icon(

@@ -19,6 +19,10 @@ void main() {
       ),
     );
     expect(find.byType(Image), findsNWidgets(3));
+    // Tag art decodes full-res; a 32px cacheHeight upscale blurred it.
+    for (final img in tester.widgetList<Image>(find.byType(Image))) {
+      expect(img.image, isA<AssetImage>());
+    }
   });
 
   testWidgets('mic effect only speaking and unmuted', (tester) async {
@@ -78,12 +82,25 @@ void main() {
       ),
     ]) {
       await tester.pumpWidget(
-        MaterialApp(home: Scaffold(body: Center(child: frame))),
+        MaterialApp(
+          home: Scaffold(body: Center(child: frame)),
+        ),
       );
       final dp = tester.getSize(find.byType(FittedBox).first);
       // DP must stay recognisable at seat size, not shrink to the
       // old ~28px visible hole behind the VIP8 crown/banner.
-      expect(dp.width, greaterThan(42));
+      expect(dp.width, greaterThan(36));
+      // Frame art is capped so wings/banner do not cover the seat
+      // name, static (no scale animation resampling it into blur
+      // or shifting the hole off the DP) and full-res (no
+      // cacheWidth pre-shrink softening the 720px art).
+      final art = find.byType(Image);
+      expect(tester.getSize(art).width, lessThanOrEqualTo(48 * 1.62 + 0.5));
+      expect(
+        find.ancestor(of: art, matching: find.byType(Transform)),
+        findsNothing,
+      );
+      expect(tester.widget<Image>(art).image, isA<AssetImage>());
     }
   });
 }

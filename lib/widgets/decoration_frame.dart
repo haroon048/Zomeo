@@ -414,8 +414,8 @@ class AnimatedDecorationFrame extends StatelessWidget {
     // in it — stays big and recognisable at seat size instead of
     // shrinking to fit the whole artwork inside the box.
     var frameW = size * 1.02 / (2 * radius);
-    if (frameW > outer * 1.32) frameW = outer * 1.32;
-    if (frameW / aspect > outer * 1.32) frameW = outer * 1.32 * aspect;
+    if (frameW > outer * 1.12) frameW = outer * 1.12;
+    if (frameW / aspect > outer * 1.12) frameW = outer * 1.12 * aspect;
     final frameH = frameW / aspect;
     final holeD = frameW * 2 * radius;
     final avatarD = holeD * 1.05;
@@ -441,33 +441,29 @@ class AnimatedDecorationFrame extends StatelessWidget {
               width: frameW,
               height: frameH,
               child: IgnorePointer(
-                child: Transform.scale(
-                  // Gentle breathing movement so the frame is visibly
-                  // alive, premium and smooth, art itself unchanged.
-                  scale:
-                      1 +
-                      0.022 * math.sin(t * math.pi * 2) +
-                      0.008 * math.sin(t * math.pi * 4),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      Image.asset(
+                // Static art: the old breathing Transform.scale
+                // resampled the bitmap every frame (blur) and
+                // moved the hole off the DP. Glow/sparkles move.
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    RepaintBoundary(
+                      child: Image.asset(
                         'assets/frames/$frameId.png',
-                        cacheWidth: (frameW * 3).round(),
                         fit: BoxFit.fill,
                         filterQuality: FilterQuality.high,
                         errorBuilder: (_, _, _) => const SizedBox.shrink(),
                       ),
-                      CustomPaint(
-                        painter: _AssetSparklePainter(
-                          t: t,
-                          colors: style.colors,
-                          holeCenter: Offset(cx, cy),
-                          holeRadius: radius,
-                        ),
+                    ),
+                    CustomPaint(
+                      painter: _AssetSparklePainter(
+                        t: t,
+                        colors: style.colors,
+                        holeCenter: Offset(cx, cy),
+                        holeRadius: radius,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
