@@ -15,6 +15,8 @@ class AppUser {
   final String avatarUrl;
   final int vipTier;
   final int svipTier;
+  final bool goldenId;
+  final String zomeoId;
   final String reactionEmoji;
   final DateTime? reactionAt;
 
@@ -35,6 +37,8 @@ class AppUser {
     this.avatarUrl = '',
     this.vipTier = 0,
     this.svipTier = 0,
+    this.goldenId = false,
+    this.zomeoId = '',
     this.reactionEmoji = '',
     this.reactionAt,
   });
@@ -56,6 +60,8 @@ class AppUser {
     avatarUrl: avatarUrl,
     vipTier: vipTier,
     svipTier: svipTier,
+    goldenId: goldenId,
+    zomeoId: zomeoId,
     reactionEmoji: reactionEmoji,
     reactionAt: reactionAt,
   );

@@ -1,0 +1,249 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:zomeo/data/economy_catalog.dart';
+import 'package:zomeo/models/app_config.dart';
+import 'package:zomeo/widgets/golden_id_badge.dart';
+import 'package:zomeo/models/moderation_status.dart';
+import 'package:zomeo/models/report_item.dart';
+
+void main() {
+  test('gift panel price and OFF apply to the gift list', () {
+    final config = AppConfig.fromMap({
+      'giftOverrides': {
+        'lucky-clover': {'price': 99, 'enabled': true},
+        'lion': {'price': 600, 'enabled': false},
+        'rose': {'price': 0, 'enabled': true},
+        'not-a-gift': {'price': 5, 'enabled': false},
+      },
+    });
+    final visible = config.visibleGifts(EconomyCatalog.gifts);
+    final clover = visible.firstWhere((g) => g.id == 'lucky-clover');
+    expect(clover.price, 99);
+    expect(visible.any((g) => g.id == 'lion'), isFalse);
+    expect(config.giftEnabled('lion'), isFalse);
+    expect(config.giftEnabled('kiss-u'), isTrue);
+    // Invalid panel price falls back to the catalog price.
+    final rose = EconomyCatalog.giftById('rose')!;
+    expect(config.giftPrice(rose), rose.price);
+    // Lucky rebate follows the new price: 80% of the total.
+    expect(EconomyCatalog.rebateForGift(clover, clover.price * 10), 792);
+  });
+
+  test('empty config keeps every gift at catalog price', () {
+    const config = AppConfig();
+    final visible = config.visibleGifts(EconomyCatalog.gifts);
+    expect(visible.length, EconomyCatalog.gifts.length);
+    expect(visible.first.price, EconomyCatalog.gifts.first.price);
+  });
+
+  test('bad words mask whole words only, case-insensitive', () {
+    final config = AppConfig.fromMap({
+      'badWords': ['BadWord', 'two words'],
+    });
+    expect(config.maskBadWords('you BADWORD!'), 'you ***!');
+    expect(config.maskBadWords('a badwordy day'), 'a badwordy day');
+    expect(config.maskBadWords('say two words now'), 'say *** now');
+    expect(config.containsBadWord('clean message'), isFalse);
+    expect(config.containsBadWord('badword'), isTrue);
+  });
+
+  test('default bad words apply until the panel saves a list', () {
+    const config = AppConfig();
+    expect(config.badWords, AppConfig.defaultBadWords);
+    expect(config.containsBadWord('what the fuck'), isTrue);
+    final cleared = AppConfig.fromMap({'badWords': <String>[]});
+    expect(cleared.badWords, isEmpty);
+    expect(cleared.containsBadWord('what the fuck'), isFalse);
+  });
+
+  test('global mute status and report time parse', () {
+    final muted = ModerationStatus.fromMap('u1', {
+      'status': 'active',
+      'mutedUntil': DateTime.now().add(const Duration(days: 1)),
+    });
+    expect(muted.isMuted, isTrue);
+    expect(muted.muteMessage, contains('You are muted'));
+    final expired = ModerationStatus.fromMap('u1', {
+      'mutedUntil': DateTime.now().subtract(const Duration(days: 1)),
+    });
+    expect(expired.isMuted, isFalse);
+
+    final report = ReportItem.fromMap('r1', {
+      'reporterUid': 'a',
+      'reporterName': 'Ali',
+      'targetType': 'user',
+      'targetUid': 'b',
+      'targetId': '12345678',
+      'reason': 'Abuse',
+      'status': 'open',
+      'createdAt': DateTime(2026, 12, 21, 14, 5),
+    });
+    expect(report.createdAt, DateTime(2026, 12, 21, 14, 5));
+    expect(report.targetUid, 'b');
+  });
+
+  test('rules validate gift price, OFF gift and global mute', () {
+    final rules = File('firestore.rules').readAsStringSync();
+    expect(rules, contains('function effectiveGiftPrice(giftId)'));
+    expect(rules, contains('function giftEnabled(giftId)'));
+    expect(
+      rules,
+      contains(
+        'request.resource.data.unitPrice == '
+        'effectiveGiftPrice(request.resource.data.giftId)',
+      ),
+    );
+    expect(rules, contains('giftEnabled(request.resource.data.giftId)'));
+    expect(rules, contains('function isGloballyMuted()'));
+    expect(rules, contains('senderChatMuted(roomId) || isGloballyMuted()'));
+    expect(rules, contains('allow read: if isAdmin();'));
+    expect(rules, contains("request.resource.data.giftOverrides is map"));
+    expect(rules, contains('request.resource.data.badWords is list'));
+  });
+  test('gift shows in room chat, personal gift from room too', () {
+    final state = File('lib/providers/app_state.dart').readAsStringSync();
+    expect(state, contains('final room = currentRoom;'));
+    expect(state, contains('_pendingRoomChat.add(line);'));
+    final economy = File(
+      'lib/services/economy_service.dart',
+    ).readAsStringSync();
+    expect(economy, contains("'type': 'gift'"));
+    expect(economy, contains("'avatarUrl': sender.avatarUrl"));
+    final rules = File('firestore.rules').readAsStringSync();
+    expect(
+      rules,
+      contains("validAvatarField(request.resource.data, 'avatarUrl')"),
+    );
+  });
+
+  test('startup: short splash, lazy tabs, coalesced rebuilds', () {
+    final splash = File(
+      'lib/views/splash/splash_screen.dart',
+    ).readAsStringSync();
+    expect(splash, contains('Duration(milliseconds: 700)'));
+    expect(splash, isNot(contains('milliseconds: 2200')));
+    final shell = File('lib/views/shell/app_shell.dart').readAsStringSync();
+    expect(shell, contains('_visitedTabs'));
+    final state = File('lib/providers/app_state.dart').readAsStringSync();
+    expect(state, contains('_notifyScheduled'));
+    final home = File('lib/views/home/home_screen.dart').readAsStringSync();
+    expect(home, contains('ListView.builder'));
+  });
+
+  test('voice: AEC constraints, communication mode, no double track', () {
+    final voice = File('lib/services/voice_service.dart').readAsStringSync();
+    expect(voice, contains("'googEchoCancellation': 'true'"));
+    expect(voice, contains("'googNoiseSuppression': 'true'"));
+    expect(voice, contains("'googAutoGainControl': 'true'"));
+    expect(voice, contains('AndroidAudioConfiguration.communication'));
+    expect(voice, contains('_remoteTrackIds'));
+    // Loopback meter track must never be enabled for playback.
+    expect(
+      voice,
+      isNot(contains('event.track.enabled = true;\n            }')),
+    );
+  });
+  test('panel grant end-to-end wiring and rules branches', () {
+    final service = File(
+      'lib/services/manager_service.dart',
+    ).readAsStringSync();
+    expect(service, contains("svip ? 'svipTier' : 'vipTier': tier"));
+    expect(service, contains("'grantSource': 'manager_panel'"));
+    expect(service, contains("'agencyId': agencyId.trim()"));
+    final rules = File('firestore.rules').readAsStringSync();
+    expect(rules, contains("'vipTier','svipTier','equippedFrameId'"));
+    expect(rules, contains("hasOnly(['tags','agencyId','bdId','updatedAt'])"));
+    expect(rules, contains('Manager grant: send frame/entry/VIP/SVIP'));
+    final panel = File(
+      'lib/views/admin/manager_panel_screen.dart',
+    ).readAsStringSync();
+    expect(panel, contains('Export Report (Copy CSV)'));
+    expect(panel, contains('Send/Grant'));
+  });
+
+  test('frame glow movement and speaking glow are clearly animated', () {
+    final frame = File('lib/widgets/decoration_frame.dart').readAsStringSync();
+    expect(frame, contains('milliseconds: 3200'));
+    expect(frame, contains('RadialGradient'));
+    expect(frame, contains('0.038 * twinkle'));
+    // Store/My Dress preview also glows (was a static image).
+    expect(
+      frame,
+      contains('_AssetSparklePainter(\n                            t: t,'),
+    );
+    final vip = File('lib/widgets/vip_decor.dart').readAsStringSync();
+    expect(vip, contains('alpha: 0.45 + 0.35 * t'));
+    final room = File('lib/views/room/room_screen.dart').readAsStringSync();
+    expect(room, contains('speaking: speaking,\n        muted: user.muted,'));
+    expect(room, contains('size: seatBoxW,'));
+  });
+
+  test('car entry drives big, profile DP live-streamed', () {
+    final car = File('lib/widgets/car_entry_effect.dart').readAsStringSync();
+    expect(car, contains('width: width * 0.94'));
+    expect(car, contains('Drive in (0-0.35)'));
+    final profile = File(
+      'lib/views/profile/user_profile_screen.dart',
+    ).readAsStringSync();
+    expect(profile, contains('profileStream(uid)'));
+    expect(
+      profile,
+      contains('AvatarWidget(user: user, size: 92, framed: true)'),
+    );
+    final room = File('lib/views/room/room_screen.dart').readAsStringSync();
+    expect(
+      room,
+      contains(
+        'avatarUrl: user.avatarUrl,\n                                  avatarPreset: user.avatarPreset,',
+      ),
+    );
+  });
+  testWidgets('golden ID badge shows rainbow digits, plain otherwise', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              GoldenIdBadge(id: '888888'),
+              IdBadge(id: '12345678'),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(find.text('ID'), findsOneWidget);
+    expect(find.text('8'), findsNWidgets(6));
+    expect(find.text('ID 12345678'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('exact VIP5/6, SVIP5 assets and golden panel wiring', () {
+    for (final path in [
+      'assets/vip/vip-5-frame.png',
+      'assets/vip/vip-6-frame.png',
+      'assets/vip/vip-6-tag.png',
+      'assets/vip/vip-8-tag.png',
+      'assets/vip/vip-5-speaking.png',
+      'assets/vip/vip-6-speaking.png',
+      'assets/vip/vip-7-speaking.png',
+      'assets/svip/svip-5-frame.png',
+      'assets/svip/svip-5-tag.png',
+    ]) {
+      expect(File(path).lengthSync(), greaterThan(100000), reason: path);
+    }
+    final panel = File(
+      'lib/views/admin/manager_panel_screen.dart',
+    ).readAsStringSync();
+    expect(panel, contains('Golden Colourful ID Badge'));
+    final rules = File('firestore.rules').readAsStringSync();
+    expect(rules, contains("'goldenId','updatedAt'"));
+    final manager = File(
+      'lib/services/manager_service.dart',
+    ).readAsStringSync();
+    expect(manager, contains('This ID is already taken.'));
+  });
+}

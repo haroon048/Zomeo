@@ -420,7 +420,7 @@ class AnimatedDecorationFrame extends StatelessWidget {
       width: outer,
       height: outer,
       child: _AnimatedDecoration(
-        duration: const Duration(seconds: 7),
+        duration: const Duration(milliseconds: 3200),
         animate: animate,
         builder: (_, t) => Stack(
           clipBehavior: Clip.none,
@@ -438,24 +438,33 @@ class AnimatedDecorationFrame extends StatelessWidget {
               width: frameW,
               height: frameH,
               child: IgnorePointer(
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Image.asset(
-                      'assets/frames/$frameId.png',
-                      fit: BoxFit.fill,
-                      filterQuality: FilterQuality.medium,
-                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                    ),
-                    CustomPaint(
-                      painter: _AssetSparklePainter(
-                        t: t,
-                        colors: style.colors,
-                        holeCenter: Offset(cx, cy),
-                        holeRadius: radius,
+                child: Transform.scale(
+                  // Gentle breathing movement so the frame is visibly
+                  // alive, premium and smooth, art itself unchanged.
+                  scale:
+                      1 +
+                      0.022 * math.sin(t * math.pi * 2) +
+                      0.008 * math.sin(t * math.pi * 4),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.asset(
+                        'assets/frames/$frameId.png',
+                        cacheWidth: (frameW * 2).round(),
+                        fit: BoxFit.fill,
+                        filterQuality: FilterQuality.medium,
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
                       ),
-                    ),
-                  ],
+                      CustomPaint(
+                        painter: _AssetSparklePainter(
+                          t: t,
+                          colors: style.colors,
+                          holeCenter: Offset(cx, cy),
+                          holeRadius: radius,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -487,11 +496,39 @@ class _AssetSparklePainter extends CustomPainter {
       size.height * holeCenter.dy,
     );
     final ringR = size.width * holeRadius * 1.04;
+    final pulse = 0.5 + 0.5 * math.sin(t * math.pi * 2);
+    // Golden premium halo behind/around the frame art, pulsing so
+    // it is clearly visible the moment the frame appears.
+    final haloR = ringR * (1.55 + 0.18 * pulse);
+    canvas.drawCircle(
+      center,
+      haloR,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            colors.first.withValues(alpha: 0.42 + 0.30 * pulse),
+            const Color(0xFFFFC107).withValues(alpha: 0.30 + 0.22 * pulse),
+            Colors.transparent,
+          ],
+          stops: const [0.55, 0.8, 1],
+        ).createShader(Rect.fromCircle(center: center, radius: haloR)),
+    );
+    canvas.drawCircle(
+      center,
+      ringR,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = size.width * (0.030 + 0.014 * pulse)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, size.width * 0.020)
+        ..color = const Color(
+          0xFFFFC107,
+        ).withValues(alpha: 0.55 + 0.35 * pulse),
+    );
     final shine = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = size.width * 0.012
+      ..strokeWidth = size.width * 0.022
       ..strokeCap = StrokeCap.round
-      ..color = Colors.white.withValues(alpha: 0.55);
+      ..color = Colors.white.withValues(alpha: 0.95);
     final start = t * math.pi * 2;
     canvas.drawArc(
       Rect.fromCircle(center: center, radius: ringR),
@@ -505,19 +542,19 @@ class _AssetSparklePainter extends CustomPainter {
       start + math.pi,
       0.45,
       false,
-      shine..color = colors.first.withValues(alpha: 0.7),
+      shine..color = colors.first.withValues(alpha: 0.95),
     );
-    for (var i = 0; i < 8; i++) {
-      final phase = (t + i / 8) % 1;
+    for (var i = 0; i < 12; i++) {
+      final phase = (t + i / 12) % 1;
       final twinkle = math.sin(phase * math.pi);
       if (twinkle <= 0.15) continue;
-      final angle = i * math.pi / 4 + 0.4;
+      final angle = i * math.pi / 6 + 0.4 + t * 0.6;
       final r = ringR * (1.12 + (i % 3) * 0.16);
       final p = center + Offset(math.cos(angle) * r, math.sin(angle) * r);
-      final s = size.width * 0.02 * twinkle;
+      final s = size.width * 0.038 * twinkle;
       final paint = Paint()
         ..color = (i.isEven ? Colors.white : colors.first).withValues(
-          alpha: 0.85 * twinkle,
+          alpha: twinkle,
         );
       final path = Path()
         ..moveTo(p.dx, p.dy - s)
@@ -658,21 +695,46 @@ class DecorationPreview extends StatelessWidget {
                 top: (104 - artH) / 2,
                 width: artW,
                 height: artH,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Image.asset(
-                      'assets/frames/${item.id}.png',
-                      fit: BoxFit.fill,
-                      filterQuality: FilterQuality.medium,
-                      errorBuilder: (_, _, _) => AnimatedDecorationFrame(
-                        frameId: item.id,
-                        size: 58,
-                        animate: animate,
-                        child: sampleAvatar,
-                      ),
+                child: _AnimatedDecoration(
+                  duration: const Duration(milliseconds: 3200),
+                  animate: animate,
+                  builder: (_, t) => Transform.scale(
+                    scale: 1 + 0.025 * math.sin(t * math.pi * 2),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Image.asset(
+                          'assets/frames/${item.id}.png',
+                          cacheWidth: 320,
+                          fit: BoxFit.fill,
+                          filterQuality: FilterQuality.medium,
+                          errorBuilder: (_, _, _) => AnimatedDecorationFrame(
+                            frameId: item.id,
+                            size: 58,
+                            animate: animate,
+                            child: sampleAvatar,
+                          ),
+                        ),
+                        CustomPaint(
+                          painter: _AssetSparklePainter(
+                            t: t,
+                            colors: item.colors,
+                            holeCenter: Offset(
+                              AnimatedDecorationFrame._geometry[item.id]?.$1 ??
+                                  0.5,
+                              AnimatedDecorationFrame._geometry[item.id]?.$2 ??
+                                  0.5,
+                            ),
+                            holeRadius:
+                                AnimatedDecorationFrame
+                                    ._geometry[item.id]
+                                    ?.$3 ??
+                                0.3,
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
             ],
@@ -680,13 +742,14 @@ class DecorationPreview extends StatelessWidget {
         );
       case 'Car':
         return SizedBox(
-          width: 230,
+          width: 260,
           height: 104,
           child: ClipRRect(
             borderRadius: BorderRadius.circular(12),
             child: Image.asset(
               'assets/cars/${item.id}.webp',
-              fit: BoxFit.contain,
+              cacheWidth: 620,
+              fit: BoxFit.cover,
               filterQuality: FilterQuality.medium,
             ),
           ),

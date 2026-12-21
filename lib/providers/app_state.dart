@@ -92,6 +92,20 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   bool _disposed = false;
+  bool _notifyScheduled = false;
+
+  /// Coalesce bursts of notifications into one rebuild per microtask
+  /// turn. At startup a dozen Firestore listeners fire together and
+  /// each one used to rebuild the whole app, which looked like a hang.
+  @override
+  void notifyListeners() {
+    if (_disposed || _notifyScheduled) return;
+    _notifyScheduled = true;
+    scheduleMicrotask(() {
+      _notifyScheduled = false;
+      if (!_disposed) super.notifyListeners();
+    });
+  }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -331,6 +345,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   );
   bool get isSuspended => moderationStatus?.isSuspended ?? false;
   String get suspensionMessage => moderationStatus?.message ?? '';
+
+  /// Muted by the manager panel (for example from a report): room
+  /// chat and private chat are blocked until the mute ends.
+  bool get isGloballyMuted => moderationStatus?.isMuted ?? false;
+  String get globalMuteMessage => moderationStatus?.muteMessage ?? '';
   WalletModel? wallet;
   List<LedgerEntry> ledgerEntries = [];
   List<InventoryItem> inventoryItems = [];
@@ -570,7 +589,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   int? giftTargetId;
   int agencyBeans = 10000;
   final List<RoomModel> myRooms = [];
-  final List<GiftModel> gifts = EconomyCatalog.gifts;
+
+  /// Gifts for the gift panel: panel OFF gifts removed and panel
+  /// prices applied, straight from appConfig.
+  List<GiftModel> get gifts => appConfig.visibleGifts(EconomyCatalog.gifts);
   List<TransactionModel> get transactions => ledgerEntries
       .map(
         (entry) => TransactionModel(
@@ -1366,6 +1388,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           equippedVehicleId: profile.equippedVehicleId,
           equippedEntryId: profile.equippedEntryId,
           vipTier: profile.vipTier.clamp(0, 8),
+          goldenId: profile.goldenId,
+          senderZomeoId: profile.zomeoId,
           svipTier: profile.svipTier.clamp(0, 5),
           avatarUrl: profile.avatarUrl,
           isMe: true,
@@ -1638,6 +1662,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
                     100,
                   ),
                   avatarUrl: data['avatarUrl'] as String? ?? '',
+                  goldenId: data['goldenId'] == true,
+                  senderZomeoId: data['senderZomeoId']?.toString() ?? '',
                   isMe: data['senderUid'] == authUid,
                   createdAt: created is Timestamp ? created.toDate() : null,
                 );
@@ -1766,6 +1792,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       equippedVehicleId: member.equippedVehicleId,
       equippedEntryId: member.equippedEntryId,
       vipTier: member.vipTier,
+      svipTier: member.svipTier,
+      goldenId: member.goldenId,
       avatarUrl: member.avatarUrl,
       avatarPreset: member.avatarPreset,
       lastSeenAt: member.lastSeenAt,
@@ -1926,6 +1954,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           equippedVehicleId: member.equippedVehicleId,
           equippedEntryId: member.equippedEntryId,
           vipTier: member.uid == authUid ? vipTier : member.vipTier,
+          svipTier: member.svipTier,
+          goldenId: member.goldenId,
+          zomeoId: member.zomeoId,
           avatarUrl: member.avatarUrl,
           avatarPreset: member.avatarPreset,
           reactionEmoji: member.reactionEmoji,
@@ -3020,13 +3051,22 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  void sendRoomChat(String text) {
-    if (text.trim().isEmpty || currentRoom == null) return;
+  void sendRoomChat(String rawText) {
+    if (rawText.trim().isEmpty || currentRoom == null) return;
+    if (isGloballyMuted) {
+      backendError = globalMuteMessage;
+      notifyListeners();
+      return;
+    }
     if (roomChatMuted) {
       backendError = const RoomChatMutedException().message;
       notifyListeners();
       return;
     }
+    // Bad words from the panel list are masked before the message
+    // is shown or sent, with a clear notice to the sender.
+    final text = appConfig.maskBadWords(rawText);
+    if (text != rawText) backendError = AppConfig.badWordNotice;
     final room = currentRoom!;
     if (room.isReal && myProfile != null && Firebase.apps.isNotEmpty) {
       final messageId =
@@ -3069,6 +3109,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   void sendRoomChatImage(String imageUrl) {
     if (imageUrl.isEmpty || currentRoom == null) return;
+    if (isGloballyMuted) {
+      backendError = globalMuteMessage;
+      notifyListeners();
+      return;
+    }
     if (roomChatMuted) {
       backendError = const RoomChatMutedException().message;
       notifyListeners();
@@ -3132,15 +3177,18 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     required String recipientName,
     bool personal = false,
   }) async {
-    if (selectedGiftIndex == null) {
+    if (selectedGiftIndex == null ||
+        selectedGiftIndex! < 0 ||
+        selectedGiftIndex! >= gifts.length) {
       throw const EconomyException('Choose a gift first.');
     }
     if (myProfile == null) {
       throw const EconomyException('Sign in to send a gift.');
     }
     // Personal gift from a profile: the recipient does not need to
-    // be seated or in a room, and neither does the sender.
-    final room = personal ? null : currentRoom;
+    // be seated or in a room, and neither does the sender. When the
+    // sender is in a room, the gift still shows in that room's chat.
+    final room = currentRoom;
     if (!personal && room == null) {
       throw const EconomyException('Join a room to send a gift.');
     }
@@ -3193,6 +3241,35 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         throw EconomyException(
           friendlyErrorText('Gift could not be sent', retryError),
         );
+      }
+    }
+    if (room != null) {
+      // Show the gift in room chat right away; the server copy has
+      // the same id, so the stream replaces this line, not doubles it.
+      final total = gift.price * giftQuantity;
+      final rebate = EconomyCatalog.rebateForGift(gift, total);
+      _localSentRoomMessageIds.add(key);
+      final line = ChatMessage(
+        id: key,
+        senderUid: authUid ?? '',
+        sender: myProfile!.nickname,
+        text: rebate > 0
+            ? 'sent ${gift.name} x$giftQuantity to $recipientName '
+                  '($total coins) rebate $rebate'
+            : 'sent ${gift.name} x$giftQuantity to $recipientName '
+                  '($total coins)',
+        isGift: true,
+        isMe: true,
+        avatarUrl: myProfile!.avatarUrl,
+        equippedFrameId: myProfile!.equippedFrameId,
+        vipTier: vipTier,
+        svipTier: myProfile!.svipTier,
+        level: myProfile!.level,
+      );
+      _pendingRoomChat.removeWhere((m) => m.id == key);
+      _pendingRoomChat.add(line);
+      if (!roomChat.any((m) => m.id == key)) {
+        roomChat = [...roomChat, line];
       }
     }
     final mi = missions.indexWhere((m) => m.title == 'Send a gift');

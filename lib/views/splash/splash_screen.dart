@@ -27,7 +27,9 @@ class _SplashScreenState extends State<SplashScreen>
       vsync: this,
       duration: const Duration(milliseconds: 1200),
     )..repeat();
-    _timer = Timer(const Duration(milliseconds: 2200), _route);
+    // Start loading right away; the splash only stays for a short
+    // minimum so the app opens fast instead of waiting, then loading.
+    _timer = Timer(const Duration(milliseconds: 700), _route);
   }
 
   @override

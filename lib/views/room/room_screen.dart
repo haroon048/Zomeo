@@ -25,6 +25,7 @@ import '../../widgets/decoration_frame.dart';
 import '../../widgets/car_entry_effect.dart';
 import '../../widgets/entry_effect.dart';
 import '../../widgets/gift_art.dart';
+import '../../widgets/golden_id_badge.dart';
 import '../../widgets/gold_button.dart';
 import '../../widgets/profile_badges.dart';
 import '../../widgets/vip_decor.dart';
@@ -1435,130 +1436,146 @@ class _RoomScreenState extends State<RoomScreen> {
         constraints: BoxConstraints(
           maxWidth: MediaQuery.sizeOf(context).width * 0.86,
         ),
-        child: Container(
-          margin: const EdgeInsets.only(bottom: 6),
-          padding: const EdgeInsets.fromLTRB(9, 7, 11, 8),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: colors,
-            ),
-            borderRadius: const BorderRadius.only(
-              topLeft: Radius.circular(4),
-              topRight: Radius.circular(14),
-              bottomLeft: Radius.circular(14),
-              bottomRight: Radius.circular(14),
-            ),
-            border: Border.all(
-              color: m.isGift
-                  ? const Color(0xFFFFD54F)
-                  : Colors.white.withValues(alpha: 0.35),
-              width: m.isGift ? 1.6 : 1,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: colors.first.withValues(alpha: 0.4),
-                blurRadius: 10,
-                offset: const Offset(0, 3),
+        // Whole card is tappable (DP, name, tags and message), so a
+        // tap anywhere on the card opens the sender profile card.
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: m.senderUid.isEmpty ? null : openProfile,
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 6),
+            padding: const EdgeInsets.fromLTRB(9, 7, 11, 8),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: colors,
               ),
-            ],
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              GestureDetector(
-                onTap: m.senderUid.isEmpty ? null : openProfile,
-                child: AvatarWidget(
-                  user: AppUser(
-                    id: int.tryParse(member?.zomeoId ?? '') ?? 0,
-                    uid: m.senderUid,
-                    name: m.sender,
-                    level: member?.level ?? m.level,
-                    country: member?.country ?? 'PK',
-                    bio: '',
-                    avatarUrl: avatarUrl,
-                    vipTier: vipTier,
-                    svipTier: m.svipTier,
-                  ),
-                  size: 38,
-                  framed: true,
-                  frameId: member?.equippedFrameId ?? m.equippedFrameId,
-                  svipTier: m.svipTier,
-                ),
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(4),
+                topRight: Radius.circular(14),
+                bottomLeft: Radius.circular(14),
+                bottomRight: Radius.circular(14),
               ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    GestureDetector(
-                      onTap: m.senderUid.isEmpty ? null : openProfile,
-                      child: Text(
-                        m.sender,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style:
-                            AppTheme.body(
-                              13.5,
-                              weight: FontWeight.w800,
-                              color: const Color(0xFFFFE082),
-                            ).copyWith(
-                              shadows: const [
-                                Shadow(
-                                  color: Color(0x80000000),
-                                  offset: Offset(0, 1),
-                                  blurRadius: 3,
-                                ),
-                              ],
-                            ),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    ProfileTags(
-                      level: member?.level ?? m.level,
-                      vipTier: vipTier,
-                      svipTier: m.svipTier,
-                      tags: roleTags,
-                      vipTag: vipTier > 0
-                          ? VipBadge(tier: vipTier, scale: 1.15)
-                          : null,
-                      alignment: WrapAlignment.start,
-                    ),
-                    const SizedBox(height: 5),
-                    if (CloudinaryService.isValidAvatarUrl(m.imageUrl))
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
-                        child: Image.network(
-                          m.imageUrl,
-                          width: 180,
-                          height: 140,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => Text(
-                            '[Image]',
-                            style: AppTheme.body(13.5, color: Colors.white),
-                          ),
-                        ),
-                      )
-                    else
-                      Text(
-                        m.text,
-                        style: AppTheme.body(13.5, color: Colors.white),
-                      ),
-                  ],
-                ),
+              border: Border.all(
+                color: m.isGift
+                    ? const Color(0xFFFFD54F)
+                    : Colors.white.withValues(alpha: 0.35),
+                width: m.isGift ? 1.6 : 1,
               ),
-              if (m.isGift) ...[
-                const SizedBox(width: 6),
-                const Icon(
-                  Icons.card_giftcard,
-                  size: 19,
-                  color: Color(0xFFFFD54F),
+              boxShadow: [
+                BoxShadow(
+                  color: colors.first.withValues(alpha: 0.4),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
                 ),
               ],
-            ],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                GestureDetector(
+                  onTap: m.senderUid.isEmpty ? null : openProfile,
+                  child: AvatarWidget(
+                    user: AppUser(
+                      id: int.tryParse(member?.zomeoId ?? '') ?? 0,
+                      uid: m.senderUid,
+                      name: m.sender,
+                      level: member?.level ?? m.level,
+                      country: member?.country ?? 'PK',
+                      bio: '',
+                      avatarUrl: avatarUrl,
+                      vipTier: vipTier,
+                      svipTier: m.svipTier,
+                    ),
+                    size: 38,
+                    framed: true,
+                    frameId: member?.equippedFrameId ?? m.equippedFrameId,
+                    svipTier: m.svipTier,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      GestureDetector(
+                        onTap: m.senderUid.isEmpty ? null : openProfile,
+                        child: Text(
+                          m.sender,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style:
+                              AppTheme.body(
+                                13.5,
+                                weight: FontWeight.w800,
+                                color: const Color(0xFFFFE082),
+                              ).copyWith(
+                                shadows: const [
+                                  Shadow(
+                                    color: Color(0x80000000),
+                                    offset: Offset(0, 1),
+                                    blurRadius: 3,
+                                  ),
+                                ],
+                              ),
+                        ),
+                      ),
+                      if (m.goldenId)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: GoldenIdBadge(
+                            id: m.senderZomeoId.isNotEmpty
+                                ? m.senderZomeoId
+                                : (member?.zomeoId ?? ''),
+                            scale: 0.62,
+                          ),
+                        ),
+                      const SizedBox(height: 4),
+                      ProfileTags(
+                        level: member?.level ?? m.level,
+                        vipTier: vipTier,
+                        svipTier: m.svipTier,
+                        tags: roleTags,
+                        vipTag: vipTier > 0
+                            ? VipBadge(tier: vipTier, scale: 1.15)
+                            : null,
+                        alignment: WrapAlignment.start,
+                      ),
+                      const SizedBox(height: 5),
+                      if (CloudinaryService.isValidAvatarUrl(m.imageUrl))
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: Image.network(
+                            m.imageUrl,
+                            width: 180,
+                            height: 140,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => Text(
+                              '[Image]',
+                              style: AppTheme.body(13.5, color: Colors.white),
+                            ),
+                          ),
+                        )
+                      else
+                        Text(
+                          m.text,
+                          style: AppTheme.body(13.5, color: Colors.white),
+                        ),
+                    ],
+                  ),
+                ),
+                if (m.isGift) ...[
+                  const SizedBox(width: 6),
+                  const Icon(
+                    Icons.card_giftcard,
+                    size: 19,
+                    color: Color(0xFFFFD54F),
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
       ),
@@ -2213,6 +2230,9 @@ class _RoomScreenState extends State<RoomScreen> {
             ? (seatBoxW - 16 > 48 ? 48 : seatBoxW - 16)
             : seatBoxW / 1.62,
         framed: isCp || user.equippedSeatFrameId.isEmpty,
+        speaking: speaking,
+        muted: user.muted,
+        level: state.speakingLevels[user.uid] ?? 0,
       );
       if (!speaking && effectiveFrameId.isEmpty) {
         avatarCore = Container(
@@ -2262,6 +2282,7 @@ class _RoomScreenState extends State<RoomScreen> {
     if (speaking && !showWave) {
       decorated = _SpeakingRing(
         level: state.speakingLevels[user.uid] ?? 0,
+        size: seatBoxW,
         child: decorated,
       );
     }
@@ -2406,6 +2427,14 @@ class _RoomScreenState extends State<RoomScreen> {
                       ),
                     ],
                   ],
+                ),
+              ),
+            if (user != null && user.goldenId)
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: GoldenIdBadge(
+                  id: user.zomeoId.isNotEmpty ? user.zomeoId : '${user.id}',
+                  scale: 0.52,
                 ),
               ),
           ],
@@ -4215,6 +4244,24 @@ class _RoomScreenState extends State<RoomScreen> {
                   ? 'Only a Host/Admin/Supervisor can moderate'
                   : 'You cannot kick/mute someone with a higher or equal role';
               final chatMuted = liveMember?.chatMuted ?? false;
+              // Sender may have left the room: fall back to the live
+              // profile document so name/ID/tags still show.
+              final liveDisplayId = displayId.isNotEmpty
+                  ? displayId
+                  : (profile?.zomeoId ?? '');
+              final liveName = (profile?.nickname ?? '').isNotEmpty
+                  ? profile!.nickname
+                  : user.name;
+              final liveCountry = (profile?.country ?? '').isNotEmpty
+                  ? profile!.country
+                  : user.country;
+              final liveLevel = profile?.level ?? user.level;
+              final liveVipTier = user.vipTier > 0
+                  ? user.vipTier
+                  : (profile?.vipTier ?? 0);
+              final liveSvipTier = user.svipTier > 0
+                  ? user.svipTier
+                  : (profile?.svipTier ?? 0);
               final familyName = profile?.familyId == 'sweet-family'
                   ? 'Sweet Family'
                   : '';
@@ -4273,17 +4320,17 @@ class _RoomScreenState extends State<RoomScreen> {
                                 children: [
                                   Flexible(
                                     child: DecoratedName(
-                                      name: user.name,
+                                      name: liveName,
                                       size: 21,
                                       color: const Color(0xFFFFE9A8),
                                     ),
                                   ),
                                   const SizedBox(width: 7),
-                                  FlagChip(country: user.country),
+                                  FlagChip(country: liveCountry),
                                 ],
                               ),
                             ),
-                            if (displayId.isNotEmpty) ...[
+                            if (liveDisplayId.isNotEmpty) ...[
                               const SizedBox(height: 5),
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
@@ -4308,7 +4355,7 @@ class _RoomScreenState extends State<RoomScreen> {
                                   ),
                                   const SizedBox(width: 7),
                                   Text(
-                                    displayId,
+                                    liveDisplayId,
                                     style: AppTheme.display(
                                       18,
                                       color: const Color(0xFF3A3A44),
@@ -4320,10 +4367,10 @@ class _RoomScreenState extends State<RoomScreen> {
                             const SizedBox(height: 9),
                             _GlowPulse(
                               child: ProfileTags(
-                                level: user.level,
+                                level: liveLevel,
                                 charm: isSelf ? state.fansCount : 0,
-                                vipTier: user.vipTier,
-                                svipTier: user.svipTier,
+                                vipTier: liveVipTier,
+                                svipTier: liveSvipTier,
                                 familyName: familyName,
                                 tags: [
                                   ...roleTags,
@@ -4879,6 +4926,11 @@ class _RoomScreenState extends State<RoomScreen> {
                                   level: user.level,
                                   bio: user.bio,
                                   isAnonymous: false,
+                                  avatarUrl: user.avatarUrl,
+                                  avatarPreset: user.avatarPreset,
+                                  equippedFrameId: user.equippedFrameId,
+                                  vipTier: user.vipTier,
+                                  svipTier: user.svipTier,
                                 ),
                         ),
                       ),
@@ -5292,11 +5344,24 @@ class _RoomScreenState extends State<RoomScreen> {
                                 ],
                               ],
                             ),
-                            subtitle: Text(
-                              'Lv.${member.level}'
-                              '${member.country.isEmpty ? '' : ' · ${member.country}'}'
-                              ' · Online',
-                              style: AppTheme.body(12, color: AppTheme.muted),
+                            subtitle: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Lv.${member.level}'
+                                  '${member.country.isEmpty ? '' : ' · ${member.country}'}'
+                                  ' · Online',
+                                  style: AppTheme.body(
+                                    12,
+                                    color: AppTheme.muted,
+                                  ),
+                                ),
+                                if (member.goldenId)
+                                  GoldenIdBadge(
+                                    id: member.zomeoId,
+                                    scale: 0.62,
+                                  ),
+                              ],
                             ),
                             trailing: Container(
                               padding: const EdgeInsets.symmetric(
@@ -5757,7 +5822,8 @@ class _StagePainter extends CustomPainter {
 class _SpeakingRing extends StatefulWidget {
   final Widget child;
   final double level;
-  const _SpeakingRing({required this.child, this.level = 0.5});
+  final double size;
+  const _SpeakingRing({required this.child, this.level = 0.5, this.size = 64});
 
   @override
   State<_SpeakingRing> createState() => _SpeakingRingState();
@@ -5790,7 +5856,7 @@ class _SpeakingRingState extends State<_SpeakingRing>
           builder: (_, _) {
             final level = widget.level.clamp(0.0, 1.0);
             final t = (_ctrl.value * 0.45 + level * 0.55).clamp(0.0, 1.0);
-            final size = 50 + t * 5;
+            final size = widget.size * (0.92 + t * 0.14);
             return Container(
               width: size,
               height: size,
@@ -5802,15 +5868,15 @@ class _SpeakingRingState extends State<_SpeakingRing>
                     const Color(0xFFFFE082),
                     t,
                   )!.withValues(alpha: 0.75 + t * 0.25),
-                  width: 2.2 + t * 0.8,
+                  width: 3.2 + t * 1.4,
                 ),
                 boxShadow: [
                   BoxShadow(
                     color: const Color(
                       0xFFFFB300,
-                    ).withValues(alpha: 0.28 + t * 0.22),
-                    blurRadius: 8 + t * 4,
-                    spreadRadius: 0.5,
+                    ).withValues(alpha: 0.55 + t * 0.35),
+                    blurRadius: 14 + t * 10,
+                    spreadRadius: 1.5 + t * 1.5,
                   ),
                 ],
               ),

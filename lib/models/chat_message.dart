@@ -17,6 +17,8 @@ class ChatMessage {
   final String equippedVehicleId;
   final String equippedEntryId;
   final String avatarUrl;
+  final bool goldenId;
+  final String senderZomeoId;
 
   ChatMessage({
     this.id = '',
@@ -37,5 +39,7 @@ class ChatMessage {
     this.equippedVehicleId = '',
     this.equippedEntryId = '',
     this.avatarUrl = '',
+    this.goldenId = false,
+    this.senderZomeoId = '',
   });
 }

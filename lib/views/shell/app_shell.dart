@@ -22,6 +22,7 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int _index = 0;
+  final Set<int> _visitedTabs = {0};
   StreamSubscription<void>? _pushSub;
 
   @override
@@ -53,12 +54,20 @@ class _AppShellState extends State<AppShell> {
     if (state.maintenanceBlocked) {
       return const MaintenanceScreen();
     }
-    final pages = [
-      const HomeScreen(),
-      const GameCenterScreen(),
-      const MessagesScreen(),
-      const MeScreen(),
-    ];
+    // Build a tab only when it is first opened. Building all four
+    // tabs at once (home, games, messages, me) made the app hang on
+    // open; visited tabs stay alive in the IndexedStack.
+    Widget page(int i) {
+      if (!_visitedTabs.contains(i)) return const SizedBox.shrink();
+      return switch (i) {
+        0 => const HomeScreen(),
+        1 => const GameCenterScreen(),
+        2 => const MessagesScreen(),
+        _ => const MeScreen(),
+      };
+    }
+
+    final pages = [page(0), page(1), page(2), page(3)];
     return Scaffold(
       backgroundColor: AppTheme.bg,
       body: Stack(
@@ -132,7 +141,10 @@ class _AppShellState extends State<AppShell> {
       bottomNavigationBar: BottomNav(
         index: _index,
         unread: state.unreadNotifications,
-        onTap: (i) => setState(() => _index = i),
+        onTap: (i) => setState(() {
+          _index = i;
+          _visitedTabs.add(i);
+        }),
         onCreate: () => showModalBottomSheet(
           context: context,
           isScrollControlled: true,

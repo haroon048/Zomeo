@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
+import '../../models/app_config.dart';
 import '../../models/app_user.dart';
 import '../../models/chat_message.dart';
 import '../../models/user_profile.dart';
@@ -852,6 +853,11 @@ class _ChatScreenState extends State<ChatScreen> {
   Future<void> _send(AppState state, UserProfile me) async {
     final text = _ctrl.text.trim();
     if (text.isEmpty) return;
+    if (state.isGloballyMuted) {
+      _snack(state.globalMuteMessage);
+      return;
+    }
+    final masked = state.appConfig.containsBadWord(text);
     _ctrl.clear();
     setState(() {});
     try {
@@ -860,6 +866,7 @@ class _ChatScreenState extends State<ChatScreen> {
         recipient: widget.profile,
         text: text,
       );
+      if (masked && mounted) _snack(AppConfig.badWordNotice);
     } catch (error) {
       if (mounted) {
         _snack(friendlyErrorText('Message could not send', error));

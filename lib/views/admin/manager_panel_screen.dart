@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../data/economy_catalog.dart';
 import '../../models/admin_user.dart';
@@ -41,7 +42,9 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
   final _packIdCtrl = TextEditingController();
   final _packCoinsCtrl = TextEditingController();
   final _packPriceCtrl = TextEditingController();
-  final _badWordsCtrl = TextEditingController();
+  final _badWordsCtrl = TextEditingController(
+    text: AppConfig.defaultBadWords.join(', '),
+  );
   final _bannerTitleCtrl = TextEditingController();
   final _bannerTextCtrl = TextEditingController();
   final _noticeCtrl = TextEditingController();
@@ -105,7 +108,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
           _syncPriceField();
           _badWordsCtrl.text = config['badWords'] is List
               ? (config['badWords'] as List).join(', ')
-              : _badWordsCtrl.text;
+              : AppConfig.defaultBadWords.join(', ');
           _bannerTitleCtrl.text =
               config['bannerTitle'] as String? ?? _bannerTitleCtrl.text;
           _bannerTextCtrl.text =
@@ -378,7 +381,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                             AnimatedDecorationFrame(
                               frameId: item.id,
                               size: 42,
-                              animate: false,
+                              animate: true,
                               child: const CircleAvatar(
                                 radius: 21,
                                 child: Icon(Icons.person),
@@ -567,6 +570,31 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
               _card('Global Manager — A to Z', [
                 _field(_newIdCtrl, 'New ID number'),
                 const SizedBox(height: 8),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text(
+                    'Golden Colourful ID Badge',
+                    style: TextStyle(color: Colors.white),
+                  ),
+                  subtitle: const Text(
+                    'Golden wings and crown badge with rainbow ID number.',
+                    style: TextStyle(color: Colors.white60, fontSize: 12),
+                  ),
+                  value: _target?.goldenId ?? false,
+                  activeThumbColor: const Color(0xFFFFC400),
+                  onChanged: _target == null || _busy
+                      ? null
+                      : (v) => _run(
+                          () => _service.setGoldenId(
+                            manager: manager,
+                            target: _target!,
+                            golden: v,
+                          ),
+                          v
+                              ? 'Golden ID badge turned ON.'
+                              : 'Golden ID badge turned OFF.',
+                        ).then((_) => _refreshTarget()),
+                ),
                 _goldButton(
                   'Change ID Number',
                   _target == null || _busy
@@ -1841,54 +1869,63 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
   Widget _giftCard(AdminUser manager) {
     return _card('Gift / Coins Control', [
       _note(
-        'Gift additions, prices, ON/OFF settings, and coin packs are saved in appConfig. '
-        'The app reads the gift list from the catalog, so changes will take effect after the config '
-        'wiring is done.',
+        'Select a gift, set its price and ON/OFF, then save. '
+        'An OFF gift disappears from the gift panel and cannot be sent. '
+        'The new price applies to every gift send, including the lucky '
+        'gift rebate. Only a Global Manager can change gift settings.',
       ),
       const SizedBox(height: 10),
-      _label('Select an existing gift or create a new one'),
+      _label('Select a gift'),
       Wrap(
         spacing: 8,
         runSpacing: 8,
         children: [
-          for (final gift in EconomyCatalog.gifts.take(24))
+          for (final gift in EconomyCatalog.gifts)
             ActionChip(
-              label: Text('${gift.name} ${gift.price}'),
+              label: Text(
+                '${gift.name} ${_config.giftPrice(gift)}'
+                '${_config.giftEnabled(gift.id) ? '' : ' OFF'}',
+              ),
               onPressed: () => setState(() {
                 _giftIdCtrl.text = gift.id;
                 _giftNameCtrl.text = gift.name;
-                _giftPriceCtrl.text = '${gift.price}';
+                _giftPriceCtrl.text = '${_config.giftPrice(gift)}';
                 _giftCategoryCtrl.text = gift.category;
+                _giftEnabled = _config.giftEnabled(gift.id);
               }),
             ),
         ],
       ),
       const SizedBox(height: 10),
-      _field(_giftIdCtrl, 'Gift ID (for example rose-new)'),
-      const SizedBox(height: 8),
-      _field(_giftNameCtrl, 'Gift name'),
+      _field(_giftIdCtrl, 'Gift ID (select a gift above)'),
       const SizedBox(height: 8),
       _field(_giftPriceCtrl, 'Gift price (coins)'),
-      const SizedBox(height: 8),
-      _field(_giftCategoryCtrl, 'Category'),
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
         title: const Text('Gift ON', style: TextStyle(color: Colors.white)),
+        subtitle: const Text(
+          'OFF hides this gift from the gift panel for all users.',
+          style: TextStyle(color: Colors.white70),
+        ),
         value: _giftEnabled,
         activeThumbColor: const Color(0xFFFFC400),
-        onChanged: (v) => setState(() => _giftEnabled = v),
+        onChanged: manager.isGlobalManager
+            ? (v) => setState(() => _giftEnabled = v)
+            : null,
       ),
       _goldButton(
         'Save Gift',
-        _busy
+        _busy || !manager.isGlobalManager
             ? null
             : () async {
                 final id = _giftIdCtrl.text.trim();
                 final price = int.tryParse(_giftPriceCtrl.text.trim()) ?? 0;
-                if (id.isEmpty || price <= 0) {
+                if (EconomyCatalog.giftById(id) == null || price <= 0) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('Enter a gift ID and a valid price.'),
+                      content: Text(
+                        'Select an existing gift and enter a valid price.',
+                      ),
                     ),
                   );
                   return;
@@ -1898,16 +1935,13 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                     manager: manager,
                     values: {
                       'giftOverrides': {
-                        id: {
-                          'name': _giftNameCtrl.text.trim(),
-                          'price': price,
-                          'category': _giftCategoryCtrl.text.trim(),
-                          'enabled': _giftEnabled,
-                        },
+                        id: {'price': price, 'enabled': _giftEnabled},
                       },
                     },
                   ),
-                  'Gift has been saved.',
+                  _giftEnabled
+                      ? 'Gift has been saved at $price coins.'
+                      : 'Gift has been switched OFF.',
                 );
               },
       ),
@@ -1983,6 +2017,35 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                 () => _earning = _service.earningReport(days: _reportDays),
               ),
       ),
+      const SizedBox(height: 8),
+      _goldButton(
+        'Export Report (Copy CSV)',
+        _earning == null
+            ? null
+            : () async {
+                final report = await _earning!;
+                final csv = StringBuffer(
+                  'type,name,coins\n'
+                  'total,all,${report.totalCoins}\n'
+                  'beans,all,${report.totalBeans}\n'
+                  'gifts,all,${report.giftCount}\n',
+                );
+                for (final e in report.byHost) {
+                  csv.writeln('host,${e.key},${e.value}');
+                }
+                for (final e in report.byRoom) {
+                  csv.writeln('room,${e.key},${e.value}');
+                }
+                await Clipboard.setData(ClipboardData(text: csv.toString()));
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Earning report copied as CSV.'),
+                    ),
+                  );
+                }
+              },
+      ),
       if (_earning != null) ...[
         const SizedBox(height: 12),
         FutureBuilder<EarningReport>(
@@ -2046,6 +2109,11 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
           'until the rules are published.',
         ),
       _label('Bad words (separate with commas)'),
+      _note(
+        'These words are masked as *** in room chat and private chat. '
+        'Add or remove words, then save settings.',
+      ),
+      const SizedBox(height: 8),
       _field(_badWordsCtrl, 'word1, word2, word3'),
       const SizedBox(height: 8),
       _field(_bannerTitleCtrl, 'Banner title'),
@@ -2108,7 +2176,13 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
               ),
       ),
       const SizedBox(height: 14),
-      _label('Reports List'),
+      _label('Reported Users'),
+      _note(
+        'Who reported whom, the reason and the time. '
+        'Use the menu to dismiss a report, mute the user for a day, '
+        'or ban them. Only an Admin or Global Manager can see reports.',
+      ),
+      const SizedBox(height: 8),
       StreamBuilder<List<ReportItem>>(
         stream: _service.reportsStream(),
         builder: (context, snapshot) {
@@ -2132,27 +2206,40 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                   title: Text(
-                    '${report.targetType} • ${report.status} • ${report.reason}',
+                    '${report.targetType} \u2022 ${report.status} '
+                    '\u2022 ${report.reason}',
                     style: const TextStyle(color: Colors.white),
                   ),
                   subtitle: Text(
-                    'By ${report.reporterName} • Target ${report.targetId}\n${report.details}',
+                    'By ${report.reporterName} \u2022 '
+                    'Target ${report.targetId}'
+                    '${report.createdAt == null ? '' : ' \u2022 ${_reportTime(report.createdAt!)}'}'
+                    '${report.details.isEmpty ? '' : '\n${report.details}'}',
                     style: const TextStyle(color: Colors.white60),
                   ),
                   trailing: PopupMenuButton<String>(
                     icon: const Icon(Icons.more_vert, color: Colors.white70),
-                    onSelected: (status) => _run(
-                      () => _service.reviewReport(
-                        manager: manager,
-                        reportId: report.id,
-                        status: status,
-                      ),
-                      'Report marked as $status.',
-                    ),
+                    onSelected: (action) =>
+                        _onReportAction(manager, report, action),
                     itemBuilder: (_) => const [
                       PopupMenuItem(value: 'reviewed', child: Text('Reviewed')),
                       PopupMenuItem(value: 'dismissed', child: Text('Dismiss')),
-                      PopupMenuItem(value: 'actioned', child: Text('Actioned')),
+                      PopupMenuItem(
+                        value: 'mute1',
+                        child: Text('Mute user for 1 day'),
+                      ),
+                      PopupMenuItem(
+                        value: 'ban3',
+                        child: Text('Ban user for 3 days'),
+                      ),
+                      PopupMenuItem(
+                        value: 'ban7',
+                        child: Text('Ban user for 7 days'),
+                      ),
+                      PopupMenuItem(
+                        value: 'banPermanent',
+                        child: Text('Ban user permanently'),
+                      ),
                     ],
                   ),
                 ),
@@ -2161,6 +2248,64 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
         },
       ),
     ]);
+  }
+
+  String _reportTime(DateTime time) {
+    String two(int value) => value.toString().padLeft(2, '0');
+    return '${time.day}/${time.month}/${time.year} '
+        '${two(time.hour)}:${two(time.minute)}';
+  }
+
+  Future<void> _onReportAction(
+    AdminUser manager,
+    ReportItem report,
+    String action,
+  ) async {
+    if (action == 'reviewed' || action == 'dismissed') {
+      await _run(
+        () => _service.reviewReport(
+          manager: manager,
+          reportId: report.id,
+          status: action,
+        ),
+        'Report marked as $action.',
+      );
+      return;
+    }
+    final label = switch (action) {
+      'mute1' => 'mute this user for 1 day',
+      'ban3' => 'ban this user for 3 days',
+      'ban7' => 'ban this user for 7 days',
+      _ => 'ban this user permanently',
+    };
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Confirm action'),
+        content: Text(
+          'Are you sure you want to $label? '
+          'The report will be marked as actioned.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Confirm'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await _runMessage(
+      () => _service.actOnReport(
+        manager: manager,
+        report: report,
+        action: action,
+      ),
+    );
   }
 
   Widget _permissionsCard(AdminUser manager) {

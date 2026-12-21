@@ -185,4 +185,76 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
+  testWidgets('chat card body tap opens profile even if sender left, '
+      'gift card shows in chat', (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final state = AppState();
+    addTearDown(() {
+      state.leaveRoom();
+      state.dispose();
+    });
+    state.authUid = 'host1';
+    state.liveRooms = [
+      RoomModel(
+        id: 'room1',
+        title: 'Friends Room',
+        hostId: 0,
+        hostUid: 'host1',
+        hostName: 'Haroon',
+        category: 'Chat',
+        online: 1,
+      ),
+    ];
+    state.enterRoom('room1');
+    // Sender is not in roomMembers any more (left the room).
+    state.roomMembers = [];
+    state.roomChat = [
+      ChatMessage(
+        sender: 'Mrs joker',
+        senderUid: 'gone1',
+        text: 'sent Lucky clover x1 to Haroon (50 coins) rebate 40',
+        isGift: true,
+        level: 5,
+      ),
+      ChatMessage(
+        sender: 'Mrs joker',
+        senderUid: 'gone1',
+        text: 'abhi app maintenance par hai',
+        level: 5,
+      ),
+    ];
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>.value(
+        value: state,
+        child: MaterialApp(theme: AppTheme.theme, home: const RoomScreen()),
+      ),
+    );
+    await tester.pump();
+    // Gift line is visible in room chat with sender name.
+    expect(
+      find.text('sent Lucky clover x1 to Haroon (50 coins) rebate 40'),
+      findsOneWidget,
+    );
+    expect(find.text('Mrs joker'), findsWidgets);
+    // Tap the message body (not DP/name), like in the bug video.
+    await tester.ensureVisible(
+      find.text('sent Lucky clover x1 to Haroon (50 coins) rebate 40'),
+    );
+    await tester.pump();
+    await tester.tap(
+      find.text('sent Lucky clover x1 to Haroon (50 coins) rebate 40'),
+      warnIfMissed: false,
+    );
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(tester.takeException(), isNull);
+    expect(find.byType(GlowingGoldCard), findsOneWidget);
+    expect(find.text('Gift'), findsWidgets);
+    expect(tester.takeException(), isNull);
+    state.leaveRoom();
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
 }

@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'dart:math' as math;
 
+import '../models/app_config.dart';
 import '../models/chat_message.dart';
 import '../models/room_member.dart';
 import '../models/room_model.dart';
@@ -603,6 +604,8 @@ class RoomService {
                 'equippedEntryId': safeEquippedId(profile.equippedEntryId),
                 'vipTier': profile.vipTier.clamp(0, 8),
                 'svipTier': profile.svipTier.clamp(0, 5),
+                'goldenId': profile.goldenId,
+                'senderZomeoId': profile.zomeoId,
                 'avatarUrl': Phase2Service.safeAvatarUrl(profile.avatarUrl),
                 'createdAt': FieldValue.serverTimestamp(),
               })
@@ -670,6 +673,9 @@ class RoomService {
               'equippedVehicleId': safeEquippedId(profile.equippedVehicleId),
               'equippedEntryId': safeEquippedId(profile.equippedEntryId),
               'vipTier': profile.vipTier.clamp(0, 8),
+              'svipTier': profile.svipTier.clamp(0, 5),
+              'goldenId': profile.goldenId,
+              'zomeoId': profile.zomeoId,
             })
             .catchError((_) {}),
       );
@@ -1188,7 +1194,19 @@ class RoomService {
         ),
         sender,
       );
-      await write();
+      try {
+        await write();
+      } on FirebaseException catch (error2) {
+        if (error2.code != 'permission-denied') rethrow;
+        // Older published rules may not know the golden-ID fields
+        // yet; the message itself must still go through.
+        final stripped = Map<String, dynamic>.from(data)
+          ..remove('goldenId')
+          ..remove('senderZomeoId');
+        await (messageId.isEmpty
+            ? messages.add(stripped)
+            : messages.doc(messageId).set(stripped));
+      }
     }
   }
 
@@ -1205,8 +1223,16 @@ class RoomService {
     String hostUid = '',
     String messageId = '',
   }) async {
-    final clean = text.trim();
+    var clean = text.trim();
     if (clean.isEmpty) return;
+    // Bad-word filter backstop: mask with the panel list read fresh
+    // from appConfig, even if the caller forgot to mask.
+    try {
+      final snap = await firestore.collection('appConfig').doc('global').get();
+      clean = AppConfig.fromMap(snap.data()).maskBadWords(clean);
+    } catch (_) {
+      clean = const AppConfig().maskBadWords(clean);
+    }
     await _writeMessageWithRepair(
       roomId: roomId,
       sender: sender,
@@ -1219,6 +1245,8 @@ class RoomService {
         'senderCountry': _messageCountry(sender.country),
         'senderLevel': sender.level.clamp(1, 100),
         'vipTier': sender.vipTier.clamp(0, 8),
+        'goldenId': sender.goldenId,
+        'senderZomeoId': sender.zomeoId,
         'svipTier': sender.svipTier.clamp(0, 5),
         'text': clean.length > 500 ? clean.substring(0, 500) : clean,
         'type': 'text',
@@ -1246,6 +1274,8 @@ class RoomService {
         'senderCountry': _messageCountry(sender.country),
         'senderLevel': sender.level.clamp(1, 100),
         'vipTier': sender.vipTier.clamp(0, 8),
+        'goldenId': sender.goldenId,
+        'senderZomeoId': sender.zomeoId,
         'svipTier': sender.svipTier.clamp(0, 5),
         'text': '[Image]',
         'type': 'image',
@@ -1322,6 +1352,8 @@ class RoomService {
         'senderCountry': _messageCountry(sender.country),
         'senderLevel': sender.level.clamp(1, 100),
         'vipTier': sender.vipTier.clamp(0, 8),
+        'goldenId': sender.goldenId,
+        'senderZomeoId': sender.zomeoId,
         'svipTier': sender.svipTier.clamp(0, 5),
         'text': '$name cleared the room chat',
         'type': 'system',

@@ -57,6 +57,7 @@ class _GiftSheetState extends State<GiftSheet> {
     final gifts = state.gifts.where((g) => g.category == _category).toList();
     final selected =
         state.selectedGiftIndex != null &&
+            state.selectedGiftIndex! >= 0 &&
             state.selectedGiftIndex! < state.gifts.length
         ? state.gifts[state.selectedGiftIndex!]
         : null;
@@ -267,7 +268,7 @@ class _GiftSheetState extends State<GiftSheet> {
                   itemCount: gifts.length,
                   itemBuilder: (_, i) {
                     final g = gifts[i];
-                    final idx = state.gifts.indexOf(g);
+                    final idx = state.gifts.indexWhere((e) => e.id == g.id);
                     final on = state.selectedGiftIndex == idx;
                     return _giftCell(state, g, on, () {
                       setState(() {

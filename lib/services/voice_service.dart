@@ -43,6 +43,7 @@ class VoiceService {
   Timer? _statsTimer;
   final Map<String, RTCPeerConnection> _peers = {};
   final Map<String, MediaStream> _remoteStreams = {};
+  final Map<String, Set<String>> _remoteTrackIds = {};
   final Map<String, String> _peerSignatures = {};
   final Map<String, String> _peerSessions = {};
   final Map<String, StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>>
@@ -154,9 +155,26 @@ class VoiceService {
     onStatus?.call(status, error);
   }
 
+  bool _audioConfigured = false;
+
+  /// Voice-communication audio mode (inCommunication + voiceCall
+  /// stream + speech usage) so Android's hardware echo canceller
+  /// actually engages. The default media mode left the loudspeaker
+  /// feeding the mic, which sounded like a doubled/echo voice.
+  Future<void> _configureAudio() async {
+    if (_audioConfigured) return;
+    _audioConfigured = true;
+    try {
+      await Helper.setAndroidAudioConfiguration(
+        AndroidAudioConfiguration.communication,
+      );
+    } catch (_) {}
+  }
+
   Future<void> setSpeakerphone(bool on) async {
     _speakerOn = on;
     try {
+      await _configureAudio();
       await Helper.ensureAudioSession();
       if (on) {
         await Helper.setSpeakerphoneOn(true);
@@ -218,11 +236,22 @@ class VoiceService {
     if (_localStream != null) return Future.value(_localStream);
     return _localStreamFuture ??= () async {
       try {
+        await _configureAudio();
         final stream = await navigator.mediaDevices.getUserMedia({
           'audio': {
-            'echoCancellation': true,
-            'noiseSuppression': true,
-            'autoGainControl': true,
+            'mandatory': {
+              'echoCancellation': 'true',
+              'noiseSuppression': 'true',
+              'autoGainControl': 'true',
+            },
+            'optional': [
+              {'googEchoCancellation': 'true'},
+              {'googEchoCancellation2': 'true'},
+              {'googDAEchoCancellation': 'true'},
+              {'googNoiseSuppression': 'true'},
+              {'googAutoGainControl': 'true'},
+              {'googHighpassFilter': 'true'},
+            ],
           },
           'video': false,
         });
@@ -463,6 +492,19 @@ class VoiceService {
       _peerSignatures[otherUid] = signature;
       _pendingCandidates[otherUid] = [];
       pc.onTrack = (event) {
+        if (_peers[otherUid] != pc) {
+          // Stale peer from an earlier negotiation: never play it,
+          // or the same voice arrives twice with a delay.
+          event.track.enabled = false;
+          Helper.setVolume(0, event.track).catchError((Object _) {});
+          return;
+        }
+        final seen = _remoteTrackIds.putIfAbsent(otherUid, () => {});
+        if (!seen.add(event.track.id ?? '')) {
+          event.track.enabled = false;
+          Helper.setVolume(0, event.track).catchError((Object _) {});
+          return;
+        }
         event.track.enabled = true;
         if (event.streams.isNotEmpty) {
           _remoteStreams[otherUid] = event.streams.first;
@@ -869,14 +911,12 @@ class VoiceService {
         }
       };
       receiver.onTrack = (event) {
-        // Never play our own mic back: silence the loopback track
-        // before enabling it, stats still report its audioLevel.
+        // Never play our own mic back. The loopback track stays
+        // disabled and at zero volume; self speaking level comes
+        // from the sender side stats, so nothing is lost and our
+        // own voice can never return as a delayed double.
         event.track.enabled = false;
-        Helper.setVolume(0, event.track)
-            .then((_) {
-              event.track.enabled = true;
-            })
-            .catchError((Object _) {});
+        Helper.setVolume(0, event.track).catchError((Object _) {});
       };
       for (final track in stream.getAudioTracks()) {
         await sender.addTrack(track, stream);
@@ -1074,6 +1114,7 @@ class VoiceService {
     await _signalSubs.remove(otherUid)?.cancel();
     await _candidateSubs.remove(otherUid)?.cancel();
     _remoteStreams.remove(otherUid);
+    _remoteTrackIds.remove(otherUid);
     final pc = _peers.remove(otherUid);
     _peerSignatures.remove(otherUid);
     _peerSessions.remove(otherUid);

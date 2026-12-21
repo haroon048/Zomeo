@@ -13,4 +13,13 @@ class GiftModel {
     required this.category,
     this.badge = '',
   });
+
+  GiftModel copyWith({int? price}) => GiftModel(
+    id: id,
+    name: name,
+    icon: icon,
+    price: price ?? this.price,
+    category: category,
+    badge: badge,
+  );
 }

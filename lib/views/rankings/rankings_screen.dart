@@ -6,6 +6,9 @@ import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/pro_widgets.dart';
 import '../../widgets/vip_decor.dart';
+import '../../models/user_profile.dart';
+import '../../services/relationship_service.dart';
+import '../../widgets/golden_id_badge.dart';
 
 class RankingsScreen extends StatelessWidget {
   const RankingsScreen({super.key});
@@ -153,6 +156,7 @@ class RankingsScreen extends StatelessWidget {
               '${wallet.country} • Lv ${wallet.level}',
               value,
               vipTier: wallet.vipTier,
+              uid: wallet.uid,
             );
           },
         );
@@ -173,6 +177,7 @@ class RankingsScreen extends StatelessWidget {
     String subtitle,
     int value, {
     int vipTier = 0,
+    String uid = '',
   }) {
     final state = context.read<AppState>();
     final top = index < 3;
@@ -231,6 +236,17 @@ class RankingsScreen extends StatelessWidget {
                     ],
                   ],
                 ),
+                if (uid.isNotEmpty)
+                  StreamBuilder<UserProfile?>(
+                    stream: RelationshipService().profileStream(uid),
+                    builder: (_, snap) {
+                      final prof = snap.data;
+                      if (prof == null || !prof.goldenId) {
+                        return const SizedBox.shrink();
+                      }
+                      return GoldenIdBadge(id: prof.zomeoId, scale: 0.65);
+                    },
+                  ),
                 const SizedBox(height: 2),
                 Text(
                   subtitle,

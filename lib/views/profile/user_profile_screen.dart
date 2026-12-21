@@ -17,6 +17,7 @@ import '../../services/relationship_service.dart';
 import '../../services/social_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
+import '../../widgets/golden_id_badge.dart';
 import '../../widgets/vip_decor.dart';
 import '../../widgets/gold_button.dart';
 import '../../widgets/profile_badges.dart';
@@ -55,7 +56,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     });
   }
 
-  UserProfile? get profile => widget.profile;
+  UserProfile? _liveProfile;
+  UserProfile? get profile => _liveProfile ?? widget.profile;
 
   Future<void> _openRoom(AppState state, AppUser user) async {
     final target = profile;
@@ -142,6 +144,22 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
+    // Live profile: callers may pass a partial snapshot (room seat,
+    // chat, search). Streaming the users document guarantees the DP,
+    // frame and VIP/SVIP tiers shown here are the real current ones.
+    final uid = profile?.uid ?? '';
+    if (uid.isNotEmpty && Firebase.apps.isNotEmpty) {
+      return StreamBuilder<UserProfile?>(
+        stream: RelationshipService().profileStream(uid),
+        builder: (context, snapshot) =>
+            _buildWith(state, snapshot.data ?? profile),
+      );
+    }
+    return _buildWith(state, profile);
+  }
+
+  Widget _buildWith(AppState state, UserProfile? liveProfile) {
+    _liveProfile = liveProfile;
     final user = profile == null
         ? state.userById(widget.userId)
         : AppUser(
@@ -156,6 +174,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
             equippedFrameId: profile!.equippedFrameId,
             vipTier: profile!.vipTier,
             svipTier: profile!.svipTier,
+            goldenId: profile!.goldenId,
+            zomeoId: profile!.zomeoId,
           );
     final isOwn = profile != null && profile!.uid == state.authUid;
     final following = profile == null
@@ -212,6 +232,17 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                             FlagChip(country: user.country),
                           ],
                         ),
+                        if (user.goldenId) ...[
+                          const SizedBox(height: 4),
+                          Center(
+                            child: GoldenIdBadge(
+                              id: user.zomeoId.isNotEmpty
+                                  ? user.zomeoId
+                                  : '${user.id}',
+                              scale: 1.15,
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 6),
                         Row(
                           children: [
@@ -460,9 +491,12 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           Positioned.fill(
             child: user.avatarUrl.isNotEmpty
                 ? Image.network(
-                    user.avatarUrl,
+                    user.avatarUrl.replaceFirst(
+                      '/upload/',
+                      '/upload/w_720,h_720,c_fill,f_auto,q_auto/',
+                    ),
                     fit: BoxFit.cover,
-                    cacheWidth: 480,
+                    cacheWidth: 720,
                     errorBuilder: (_, _, _) => _coverFallback(user),
                   )
                 : _coverFallback(user),

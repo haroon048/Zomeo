@@ -294,8 +294,8 @@ class ManagerService {
     _scope(manager, target);
     await _db.collection('users').doc(target.uid).update({
       'tags': tags.take(3).toList(),
-      if (agencyId.isNotEmpty) 'agencyId': agencyId,
-      if (bdId.isNotEmpty) 'bdId': bdId,
+      'agencyId': agencyId.trim(),
+      'bdId': bdId.trim(),
       'updatedAt': FieldValue.serverTimestamp(),
     });
   }
@@ -472,6 +472,18 @@ class ManagerService {
       'suspendedBy': manager.uid,
       'suspendedAt': FieldValue.serverTimestamp(),
       'suspendedUntil': null,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Future<void> setGoldenId({
+    required AdminUser manager,
+    required UserProfile target,
+    required bool golden,
+  }) async {
+    _requireGlobal(manager, 'change Golden ID');
+    await _db.collection('users').doc(target.uid).update({
+      'goldenId': golden,
       'updatedAt': FieldValue.serverTimestamp(),
     });
   }
@@ -928,9 +940,13 @@ class ManagerService {
   Stream<List<ReportItem>> reportsStream() {
     if (Firebase.apps.isEmpty) return Stream.value(const []);
     return _db.collection('reports').limit(50).snapshots().map((snap) {
-      final items = snap.docs
-          .map((doc) => ReportItem.fromMap(doc.id, doc.data()))
-          .toList();
+      final items = snap.docs.map((doc) {
+        final data = doc.data().map(
+          (key, value) =>
+              MapEntry(key, value is Timestamp ? value.toDate() : value),
+        );
+        return ReportItem.fromMap(doc.id, data);
+      }).toList();
       items.sort(
         (a, b) => (b.createdAt ?? DateTime(2000)).compareTo(
           a.createdAt ?? DateTime(2000),
@@ -940,16 +956,77 @@ class ManagerService {
     });
   }
 
+  void _requireReportRole(AdminUser manager) {
+    if (!AdminUser.roleCanModerate(manager.role)) {
+      throw Exception('Only an Admin or Global Manager can review reports.');
+    }
+  }
+
   Future<void> reviewReport({
     required AdminUser manager,
     required String reportId,
     required String status,
   }) async {
+    _requireReportRole(manager);
     await _db.collection('reports').doc(reportId).update({
       'status': status,
       'reviewedBy': manager.uid,
       'reviewedAt': FieldValue.serverTimestamp(),
     });
+  }
+
+  /// Act on a reported user from the panel: global mute for a day,
+  /// or a 3-day / 7-day / permanent ban, using the same moderation
+  /// document the panel ban/mute buttons write. The report is then
+  /// marked actioned. Country scope is enforced by ban/setMuted.
+  Future<String> actOnReport({
+    required AdminUser manager,
+    required ReportItem report,
+    required String action,
+  }) async {
+    _requireReportRole(manager);
+    final targetUid = report.targetUid.isNotEmpty
+        ? report.targetUid
+        : (report.targetType == 'user' ? report.targetId : '');
+    if (targetUid.isEmpty) {
+      throw Exception(
+        'This report has no user to act on. '
+        'You can dismiss it or mark it reviewed.',
+      );
+    }
+    if (targetUid == manager.uid) {
+      throw Exception('You cannot act on a report about yourself.');
+    }
+    final target = await findUser(targetUid);
+    if (target == null) {
+      throw Exception('The reported user was not found.');
+    }
+    final reason = report.reason.trim().isEmpty
+        ? 'Report action from manager panel'
+        : 'Report: ${report.reason.trim()}';
+    final String done;
+    switch (action) {
+      case 'mute1':
+        await setMuted(manager: manager, target: target, muted: true, days: 1);
+        done = '${target.nickname} is muted for 1 day.';
+      case 'ban3':
+        await ban(manager: manager, target: target, days: 3, reason: reason);
+        done = '${target.nickname} is banned for 3 days.';
+      case 'ban7':
+        await ban(manager: manager, target: target, days: 7, reason: reason);
+        done = '${target.nickname} is banned for 7 days.';
+      case 'banPermanent':
+        await ban(manager: manager, target: target, days: 0, reason: reason);
+        done = '${target.nickname} is banned permanently.';
+      default:
+        throw Exception('Select a valid report action.');
+    }
+    await reviewReport(
+      manager: manager,
+      reportId: report.id,
+      status: 'actioned',
+    );
+    return done;
   }
 
   Future<EarningReport> earningReport({required int days}) async {

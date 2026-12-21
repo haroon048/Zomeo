@@ -42,6 +42,7 @@ class VipBadge extends StatelessWidget {
     if (VipStyle.of(tier) == null) return const SizedBox.shrink();
     return Image.asset(
       VipStyle.tagAsset(tier),
+      cacheHeight: (32 * scale).round(),
       height: 16 * scale,
       fit: BoxFit.contain,
       errorBuilder: (_, _, _) => const SizedBox.shrink(),
@@ -109,23 +110,34 @@ class _VipFrameOverlayState extends State<VipFrameOverlay>
               animation: _pulse,
               builder: (_, _) {
                 final t = Curves.easeInOut.transform(_pulse.value);
-                return Container(
-                  width: box,
-                  height: box,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: style.main.withValues(alpha: 0.18 + 0.22 * t),
-                        blurRadius: 10 + 8 * t,
-                        spreadRadius: 1 + 2 * t,
-                      ),
-                    ],
-                  ),
-                  child: Image.asset(
-                    VipStyle.frameAsset(widget.tier),
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                return Transform.scale(
+                  scale: 1 + 0.024 * t,
+                  child: Container(
+                    width: box,
+                    height: box,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: style.main.withValues(alpha: 0.45 + 0.35 * t),
+                          blurRadius: 18 + 16 * t,
+                          spreadRadius: 2 + 4 * t,
+                        ),
+                        BoxShadow(
+                          color: const Color(
+                            0xFFFFC107,
+                          ).withValues(alpha: 0.30 + 0.25 * t),
+                          blurRadius: 30 + 18 * t,
+                          spreadRadius: 1 + 3 * t,
+                        ),
+                      ],
+                    ),
+                    child: Image.asset(
+                      VipStyle.frameAsset(widget.tier),
+                      cacheWidth: (widget.size * 3).round(),
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    ),
                   ),
                 );
               },
@@ -209,6 +221,7 @@ class _VipMicEffectState extends State<VipMicEffect>
               scale: scale,
               child: Image.asset(
                 VipStyle.speakingAsset(widget.tier),
+                cacheWidth: (widget.size * 4).round(),
                 width: widget.size * 1.9,
                 height: widget.size * 1.9,
                 fit: BoxFit.contain,
@@ -339,6 +352,7 @@ class SvipBadge extends StatelessWidget {
     if (!SvipDecor.isValid(tier)) return const SizedBox.shrink();
     return Image.asset(
       SvipDecor.tagAsset(tier),
+      cacheHeight: (36 * scale).round(),
       height: 18 * scale,
       fit: BoxFit.contain,
       errorBuilder: (_, _, _) => const SizedBox.shrink(),
@@ -436,7 +450,7 @@ class _SvipFrameOverlayState extends State<SvipFrameOverlay>
                 final pulse = _speaking
                     ? 0.5 + 0.5 * math.sin(_voice.value * math.pi * 2)
                     : 0.0;
-                final scale = 1 + (_speaking ? 0.025 * amp * pulse : 0.006 * t);
+                final scale = 1 + (_speaking ? 0.04 * amp * pulse : 0.024 * t);
                 return Stack(
                   alignment: Alignment.center,
                   children: [
@@ -448,10 +462,10 @@ class _SvipFrameOverlayState extends State<SvipFrameOverlay>
                         boxShadow: [
                           BoxShadow(
                             color: style.main.withValues(
-                              alpha: 0.22 + 0.20 * t + 0.30 * pulse,
+                              alpha: 0.45 + 0.30 * t + 0.25 * pulse,
                             ),
-                            blurRadius: 12 + 10 * t + 14 * pulse,
-                            spreadRadius: 1 + 2 * t + 3 * pulse,
+                            blurRadius: 20 + 16 * t + 18 * pulse,
+                            spreadRadius: 2 + 4 * t + 4 * pulse,
                           ),
                         ],
                       ),
@@ -470,6 +484,7 @@ class _SvipFrameOverlayState extends State<SvipFrameOverlay>
                       scale: scale,
                       child: Image.asset(
                         SvipDecor.frameAsset(widget.tier),
+                        cacheWidth: (box * 2).round(),
                         width: box,
                         height: box,
                         fit: BoxFit.contain,
@@ -571,6 +586,7 @@ class _SvipMicEffectState extends State<SvipMicEffect>
                   scale: 0.82 + 0.05 * amp * pulse,
                   child: Image.asset(
                     SvipDecor.frameAsset(widget.tier),
+                    cacheWidth: (box * 2).round(),
                     width: box,
                     height: box,
                     fit: BoxFit.contain,

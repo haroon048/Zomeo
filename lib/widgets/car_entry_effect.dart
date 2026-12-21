@@ -130,8 +130,8 @@ class _CarEntryEffectState extends State<CarEntryEffect>
                       alignment: Alignment.center,
                       children: [
                         Container(
-                          width: 300,
-                          height: 120,
+                          width: width * 0.92,
+                          height: 150,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             boxShadow: [
@@ -147,8 +147,9 @@ class _CarEntryEffectState extends State<CarEntryEffect>
                         ),
                         Image.asset(
                           'assets/cars/${widget.vehicleId}.webp',
-                          width: 300,
-                          height: 150,
+                          cacheWidth: 900,
+                          width: width * 0.94,
+                          height: 190,
                           fit: BoxFit.contain,
                           filterQuality: FilterQuality.medium,
                           errorBuilder: (_, _, _) => Icon(
@@ -177,7 +178,7 @@ class _CarEntryEffectState extends State<CarEntryEffect>
                       ],
                     ),
                     Container(
-                      width: 260,
+                      width: width * 0.8,
                       height: 5,
                       decoration: BoxDecoration(
                         gradient: LinearGradient(

@@ -150,7 +150,12 @@ class RoomCard extends StatelessWidget {
                               ? ClipRRect(
                                   borderRadius: BorderRadius.circular(16),
                                   child: Image.network(
-                                    room.coverUrl,
+                                    room.coverUrl.replaceFirst(
+                                      '/upload/',
+                                      '/upload/w_200,h_200,c_fill,f_auto,q_auto/',
+                                    ),
+                                    cacheWidth: (avatarSize * 2).round(),
+                                    cacheHeight: (avatarSize * 2).round(),
                                     width: avatarSize,
                                     height: avatarSize,
                                     fit: BoxFit.cover,

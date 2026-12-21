@@ -233,6 +233,41 @@ service cloud.firestore {
         : storePrices()[itemId];
     }
 
+    // Gift price / ON-OFF set by the Global Manager Panel in
+    // appConfig/global giftOverrides. Falls back to the catalog
+    // price and ON when the panel has not changed the gift, so a
+    // user can never send a gift at a price they made up, and an
+    // OFF gift cannot be sent at all.
+    function giftOverride(giftId) {
+      let overrides = appConfigData().get('giftOverrides', {});
+      return (overrides is map && giftId in overrides
+          && overrides[giftId] is map)
+        ? overrides[giftId]
+        : {};
+    }
+
+    function effectiveGiftPrice(giftId) {
+      let override = giftOverride(giftId);
+      return ('price' in override && override.price is int
+          && override.price > 0 && override.price <= 100000000)
+        ? override.price
+        : giftPrices()[giftId];
+    }
+
+    function giftEnabled(giftId) {
+      return giftOverride(giftId).get('enabled', true) != false;
+    }
+
+    // Muted by the manager panel (moderation doc mutedUntil, for
+    // example from a report): room chat and private chat blocked
+    // until the mute ends.
+    function isGloballyMuted() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/moderation/$(request.auth.uid))
+        && get(/databases/$(database)/documents/moderation/$(request.auth.uid)).data.get('mutedUntil', null) is timestamp
+        && get(/databases/$(database)/documents/moderation/$(request.auth.uid)).data.mutedUntil > request.time;
+    }
+
     function validTierPriceMap(value, maxTier) {
       return value is map
         && value.size() <= maxTier
@@ -450,7 +485,7 @@ service cloud.firestore {
             && getAfter(/databases/$(database)/documents/zomeoIds/$(request.resource.data.zomeoId)).data.uid == uid));
 
       allow update: if isGlobalManager()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['vipTier','svipTier','equippedFrameId','equippedSeatFrameId','equippedMicWaveId','equippedVehicleId','equippedEntryId','updatedAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['vipTier','svipTier','equippedFrameId','equippedSeatFrameId','equippedMicWaveId','equippedVehicleId','equippedEntryId','goldenId','updatedAt'])
         && request.resource.data.get('vipTier',0) is int
         && request.resource.data.get('vipTier',0) >= 0
         && request.resource.data.get('vipTier',0) <= 8
@@ -778,7 +813,7 @@ service cloud.firestore {
             'uid', 'zomeoId', 'nickname', 'country', 'level', 'role', 'seatIndex', 'muted',
             'online', 'joinedAt', 'lastSeenAt', 'seatSinceAt', 'equippedFrameId',
             'equippedSeatFrameId', 'equippedMicWaveId', 'equippedVehicleId',
-            'equippedEntryId', 'vipTier', 'avatarUrl', 'avatarPreset', 'seatRequestIndex',
+            'equippedEntryId', 'vipTier', 'svipTier', 'goldenId', 'avatarUrl', 'avatarPreset', 'seatRequestIndex',
             'seatInviteIndex', 'seatInviteFromUid', 'reactionEmoji', 'reactionAt',
             'liveSeconds', 'updatedAt'
           ])
@@ -806,7 +841,7 @@ service cloud.firestore {
               'uid', 'zomeoId', 'nickname', 'country', 'level', 'role', 'seatIndex', 'muted', 'online',
               'joinedAt', 'lastSeenAt', 'seatSinceAt', 'equippedFrameId',
               'equippedSeatFrameId', 'equippedMicWaveId', 'equippedVehicleId',
-              'equippedEntryId', 'vipTier', 'avatarUrl', 'avatarPreset', 'seatRequestIndex',
+              'equippedEntryId', 'vipTier', 'svipTier', 'goldenId', 'avatarUrl', 'avatarPreset', 'seatRequestIndex',
               'seatInviteIndex', 'seatInviteFromUid', 'reactionEmoji',
               'reactionAt', 'liveSeconds', 'updatedAt'
             ])
@@ -1002,7 +1037,7 @@ service cloud.firestore {
         allow create: if notSuspended()
           && notKickedFromRoom(roomId, request.auth.uid)
           && !(request.resource.data.type in ['text', 'image', 'system']
-            && senderChatMuted(roomId))
+            && (senderChatMuted(roomId) || isGloballyMuted()))
           && (
             isRoomMember(roomId)
             || (
@@ -1016,7 +1051,7 @@ service cloud.firestore {
             'senderUid', 'senderName', 'senderCountry', 'senderLevel',
             'text', 'type', 'createdAt', 'equippedFrameId',
             'equippedMicWaveId', 'equippedVehicleId', 'equippedEntryId', 'vipTier',
-            'svipTier', 'avatarUrl', 'imageUrl'
+            'svipTier', 'avatarUrl', 'imageUrl', 'goldenId', 'senderZomeoId'
           ])
           && request.resource.data.senderUid == request.auth.uid
           && request.resource.data.text is string
@@ -1053,6 +1088,8 @@ service cloud.firestore {
             )
             || (
               request.resource.data.type == 'gift'
+              && validAvatarField(request.resource.data, 'avatarUrl')
+              && validEquippedId(request.resource.data, 'equippedFrameId')
               && newGift(messageId)
               && getAfter(giftPath(messageId)).data.senderUid == request.auth.uid
               && getAfter(giftPath(messageId)).data.roomId == roomId
@@ -1437,6 +1474,7 @@ service cloud.firestore {
             || chatId.split('_')[1] == request.auth.uid
           );
         allow create: if isChatParticipantAfter(chatId) && notSuspended()
+          && !isGloballyMuted()
           && request.resource.data.keys().hasOnly([
             'senderUid', 'senderName', 'text', 'imageUrl', 'createdAt'
           ])
@@ -1863,8 +1901,9 @@ service cloud.firestore {
         && request.resource.data.recipientName == profileData(request.resource.data.recipientUid).nickname
         && (request.resource.data.roomId == '' || isRoomMember(request.resource.data.roomId))
         && request.resource.data.giftId in giftPrices()
+        && giftEnabled(request.resource.data.giftId)
         && request.resource.data.giftName == giftNames()[request.resource.data.giftId]
-        && request.resource.data.unitPrice == giftPrices()[request.resource.data.giftId]
+        && request.resource.data.unitPrice == effectiveGiftPrice(request.resource.data.giftId)
         && request.resource.data.quantity is int
         && request.resource.data.quantity >= 1
         && request.resource.data.quantity <= 1314
@@ -2045,6 +2084,16 @@ service cloud.firestore {
         && (
           request.resource.data.suspendedUntil == null
           || request.resource.data.suspendedUntil is timestamp
+        )
+        && (
+          !('mutedUntil' in request.resource.data)
+          || request.resource.data.mutedUntil == null
+          || request.resource.data.mutedUntil is timestamp
+        )
+        && (
+          !('mutedBy' in request.resource.data)
+          || (request.resource.data.mutedBy is string
+            && request.resource.data.mutedBy.size() <= 160)
         );
       allow delete: if false;
     }
@@ -2264,7 +2313,9 @@ service cloud.firestore {
         && (!('bannerTitle' in request.resource.data) || (request.resource.data.bannerTitle is string && request.resource.data.bannerTitle.size() <= 120))
         && (!('bannerText' in request.resource.data) || (request.resource.data.bannerText is string && request.resource.data.bannerText.size() <= 500))
         && (!('notice' in request.resource.data) || (request.resource.data.notice is string && request.resource.data.notice.size() <= 500))
-        && (!('maintenanceMessage' in request.resource.data) || (request.resource.data.maintenanceMessage is string && request.resource.data.maintenanceMessage.size() <= 500));
+        && (!('maintenanceMessage' in request.resource.data) || (request.resource.data.maintenanceMessage is string && request.resource.data.maintenanceMessage.size() <= 500))
+        && (!('giftOverrides' in request.resource.data) || (request.resource.data.giftOverrides is map && request.resource.data.giftOverrides.size() <= 200))
+        && (!('badWords' in request.resource.data) || (request.resource.data.badWords is list && request.resource.data.badWords.size() <= 200));
       allow delete: if false;
     }
 

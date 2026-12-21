@@ -9,6 +9,7 @@ import '../../services/profile_stats_service.dart';
 import '../../services/social_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
+import '../../widgets/golden_id_badge.dart';
 import '../../widgets/profile_badges.dart';
 import 'user_profile_screen.dart';
 
@@ -402,10 +403,13 @@ class _ProfileStatsScreenState extends State<ProfileStatsScreen> {
                     ],
                   ),
                   const SizedBox(height: 4),
-                  Text(
-                    'Zomeo ID:${profile?.zomeoId.isNotEmpty == true ? profile!.zomeoId : '—'}',
-                    style: AppTheme.body(12.5, color: AppTheme.muted),
-                  ),
+                  if (profile?.goldenId == true)
+                    GoldenIdBadge(id: profile!.zomeoId, scale: 0.7)
+                  else
+                    Text(
+                      'Zomeo ID:${profile?.zomeoId.isNotEmpty == true ? profile!.zomeoId : '—'}',
+                      style: AppTheme.body(12.5, color: AppTheme.muted),
+                    ),
                 ],
               ),
             ),

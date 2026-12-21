@@ -1022,44 +1022,72 @@ class _HomeScreenState extends State<HomeScreen>
                           );
                         }
                       },
-                      child: ListView(
+                      // Builder list: only visible room cards are
+                      // built, instead of every room at once on open.
+                      child: ListView.builder(
                         physics: const AlwaysScrollableScrollPhysics(),
-                        children: [
-                          if (state.appConfig.hasBanner) _panelNotice(state),
-                          _promoBanner(state, banner),
-                          _rankingCards(context, state),
-                          _countryChips(state),
-                          if (state.homeLoading || state.roomsLoading)
-                            ..._loadingRooms()
-                          else if (state.roomsError != null)
-                            ProEmptyState(
-                              compact: true,
-                              icon: Icons.cloud_off_outlined,
-                              title: 'Rooms could not load',
-                              subtitle: state.roomsError!,
-                            )
-                          else if (rooms.isEmpty)
-                            ProEmptyState(
-                              compact: true,
-                              icon: Icons.mic_none_outlined,
-                              title: 'No rooms here yet',
-                              subtitle: state.homeTab == 'My'
-                                  ? 'Follow hosts or create your first room.'
-                                  : 'No live rooms yet. Create the first room.',
-                              action: GoldButton(
-                                label: 'Create room',
-                                onPressed: () => showModalBottomSheet(
-                                  context: context,
-                                  isScrollControlled: true,
-                                  backgroundColor: Colors.transparent,
-                                  builder: (_) => const CreateRoomSheet(),
+                        itemCount:
+                            (state.appConfig.hasBanner ? 1 : 0) +
+                            3 +
+                            (state.homeLoading || state.roomsLoading
+                                ? _loadingRooms().length
+                                : rooms.isEmpty || state.roomsError != null
+                                ? 1
+                                : rooms.length) +
+                            1,
+                        itemBuilder: (context, index) {
+                          var i = index;
+                          if (state.appConfig.hasBanner) {
+                            if (i == 0) return _panelNotice(state);
+                            i--;
+                          }
+                          if (i == 0) return _promoBanner(state, banner);
+                          if (i == 1) return _rankingCards(context, state);
+                          if (i == 2) return _countryChips(state);
+                          i -= 3;
+                          if (state.homeLoading || state.roomsLoading) {
+                            final loading = _loadingRooms();
+                            if (i < loading.length) return loading[i];
+                            return const SizedBox(height: 92);
+                          }
+                          if (state.roomsError != null) {
+                            if (i == 0) {
+                              return ProEmptyState(
+                                compact: true,
+                                icon: Icons.cloud_off_outlined,
+                                title: 'Rooms could not load',
+                                subtitle: state.roomsError!,
+                              );
+                            }
+                            return const SizedBox(height: 92);
+                          }
+                          if (rooms.isEmpty) {
+                            if (i == 0) {
+                              return ProEmptyState(
+                                compact: true,
+                                icon: Icons.mic_none_outlined,
+                                title: 'No rooms here yet',
+                                subtitle: state.homeTab == 'My'
+                                    ? 'Follow hosts or create your first room.'
+                                    : 'No live rooms yet. Create the first room.',
+                                action: GoldButton(
+                                  label: 'Create room',
+                                  onPressed: () => showModalBottomSheet(
+                                    context: context,
+                                    isScrollControlled: true,
+                                    backgroundColor: Colors.transparent,
+                                    builder: (_) => const CreateRoomSheet(),
+                                  ),
                                 ),
-                              ),
-                            )
-                          else
-                            ...rooms.map((r) => RoomCard(room: r)),
-                          const SizedBox(height: 92),
-                        ],
+                              );
+                            }
+                            return const SizedBox(height: 92);
+                          }
+                          if (i < rooms.length) {
+                            return RoomCard(room: rooms[i]);
+                          }
+                          return const SizedBox(height: 92);
+                        },
                       ),
                     ),
                     if (state.animationsOn)

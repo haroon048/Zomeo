@@ -4,6 +4,7 @@ class ModerationStatus {
   final String reason;
   final DateTime? suspendedUntil;
   final String suspendedBy;
+  final DateTime? mutedUntil;
 
   const ModerationStatus({
     required this.uid,
@@ -11,6 +12,7 @@ class ModerationStatus {
     this.reason = '',
     this.suspendedUntil,
     this.suspendedBy = '',
+    this.mutedUntil,
   });
 
   bool isSuspendedAt(DateTime now) {
@@ -20,6 +22,21 @@ class ModerationStatus {
   }
 
   bool get isSuspended => isSuspendedAt(DateTime.now());
+
+  /// Muted by the manager panel: chat is blocked until [mutedUntil].
+  bool isMutedAt(DateTime now) =>
+      mutedUntil != null && mutedUntil!.isAfter(now);
+
+  bool get isMuted => isMutedAt(DateTime.now());
+
+  String get muteMessage {
+    final until = mutedUntil;
+    final untilText = until == null
+        ? ''
+        : ' until ${until.day}/${until.month}/${until.year}';
+    return 'You are muted by the safety team$untilText. '
+        'You cannot send chat messages while the mute is active.';
+  }
 
   String get message {
     final until = suspendedUntil;
@@ -33,12 +50,14 @@ class ModerationStatus {
 
   factory ModerationStatus.fromMap(String uid, Map<String, dynamic> data) {
     final until = data['suspendedUntil'];
+    final muted = data['mutedUntil'];
     return ModerationStatus(
       uid: uid,
       status: data['status'] as String? ?? 'active',
       reason: data['reason'] as String? ?? '',
       suspendedUntil: until is DateTime ? until : null,
       suspendedBy: data['suspendedBy'] as String? ?? '',
+      mutedUntil: muted is DateTime ? muted : null,
     );
   }
 }

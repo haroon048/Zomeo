@@ -11,6 +11,7 @@ import '../../services/room_service.dart';
 import '../../services/social_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
+import '../../widgets/golden_id_badge.dart';
 import '../../widgets/room_card.dart';
 import '../profile/user_profile_screen.dart';
 
@@ -313,11 +314,18 @@ class _SearchScreenState extends State<SearchScreen> {
             profile.nickname,
             style: AppTheme.body(14, weight: FontWeight.w700),
           ),
-          subtitle: Text(
-            profile.bio,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTheme.body(12, color: AppTheme.muted),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                profile.bio,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTheme.body(12, color: AppTheme.muted),
+              ),
+              if (profile.goldenId)
+                GoldenIdBadge(id: profile.zomeoId, scale: 0.7),
+            ],
           ),
           trailing: isMe
               ? null

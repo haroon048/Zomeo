@@ -19,6 +19,7 @@ class GiftArt extends StatelessWidget {
       height: size,
       child: Image.asset(
         'assets/gifts/${gift.id}.webp',
+        cacheWidth: (size * 2).round(),
         width: size,
         height: size,
         fit: BoxFit.contain,

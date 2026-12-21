@@ -186,7 +186,7 @@ class EconomyService {
     return firestore
         .collection('walletLedger')
         .where('uid', isEqualTo: uid)
-        .limit(200)
+        .limit(100)
         .snapshots()
         .map((snapshot) {
           final entries = snapshot.docs.map((doc) {
@@ -320,6 +320,28 @@ class EconomyService {
     if (quantity < 1 || quantity > 1314) {
       throw const EconomyException('Choose a valid gift quantity.');
     }
+    // Gift ON/OFF and price are set by the Global Manager Panel in
+    // appConfig/global and the rules validate against that same
+    // document, so read it fresh instead of trusting the price that
+    // happened to be on screen. Canonical catalog name/art stay.
+    final catalogGift = EconomyCatalog.giftById(gift.id) ?? gift;
+    var effectiveGift = catalogGift;
+    try {
+      final snap = await firestore.collection('appConfig').doc('global').get();
+      final config = AppConfig.fromMap(snap.data());
+      if (!config.giftEnabled(catalogGift.id)) {
+        throw const EconomyException(
+          'This gift is not available right now. Please choose another gift.',
+        );
+      }
+      effectiveGift = config.pricedGift(catalogGift);
+    } on EconomyException {
+      rethrow;
+    } catch (_) {
+      // Config unreadable: catalog price applies, which is also what
+      // the rules use when no override is saved.
+    }
+    gift = effectiveGift;
     await ensureWallet(sender);
     final total = gift.price * quantity;
     final beans = EconomyCatalog.beansForGift(total);
@@ -508,7 +530,11 @@ class EconomyService {
           'senderCountry': safeSenderCountry,
           'senderLevel': safeSenderLevel,
           'vipTier': sender.vipTier.clamp(0, 8),
+          'goldenId': sender.goldenId,
+          'senderZomeoId': sender.zomeoId,
           'svipTier': sender.svipTier.clamp(0, 5),
+          'avatarUrl': sender.avatarUrl,
+          'equippedFrameId': sender.equippedFrameId,
           'text': rebate > 0
               ? 'sent ${gift.name} x$quantity to $safeRecipientName (${total} coins) rebate $rebate'
               : 'sent ${gift.name} x$quantity to $safeRecipientName (${total} coins)',

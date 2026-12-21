@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 
+import '../models/app_config.dart';
 import '../models/app_notification.dart';
 import '../models/blocked_user.dart';
 import '../models/chat_message.dart';
@@ -417,9 +418,23 @@ class Phase2Service {
     required String text,
     String imageUrl = '',
   }) async {
-    final clean = text.trim();
+    var clean = text.trim();
     if ((clean.isEmpty && imageUrl.isEmpty) || sender.uid == recipient.uid) {
       return;
+    }
+    // Bad-word filter: mask with the panel list read fresh from
+    // appConfig. The masked text is what is stored, shown in the
+    // chat list and put in the notification.
+    if (clean.isNotEmpty) {
+      try {
+        final snap = await firestore
+            .collection('appConfig')
+            .doc('global')
+            .get();
+        clean = AppConfig.fromMap(snap.data()).maskBadWords(clean);
+      } catch (_) {
+        clean = const AppConfig().maskBadWords(clean);
+      }
     }
     final ids = [sender.uid, recipient.uid]..sort();
     final chatId = chatIdFor(sender.uid, recipient.uid);

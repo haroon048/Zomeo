@@ -66,7 +66,7 @@ class AvatarWidget extends StatelessWidget {
             child: Image.network(
               user.avatarUrl.replaceFirst(
                 '/upload/',
-                '/upload/w_160,h_160,c_fill,f_auto,q_auto/',
+                '/upload/w_${(size * 3).round()},h_${(size * 3).round()},c_fill,f_auto,q_auto/',
               ),
               width: size,
               height: size,
