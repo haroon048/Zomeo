@@ -70,6 +70,9 @@ class MeScreen extends StatelessWidget {
                               builder: (_) => const VipScreen(svip: false),
                             ),
                           ),
+                          badge: state.vipTier > 0
+                              ? VipBadge(tier: state.vipTier, scale: 1.25)
+                              : null,
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -106,6 +109,9 @@ class MeScreen extends StatelessWidget {
                               builder: (_) => const VipScreen(),
                             ),
                           ),
+                          badge: state.svipTier > 0
+                              ? SvipBadge(tier: state.svipTier, scale: 1.25)
+                              : null,
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -439,31 +445,17 @@ class MeScreen extends StatelessWidget {
                 Stack(
                   clipBehavior: Clip.none,
                   children: [
-                    Container(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 2.5),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(
-                              0xFFFFB300,
-                            ).withValues(alpha: 0.7),
-                            blurRadius: 24,
-                            spreadRadius: 3,
-                          ),
-                        ],
-                      ),
-                      child: AvatarWidget(
-                        user: me,
-                        size: 84,
-                        ring: true,
-                        framed: true,
-                        svipTier: state.svipTier,
-                      ),
+                    // No white ring over the frame art (see profile).
+                    AvatarWidget(
+                      user: me,
+                      size: 84,
+                      ring: true,
+                      framed: true,
+                      svipTier: state.svipTier,
                     ),
                     Positioned(
-                      right: -6,
-                      bottom: -6,
+                      right: 12,
+                      bottom: 10,
                       child: InkWell(
                         onTap: state.avatarUploading
                             ? null
@@ -1023,8 +1015,9 @@ class MeScreen extends StatelessWidget {
     String value,
     Gradient gradient,
     String coinLabel,
-    VoidCallback onTap,
-  ) {
+    VoidCallback onTap, {
+    Widget? badge,
+  }) {
     final textScale = MediaQuery.textScalerOf(context).scale(1);
     final radius = BorderRadius.circular(18);
     return Material(
@@ -1057,17 +1050,35 @@ class MeScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          title,
-                          maxLines: 1,
-                          style: AppTheme.display(
-                            21,
-                            color: const Color(0xFFFFD54F),
-                          ).copyWith(fontStyle: FontStyle.italic),
-                        ),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                title,
+                                maxLines: 1,
+                                style: AppTheme.display(
+                                  21,
+                                  color: const Color(0xFFFFD54F),
+                                ).copyWith(fontStyle: FontStyle.italic),
+                              ),
+                            ),
+                          ),
+                          // Exact VIP/SVIP tag artwork on the card,
+                          // same as panel grant shows on profile.
+                          if (badge != null) ...[
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: badge,
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                       const SizedBox(height: 8),
                       Container(

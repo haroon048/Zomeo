@@ -116,19 +116,22 @@ class _VipFrameOverlayState extends State<VipFrameOverlay>
   Widget build(BuildContext context) {
     final style = VipStyle.of(widget.tier);
     if (style == null) return widget.child;
-    final box = widget.size * 1.55;
+    final box = widget.size * 1.62;
     // Scale the art so its measured ring hole is as large as the
-    // avatar itself (capped so wings only spill a little past the
-    // reserved box). The DP then fills the hole big and clear at
-    // seat size instead of shrinking behind crown/banner.
+    // avatar itself, but keep the WHOLE artwork inside the
+    // reserved box: the old spill + upward shift stuck the DP to
+    // the top and cut the crown/wings off on profile/seat/chat.
+    // The hole centre sits a little below box centre, clamped so
+    // the full frame (top crown to bottom banner) always shows.
     final (cx, cy, ringD) = VipStyle.frameGeometry(widget.tier)!;
     var artW = widget.size / ringD;
-    // Cap the spill so wings/banner stay premium-big at seat size
-    // without covering neighbours; the hole centre is shifted up
-    // a little so the banner ends above the seat name.
-    if (artW > widget.size * 1.70) artW = widget.size * 1.70;
+    if (artW > box) artW = box;
     final avatarD = artW * ringD * 1.04;
-    final centerY = box / 2 - widget.size * 0.10;
+    final centerX = (box / 2).clamp(cx * artW, box - (1 - cx) * artW);
+    final centerY = (box / 2 + widget.size * 0.04).clamp(
+      cy * artW,
+      box - (1 - cy) * artW,
+    );
     return SizedBox(
       width: box,
       height: box,
@@ -149,7 +152,7 @@ class _VipFrameOverlayState extends State<VipFrameOverlay>
                 return CustomPaint(
                   size: Size.square(box),
                   painter: _FrameGlowPainter(
-                    center: Offset(box / 2, centerY),
+                    center: Offset(centerX, centerY),
                     radius: avatarD / 2 + widget.size * 0.10,
                     color: style.main,
                     t: t,
@@ -159,14 +162,14 @@ class _VipFrameOverlayState extends State<VipFrameOverlay>
             ),
           ),
           Positioned(
-            left: (box - avatarD) / 2,
+            left: centerX - avatarD / 2,
             top: centerY - avatarD / 2,
             width: avatarD,
             height: avatarD,
             child: FittedBox(fit: BoxFit.contain, child: widget.child),
           ),
           Positioned(
-            left: box / 2 - cx * artW,
+            left: centerX - cx * artW,
             top: centerY - cy * artW,
             width: artW,
             height: artW,
@@ -529,16 +532,20 @@ class _SvipFrameOverlayState extends State<SvipFrameOverlay>
   Widget build(BuildContext context) {
     final style = SvipDecor.styleOf(widget.tier);
     if (style == null) return widget.child;
-    final box = widget.size * 1.55;
+    final box = widget.size * 1.62;
     final amp = 0.45 + 0.55 * widget.level.clamp(0.0, 1.0);
     final (cx, cy, ringD) = SvipDecor.frameGeometry(widget.tier)!;
     var artW = widget.size / ringD;
-    // Cap the spill so wings/banner stay premium-big at seat size
-    // without covering neighbours; the hole centre is shifted up
-    // a little so the banner ends above the seat name.
-    if (artW > widget.size * 1.70) artW = widget.size * 1.70;
+    // Whole artwork inside the reserved box, hole centre a little
+    // below box centre (see VipFrameOverlay): no cut crown/wings,
+    // DP not stuck to the top.
+    if (artW > box) artW = box;
     final avatarD = artW * ringD * 1.04;
-    final centerY = box / 2 - widget.size * 0.10;
+    final centerX = (box / 2).clamp(cx * artW, box - (1 - cx) * artW);
+    final centerY = (box / 2 + widget.size * 0.04).clamp(
+      cy * artW,
+      box - (1 - cy) * artW,
+    );
     return SizedBox(
       width: box,
       height: box,
@@ -547,7 +554,7 @@ class _SvipFrameOverlayState extends State<SvipFrameOverlay>
         alignment: Alignment.center,
         children: [
           Positioned(
-            left: (box - avatarD) / 2,
+            left: centerX - avatarD / 2,
             top: centerY - avatarD / 2,
             width: avatarD,
             height: avatarD,
@@ -569,7 +576,7 @@ class _SvipFrameOverlayState extends State<SvipFrameOverlay>
                     CustomPaint(
                       size: Size.square(box),
                       painter: _FrameGlowPainter(
-                        center: Offset(box / 2, centerY),
+                        center: Offset(centerX, centerY),
                         radius: avatarD / 2 + widget.size * 0.10,
                         color: style.main,
                         t: (t + pulse).clamp(0.0, 1.0),
@@ -594,7 +601,7 @@ class _SvipFrameOverlayState extends State<SvipFrameOverlay>
                         clipBehavior: Clip.none,
                         children: [
                           Positioned(
-                            left: box / 2 - cx * artW,
+                            left: centerX - cx * artW,
                             top: centerY - cy * artW,
                             width: artW,
                             height: artW,

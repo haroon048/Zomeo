@@ -185,73 +185,108 @@ class BadgePill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Premium pill: bright top light, deep bottom shade, crisp white
-    // rim and a soft coloured glow, like the Ayome reference tags.
-    final light = Color.lerp(colors.first, Colors.white, 0.38)!;
-    final deep = Color.lerp(colors.last, Colors.black, 0.28)!;
+    // Premium ornate badge like the reference Admin/Host/Agency
+    // tags: thick golden rim, jewel gradient centre, gold gem
+    // icon medallion, italic glowing label. Never a plain pill.
+    final light = Color.lerp(colors.first, Colors.white, 0.42)!;
+    final deep = Color.lerp(colors.last, Colors.black, 0.35)!;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      padding: const EdgeInsets.all(1.7),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [light, colors.first, colors.last, deep],
-          stops: const [0, 0.38, 0.78, 1],
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color(0xFFFFF3C4),
+            Color(0xFFD4AF37),
+            Color(0xFF8A5A00),
+            Color(0xFFFFD54F),
+            Color(0xFF8A5A00),
+          ],
         ),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.85),
-          width: 1.1,
-        ),
         boxShadow: [
           BoxShadow(
-            color: colors.first.withValues(alpha: 0.65),
+            color: const Color(0xFFFFC107).withValues(alpha: 0.55),
             blurRadius: 10,
-            spreadRadius: 0.6,
+            spreadRadius: 0.4,
             offset: const Offset(0, 2),
           ),
-          const BoxShadow(
-            color: Color(0x33000000),
-            blurRadius: 4,
-            offset: Offset(0, 2),
+          BoxShadow(
+            color: colors.first.withValues(alpha: 0.5),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
           ),
         ],
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[
-            Icon(
-              icon,
-              size: 13,
-              color: Colors.white,
-              shadows: const [Shadow(color: Color(0x66000000), blurRadius: 3)],
-            ),
-            const SizedBox(width: 4),
-          ],
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style:
-                  AppTheme.body(
-                    11.5,
-                    weight: FontWeight.w800,
-                    color: Colors.white,
-                  ).copyWith(
-                    letterSpacing: 0.2,
-                    shadows: const [
-                      Shadow(
-                        color: Color(0x80000000),
-                        offset: Offset(0, 1),
-                        blurRadius: 3,
-                      ),
-                    ],
-                  ),
-            ),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(3, 2.5, 9, 2.5),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [light, colors.first, colors.last, deep],
+            stops: const [0, 0.35, 0.75, 1],
           ),
-        ],
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: Colors.white.withValues(alpha: 0.55),
+            width: 0.7,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Container(
+                width: 17,
+                height: 17,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [Color(0xFFFFF3C4), Color(0xFFD4AF37)],
+                  ),
+                  boxShadow: [
+                    BoxShadow(color: Color(0x66000000), blurRadius: 3),
+                  ],
+                ),
+                child: Icon(icon, size: 11, color: const Color(0xFF5C3A00)),
+              ),
+              const SizedBox(width: 4),
+            ],
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style:
+                    AppTheme.body(
+                      11.5,
+                      weight: FontWeight.w900,
+                      color: Colors.white,
+                    ).copyWith(
+                      letterSpacing: 0.3,
+                      fontStyle: FontStyle.italic,
+                      shadows: const [
+                        Shadow(
+                          color: Color(0x99000000),
+                          offset: Offset(0, 1),
+                          blurRadius: 3,
+                        ),
+                      ],
+                    ),
+              ),
+            ),
+            const SizedBox(width: 3),
+            const Icon(
+              Icons.diamond,
+              size: 8,
+              color: Color(0xFFFFE082),
+              shadows: [Shadow(color: Color(0x66000000), blurRadius: 2)],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -350,9 +385,9 @@ class RoleTagPill extends StatelessWidget {
       ),
       'super admin' || 'global manager' => (
         Icons.admin_panel_settings,
-        const [Color(0xFF7B1FA2), Color(0xFF311B92)],
+        const [Color(0xFFB026FF), Color(0xFF4A0072)],
       ),
-      'admin' => (Icons.shield, const [Color(0xFFE53935), Color(0xFF8E0000)]),
+      'admin' => (Icons.shield, const [Color(0xFF38BDF8), Color(0xFF1D4ED8)]),
       'room admin' => (
         Icons.verified_user,
         const [Color(0xFF26C6DA), Color(0xFF00838F)],
@@ -368,7 +403,7 @@ class RoleTagPill extends StatelessWidget {
       'cs' => (Icons.headset_mic, const [Color(0xFF26A69A), Color(0xFF00695C)]),
       'bd' => (
         Icons.business_center,
-        const [Color(0xFFFF7043), Color(0xFFD84315)],
+        const [Color(0xFFFFB300), Color(0xFFB45309)],
       ),
       'agent' => (
         Icons.handshake,
@@ -376,9 +411,9 @@ class RoleTagPill extends StatelessWidget {
       ),
       'agency' => (
         Icons.apartment,
-        const [Color(0xFF5E35B1), Color(0xFF311B92)],
+        const [Color(0xFF60A5FA), Color(0xFF1E40AF)],
       ),
-      'host' => (Icons.mic, const [Color(0xFFEC407A), Color(0xFFAD1457)]),
+      'host' => (Icons.mic, const [Color(0xFF34D399), Color(0xFF065F46)]),
       _ => (Icons.verified, const [Color(0xFF78909C), Color(0xFF37474F)]),
     };
     return BadgePill(icon: icon, label: label, colors: colors);
@@ -449,10 +484,13 @@ class ProfileTags extends StatelessWidget {
       runSpacing: 6,
       alignment: alignment,
       children: [
+        // Screenshot order: SVIP/VIP tag first, then level and
+        // sending/charm level, then family and role badges.
+        if (showTierTag && SvipDecor.isValid(svipTier)) SvipTag(tier: svipTier),
+        if (showTierTag && vipTier >= 1 && vipTier <= 8)
+          vipTag ?? VipTag(tier: vipTier),
         LevelPill(level: level),
         if (charm > 0) CharmPill(value: charm),
-        if (showTierTag && SvipDecor.isValid(svipTier)) SvipTag(tier: svipTier),
-        if (showTierTag && vipTag != null) vipTag!,
         if (familyName.isNotEmpty && familyName != 'No family')
           FamilyPill(name: familyName),
         for (final r in roles) RoleTagPill(label: r),

@@ -297,7 +297,7 @@ class EconomyService {
     });
   }
 
-  Future<void> sendGift({
+  Future<int> sendGift({
     required UserProfile sender,
     required String recipientUid,
     required String recipientName,
@@ -564,6 +564,7 @@ class EconomyService {
           'createdAt': FieldValue.serverTimestamp(),
         });
     });
+    return total;
   }
 
   Future<void> buyStoreItem({

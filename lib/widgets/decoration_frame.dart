@@ -379,6 +379,9 @@ class AnimatedDecorationFrame extends StatelessWidget {
     'joker-frame': (0.498, 0.422, 0.268, 1.0),
     'malik-sab-frame': (0.499, 0.451, 0.256, 1.25),
     'mrs-malik-frame': (0.499, 0.476, 0.257, 1.25),
+    'crimson-royal-frame': (0.502, 0.532, 0.263, 1.0752),
+    'violet-royal-frame': (0.502, 0.532, 0.263, 1.0752),
+    'emerald-dragon-frame': (0.469, 0.484, 0.297, 1.0435),
     'cp-matching-frame': (0.5, 0.523, 0.388, 0.9302),
     'official-cs-team-frame': (0.5, 0.492, 0.283, 0.9781),
     'official-assistant-frame': (0.502, 0.48, 0.251, 0.9953),
@@ -404,21 +407,24 @@ class AnimatedDecorationFrame extends StatelessWidget {
     // Reserve real layout space for the art so store cards, seats
     // and profile headers do not clip it or overlap neighbours.
     final outer = size * 1.62;
-    // Scale the art so its hole matches the avatar, but never let
-    // the art leave the reserved box: the hole stays dead centre
-    // and the whole frame (including wide asymmetric art like
-    // Warrior Queen / Pagoda Girl) fits without crop. When capped,
-    // the avatar shrinks to the hole instead of spilling out.
-    // Art may spill past the reserved box (wings/banner overlap
-    // neighbours a little, Ayome-style) so the hole — and the DP
-    // in it — stays big and recognisable at seat size instead of
-    // shrinking to fit the whole artwork inside the box.
+    // Scale the art so its hole matches the avatar, but keep the
+    // WHOLE artwork inside the reserved box: the old 1.12x spill
+    // cut the wings/banner off on profile/seat/chat and stuck the
+    // DP to the top. Hole centre sits a little below box centre,
+    // clamped so the full frame always shows uncut; wide
+    // asymmetric art (Warrior Queen / Pagoda Girl / Malik Sab)
+    // shifts sideways instead of cropping.
     var frameW = size * 1.02 / (2 * radius);
-    if (frameW > outer * 1.12) frameW = outer * 1.12;
-    if (frameW / aspect > outer * 1.12) frameW = outer * 1.12 * aspect;
+    if (frameW > outer) frameW = outer;
+    if (frameW / aspect > outer) frameW = outer * aspect;
     final frameH = frameW / aspect;
     final holeD = frameW * 2 * radius;
     final avatarD = holeD * 1.05;
+    final centerX = (outer / 2).clamp(cx * frameW, outer - (1 - cx) * frameW);
+    final centerY = (outer / 2 + size * 0.05).clamp(
+      cy * frameH,
+      outer - (1 - cy) * frameH,
+    );
     return SizedBox(
       width: outer,
       height: outer,
@@ -429,15 +435,15 @@ class AnimatedDecorationFrame extends StatelessWidget {
           clipBehavior: Clip.none,
           children: [
             Positioned(
-              left: (outer - avatarD) / 2,
-              top: (outer - avatarD) / 2,
+              left: centerX - avatarD / 2,
+              top: centerY - avatarD / 2,
               width: avatarD,
               height: avatarD,
               child: FittedBox(fit: BoxFit.contain, child: child),
             ),
             Positioned(
-              left: outer / 2 - cx * frameW,
-              top: outer / 2 - cy * frameH,
+              left: centerX - cx * frameW,
+              top: centerY - cy * frameH,
               width: frameW,
               height: frameH,
               child: IgnorePointer(

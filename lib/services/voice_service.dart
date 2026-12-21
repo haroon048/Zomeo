@@ -25,6 +25,37 @@ class VoiceService {
 
   static bool isAudibleLevel(double level) => level >= audibleLevelThreshold;
 
+  /// Clear-voice Opus tuning: 64 kbps mono speech (default WebRTC
+  /// often starts far lower and sounds muffled), in-band FEC so
+  /// packet loss does not chop words, DTX off so quiet speech is
+  /// not cut. Applied to every offer/answer SDP.
+  static String enhanceOpusSdp(String sdp) {
+    final opus = RegExp(r'a=rtpmap:(\d+) opus/48000').firstMatch(sdp);
+    if (opus == null) return sdp;
+    final pt = opus.group(1);
+    const params = 'maxaveragebitrate=64000;useinbandfec=1;usedtx=0;stereo=0';
+    final fmtp = RegExp('a=fmtp:$pt ([^\\r\\n]*)');
+    if (fmtp.hasMatch(sdp)) {
+      return sdp.replaceFirstMapped(fmtp, (m) {
+        var existing = m.group(1)!;
+        for (final key in [
+          'maxaveragebitrate',
+          'useinbandfec',
+          'usedtx',
+          'stereo',
+        ]) {
+          existing = existing.replaceAll(RegExp('$key=[^;]*;?'), '');
+        }
+        existing = existing.replaceAll(RegExp(r';+$'), '');
+        return 'a=fmtp:$pt ${existing.isEmpty ? params : '$existing;$params'}';
+      });
+    }
+    return sdp.replaceFirst(
+      opus.group(0)!,
+      '${opus.group(0)}\r\na=fmtp:$pt $params',
+    );
+  }
+
   final FirebaseFirestore? _firestore;
   FirebaseFirestore get firestore => _firestore ?? FirebaseFirestore.instance;
   bool get isReady => Firebase.apps.isNotEmpty;
@@ -583,10 +614,14 @@ class VoiceService {
         final sessionId = '${DateTime.now().millisecondsSinceEpoch}_$myUid';
         _peerSessions[otherUid] = sessionId;
         _listenCandidates(otherUid, sessionId);
-        final offer = await pc.createOffer({
+        final rawOffer = await pc.createOffer({
           'offerToReceiveAudio': true,
           'offerToReceiveVideo': false,
         });
+        final offer = RTCSessionDescription(
+          enhanceOpusSdp(rawOffer.sdp ?? ''),
+          rawOffer.type,
+        );
         await pc.setLocalDescription(offer);
         if (_peers[otherUid] != pc || generation != _generation) return;
         final ids = [myUid, otherUid]..sort();
@@ -738,10 +773,14 @@ class VoiceService {
       _listenCandidates(otherUid, sessionId);
       await pc.setRemoteDescription(RTCSessionDescription(offerSdp, 'offer'));
       await _flushQueuedRemoteCandidates(otherUid);
-      final answer = await pc.createAnswer({
+      final rawAnswer = await pc.createAnswer({
         'offerToReceiveAudio': true,
         'offerToReceiveVideo': false,
       });
+      final answer = RTCSessionDescription(
+        enhanceOpusSdp(rawAnswer.sdp ?? ''),
+        rawAnswer.type,
+      );
       await pc.setLocalDescription(answer);
       await Future.wait([
         _signalRef(otherUid).update({

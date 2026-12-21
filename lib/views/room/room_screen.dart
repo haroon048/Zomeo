@@ -9,6 +9,7 @@ import '../../data/economy_catalog.dart';
 import '../../data/emoji_reactions.dart';
 import '../../models/app_user.dart';
 import '../../models/chat_message.dart';
+import '../../models/global_gift_banner.dart';
 import '../../models/room_member.dart';
 import '../../models/room_model.dart';
 import '../../models/private_chat.dart';
@@ -65,6 +66,9 @@ class _RoomScreenState extends State<RoomScreen> {
   int _entranceSvipTier = 0;
   Timer? _entranceTimer;
   Stream<Set<String>>? _cpUidsStream;
+  // Gift ids whose seat "Sending..." badge already finished, so
+  // the ID badge under the seat comes back right after.
+  final Set<String> _hiddenSeatGiftIds = {};
 
   // Order matches AppCatalog.roomThemes (Edit room background picker).
   static const List<List<Color>> _bgGradients = [
@@ -957,6 +961,19 @@ class _RoomScreenState extends State<RoomScreen> {
                           ),
                         ),
                       ...[
+                        // Global big-gift marquee: a big gift in
+                        // ANY room runs across the top of every
+                        // room; tap joins that room.
+                        if (state.currentGlobalGiftBanner != null)
+                          _GlobalGiftMarquee(
+                            key: ValueKey(
+                              'globalgift_${state.currentGlobalGiftBanner!.id}',
+                            ),
+                            banner: state.currentGlobalGiftBanner!,
+                            onTap: () => state.enterRoom(
+                              state.currentGlobalGiftBanner!.roomId,
+                            ),
+                          ),
                         if (latestGift != null)
                           Padding(
                             padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
@@ -965,20 +982,20 @@ class _RoomScreenState extends State<RoomScreen> {
                                 horizontal: 12,
                                 vertical: 7,
                               ),
+                              // Ayome WIN banner: dark centre, thick
+                              // golden ornate border, gold glow.
                               decoration: BoxDecoration(
                                 gradient: const LinearGradient(
                                   colors: [
-                                    Color(0xFF8A5A00),
-                                    Color(0xFFFFC107),
-                                    Color(0xFF5C3A00),
-                                    Color(0xFFFFD54F),
-                                    Color(0xFF8A5A00),
+                                    Color(0xFF3A2403),
+                                    Color(0xFF171003),
+                                    Color(0xFF3A2403),
                                   ],
                                 ),
                                 borderRadius: BorderRadius.circular(999),
                                 border: Border.all(
-                                  color: const Color(0xFFFFF3C4),
-                                  width: 1.6,
+                                  color: const Color(0xFFFFC107),
+                                  width: 2.2,
                                 ),
                                 boxShadow: [
                                   BoxShadow(
@@ -1435,17 +1452,17 @@ class _RoomScreenState extends State<RoomScreen> {
         state.currentRoom != null &&
         m.senderUid.isNotEmpty &&
         m.senderUid == state.currentRoom!.hostUid;
+    // Ayome-style chat cards: deep maroon/burgundy with a gold
+    // border, tags row under the name, message below.
     const palettes = [
-      [Color(0xFF14B8A6), Color(0xFF0E7C86)],
-      [Color(0xFF06B6D4), Color(0xFF0369A1)],
-      [Color(0xFF10B981), Color(0xFF065F46)],
-      [Color(0xFF38BDF8), Color(0xFF1D4ED8)],
+      [Color(0xFF7A1030), Color(0xFF4A0818)],
+      [Color(0xFF8A1538), Color(0xFF520A20)],
+      [Color(0xFF6D0F2B), Color(0xFF3D0616)],
+      [Color(0xFF7F1D3A), Color(0xFF4A0E22)],
     ];
     final colors = m.isGift
         ? const [Color(0xFF8A5A00), Color(0xFF5C3A00)]
-        : palettes[m.sender.hashCode.abs() % palettes.length]
-              .map((c) => c.withValues(alpha: 0.55))
-              .toList();
+        : palettes[m.sender.hashCode.abs() % palettes.length];
     final isSelfMsg = m.senderUid.isNotEmpty && m.senderUid == state.authUid;
     final avatarUrl = isSelfMsg && (state.myProfile?.avatarUrl ?? '').isNotEmpty
         ? state.myProfile!.avatarUrl
@@ -1529,21 +1546,14 @@ class _RoomScreenState extends State<RoomScreen> {
                   end: Alignment.bottomRight,
                   colors: colors,
                 ),
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(4),
-                  topRight: Radius.circular(14),
-                  bottomLeft: Radius.circular(14),
-                  bottomRight: Radius.circular(14),
-                ),
+                borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: m.isGift
-                      ? const Color(0xFFFFD54F)
-                      : Colors.white.withValues(alpha: 0.35),
-                  width: m.isGift ? 1.6 : 1,
+                  color: const Color(0xFFD4AF37),
+                  width: m.isGift ? 1.8 : 1.3,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: colors.first.withValues(alpha: 0.4),
+                    color: const Color(0xFFD4AF37).withValues(alpha: 0.30),
                     blurRadius: 10,
                     offset: const Offset(0, 3),
                   ),
@@ -1612,14 +1622,15 @@ class _RoomScreenState extends State<RoomScreen> {
                             ),
                           ),
                         const SizedBox(height: 4),
-                        // Framed DP already shows VIP/SVIP in its
-                        // banner; no duplicate tier tag by the name.
+                        // Screenshot style: name, then SVIP/VIP
+                        // tag + level badges, role tags, message
+                        // below.
                         ProfileTags(
                           level: member?.level ?? m.level,
                           vipTier: vipTier,
                           svipTier: svipTier,
                           tags: roleTags,
-                          showTierTag: false,
+                          showTierTag: true,
                           alignment: WrapAlignment.start,
                         ),
                         const SizedBox(height: 5),
@@ -2132,6 +2143,18 @@ class _RoomScreenState extends State<RoomScreen> {
   }) {
     final isGift = label == 'Gift';
     final labelVisible = label == 'Games' || showLabel;
+    // Ayome-style premium bottom icons: each action its own jewel
+    // gradient circle, gift pink/purple and biggest, Games blue.
+    final gradientColors = switch (label) {
+      'Chat' => const [Color(0xFF6366F1), Color(0xFF312E81)],
+      'Inbox' => const [Color(0xFF8B5CF6), Color(0xFF4C1D95)],
+      'Tools' => const [Color(0xFF7C3AED), Color(0xFF2E1065)],
+      'Mute' || 'Unmute' => const [Color(0xFF64748B), Color(0xFF1E293B)],
+      'Emoji' => const [Color(0xFFF59E0B), Color(0xFFB45309)],
+      'Games' => const [Color(0xFF38BDF8), Color(0xFF6D28D9)],
+      'Gift' => const [Color(0xFFFF8FC7), Color(0xFF7B5CFF)],
+      _ => const [Color(0xFF7B5CFF), Color(0xFF312E81)],
+    };
     // Every action gets an equal Expanded slot, so spacing and centring
     // stay identical at 320/360/412 widths.
     return Expanded(
@@ -2160,29 +2183,19 @@ class _RoomScreenState extends State<RoomScreen> {
                         height: isGift ? 46 : 41,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          gradient: active
-                              ? const LinearGradient(
-                                  colors: [
-                                    Color(0xFF22C55E),
-                                    Color(0xFF15803D),
-                                  ],
-                                )
-                              : isGift
-                              ? const LinearGradient(
-                                  colors: [
-                                    Color(0xFFFF8FC7),
-                                    Color(0xFF7B5CFF),
-                                  ],
-                                )
-                              : null,
-                          color: active || isGift
-                              ? null
-                              : Colors.white.withValues(
-                                  alpha: enabled ? 0.22 : 0.12,
-                                ),
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: active
+                                ? const [Color(0xFF22C55E), Color(0xFF15803D)]
+                                : gradientColors,
+                          ),
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.28),
+                            color: const Color(
+                              0xFFFFD54F,
+                            ).withValues(alpha: isGift ? 0.9 : 0.45),
+                            width: isGift ? 1.6 : 1.1,
                           ),
                           boxShadow: [
                             BoxShadow(
@@ -2285,6 +2298,13 @@ class _RoomScreenState extends State<RoomScreen> {
         user.uid == state.currentRoom!.hostUid;
     final showWave =
         user != null && user.equippedMicWaveId.isNotEmpty && speaking;
+    // Fresh gift for this seat: "Sending..." replaces the ID
+    // badge under the seat for a few seconds, then ID returns.
+    final seatGift = user == null
+        ? null
+        : state.recentGiftFor(user.uid, user.name);
+    final showSending =
+        seatGift != null && !_hiddenSeatGiftIds.contains(seatGift.id);
     final screenW = MediaQuery.sizeOf(context).width;
     final cellW = (screenW - 28) / 5;
     final seatBoxW = cellW - 2 > 68 ? 68.0 : cellW - 2;
@@ -2372,24 +2392,34 @@ class _RoomScreenState extends State<RoomScreen> {
         level: state.speakingLevels[user.uid] ?? 0,
       );
       if (!speaking && effectiveFrameId.isEmpty) {
+        // Ayome golden seat ring: double gold border + glow even
+        // when no frame is equipped.
         avatarCore = Container(
-          width: seatBoxW - 10,
-          height: seatBoxW - 10,
+          width: seatBoxW - 8,
+          height: seatBoxW - 8,
+          padding: const EdgeInsets.all(2.5),
           alignment: Alignment.center,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            border: Border.all(
-              color: const Color(0xFFFFD54F).withValues(alpha: 0.85),
-              width: 2,
-            ),
+            border: Border.all(color: const Color(0xFFFFC107), width: 2),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFFFFC107).withValues(alpha: 0.35),
-                blurRadius: 10,
+                color: const Color(0xFFFFC107).withValues(alpha: 0.45),
+                blurRadius: 12,
               ),
             ],
           ),
-          child: avatarCore,
+          child: Container(
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: const Color(0xFFFFE082).withValues(alpha: 0.9),
+                width: 1.4,
+              ),
+            ),
+            child: avatarCore,
+          ),
         );
       }
     }
@@ -2520,27 +2550,6 @@ class _RoomScreenState extends State<RoomScreen> {
                       ),
                     ),
                   ),
-                // Gift sending badge directly under the recipient's
-                // seat (overlay, so the grid never overflows):
-                // everyone sees who the gift is going to.
-                if (user != null &&
-                    state.recentGiftFor(user.uid, user.name) != null)
-                  Positioned(
-                    left: -14,
-                    right: -14,
-                    bottom: -40,
-                    child: IgnorePointer(
-                      child: Center(
-                        child: _GiftSeatBadge(
-                          key: ValueKey(
-                            'giftseat_${state.recentGiftFor(user.uid, user.name)!.id}',
-                          ),
-                          gift: state.recentGiftFor(user.uid, user.name)!,
-                          maxWidth: cellW + 26,
-                        ),
-                      ),
-                    ),
-                  ),
               ],
             ),
             const SizedBox(height: 1),
@@ -2622,17 +2631,35 @@ class _RoomScreenState extends State<RoomScreen> {
                   ),
                 ),
               ),
-            if (user != null &&
-                user.tags.any((t) => t.toLowerCase() == 'global manager'))
-              const GlobalManagerTag(height: 20),
-            if (user != null && user.goldenId)
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: GoldenIdBadge(
-                  id: user.zomeoId.isNotEmpty ? user.zomeoId : '${user.id}',
-                  scale: 0.52,
+            if (user != null && showSending)
+              _GiftSeatBadge(
+                key: ValueKey('giftseat_${seatGift.id}'),
+                gift: seatGift,
+                maxWidth: cellW + 24,
+                onDone: () {
+                  if (mounted) {
+                    setState(() => _hiddenSeatGiftIds.add(seatGift.id));
+                  }
+                },
+              )
+            else ...[
+              // Premium role badge under the seat (Global Manager
+              // exact art, Admin/Super Admin/Host/Agency/BD/CS
+              // golden badges), first role only so seats stay neat.
+              if (user != null && user.tags.isNotEmpty)
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: RoleTagPill(label: user.tags.first),
                 ),
-              ),
+              if (user != null && user.goldenId)
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: GoldenIdBadge(
+                    id: user.zomeoId.isNotEmpty ? user.zomeoId : '${user.id}',
+                    scale: 0.52,
+                  ),
+                ),
+            ],
           ],
         ),
       ),
@@ -6442,7 +6469,13 @@ class _SwipeToReplyState extends State<_SwipeToReply>
 class _GiftSeatBadge extends StatefulWidget {
   final ChatMessage gift;
   final double maxWidth;
-  const _GiftSeatBadge({super.key, required this.gift, required this.maxWidth});
+  final VoidCallback? onDone;
+  const _GiftSeatBadge({
+    super.key,
+    required this.gift,
+    required this.maxWidth,
+    this.onDone,
+  });
 
   @override
   State<_GiftSeatBadge> createState() => _GiftSeatBadgeState();
@@ -6461,7 +6494,10 @@ class _GiftSeatBadgeState extends State<_GiftSeatBadge>
   void initState() {
     super.initState();
     _hide = Timer(const Duration(seconds: 5), () {
-      if (mounted) setState(() => _visible = false);
+      if (!mounted) return;
+      setState(() => _visible = false);
+      // Tell the seat so the ID badge comes back at once.
+      widget.onDone?.call();
     });
   }
 
@@ -6536,32 +6572,179 @@ class _GiftSeatBadgeState extends State<_GiftSeatBadge>
                     color: Colors.white,
                   ),
                 const SizedBox(width: 4),
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      quantity > 1 ? '$giftName x$quantity' : giftName,
-                      maxLines: 1,
-                      style: AppTheme.body(
-                        9.5,
-                        weight: FontWeight.w900,
-                        color: Colors.white,
-                      ),
-                    ),
-                    Text(
-                      'from ${gift.sender}',
-                      maxLines: 1,
-                      style: AppTheme.body(
-                        8,
-                        weight: FontWeight.w700,
-                        color: Colors.white.withValues(alpha: 0.92),
-                      ),
-                    ),
-                  ],
+                Text(
+                  quantity > 1
+                      ? 'Sending... $giftName x$quantity'
+                      : 'Sending... $giftName',
+                  maxLines: 1,
+                  style: AppTheme.body(
+                    10,
+                    weight: FontWeight.w900,
+                    color: Colors.white,
+                  ),
                 ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Global big-gift marquee at the top of every room: sender DP and
+/// name, gift art, recipient name/ID and the room it happened in.
+/// The text runs across (marquee), tap joins that room, and it
+/// hides itself after a few seconds.
+class _GlobalGiftMarquee extends StatefulWidget {
+  final GlobalGiftBanner banner;
+  final VoidCallback onTap;
+  const _GlobalGiftMarquee({
+    super.key,
+    required this.banner,
+    required this.onTap,
+  });
+
+  @override
+  State<_GlobalGiftMarquee> createState() => _GlobalGiftMarqueeState();
+}
+
+class _GlobalGiftMarqueeState extends State<_GlobalGiftMarquee>
+    with SingleTickerProviderStateMixin {
+  bool _visible = true;
+  Timer? _hide;
+  late final AnimationController _run = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 7),
+  )..forward();
+
+  @override
+  void initState() {
+    super.initState();
+    _hide = Timer(const Duration(seconds: 8), () {
+      if (mounted) setState(() => _visible = false);
+    });
+  }
+
+  @override
+  void dispose() {
+    _hide?.cancel();
+    _run.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_visible) return const SizedBox.shrink();
+    final b = widget.banner;
+    final gift = EconomyCatalog.gifts
+        .where((g) => g.id == b.giftId || g.name == b.giftName)
+        .firstOrNull;
+    final recipient = b.recipientZomeoId.isEmpty
+        ? b.recipientName
+        : '${b.recipientName} (ID ${b.recipientZomeoId})';
+    final roomLabel = b.roomNumber.isEmpty
+        ? b.roomName
+        : '${b.roomName} • Room ${b.roomNumber}';
+    final text =
+        '${b.senderName} sent ${b.giftName} x${b.quantity} '
+        '(${b.coins} coins) to $recipient in $roomLabel   •   '
+        '${b.senderName} sent ${b.giftName} x${b.quantity} '
+        '(${b.coins} coins) to $recipient in $roomLabel';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 6, 10, 0),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: Container(
+          height: 44,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF7A1030), Color(0xFF2A0652), Color(0xFF7A1030)],
+            ),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: const Color(0xFFFFC107), width: 1.8),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFFFFC107).withValues(alpha: 0.45),
+                blurRadius: 14,
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: const Color(0xFFFFD54F),
+                    width: 1.6,
+                  ),
+                  image: CloudinaryService.isValidAvatarUrl(b.senderAvatarUrl)
+                      ? DecorationImage(
+                          image: NetworkImage(b.senderAvatarUrl),
+                          fit: BoxFit.cover,
+                        )
+                      : null,
+                ),
+                child: CloudinaryService.isValidAvatarUrl(b.senderAvatarUrl)
+                    ? null
+                    : Text(
+                        b.senderName.isEmpty
+                            ? '?'
+                            : b.senderName.characters.first.toUpperCase(),
+                        style: AppTheme.body(
+                          14,
+                          weight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+              ),
+              const SizedBox(width: 6),
+              if (gift != null)
+                GiftArt(gift: gift, size: 34)
+              else
+                const Icon(
+                  Icons.card_giftcard,
+                  size: 28,
+                  color: Color(0xFFFFD54F),
+                ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: ClipRect(
+                  child: AnimatedBuilder(
+                    animation: _run,
+                    builder: (_, child) {
+                      final t = Curves.easeInOut.transform(_run.value);
+                      return Transform.translate(
+                        offset: Offset(60 - 420 * t, 0),
+                        child: child,
+                      );
+                    },
+                    child: Text(
+                      text,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.visible,
+                      style: AppTheme.body(
+                        13,
+                        weight: FontWeight.w800,
+                        color: const Color(0xFFFFE082),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              const Icon(
+                Icons.arrow_forward_ios,
+                size: 14,
+                color: Color(0xFFFFD54F),
+              ),
+            ],
           ),
         ),
       ),

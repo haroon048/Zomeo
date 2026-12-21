@@ -606,23 +606,13 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
             width: 256,
             child: GoldenWingsBackdrop(height: 152),
           ),
+          // No white ring container: it drew a circle OVER the
+          // frame art and cut the wings/banner visually. The
+          // framed avatar reserves its own box, whole frame shows.
           Positioned(
-            left: 16,
-            bottom: 8,
-            child: Container(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 3),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFFFFB300).withValues(alpha: 0.7),
-                    blurRadius: 24,
-                    spreadRadius: 3,
-                  ),
-                ],
-              ),
-              child: AvatarWidget(user: user, size: 92, framed: true),
-            ),
+            left: 10,
+            bottom: 4,
+            child: AvatarWidget(user: user, size: 92, framed: true),
           ),
         ],
       ),

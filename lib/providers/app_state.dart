@@ -9,6 +9,7 @@ import '../data/emoji_reactions.dart';
 import '../models/app_user.dart';
 import '../models/room_model.dart';
 import '../models/gift_model.dart';
+import '../models/global_gift_banner.dart';
 import '../models/chat_message.dart';
 import '../models/transaction_model.dart';
 import '../models/mission_model.dart';
@@ -492,6 +493,19 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   StreamSubscription<WalletModel?>? _walletSub;
   StreamSubscription<List<LedgerEntry>>? _ledgerSub;
   StreamSubscription<List<InventoryItem>>? _inventorySub;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _profileSub;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _globalGiftBannerSub;
+  List<GlobalGiftBanner> globalGiftBanners = [];
+  DateTime? _lastGlobalBannerAt;
+
+  /// Latest fresh big-gift banner for the room-top marquee.
+  GlobalGiftBanner? get currentGlobalGiftBanner {
+    for (final banner in globalGiftBanners) {
+      if (banner.isFresh) return banner;
+    }
+    return null;
+  }
+
   StreamSubscription<AdminUser?>? _adminSub;
   StreamSubscription<AppConfig>? _configSub;
   StreamSubscription<ModerationStatus>? _moderationSub;
@@ -528,8 +542,15 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   int _syncedVipTier = -1;
   int _syncedSvipTier = -1;
   void _syncVipTier() {
-    final tier = _tierFor('vip', 8);
-    final sTier = _tierFor('svip', 5);
+    // Never downgrade a panel grant: profile tier may be higher
+    // than inventory (panel grant), and writing the inventory
+    // tier back used to erase it from the Me VIP/SVIP cards.
+    final invTier = _tierFor('vip', 8);
+    final invSTier = _tierFor('svip', 5);
+    final profTier = (myProfile?.vipTier ?? 0).clamp(0, 8);
+    final profSTier = (myProfile?.svipTier ?? 0).clamp(0, 5);
+    final tier = invTier > profTier ? invTier : profTier;
+    final sTier = invSTier > profSTier ? invSTier : profSTier;
     if (authUid == null || (tier == _syncedVipTier && sTier == _syncedSvipTier))
       return;
     _syncedVipTier = tier;
@@ -1096,6 +1117,72 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
             notifyListeners();
           },
         );
+    // Live own-profile stream: a panel VIP/SVIP/tag/frame grant
+    // shows on Me cards/profile at once, without app restart.
+    // (Before, myProfile was only set at login.)
+    _profileSub?.cancel();
+    final profileUid = authUid!;
+    _profileSub = FirebaseFirestore.instance
+        .collection('users')
+        .doc(profileUid)
+        .snapshots()
+        .listen(
+          (snap) {
+            if (authUid != profileUid || !snap.exists) return;
+            final data = snap.data();
+            if (data == null) return;
+            final profile = UserProfile.fromMap(profileUid, data);
+            myProfile = profile;
+            me = AppUser(
+              id: int.tryParse(profile.zomeoId) ?? me.id,
+              uid: profile.uid,
+              name: profile.nickname.isEmpty ? me.name : profile.nickname,
+              level: profile.level,
+              country: profile.country,
+              bio: profile.bio,
+              equippedFrameId: profile.equippedFrameId,
+              equippedSeatFrameId: profile.equippedSeatFrameId,
+              equippedMicWaveId: profile.equippedMicWaveId,
+              equippedVehicleId: profile.equippedVehicleId,
+              equippedEntryId: profile.equippedEntryId,
+              avatarPreset: profile.avatarPreset,
+              avatarUrl: profile.avatarUrl,
+              vipTier: profile.vipTier.clamp(0, 8),
+              svipTier: profile.svipTier.clamp(0, 5),
+              goldenId: profile.goldenId,
+              zomeoId: profile.zomeoId,
+              tags: profile.tags,
+            );
+            notifyListeners();
+          },
+          onError: (Object error) {
+            // Keep the login profile until rules allow the read.
+          },
+        );
+    // Global big-gift banners: every room shows the marquee.
+    _globalGiftBannerSub?.cancel();
+    _globalGiftBannerSub = FirebaseFirestore.instance
+        .collection('globalGiftBanners')
+        .orderBy('createdAt', descending: true)
+        .limit(5)
+        .snapshots()
+        .listen(
+          (snap) {
+            globalGiftBanners = [
+              for (final doc in snap.docs)
+                GlobalGiftBanner.fromMap(doc.id, {
+                  ...doc.data(),
+                  'createdAt': doc.data()['createdAt'] is Timestamp
+                      ? (doc.data()['createdAt'] as Timestamp).toDate()
+                      : null,
+                }),
+            ];
+            notifyListeners();
+          },
+          onError: (Object error) {
+            // Banner is best-effort until rules are published.
+          },
+        );
     _adminSub?.cancel();
     _moderationSub?.cancel();
     _configSub?.cancel();
@@ -1189,6 +1276,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _walletSub?.cancel();
     _ledgerSub?.cancel();
     _inventorySub?.cancel();
+    _profileSub?.cancel();
+    _globalGiftBannerSub?.cancel();
     _adminSub?.cancel();
     _configSub?.cancel();
     _moderationSub?.cancel();
@@ -3333,8 +3422,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
     final key =
         '${authUid}_${DateTime.now().microsecondsSinceEpoch}_${_random.nextInt(1 << 30)}';
+    var sentTotal = gift.price * giftQuantity;
     try {
-      await economyService.sendGift(
+      sentTotal = await economyService.sendGift(
         sender: myProfile!,
         recipientUid: recipientUid,
         recipientName: recipientName,
@@ -3351,7 +3441,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       }
       if (room != null) await roomService.joinRoom(room, myProfile!);
       try {
-        await economyService.sendGift(
+        sentTotal = await economyService.sendGift(
           sender: myProfile!,
           recipientUid: recipientUid,
           recipientName: recipientName,
@@ -3399,6 +3489,44 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       if (!roomChat.any((m) => m.id == key)) {
         roomChat = [...roomChat, line];
       }
+    }
+    // Big gift: announce it on the marquee at the top of EVERY
+    // room, not just this one. Spam limit: one banner per sender
+    // per 20 seconds (multi/whole-room sends announce once), and
+    // the doc id is the gift transaction key (create-only rules).
+    final giftTotal = sentTotal;
+    if (room != null &&
+        giftTotal >= GlobalGiftBanner.minCoins &&
+        Firebase.apps.isNotEmpty &&
+        (_lastGlobalBannerAt == null ||
+            DateTime.now().difference(_lastGlobalBannerAt!).inSeconds >= 20)) {
+      _lastGlobalBannerAt = DateTime.now();
+      final recipientMember = roomMembers
+          .where((m) => m.uid == recipientUid)
+          .firstOrNull;
+      unawaited(
+        FirebaseFirestore.instance
+            .collection('globalGiftBanners')
+            .doc(key)
+            .set({
+              'senderUid': authUid ?? '',
+              'senderName': myProfile!.nickname,
+              'senderAvatarUrl': myProfile!.avatarUrl,
+              'senderZomeoId': myProfile!.zomeoId,
+              'recipientUid': recipientUid,
+              'recipientName': recipientName,
+              'recipientZomeoId': recipientMember?.zomeoId ?? '',
+              'giftId': gift.id,
+              'giftName': gift.name,
+              'quantity': giftQuantity,
+              'coins': giftTotal,
+              'roomId': room.id,
+              'roomName': room.title,
+              'roomNumber': room.roomNumber,
+              'createdAt': FieldValue.serverTimestamp(),
+            })
+            .catchError((Object _) {}),
+      );
     }
     final mi = missions.indexWhere((m) => m.title == 'Send a gift');
     if (mi >= 0) missions[mi] = missions[mi].copyWith(progress: 1);

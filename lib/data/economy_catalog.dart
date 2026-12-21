@@ -833,6 +833,32 @@ class EconomyCatalog {
       icon: Icons.crop_portrait,
       colors: [Color(0xFFF5D76E), Color(0xFF9D1239)],
     ),
+    // Ayome-video style premium seat frames: golden wings/crown
+    // and dragon rings in crimson, violet and emerald.
+    StoreItem(
+      id: 'crimson-royal-frame',
+      name: 'Crimson Royal',
+      price: 9999,
+      category: 'Frame',
+      icon: Icons.crop_portrait,
+      colors: [Color(0xFFE8B4A0), Color(0xFF7A0C1E)],
+    ),
+    StoreItem(
+      id: 'violet-royal-frame',
+      name: 'Violet Royal',
+      price: 10999,
+      category: 'Frame',
+      icon: Icons.crop_portrait,
+      colors: [Color(0xFFC4B5FD), Color(0xFF3B0764)],
+    ),
+    StoreItem(
+      id: 'emerald-dragon-frame',
+      name: 'Emerald Dragon',
+      price: 9999,
+      category: 'Frame',
+      icon: Icons.crop_portrait,
+      colors: [Color(0xFF6EE7B7), Color(0xFF064E3B)],
+    ),
     // Grant-only frames: real supplied artwork, assigned by
     // managers/admins only. storeItemsFor() excludes these, so
     // they never appear in the store or My Dress.

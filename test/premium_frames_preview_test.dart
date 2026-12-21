@@ -32,7 +32,7 @@ void main() {
       'malik-sab-frame',
       'mrs-malik-frame',
     ];
-    expect(EconomyCatalog.storeItemsFor('Frame').length, 12);
+    expect(EconomyCatalog.storeItemsFor('Frame').length, 15);
     expect(EconomyCatalog.storeItemById('golden-frame'), isNull);
     for (final id in ids) {
       final item = EconomyCatalog.storeItemById(id);

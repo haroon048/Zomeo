@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:zomeo/data/economy_catalog.dart';
+import 'package:zomeo/models/global_gift_banner.dart';
+import 'package:zomeo/services/voice_service.dart';
+import 'package:zomeo/widgets/decoration_frame.dart';
 import 'package:zomeo/widgets/vip_decor.dart';
 
 void main() {
@@ -90,17 +94,119 @@ void main() {
       // DP must stay recognisable at seat size, not shrink to the
       // old ~28px visible hole behind the VIP8 crown/banner.
       expect(dp.width, greaterThan(39));
-      // Frame art is capped so wings/banner do not cover the seat
-      // name, static (no scale animation resampling it into blur
-      // or shifting the hole off the DP) and full-res (no
-      // cacheWidth pre-shrink softening the 720px art).
+      // Whole frame art inside the reserved box (crown/wings/
+      // banner never cut), DP centre not stuck to the top, art
+      // static (no scale animation resampling it into blur or
+      // shifting the hole off the DP) and full-res (no cacheWidth
+      // pre-shrink softening the 720px art).
       final art = find.byType(Image);
-      expect(tester.getSize(art).width, lessThanOrEqualTo(48 * 1.70 + 0.5));
+      expect(tester.getSize(art).width, lessThanOrEqualTo(48 * 1.62 + 0.5));
+      final boxRect = tester.getRect(find.byType(frame.runtimeType));
+      final artRect = tester.getRect(art);
+      expect(artRect.left, greaterThanOrEqualTo(boxRect.left - 0.5));
+      expect(artRect.top, greaterThanOrEqualTo(boxRect.top - 0.5));
+      expect(artRect.right, lessThanOrEqualTo(boxRect.right + 0.5));
+      expect(artRect.bottom, lessThanOrEqualTo(boxRect.bottom + 0.5));
       expect(
         find.ancestor(of: art, matching: find.byType(Transform)),
         findsNothing,
       );
       expect(tester.widget<Image>(art).image, isA<AssetImage>());
     }
+  });
+
+  testWidgets('client frame whole inside box, DP centre below top', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: AnimatedDecorationFrame(
+              frameId: 'malik-sab-frame',
+              size: 92,
+              animate: false,
+              child: SizedBox(width: 92, height: 92),
+            ),
+          ),
+        ),
+      ),
+    );
+    final boxRect = tester.getRect(find.byType(AnimatedDecorationFrame));
+    final artRect = tester.getRect(find.byType(Image));
+    expect(artRect.left, greaterThanOrEqualTo(boxRect.left - 0.5));
+    expect(artRect.top, greaterThanOrEqualTo(boxRect.top - 0.5));
+    expect(artRect.right, lessThanOrEqualTo(boxRect.right + 0.5));
+    expect(artRect.bottom, lessThanOrEqualTo(boxRect.bottom + 0.5));
+    // DP sits in the hole, centre at/below box centre, not stuck
+    // to the top of the frame.
+    final dpRect = tester.getRect(find.byType(FittedBox).first);
+    expect(dpRect.center.dy, greaterThanOrEqualTo(boxRect.center.dy - 1));
+    expect(dpRect.width, greaterThan(70));
+  });
+
+  test('Ayome-style premium frames in store with geometry', () {
+    for (final id in [
+      'crimson-royal-frame',
+      'violet-royal-frame',
+      'emerald-dragon-frame',
+    ]) {
+      expect(AnimatedDecorationFrame.isSuppliedFrame(id), isTrue);
+      final item = EconomyCatalog.storeItemById(id);
+      expect(item, isNotNull);
+      expect(item!.category, 'Frame');
+      expect(
+        EconomyCatalog.storeItemsFor('Frame').any((i) => i.id == id),
+        isTrue,
+      );
+    }
+  });
+
+  test('opus SDP tuned for clear voice', () {
+    const sdp =
+        'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n'
+        'a=rtpmap:111 opus/48000/2\r\n'
+        'a=fmtp:111 minptime=10;useinbandfec=1\r\n';
+    final out = VoiceService.enhanceOpusSdp(sdp);
+    expect(out, contains('maxaveragebitrate=64000'));
+    expect(out, contains('useinbandfec=1'));
+    expect(out, contains('usedtx=0'));
+    expect(out, contains('minptime=10'));
+    expect('useinbandfec'.allMatches(out).length, 1);
+    expect(VoiceService.enhanceOpusSdp('v=0'), 'v=0');
+  });
+
+  test('global gift banner big-gift threshold and freshness', () {
+    expect(GlobalGiftBanner.minCoins, 1000);
+    final fresh = GlobalGiftBanner.fromMap('b1', {
+      'senderUid': 'a',
+      'senderName': 'Ali',
+      'recipientUid': 'b',
+      'recipientName': 'Sara',
+      'recipientZomeoId': '12345678',
+      'giftId': 'rose',
+      'giftName': 'Rose',
+      'quantity': 2,
+      'coins': 5000,
+      'roomId': 'r1',
+      'roomName': 'Sweet World',
+      'roomNumber': '4906100',
+      'createdAt': DateTime.now(),
+    });
+    expect(fresh.isFresh, isTrue);
+    expect(fresh.recipientZomeoId, '12345678');
+    final old = GlobalGiftBanner.fromMap('b2', {
+      'senderUid': 'a',
+      'senderName': 'Ali',
+      'recipientUid': 'b',
+      'recipientName': 'Sara',
+      'giftId': 'rose',
+      'giftName': 'Rose',
+      'coins': 5000,
+      'roomId': 'r1',
+      'roomName': 'Sweet World',
+      'createdAt': DateTime.now().subtract(const Duration(minutes: 5)),
+    });
+    expect(old.isFresh, isFalse);
   });
 }
