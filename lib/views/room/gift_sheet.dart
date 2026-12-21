@@ -789,7 +789,7 @@ class _GiftSheetState extends State<GiftSheet> {
                 }
                 if (!mounted) return;
                 setState(() => _expPopup = total);
-                await Future<void>.delayed(const Duration(milliseconds: 1100));
+                await Future<void>.delayed(const Duration(milliseconds: 300));
                 if (!context.mounted) return;
                 Navigator.of(context).pop();
                 ScaffoldMessenger.of(context).showSnackBar(

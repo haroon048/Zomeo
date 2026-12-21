@@ -392,6 +392,14 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Set<String>? _roomChatBaselineIds;
   final Set<String> _localSentRoomMessageIds = {};
   final List<ChatMessage> _pendingRoomChat = [];
+  // Optimistic seat sending boxes: shown the moment Send is tapped,
+  // for every selected seated recipient at once, instead of waiting
+  // for each gift transaction + chat stream round-trip in sequence.
+  final Map<String, ChatMessage> _optimisticSeatGifts = {};
+  DateTime? _giftPresenceAt;
+  String _giftPresenceRoomId = '';
+  int _giftPresenceSeat = -2;
+  bool _giftPresenceMuted = true;
 
   /// When this user entered the current room. Room chat before this
   /// moment is not shown to them (leave + re-enter = empty chat).
@@ -425,6 +433,14 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   /// never replays an old gift under a seat.
   ChatMessage? recentGiftFor(String uid, String name) {
     final now = DateTime.now();
+    final optimistic = _optimisticSeatGifts[uid];
+    if (optimistic != null) {
+      final at = optimistic.createdAt;
+      if (at == null || now.difference(at).inMilliseconds <= 5200) {
+        return optimistic;
+      }
+      _optimisticSeatGifts.remove(uid);
+    }
     for (final m in giftMessages.reversed) {
       final mine = m.recipientUid.isNotEmpty
           ? m.recipientUid == uid
@@ -435,6 +451,53 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       return m;
     }
     return null;
+  }
+
+  /// Show the sending box under every selected seat right now.
+  /// A fresh box for the same gift is kept as-is so the sequential
+  /// per-recipient transactions never restart its animation.
+  void showSeatSendingNow(
+    List<({String uid, String name})> recipients, {
+    required GiftModel gift,
+    required int quantity,
+  }) {
+    final now = DateTime.now();
+    var changed = false;
+    for (final r in recipients) {
+      if (r.uid.isEmpty) continue;
+      final existing = _optimisticSeatGifts[r.uid];
+      if (existing != null &&
+          existing.giftName == gift.name &&
+          existing.giftQuantity == quantity &&
+          existing.createdAt != null &&
+          now.difference(existing.createdAt!).inMilliseconds <= 5200) {
+        continue;
+      }
+      final total = gift.price * quantity;
+      _optimisticSeatGifts[r.uid] = ChatMessage(
+        id: 'sending_${r.uid}_${now.microsecondsSinceEpoch}',
+        senderUid: authUid ?? '',
+        sender: myProfile?.nickname ?? me.name,
+        text: 'sent ${gift.name} x$quantity to ${r.name} ($total coins)',
+        isGift: true,
+        isMe: true,
+        recipientUid: r.uid,
+        recipientName: r.name,
+        giftName: gift.name,
+        giftQuantity: quantity,
+        createdAt: now,
+      );
+      changed = true;
+    }
+    if (changed) notifyListeners();
+  }
+
+  void clearSeatSending(Iterable<String> uids) {
+    var changed = false;
+    for (final uid in uids) {
+      changed = _optimisticSeatGifts.remove(uid) != null || changed;
+    }
+    if (changed) notifyListeners();
   }
 
   bool get pkActive =>
@@ -3406,20 +3469,42 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       throw const EconomyException('Join a room to send a gift.');
     }
     final gift = gifts[selectedGiftIndex!];
+    // Sending box under the recipient seat instantly, before any
+    // network await, so it never waits on the transaction.
     if (room != null) {
-      // Gift transaction writes a room message, which needs an
-      // online member doc; refresh presence every time.
-      await roomService.joinRoom(room, myProfile!);
+      showSeatSendingNow(
+        [(uid: recipientUid, name: recipientName)],
+        gift: gift,
+        quantity: giftQuantity,
+      );
     }
-    if (room != null && micIndex >= 0) {
-      try {
-        await roomService.updateSeat(
-          roomId: room.id,
-          uid: authUid!,
-          seatIndex: micIndex,
-          muted: muted,
-        );
-      } catch (_) {}
+    // Gift transaction writes a room message, which needs an online
+    // member doc. Refresh presence, but reuse a refresh from the
+    // last few seconds (multi/whole-room sends) instead of paying
+    // join + seat writes again for every recipient in sequence.
+    final presenceFresh =
+        room != null &&
+        _giftPresenceRoomId == room.id &&
+        _giftPresenceSeat == micIndex &&
+        _giftPresenceMuted == muted &&
+        _giftPresenceAt != null &&
+        DateTime.now().difference(_giftPresenceAt!).inSeconds < 15;
+    if (room != null && !presenceFresh) {
+      await roomService.joinRoom(room, myProfile!);
+      if (micIndex >= 0) {
+        try {
+          await roomService.updateSeat(
+            roomId: room.id,
+            uid: authUid!,
+            seatIndex: micIndex,
+            muted: muted,
+          );
+        } catch (_) {}
+      }
+      _giftPresenceAt = DateTime.now();
+      _giftPresenceRoomId = room.id;
+      _giftPresenceSeat = micIndex;
+      _giftPresenceMuted = muted;
     }
     final key =
         '${authUid}_${DateTime.now().microsecondsSinceEpoch}_${_random.nextInt(1 << 30)}';
@@ -3436,11 +3521,18 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       );
     } on FirebaseException catch (error) {
       if (error.code != 'permission-denied') {
+        clearSeatSending([recipientUid]);
         throw EconomyException(
           friendlyErrorText('Gift could not be sent', error),
         );
       }
-      if (room != null) await roomService.joinRoom(room, myProfile!);
+      if (room != null) {
+        await roomService.joinRoom(room, myProfile!);
+        _giftPresenceAt = DateTime.now();
+        _giftPresenceRoomId = room.id;
+        _giftPresenceSeat = micIndex;
+        _giftPresenceMuted = muted;
+      }
       try {
         sentTotal = await economyService.sendGift(
           sender: myProfile!,
@@ -3452,6 +3544,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           idempotencyKey: key,
         );
       } on FirebaseException catch (retryError) {
+        clearSeatSending([recipientUid]);
         throw EconomyException(
           friendlyErrorText('Gift could not be sent', retryError),
         );
@@ -3567,6 +3660,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         'Not enough coins. You need ${formatNumber(total - coins)} more.',
       );
     }
+    // Every selected seat shows its sending box at once, not one
+    // by one as each transaction lands.
+    showSeatSendingNow(
+      targets,
+      gift: gifts[selectedGiftIndex!],
+      quantity: giftQuantity,
+    );
     var sent = 0;
     try {
       for (final r in targets) {
@@ -3574,6 +3674,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         sent++;
       }
     } catch (error) {
+      clearSeatSending(targets.skip(sent).map((r) => r.uid));
       if (sent > 0) {
         throw EconomyException(
           'The gift was sent to $sent of ${targets.length} people. '
@@ -3601,6 +3702,15 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         'No one is seated in the room to send a gift to.',
       );
     }
+    if (selectedGiftIndex != null &&
+        selectedGiftIndex! >= 0 &&
+        selectedGiftIndex! < gifts.length) {
+      showSeatSendingNow(
+        [for (final m in recipients) (uid: m.uid, name: m.nickname)],
+        gift: gifts[selectedGiftIndex!],
+        quantity: giftQuantity,
+      );
+    }
     var sent = 0;
     try {
       for (final m in recipients) {
@@ -3608,6 +3718,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         sent++;
       }
     } catch (error) {
+      clearSeatSending(recipients.skip(sent).map((m) => m.uid));
       if (sent > 0) {
         throw EconomyException(
           'The gift was sent to $sent people, but not to the rest. '

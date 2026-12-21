@@ -6178,7 +6178,7 @@ class _SpeakingRingState extends State<_SpeakingRing>
     with SingleTickerProviderStateMixin {
   late final AnimationController _ctrl = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 650),
+    duration: const Duration(milliseconds: 380),
   )..repeat(reverse: true);
 
   @override
@@ -6498,7 +6498,7 @@ class _GiftSeatBadgeState extends State<_GiftSeatBadge>
   Timer? _hide;
   late final AnimationController _pulse = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 650),
+    duration: const Duration(milliseconds: 380),
   )..repeat(reverse: true);
 
   @override
@@ -6535,12 +6535,17 @@ class _GiftSeatBadgeState extends State<_GiftSeatBadge>
     final item = EconomyCatalog.gifts
         .where((g) => g.name.toLowerCase() == giftName.toLowerCase())
         .firstOrNull;
+    final coinsMatch = RegExp(r'\((\d+) coins\)').firstMatch(gift.text.trim());
+    final coins = int.tryParse(coinsMatch?.group(1) ?? '') ?? 0;
+    final coinsLabel = coins >= 1000
+        ? '${(coins / 1000).toStringAsFixed(coins >= 10000 ? 1 : 2)}K'
+        : '$coins';
     return Padding(
       padding: const EdgeInsets.only(top: 2),
       child: TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0.4, end: 1),
-        duration: const Duration(milliseconds: 450),
-        curve: Curves.elasticOut,
+        tween: Tween(begin: 0.72, end: 1),
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutBack,
         builder: (_, scale, child) =>
             Transform.scale(scale: scale, child: child),
         child: AnimatedBuilder(
@@ -6549,13 +6554,14 @@ class _GiftSeatBadgeState extends State<_GiftSeatBadge>
             final t = Curves.easeInOut.transform(_pulse.value);
             return Container(
               constraints: BoxConstraints(maxWidth: widget.maxWidth),
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+              height: 21,
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [Color(0xFFDB2777), Color(0xFFF59E0B)],
+                  colors: [Color(0xE63B1030), Color(0xE65C2A08)],
                 ),
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: Colors.white, width: 1.2),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: const Color(0xFFFFC107), width: 1.1),
                 boxShadow: [
                   BoxShadow(
                     color: const Color(
@@ -6575,7 +6581,7 @@ class _GiftSeatBadgeState extends State<_GiftSeatBadge>
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (item != null)
-                  GiftArt(gift: item, size: 20)
+                  GiftArt(gift: item, size: 16)
                 else
                   const Icon(
                     Icons.card_giftcard,
@@ -6584,7 +6590,9 @@ class _GiftSeatBadgeState extends State<_GiftSeatBadge>
                   ),
                 const SizedBox(width: 4),
                 Text(
-                  quantity > 1
+                  coins > 0
+                      ? 'Sending... $coinsLabel'
+                      : quantity > 1
                       ? 'Sending... $giftName x$quantity'
                       : 'Sending... $giftName',
                   maxLines: 1,
