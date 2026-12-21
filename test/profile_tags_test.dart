@@ -24,19 +24,12 @@ void main() {
         ),
       ),
     );
-    for (final t in [
-      '18',
-      '29',
-      'Owner',
-      'BD',
-      'Agent',
-      'Admin',
-      'CS',
-      'Host',
-      'Agency',
-      'Sweet Family',
-    ]) {
+    for (final t in ['18', '29', 'Owner', 'Agent', 'CS', 'Sweet Family']) {
       expect(find.text(t), findsOneWidget, reason: t);
+    }
+    // Exact supplied artwork tags render as images, not text pills.
+    for (final t in ['BD', 'Admin', 'Host', 'Agency']) {
+      expect(find.bySemanticsLabel(t), findsOneWidget, reason: t);
     }
     expect(find.byType(SvipBadge), findsOneWidget);
   });
@@ -50,7 +43,7 @@ void main() {
       ),
     );
     expect(find.byType(GlobalManagerTag), findsOneWidget);
-    expect(find.text('Host'), findsOneWidget);
+    expect(find.bySemanticsLabel('Host'), findsOneWidget);
   });
 
   testWidgets('all panel tags show together and wrap', (tester) async {
@@ -64,6 +57,7 @@ void main() {
       'BD',
       'CS',
       'CS Leader',
+      'Manager',
     ];
     await tester.pumpWidget(
       const MaterialApp(
@@ -73,7 +67,17 @@ void main() {
       ),
     );
     expect(find.byType(GlobalManagerTag), findsOneWidget);
-    for (final tag in tags.skip(1)) {
+    for (final tag in [
+      'Admin',
+      'Super Admin',
+      'Host',
+      'Agency',
+      'BD',
+      'Manager',
+    ]) {
+      expect(find.bySemanticsLabel(tag), findsOneWidget, reason: tag);
+    }
+    for (final tag in ['Co-Host', 'CS', 'CS Leader']) {
       expect(find.text(tag), findsOneWidget, reason: tag);
     }
     expect(tester.takeException(), isNull);
@@ -106,5 +110,13 @@ void main() {
     expect(manager, isNot(contains('at most 3 tags')));
     final rules = File('firestore.rules').readAsStringSync();
     expect(rules, isNot(contains("get('tags',[]).size() <= 3")));
+  });
+
+  test('exact role tag assets exist and are premium size', () {
+    for (final asset in ExactRoleTag.assets.values.toSet()) {
+      expect(File(asset).lengthSync(), greaterThan(100000), reason: asset);
+    }
+    final pubspec = File('pubspec.yaml').readAsStringSync();
+    expect(pubspec, contains('assets/tags/'));
   });
 }

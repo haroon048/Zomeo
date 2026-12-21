@@ -48,8 +48,8 @@ void main() {
     }
     expect(find.byType(SvipTag), findsOneWidget);
     expect(find.byType(VipTag), findsOneWidget);
-    expect(find.text('Admin'), findsOneWidget);
-    expect(find.text('Host'), findsOneWidget);
+    expect(find.bySemanticsLabel('Admin'), findsOneWidget);
+    expect(find.bySemanticsLabel('Host'), findsOneWidget);
   });
 
   test('profile parsing survives legacy field types', () {

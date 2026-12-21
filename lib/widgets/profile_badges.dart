@@ -369,6 +369,46 @@ class GlobalManagerTag extends StatelessWidget {
   );
 }
 
+/// Exact supplied red/gold crown role-tag artwork, as-it-is with
+/// only the background removed. Never redrawn as a plain pill.
+class ExactRoleTag extends StatelessWidget {
+  final String label;
+  final String asset;
+  final double height;
+  const ExactRoleTag({
+    super.key,
+    required this.label,
+    required this.asset,
+    this.height = 24,
+  });
+
+  static const Map<String, String> assets = {
+    'super admin': 'assets/tags/super-admin-tag.png',
+    'superadmin': 'assets/tags/super-admin-tag.png',
+    'agency': 'assets/tags/agency-tag.png',
+    'manager': 'assets/tags/manager-tag.png',
+    'host': 'assets/tags/host-tag.png',
+    'admin': 'assets/tags/admin-tag.png',
+    'bd': 'assets/tags/bd-tag.png',
+  };
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: label,
+    child: Image.asset(
+      asset,
+      height: height,
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.high,
+      errorBuilder: (_, _, _) => BadgePill(
+        icon: Icons.workspace_premium,
+        label: label,
+        colors: const [Color(0xFFB91C1C), Color(0xFF7A4D00)],
+      ),
+    ),
+  );
+}
+
 class RoleTagPill extends StatelessWidget {
   final String label;
   const RoleTagPill({super.key, required this.label});
@@ -377,6 +417,10 @@ class RoleTagPill extends StatelessWidget {
     final key = label.trim().toLowerCase();
     if (key == 'global manager' || key == 'globalmanager') {
       return const GlobalManagerTag();
+    }
+    final exactAsset = ExactRoleTag.assets[key];
+    if (exactAsset != null) {
+      return ExactRoleTag(label: label.trim(), asset: exactAsset);
     }
     final (icon, colors) = switch (key) {
       'owner' => (

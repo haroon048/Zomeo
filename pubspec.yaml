@@ -37,6 +37,7 @@ flutter:
     - assets/vip/
     - assets/svip/
     - assets/id/
+    - assets/tags/
   fonts:
     - family: Baloo2
       fonts:
