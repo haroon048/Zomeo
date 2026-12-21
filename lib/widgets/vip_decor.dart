@@ -189,6 +189,19 @@ class _VipFrameOverlayState extends State<VipFrameOverlay>
               ),
             ),
           ),
+          IgnorePointer(
+            child: AnimatedBuilder(
+              animation: _pulse,
+              builder: (_, _) => CustomPaint(
+                size: Size.square(box),
+                painter: _SvipSparklePainter(
+                  style,
+                  _pulse.value,
+                  widget.tier > 5 ? 5 : widget.tier,
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -216,9 +229,18 @@ class _FrameGlowPainter extends CustomPainter {
       radius,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = radius * (0.07 + 0.03 * t)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, radius * 0.08)
-        ..color = color.withValues(alpha: 0.16 + 0.12 * t),
+        ..strokeWidth = radius * (0.10 + 0.05 * t)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, radius * 0.09)
+        ..color = color.withValues(alpha: 0.30 + 0.24 * t),
+    );
+    canvas.drawCircle(
+      center,
+      radius * (1.10 + 0.04 * t),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = radius * 0.05
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, radius * 0.10)
+        ..color = color.withValues(alpha: 0.14 + 0.12 * t),
     );
   }
 
@@ -781,7 +803,7 @@ class _SvipSparklePainter extends CustomPainter {
       final twinkle = 0.5 + 0.5 * math.sin(t * math.pi * 4 + i * 1.7);
       if (twinkle < 0.25) continue;
       final p = center + Offset(math.cos(a), math.sin(a)) * radius;
-      final s = size.width * 0.016 * (0.6 + twinkle);
+      final s = size.width * 0.023 * (0.6 + twinkle);
       final color = tier == 5
           ? HSVColor.fromAHSV(1, (i * 47 + t * 180) % 360, 0.65, 1).toColor()
           : style.light;
@@ -794,7 +816,7 @@ class _SvipSparklePainter extends CustomPainter {
         ..close();
       canvas.drawPath(
         path,
-        Paint()..color = color.withValues(alpha: 0.25 + 0.65 * twinkle),
+        Paint()..color = color.withValues(alpha: 0.35 + 0.60 * twinkle),
       );
     }
   }

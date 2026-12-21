@@ -28,6 +28,7 @@ import 'package:zomeo/models/host_stats.dart';
 import 'package:zomeo/views/profile/edit_profile_screen.dart';
 import 'package:zomeo/widgets/avatar_widget.dart';
 import 'package:zomeo/widgets/decoration_frame.dart';
+import 'package:zomeo/widgets/vip_decor.dart';
 import 'package:zomeo/views/admin/admin_panel_screen.dart';
 import 'package:zomeo/views/settings/safety_screen.dart';
 import 'package:zomeo/models/room_model.dart';
@@ -914,9 +915,7 @@ void main() {
     expect(visible.map((m) => m.text), ['live now']);
     // Clear chat gating exists in app, UI and rules.
     final state = File('lib/providers/app_state.dart').readAsStringSync();
-    final screen = File(
-      'lib/views/room/room_screen.dart',
-    ).readAsStringSync();
+    final screen = File('lib/views/room/room_screen.dart').readAsStringSync();
     final rules = File('firestore.rules').readAsStringSync();
     expect(state, contains('bool get canClearRoomChat => myRoomRank >= 50'));
     expect(screen, contains('if (state.canClearRoomChat)'));
@@ -1690,8 +1689,26 @@ void main() {
       const MeScreen(),
       size: const Size(360, 900),
     );
-    expect(find.text('Balance'), findsOneWidget);
-    expect(find.text('SVIP'), findsWidgets);
+    // Exact Me card artwork with dynamic amount/level pills.
+    for (final asset in [
+      'assets/cards/vip-card.png',
+      'assets/cards/balance-card.png',
+      'assets/cards/svip-card.png',
+      'assets/cards/withdraw-card.png',
+    ]) {
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName == asset,
+        ),
+        findsOneWidget,
+      );
+    }
+    expect(find.text('Not active >'), findsNWidgets(2));
+    expect(find.text('0 >'), findsOneWidget);
+    expect(find.text('0 beans >'), findsOneWidget);
     expect(find.text('Transfer songs'), findsOneWidget);
     expect(find.text('Setting'), findsOneWidget);
     await tester.tap(find.text('Haroon'));
@@ -1761,6 +1778,30 @@ void main() {
     await pumpScreen(tester, state, const VipScreen());
     expect(find.text('ZOMEO SVIP'), findsOneWidget);
     expect(find.text('SVIP Privileges'), findsOneWidget);
+    // Selected level preview: exact SVIP frame around DP in the
+    // stage and Frame privilege, exact SVIP tag under the name
+    // and in the Nameplate privilege.
+    expect(find.byType(SvipFrameOverlay), findsNWidgets(4));
+    expect(find.byType(SvipBadge), findsNWidgets(3));
+    for (final label in [
+      'Color name',
+      'Frame',
+      'Entry effect',
+      'Exclusive page',
+      'Bubble',
+      'Mic Wave',
+    ]) {
+      expect(find.text(label), findsOneWidget);
+    }
+    await tester.tap(find.text('SVIP3'));
+    await tester.pump();
+    expect(find.byType(SvipFrameOverlay), findsNWidgets(4));
+    expect(
+      tester
+          .widgetList<SvipFrameOverlay>(find.byType(SvipFrameOverlay))
+          .every((w) => w.tier == 3),
+      isTrue,
+    );
     expect(find.text('JOIN SVIP'), findsOneWidget);
     expect(EconomyCatalog.svipPrices.length, 5);
     expect(EconomyCatalog.vipPrices, [

@@ -8,54 +8,119 @@ import '../../providers/app_state.dart';
 import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
+import '../../widgets/vip_decor.dart';
 
 class _TierTheme {
   final List<Color> stage;
   final Color accent;
   final Color panel;
-  const _TierTheme(this.stage, this.accent, this.panel);
+  final Color card;
+  final List<Color> nameColors;
+  const _TierTheme(
+    this.stage,
+    this.accent,
+    this.panel,
+    this.card,
+    this.nameColors,
+  );
 }
 
-const _themes = <_TierTheme>[
+// Ayome-style level identity: dark stage, whole page (tabs, name,
+// privileges, price) recolours per selected level.
+const _vipThemes = <_TierTheme>[
   _TierTheme(
-    [Color(0xFF2A1503), Color(0xFF5C3200)],
-    Color(0xFFFFB03A),
-    Color(0xFF3A2005),
+    [Color(0xFF1D1002), Color(0xFF4A2A05)],
+    Color(0xFFCD7F32),
+    Color(0xFF2A1A05),
+    Color(0xFF4A2E0E),
+    [Color(0xFFFFC890), Color(0xFFCD7F32)],
   ),
   _TierTheme(
-    [Color(0xFF0B2A1E), Color(0xFF14532D)],
-    Color(0xFF34D399),
-    Color(0xFF0E2E20),
+    [Color(0xFF0B1220), Color(0xFF27364D)],
+    Color(0xFFC0C8D4),
+    Color(0xFF16202F),
+    Color(0xFF2A3A52),
+    [Color(0xFFFFFFFF), Color(0xFF9FB4CC)],
   ),
   _TierTheme(
-    [Color(0xFF0A1E3C), Color(0xFF1D4ED8)],
-    Color(0xFF60A5FA),
-    Color(0xFF10294D),
+    [Color(0xFF04122E), Color(0xFF0B3A8A)],
+    Color(0xFF4DA3FF),
+    Color(0xFF0A2450),
+    Color(0xFF14418F),
+    [Color(0xFF9FD4FF), Color(0xFF1E7BFF)],
   ),
   _TierTheme(
-    [Color(0xFF2A1503), Color(0xFF92600A)],
-    Color(0xFFFFD76A),
-    Color(0xFF3A2505),
+    [Color(0xFF03180B), Color(0xFF0B4D24)],
+    Color(0xFF2ED573),
+    Color(0xFF07331A),
+    Color(0xFF0E5C2E),
+    [Color(0xFFFFD75E), Color(0xFF18C83C)],
   ),
   _TierTheme(
-    [Color(0xFF2E1065), Color(0xFF6D28D9)],
+    [Color(0xFF1D0533), Color(0xFF4C1082)],
     Color(0xFFC084FC),
-    Color(0xFF2A1650),
+    Color(0xFF2A0A4A),
+    Color(0xFF47157A),
+    [Color(0xFFDCAAFF), Color(0xFF963CDC)],
   ),
   _TierTheme(
-    [Color(0xFF3B0A1E), Color(0xFFBE185D)],
-    Color(0xFFF472B6),
-    Color(0xFF380F22),
+    [Color(0xFF2B0208), Color(0xFF7A0C1E)],
+    Color(0xFFFF5C5C),
+    Color(0xFF42060F),
+    Color(0xFF6D0F1E),
+    [Color(0xFFFFAAAA), Color(0xFFDC2830)],
   ),
   _TierTheme(
-    [Color(0xFF3B0764), Color(0xFF9333EA)],
-    Color(0xFFE879F9),
-    Color(0xFF330A52),
+    [Color(0xFF0A0A0C), Color(0xFF2B2110)],
+    Color(0xFFFFD76E),
+    Color(0xFF17130A),
+    Color(0xFF33270F),
+    [Color(0xFFFFF3C4), Color(0xFFD4AF37)],
   ),
   _TierTheme(
-    [Color(0xFF111827), Color(0xFF92400E)],
-    Color(0xFFFDE68A),
-    Color(0xFF1F2937),
+    [Color(0xFF0A1626), Color(0xFF274B73)],
+    Color(0xFFAAE1FF),
+    Color(0xFF12283F),
+    Color(0xFF1E4468),
+    [Color(0xFFFFFFFF), Color(0xFF7DD3FC), Color(0xFFFFD76E)],
+  ),
+];
+
+const _svipThemes = <_TierTheme>[
+  _TierTheme(
+    [Color(0xFF0D0B06), Color(0xFF33270F)],
+    Color(0xFFFFD76E),
+    Color(0xFF1F1808),
+    Color(0xFF3D2E10),
+    [Color(0xFFFFF3C4), Color(0xFFD4AF37)],
+  ),
+  _TierTheme(
+    [Color(0xFF02141F), Color(0xFF0B4F6E)],
+    Color(0xFF7DD3FC),
+    Color(0xFF06384A),
+    Color(0xFF0E5A7A),
+    [Color(0xFFBAE6FD), Color(0xFF38BDF8)],
+  ),
+  _TierTheme(
+    [Color(0xFF04122E), Color(0xFF123A8A)],
+    Color(0xFF60A5FA),
+    Color(0xFF0A2450),
+    Color(0xFF173F8F),
+    [Color(0xFFBFDBFE), Color(0xFF3B82F6)],
+  ),
+  _TierTheme(
+    [Color(0xFF200A02), Color(0xFF6D2A05)],
+    Color(0xFFFFB03A),
+    Color(0xFF381A05),
+    Color(0xFF5C3208),
+    [Color(0xFFFFE9A8), Color(0xFFF59E0B), Color(0xFFEC4899)],
+  ),
+  _TierTheme(
+    [Color(0xFF22052E), Color(0xFF5B1042)],
+    Color(0xFFFF5ED2),
+    Color(0xFF330A2E),
+    Color(0xFF52124A),
+    [Color(0xFF9FE8FF), Color(0xFFFF5ED2), Color(0xFFFFD76E)],
   ),
 ];
 
@@ -78,6 +143,19 @@ class _VipScreenState extends State<VipScreen>
   int _price(AppState state) =>
       _svip ? state.svipPrice(_tier) : state.vipPrice(_tier);
   int _activeTier(AppState st) => _svip ? st.svipTier : st.vipTier;
+  // Exact supplied frame/tag for the selected level preview:
+  // DP inside that level's frame, that level's tag artwork.
+  Widget _tierFrame(AppState state, double size) => SvipDecor.frame(
+    vipTier: _svip ? 0 : _tier,
+    svipTier: _svip ? _tier : 0,
+    size: size,
+    child: AvatarWidget(user: state.me, size: size),
+  );
+
+  Widget _tierTag(double scale) => _svip
+      ? SvipBadge(tier: _tier, scale: scale)
+      : VipBadge(tier: _tier, scale: scale);
+
   bool _buying = false;
   late final AnimationController _anim = AnimationController(
     vsync: this,
@@ -159,7 +237,7 @@ class _VipScreenState extends State<VipScreen>
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    final theme = _themes[(_tier - 1) % _themes.length];
+    final theme = (_svip ? _svipThemes : _vipThemes)[_tier - 1];
     final price = _price(state);
     final active = _activeTier(state) >= _tier;
     return Scaffold(
@@ -174,7 +252,7 @@ class _VipScreenState extends State<VipScreen>
             ),
           ),
           Container(
-            color: const Color(0xFF1A1206),
+            color: const Color(0xFF0D0903),
             padding: EdgeInsets.fromLTRB(
               18,
               12,
@@ -198,7 +276,10 @@ class _VipScreenState extends State<VipScreen>
                         const SizedBox(width: 4),
                         Text(
                           state.formatNumber(price),
-                          style: AppTheme.display(22, color: Colors.white),
+                          style: AppTheme.display(
+                            24,
+                            color: const Color(0xFFFFC400),
+                          ),
                         ),
                       ],
                     ),
@@ -221,7 +302,7 @@ class _VipScreenState extends State<VipScreen>
                         gradient: const LinearGradient(
                           colors: [Color(0xFFFFE9A8), Color(0xFFFFC400)],
                         ),
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(8),
                       ),
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
@@ -308,14 +389,24 @@ class _VipScreenState extends State<VipScreen>
                         child: Container(
                           margin: const EdgeInsets.only(right: 18),
                           alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            border: Border(
+                              bottom: BorderSide(
+                                color: selected
+                                    ? theme.accent
+                                    : Colors.transparent,
+                                width: 2.4,
+                              ),
+                            ),
+                          ),
                           child: Text(
                             '$_label$tier',
                             style: AppTheme.display(
-                              selected ? 19 : 14,
+                              selected ? 20 : 14,
                               color: selected
-                                  ? theme.accent
-                                  : Colors.white.withValues(alpha: 0.55),
-                            ),
+                                  ? const Color(0xFFFFE9A8)
+                                  : theme.accent.withValues(alpha: 0.75),
+                            ).copyWith(fontStyle: FontStyle.italic),
                           ),
                         ),
                       );
@@ -323,82 +414,26 @@ class _VipScreenState extends State<VipScreen>
                   ),
                 ),
                 const SizedBox(height: 16),
-                AnimatedBuilder(
-                  animation: _anim,
-                  builder: (context, child) {
-                    final pulse =
-                        1 + 0.03 * math.sin(_anim.value * math.pi * 2);
-                    return Transform.scale(scale: pulse, child: child);
-                  },
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Container(
-                        width: 168,
-                        height: 168,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: SweepGradient(
-                            colors: [
-                              theme.accent,
-                              Colors.white,
-                              theme.accent,
-                              const Color(0xFF8A5A00),
-                              theme.accent,
-                            ],
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: theme.accent.withValues(alpha: 0.65),
-                              blurRadius: 34,
-                              spreadRadius: 4,
-                            ),
+                Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Container(
+                      width: 184,
+                      height: 184,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: RadialGradient(
+                          colors: [
+                            theme.accent.withValues(alpha: 0.45),
+                            theme.accent.withValues(alpha: 0),
                           ],
                         ),
                       ),
-                      Container(
-                        width: 148,
-                        height: 148,
-                        decoration: const BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Color(0xFF1A1206),
-                        ),
-                      ),
-                      AvatarWidget(user: state.me, size: 136),
-                      Positioned(
-                        top: 2,
-                        child: Icon(
-                          Icons.emoji_events,
-                          color: theme.accent,
-                          size: 34,
-                        ),
-                      ),
-                      Positioned(
-                        bottom: 8,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [theme.accent, const Color(0xFF8A5A00)],
-                            ),
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(color: Colors.white, width: 1.2),
-                          ),
-                          child: Text(
-                            '$_label$_tier',
-                            style: AppTheme.body(
-                              12,
-                              weight: FontWeight.w900,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                    // Selected level's exact frame around the DP,
+                    // static art so it stays sharp and set.
+                    _tierFrame(state, 104),
+                  ],
                 ),
                 const SizedBox(height: 12),
                 Row(
@@ -407,37 +442,45 @@ class _VipScreenState extends State<VipScreen>
                     Icon(Icons.star, color: theme.accent, size: 18),
                     const SizedBox(width: 5),
                     Flexible(
-                      child: Text(
-                        state.me.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTheme.display(20, color: theme.accent),
+                      child: ShaderMask(
+                        shaderCallback: (bounds) => LinearGradient(
+                          colors: theme.nameColors,
+                        ).createShader(bounds),
+                        child: Text(
+                          state.me.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTheme.display(21, color: Colors.white),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 5),
-                    const Icon(
-                      Icons.favorite,
-                      color: Color(0xFFF472B6),
-                      size: 18,
-                    ),
+                    Icon(Icons.favorite, color: theme.accent, size: 18),
                   ],
                 ),
+                const SizedBox(height: 6),
+                _tierTag(2.0),
                 const SizedBox(height: 10),
-                // podium
+                // Dark podium with a gold rim, Ayome-style.
                 Container(
-                  width: 220,
-                  height: 26,
+                  width: 250,
+                  height: 30,
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        theme.accent.withValues(alpha: 0.25),
-                        theme.accent,
-                        theme.accent.withValues(alpha: 0.25),
-                      ],
+                    gradient: const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0xFF4A3410), Color(0xFF120B03)],
                     ),
-                    borderRadius: const BorderRadius.vertical(
-                      top: Radius.elliptical(110, 26),
+                    borderRadius: const BorderRadius.all(
+                      Radius.elliptical(125, 30),
                     ),
+                    border: Border.all(color: theme.accent, width: 1.4),
+                    boxShadow: [
+                      BoxShadow(
+                        color: theme.accent.withValues(alpha: 0.45),
+                        blurRadius: 18,
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -453,77 +496,123 @@ class _VipScreenState extends State<VipScreen>
     final items = <(String, Widget)>[
       (
         'Color name',
-        Text('NAME', style: AppTheme.display(20, color: theme.accent)),
+        ShaderMask(
+          shaderCallback: (bounds) =>
+              LinearGradient(colors: theme.nameColors).createShader(bounds),
+          child: Text('NAME', style: AppTheme.display(21, color: Colors.white)),
+        ),
       ),
+      ('Frame', _tierFrame(state, 34)),
       (
-        'Frame',
-        Container(
-          width: 52,
-          height: 52,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: theme.accent, width: 4),
-            boxShadow: [
-              BoxShadow(
-                color: theme.accent.withValues(alpha: 0.6),
-                blurRadius: 14,
+        'Entry effect',
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _tierFrame(state, 24),
+              const SizedBox(width: 4),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(colors: [theme.accent, theme.panel]),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  state.me.name,
+                  maxLines: 1,
+                  style: AppTheme.body(
+                    11,
+                    weight: FontWeight.w800,
+                    color: Colors.white,
+                  ),
+                ),
               ),
             ],
           ),
-          child: const Icon(Icons.emoji_events, color: Color(0xFFFFD76A)),
         ),
       ),
       (
-        'Entry effect',
-        const Icon(Icons.directions_car, color: Color(0xFFFFD76A), size: 40),
-      ),
-      (
-        'Nameplate',
+        'Exclusive page',
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          width: 82,
+          height: 54,
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [theme.accent, const Color(0xFF8A5A00)],
-            ),
-            borderRadius: BorderRadius.circular(999),
+            gradient: LinearGradient(colors: [theme.card, theme.panel]),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: theme.accent),
           ),
-          child: Text(
-            '$_label$_tier',
-            style: AppTheme.body(
-              12,
-              weight: FontWeight.w900,
-              color: Colors.white,
-            ),
+          child: Row(
+            children: [
+              _tierFrame(state, 22),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      state.me.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTheme.body(
+                        10,
+                        weight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    _tierTag(0.95),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),
       (
-        'Chat bubble',
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Text(
-            'Hello~!',
-            style: AppTheme.body(
-              13,
-              weight: FontWeight.w800,
-              color: theme.panel,
+        'Bubble',
+        Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: theme.panel,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: theme.accent, width: 1.4),
+              ),
+              child: Text(
+                'Hello~!',
+                style: AppTheme.body(
+                  13,
+                  weight: FontWeight.w800,
+                  color: Colors.white,
+                ),
+              ),
             ),
-          ),
+            Positioned(top: -9, right: -8, child: _tierTag(0.85)),
+          ],
         ),
       ),
       (
-        'Mic wave',
-        AnimatedBuilder(
-          animation: _anim,
-          builder: (context, _) => CustomPaint(
-            size: const Size(56, 56),
-            painter: _WavePainter(theme.accent, _anim.value),
-          ),
-        ),
+        'Mic Wave',
+        _svip
+            ? SvipMicEffect(
+                tier: _tier,
+                speaking: true,
+                muted: false,
+                level: 0.8,
+                size: 42,
+              )
+            : VipMicEffect(
+                tier: _tier,
+                speaking: true,
+                muted: false,
+                level: 0.8,
+                size: 42,
+              ),
       ),
     ];
     return Container(
@@ -564,27 +653,63 @@ class _VipScreenState extends State<VipScreen>
             ),
             itemBuilder: (context, i) => Container(
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.07),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: theme.accent.withValues(alpha: 0.45)),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  SizedBox(height: 58, child: Center(child: items[i].$2)),
-                  const SizedBox(height: 6),
-                  Text(
-                    items[i].$1,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: AppTheme.body(
-                      12,
-                      weight: FontWeight.w700,
-                      color: Colors.white,
-                    ),
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [theme.card, theme.panel],
+                ),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: theme.accent.withValues(alpha: 0.65)),
+                boxShadow: [
+                  BoxShadow(
+                    color: theme.accent.withValues(alpha: 0.22),
+                    blurRadius: 10,
                   ),
                 ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Stack(
+                  children: [
+                    Column(
+                      children: [
+                        Expanded(
+                          child: Center(
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(6, 12, 6, 4),
+                              child: items[i].$2,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          color: Colors.black.withValues(alpha: 0.42),
+                          child: Text(
+                            items[i].$1,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: AppTheme.body(
+                              12,
+                              weight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const Positioned(
+                      top: 5,
+                      right: 5,
+                      child: Icon(
+                        Icons.open_in_new,
+                        size: 13,
+                        color: Colors.white70,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -650,28 +775,3 @@ class _StagePainter extends CustomPainter {
   bool shouldRepaint(_StagePainter old) => old.t != t || old.accent != accent;
 }
 
-class _WavePainter extends CustomPainter {
-  final Color accent;
-  final double t;
-  const _WavePainter(this.accent, this.t);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final c = Offset(size.width / 2, size.height / 2);
-    for (var i = 0; i < 3; i++) {
-      final p = (t + i / 3) % 1.0;
-      canvas.drawCircle(
-        c,
-        8 + p * 18,
-        Paint()
-          ..color = accent.withValues(alpha: (1 - p) * 0.8)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.6,
-      );
-    }
-    canvas.drawCircle(c, 7, Paint()..color = accent);
-  }
-
-  @override
-  bool shouldRepaint(_WavePainter old) => old.t != t;
-}

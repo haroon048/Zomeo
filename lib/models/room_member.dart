@@ -27,6 +27,8 @@ class RoomMember {
   final int svipTier;
   final String reactionEmoji;
   final DateTime? reactionAt;
+  final double speakingLevel;
+  final DateTime? speakingAt;
   final List<String> tags;
 
   /// A member whose heartbeat is older than this is treated as gone
@@ -60,6 +62,8 @@ class RoomMember {
     this.svipTier = 0,
     this.reactionEmoji = '',
     this.reactionAt,
+    this.speakingLevel = 0,
+    this.speakingAt,
     this.tags = const [],
   });
 
@@ -68,6 +72,17 @@ class RoomMember {
     at: reactionAt,
     now: now,
   );
+
+  /// Speaking glow broadcast by the speaker's own phone on their
+  /// member doc, so every seated/listening user sees the glow even
+  /// before their WebRTC peer stats report the remote level.
+  bool isSpeakingBroadcastAt(DateTime now) =>
+      online &&
+      seatIndex >= 0 &&
+      !muted &&
+      speakingLevel >= 0.01 &&
+      speakingAt != null &&
+      now.difference(speakingAt!) <= const Duration(milliseconds: 2000);
 
   bool isStaleAt(DateTime now) {
     if (!online) return true;
@@ -108,6 +123,11 @@ class RoomMember {
       svipTier: ((data['svipTier'] as num?)?.toInt() ?? 0).clamp(0, 5),
       reactionEmoji: data['reactionEmoji'] as String? ?? '',
       reactionAt: _date(data['reactionAt']),
+      speakingLevel: ((data['speakingLevel'] as num?)?.toDouble() ?? 0).clamp(
+        0.0,
+        1.0,
+      ),
+      speakingAt: _date(data['speakingAt']),
       tags: data['tags'] is List
           ? (data['tags'] as List).map((e) => '$e').toList()
           : const [],

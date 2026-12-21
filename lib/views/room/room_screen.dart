@@ -992,7 +992,7 @@ class _RoomScreenState extends State<RoomScreen> {
                                 borderRadius: BorderRadius.circular(999),
                                 border: Border.all(
                                   color: const Color(0xFFFFC107),
-                                  width: 2.2,
+                                  width: 2.6,
                                 ),
                                 boxShadow: [
                                   BoxShadow(
@@ -1003,7 +1003,9 @@ class _RoomScreenState extends State<RoomScreen> {
                                   ),
                                 ],
                               ),
-                              child: _giftBannerRow(latestGift),
+                              child: _WinBannerShine(
+                                child: _giftBannerRow(latestGift),
+                              ),
                             ),
                           ),
                         // Car entry has its own name pill; the generic
@@ -1115,7 +1117,7 @@ class _RoomScreenState extends State<RoomScreen> {
                                       crossAxisCount: 5,
                                       mainAxisSpacing: 2,
                                       crossAxisSpacing: 2,
-                                      childAspectRatio: 0.66,
+                                      childAspectRatio: 0.62,
                                     ),
                                 itemCount: 15,
                                 itemBuilder: (_, i) =>
@@ -1129,7 +1131,7 @@ class _RoomScreenState extends State<RoomScreen> {
                             final gridW = MediaQuery.sizeOf(context).width;
                             final cellW = (gridW - 20 - 8) / 5;
                             return SizedBox(
-                              height: cellW / 0.66 * 3 + 4,
+                              height: cellW / 0.62 * 3 + 4,
                               child: grid,
                             );
                           },
@@ -1145,29 +1147,8 @@ class _RoomScreenState extends State<RoomScreen> {
                       ),
                       if (!keyboardOpen && !_showInput)
                         Container(
-                          margin: const EdgeInsets.fromLTRB(10, 2, 10, 8),
-                          padding: const EdgeInsets.fromLTRB(6, 5, 6, 3),
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.black.withValues(alpha: 0.32),
-                                Colors.black.withValues(alpha: 0.48),
-                              ],
-                            ),
-                            borderRadius: BorderRadius.circular(28),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.20),
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.35),
-                                blurRadius: 16,
-                                offset: const Offset(0, 6),
-                              ),
-                            ],
-                          ),
+                          margin: const EdgeInsets.fromLTRB(8, 2, 8, 8),
+                          padding: const EdgeInsets.fromLTRB(2, 4, 2, 0),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
@@ -1452,10 +1433,10 @@ class _RoomScreenState extends State<RoomScreen> {
     // Ayome-style chat cards: deep maroon/burgundy with a gold
     // border, tags row under the name, message below.
     const palettes = [
-      [Color(0xFF7A1030), Color(0xFF4A0818)],
-      [Color(0xFF8A1538), Color(0xFF520A20)],
-      [Color(0xFF6D0F2B), Color(0xFF3D0616)],
-      [Color(0xFF7F1D3A), Color(0xFF4A0E22)],
+      [Color(0xB34C2A85), Color(0xB32E1A5E)],
+      [Color(0xB33B2A7A), Color(0xB3241852)],
+      [Color(0xB3552A7A), Color(0xB3361A52)],
+      [Color(0xB32A3A7A), Color(0xB31C2452)],
     ];
     final colors = m.isGift
         ? const [Color(0xFF8A5A00), Color(0xFF5C3A00)]
@@ -1545,12 +1526,18 @@ class _RoomScreenState extends State<RoomScreen> {
                 ),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: const Color(0xFFD4AF37),
-                  width: m.isGift ? 1.8 : 1.3,
+                  color: m.isGift
+                      ? const Color(0xFFD4AF37)
+                      : Colors.white.withValues(alpha: 0.22),
+                  width: m.isGift ? 1.8 : 1.0,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFFD4AF37).withValues(alpha: 0.30),
+                    color:
+                        (m.isGift
+                                ? const Color(0xFFD4AF37)
+                                : const Color(0xFF7B5CFF))
+                            .withValues(alpha: 0.30),
                     blurRadius: 10,
                     offset: const Offset(0, 3),
                   ),
@@ -1693,9 +1680,10 @@ class _RoomScreenState extends State<RoomScreen> {
                           ClipRRect(
                             borderRadius: BorderRadius.circular(10),
                             child: Image.network(
-                              CloudinaryService.sharpAvatarUrl(m.imageUrl),
+                              m.imageUrl,
                               width: 180,
                               height: 140,
+                              cacheWidth: 720,
                               fit: BoxFit.cover,
                               filterQuality: FilterQuality.high,
                               errorBuilder: (_, _, _) => Container(
@@ -2174,11 +2162,11 @@ class _RoomScreenState extends State<RoomScreen> {
     // Ayome-style premium bottom icons: each action its own jewel
     // gradient circle, gift pink/purple and biggest, Games blue.
     final gradientColors = switch (label) {
-      'Chat' => const [Color(0xFF6366F1), Color(0xFF312E81)],
-      'Inbox' => const [Color(0xFF8B5CF6), Color(0xFF4C1D95)],
-      'Tools' => const [Color(0xFF7C3AED), Color(0xFF2E1065)],
-      'Mute' || 'Unmute' => const [Color(0xFF64748B), Color(0xFF1E293B)],
-      'Emoji' => const [Color(0xFFF59E0B), Color(0xFFB45309)],
+      'Chat' => const [Color(0xFF3B2A6B), Color(0xFF1E1445)],
+      'Inbox' => const [Color(0xFF3B2A6B), Color(0xFF1E1445)],
+      'Tools' => const [Color(0xFF3B2A6B), Color(0xFF1E1445)],
+      'Mute' || 'Unmute' => const [Color(0xFF3B2A6B), Color(0xFF1E1445)],
+      'Emoji' => const [Color(0xFF3B2A6B), Color(0xFF1E1445)],
       'Games' => const [Color(0xFF38BDF8), Color(0xFF6D28D9)],
       'Gift' => const [Color(0xFFFF8FC7), Color(0xFF7B5CFF)],
       _ => const [Color(0xFF7B5CFF), Color(0xFF312E81)],
@@ -2317,8 +2305,15 @@ class _RoomScreenState extends State<RoomScreen> {
   ]) {
     final user = state.seats[i];
     final locked = state.seatLocked[i];
+    final member = user == null
+        ? null
+        : state.roomMembers.where((m) => m.uid == user.uid).firstOrNull;
+    final broadcastSpeaking =
+        member?.isSpeakingBroadcastAt(DateTime.now()) ?? false;
     final speaking =
-        user != null && !user.muted && state.speakingUids.contains(user.uid);
+        user != null &&
+        !user.muted &&
+        (state.speakingUids.contains(user.uid) || broadcastSpeaking);
     final isHostSeat =
         user != null &&
         state.currentRoom != null &&
@@ -2339,9 +2334,9 @@ class _RoomScreenState extends State<RoomScreen> {
     // capping at 68 made the frame art and the DP hole inside it
     // smaller than the empty seat circles next to it.
     final seatBoxW = cellW > 72 ? 72.0 : cellW;
-    // Tall enough that a VIP/SVIP frame banner sits above the
-    // name row instead of covering it.
-    final seatBoxH = cellW < 62 ? 64.0 : 74.0;
+    // Tall enough for the premium-big frame (below) so its
+    // banner sits above the name row instead of covering it.
+    final seatBoxH = min(86.0, cellW * 1.21);
     final hasFrame =
         user != null &&
         (cpUids.contains(user.uid) ||
@@ -2417,24 +2412,29 @@ class _RoomScreenState extends State<RoomScreen> {
       avatarCore = AvatarWidget(
         user: user,
         frameId: effectiveFrameId,
-        // Bigger seat avatar so the frame art and the DP inside
-        // its hole are premium-big and clear, not smaller than
-        // the empty seat circles next to it.
-        // Frame overlays reserve a 1.62x box around the avatar;
-        // size from that box so the whole frame stays inside the
-        // seat cell and never spills over neighbours or the name.
+        // Premium-big seat frame: sizing the avatar from the
+        // 1.62x reserved box squeezed the whole frame into the
+        // cell, so a VIP8 hole/DP was only ~36px next to 60px
+        // empty circles and looked small, blurry and unset.
+        // 0.75x seat width gives a ~88px frame with a ~45px DP
+        // hole at seat size; the wings overlap the neighbouring
+        // empty circles slightly, Ayome-style, and the
+        // OverflowBox below stops the cell clipping them.
         size:
             (isCp ||
                 user.equippedSeatFrameId.isEmpty &&
                     (effectiveFrameId.isNotEmpty ||
                         user.vipTier > 0 ||
                         user.svipTier > 0))
-            ? seatBoxW / 1.62
-            : (seatBoxW - 14 > 50 ? 50 : seatBoxW - 14),
+            ? seatBoxW * 0.75
+            : (seatBoxW - 14 > 56 ? 56 : seatBoxW - 14),
         framed: isCp || user.equippedSeatFrameId.isEmpty,
         speaking: speaking,
         muted: user.muted,
-        level: state.speakingLevels[user.uid] ?? 0,
+        level:
+            (state.speakingLevels[user.uid] ?? 0) > (member?.speakingLevel ?? 0)
+            ? (state.speakingLevels[user.uid] ?? 0)
+            : (member?.speakingLevel ?? 0),
       );
       if (!speaking && effectiveFrameId.isEmpty) {
         // Ayome golden seat ring: double gold border + glow even
@@ -2468,6 +2468,13 @@ class _RoomScreenState extends State<RoomScreen> {
         );
       }
     }
+    final framedSeat =
+        user != null &&
+        (cpUids.contains(user.uid) ||
+            (user.equippedSeatFrameId.isEmpty &&
+                (user.equippedFrameId.isNotEmpty ||
+                    user.vipTier > 0 ||
+                    user.svipTier > 0)));
     Widget decorated = SizedBox(
       width: seatBoxW,
       height: seatBoxH,
@@ -2481,6 +2488,20 @@ class _RoomScreenState extends State<RoomScreen> {
                 child: SeatDecoration(
                   seatFrameId: user.equippedSeatFrameId,
                   speaking: speaking,
+                  child: avatarCore,
+                ),
+              )
+            : framedSeat
+            // The premium frame is wider than the seat cell;
+            // without the OverflowBox the cell constraints
+            // squeezed/clipped the wings and banner. Edge seats
+            // shift inward a little so the outer wing is not
+            // cut by the screen edge.
+            ? Transform.translate(
+                offset: Offset(i % 5 == 0 ? 5 : (i % 5 == 4 ? -5 : 0), 0),
+                child: OverflowBox(
+                  maxWidth: seatBoxW * 1.32,
+                  maxHeight: seatBoxH + 6,
                   child: avatarCore,
                 ),
               )
@@ -2502,7 +2523,7 @@ class _RoomScreenState extends State<RoomScreen> {
         level: state.speakingLevels[user.uid] ?? 0,
         // Framed seat: ring hugs the DP hole, never the whole
         // seat, so it cannot cover the frame wings/banner.
-        size: hasFrame ? seatBoxW * 0.54 : seatBoxW,
+        size: hasFrame ? seatBoxW * 0.66 : seatBoxW,
         child: decorated,
       );
     }
@@ -2529,7 +2550,7 @@ class _RoomScreenState extends State<RoomScreen> {
                         speaking: speaking,
                         muted: user.muted,
                         level: state.speakingLevels[user.uid] ?? 0,
-                        size: seatBoxW - 16,
+                        size: seatBoxW * 0.92,
                       ),
                     ),
                   ),
@@ -6100,11 +6121,14 @@ class _StageBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CustomPaint(painter: _StagePainter(), size: Size.infinite);
+    return CustomPaint(painter: const _StagePainter(0.5), size: Size.infinite);
   }
 }
 
 class _StagePainter extends CustomPainter {
+  final double t;
+  const _StagePainter(this.t);
+
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width;
@@ -6113,7 +6137,7 @@ class _StagePainter extends CustomPainter {
     for (final (x, flip) in [(0.02, 1.0), (0.98, -1.0)]) {
       final path = Path()
         ..moveTo(w * x, 70)
-        ..lineTo(w * x + flip * w * 0.34, h * 0.52)
+        ..lineTo(w * x + flip * w * (0.28 + 0.12 * t), h * 0.52)
         ..lineTo(w * x + flip * w * 0.08, h * 0.52)
         ..close();
       canvas.drawPath(
@@ -6123,7 +6147,7 @@ class _StagePainter extends CustomPainter {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              const Color(0xFF38BDF8).withValues(alpha: 0.30),
+              const Color(0xFF38BDF8).withValues(alpha: 0.24 + 0.14 * t),
               Colors.transparent,
             ],
           ).createShader(Rect.fromLTWH(0, 70, w, h * 0.5)),
@@ -6183,7 +6207,6 @@ class _StagePainter extends CustomPainter {
       canvas.drawLine(Offset(0, y), Offset(w, y), line);
     }
     // sparkles
-    final spark = Paint()..color = Colors.white.withValues(alpha: 0.7);
     const spots = [
       (0.14, 0.12),
       (0.82, 0.1),
@@ -6194,13 +6217,89 @@ class _StagePainter extends CustomPainter {
       (0.52, 0.08),
       (0.42, 0.4),
     ];
+    var si = 0;
     for (final (fx, fy) in spots) {
-      canvas.drawCircle(Offset(w * fx, h * fy), 1.8, spark);
+      final tw = 0.5 + 0.5 * ((t * 2 + si * 0.37) % 1);
+      canvas.drawCircle(
+        Offset(w * fx, h * fy),
+        1.2 + 1.4 * tw,
+        Paint()..color = Colors.white.withValues(alpha: 0.35 + 0.5 * tw),
+      );
+      si++;
     }
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _StagePainter oldDelegate) => oldDelegate.t != t;
+}
+
+class _WinBannerShine extends StatefulWidget {
+  final Widget child;
+  const _WinBannerShine({required this.child});
+
+  @override
+  State<_WinBannerShine> createState() => _WinBannerShineState();
+}
+
+class _WinBannerShineState extends State<_WinBannerShine>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1900),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(999),
+      child: Stack(
+        children: [
+          widget.child,
+          Positioned.fill(
+            child: IgnorePointer(
+              child: AnimatedBuilder(
+                animation: _ctrl,
+                builder: (_, _) => LayoutBuilder(
+                  builder: (_, c) => Stack(
+                    children: [
+                      Positioned(
+                        left: -70 + (c.maxWidth + 140) * _ctrl.value,
+                        top: -10,
+                        bottom: -10,
+                        width: 46,
+                        child: Transform.rotate(
+                          angle: 0.35,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [
+                                  Colors.transparent,
+                                  const Color(
+                                    0xFFFFE082,
+                                  ).withValues(alpha: 0.35),
+                                  Colors.transparent,
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _SpeakingRing extends StatefulWidget {

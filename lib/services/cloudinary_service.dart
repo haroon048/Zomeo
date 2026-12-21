@@ -34,15 +34,17 @@ class CloudinaryService {
 
   static String folderFor(String uid) => 'zomeo/profiles/$uid';
 
-  /// Sharp full-res avatar rendition. The old g_face crop zoomed
-  /// into a small face region and upscaled it, so DPs inside frames
-  /// looked blurry; g_auto keeps the subject with far more source
-  /// pixels, at maximum quality.
-  static String sharpAvatarUrl(String url, {int px = 1080}) {
+  /// Sharp face-centred avatar rendition. A plain square fill
+  /// keeps the whole photo, so a person standing at one side
+  /// stayed small and off-centre inside the frame hole. The
+  /// face thumbnail crop centres the largest face and zooms out
+  /// enough (z_0.65) to keep head and shoulders, at maximum
+  /// quality and without upscaling past 720px into blur.
+  static String sharpAvatarUrl(String url, {int px = 720}) {
     if (!isValidAvatarUrl(url) || !url.contains('/upload/')) return url;
     return url.replaceFirst(
       '/upload/',
-      '/upload/w_$px,h_$px,c_fill,g_auto,f_auto,q_100/',
+      '/upload/w_$px,h_$px,c_thumb,g_face,z_0.65,f_auto,q_100/',
     );
   }
 

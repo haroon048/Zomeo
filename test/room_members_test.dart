@@ -13,6 +13,7 @@ import 'package:zomeo/models/room_model.dart';
 import 'package:zomeo/providers/app_state.dart';
 import 'package:zomeo/theme/app_theme.dart';
 import 'package:zomeo/views/room/room_screen.dart';
+import 'package:zomeo/widgets/decoration_frame.dart';
 
 void main() {
   setUpAll(() async {
@@ -248,6 +249,24 @@ void main() {
     await tester.pump();
     expect(find.text('HaroonLongName'), findsOneWidget);
     expect(find.text('Farhan'), findsWidgets);
+    // Premium-big seat frame at 360px wide: frame art wider
+    // than the 66px seat cell (wings unclipped via OverflowBox)
+    // and the DP hole big/clear, name below the frame banner.
+    final frameFinder = find.byType(AnimatedDecorationFrame);
+    expect(frameFinder, findsOneWidget);
+    final artRect = tester.getRect(
+      find.descendant(of: frameFinder, matching: find.byType(Image)),
+    );
+    final dpRect = tester.getRect(
+      find.descendant(of: frameFinder, matching: find.byType(FittedBox)),
+    );
+    expect(artRect.width, greaterThan(78));
+    expect(dpRect.width, greaterThan(46));
+    expect(dpRect.center.dx, closeTo(artRect.left + artRect.width * 0.469, 2));
+    expect(
+      tester.getRect(find.text('HaroonLongName')).top,
+      greaterThanOrEqualTo(artRect.bottom - 2),
+    );
     await tester.runAsync(() async {
       final boundary =
           key.currentContext!.findRenderObject() as RenderRepaintBoundary;
@@ -260,5 +279,41 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     state.leaveRoom();
+  });
+
+  test('speaking broadcast glow is fresh, seated and unmuted only', () {
+    final now = DateTime(2026, 12, 22, 1);
+    RoomMember member({
+      double level = 0.6,
+      DateTime? at,
+      bool muted = false,
+      int seat = 0,
+    }) => RoomMember(
+      uid: 'u1',
+      nickname: 'Speaker',
+      country: 'PK',
+      level: 1,
+      role: 'member',
+      seatIndex: seat,
+      muted: muted,
+      online: true,
+      speakingLevel: level,
+      speakingAt: at ?? now,
+    );
+    expect(member().isSpeakingBroadcastAt(now), isTrue);
+    expect(
+      member(
+        at: now.subtract(const Duration(seconds: 3)),
+      ).isSpeakingBroadcastAt(now),
+      isFalse,
+    );
+    expect(member(muted: true).isSpeakingBroadcastAt(now), isFalse);
+    expect(member(seat: -1).isSpeakingBroadcastAt(now), isFalse);
+    expect(member(level: 0).isSpeakingBroadcastAt(now), isFalse);
+    final parsed = RoomMember.fromMap('u1', {
+      'nickname': 'Speaker',
+      'speakingLevel': 0.7,
+    });
+    expect(parsed.speakingLevel, 0.7);
   });
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zomeo/data/economy_catalog.dart';
 import 'package:zomeo/models/global_gift_banner.dart';
+import 'package:zomeo/services/cloudinary_service.dart';
 import 'package:zomeo/services/voice_service.dart';
 import 'package:zomeo/widgets/decoration_frame.dart';
 import 'package:zomeo/widgets/vip_decor.dart';
@@ -217,6 +218,42 @@ void main() {
         isTrue,
       );
     }
+  });
+
+  test('avatar rendition is face-centred, sharp, not upscaled', () {
+    const url =
+        'https://res.cloudinary.com/lvjjcyef/image/upload/v1/zomeo/profiles/u1/dp.jpg';
+    final out = CloudinaryService.sharpAvatarUrl(url);
+    expect(out, contains('w_720,h_720,c_thumb,g_face,z_0.65'));
+    expect(out, contains('q_100'));
+    expect(
+      CloudinaryService.sharpAvatarUrl('https://example.com/x.jpg'),
+      'https://example.com/x.jpg',
+    );
+  });
+
+  testWidgets('premium seat size VIP8 DP and frame are big', (tester) async {
+    // Room seat passes 0.75 x 72 seat width = 54 avatar size.
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: VipFrameOverlay(
+              tier: 8,
+              size: 54,
+              child: SizedBox(width: 54, height: 54),
+            ),
+          ),
+        ),
+      ),
+    );
+    final dp = tester.getSize(find.byType(FittedBox).first);
+    final art = tester.getSize(find.byType(Image));
+    expect(dp.width, greaterThan(44));
+    expect(art.width, greaterThan(86));
+    final dpRect = tester.getRect(find.byType(FittedBox).first);
+    final artRect = tester.getRect(find.byType(Image));
+    expect(dpRect.center.dx, closeTo(artRect.center.dx, 1.5));
   });
 
   test('opus SDP tuned for clear voice', () {

@@ -821,7 +821,7 @@ service cloud.firestore {
             'equippedSeatFrameId', 'equippedMicWaveId', 'equippedVehicleId',
             'equippedEntryId', 'vipTier', 'svipTier', 'goldenId', 'tags', 'avatarUrl', 'avatarPreset', 'seatRequestIndex',
             'seatInviteIndex', 'seatInviteFromUid', 'reactionEmoji', 'reactionAt',
-            'liveSeconds', 'updatedAt'
+            'speakingLevel', 'speakingAt', 'liveSeconds', 'updatedAt'
           ])
           && validSeatFields(request.resource.data)
           && (!('tags' in request.resource.data) || request.resource.data.tags == profileData(uid).get('tags', []))
@@ -850,13 +850,17 @@ service cloud.firestore {
               'equippedSeatFrameId', 'equippedMicWaveId', 'equippedVehicleId',
               'equippedEntryId', 'vipTier', 'svipTier', 'goldenId', 'tags', 'avatarUrl', 'avatarPreset', 'seatRequestIndex',
               'seatInviteIndex', 'seatInviteFromUid', 'reactionEmoji',
-              'reactionAt', 'liveSeconds', 'updatedAt'
+              'reactionAt', 'speakingLevel', 'speakingAt', 'liveSeconds',
+              'updatedAt'
             ])
             && request.resource.data.get('role', 'member') == resource.data.get('role', request.resource.data.get('role', 'member'))
             && request.resource.data.seatIndex is int
             && request.resource.data.seatIndex >= -1
             && request.resource.data.seatIndex < 15
             && request.resource.data.muted is bool
+            && request.resource.data.get('speakingLevel', 0) is number
+            && request.resource.data.get('speakingLevel', 0) >= 0
+            && request.resource.data.get('speakingLevel', 0) <= 1
             && validSeatFieldsOrUnchanged(request.resource.data, resource.data)
             && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['tags']) || request.resource.data.get('tags', []) == profileData(uid).get('tags', []))
             && validReactionOrUnchanged(request.resource.data, resource.data)

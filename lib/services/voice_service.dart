@@ -108,6 +108,8 @@ class VoiceService {
   RTCPeerConnection? _meterSender;
   bool _meterStarting = false;
   bool _pollingSpeaking = false;
+  DateTime? _lastSpeakingBroadcastAt;
+  double _lastSpeakingBroadcastLevel = 0;
   int _meterGeneration = 0;
 
   VoiceStatus get status => _status;
@@ -1113,11 +1115,43 @@ class VoiceService {
       });
       speaking.addAll(_lastAudibleAt.keys);
       levels.addAll(_lastAudibleLevels);
+      _broadcastSpeaking(_myUid == null ? 0 : (levels[_myUid!] ?? 0));
       onSpeaking?.call(speaking);
       onSpeakingLevels?.call(levels);
     } finally {
       _pollingSpeaking = false;
     }
+  }
+
+  /// Broadcast my speaking level on my member doc (throttled to
+  /// about once per 800ms while speaking, one clear write when I
+  /// stop) so the mic glow shows on every phone in the room, not
+  /// only on phones whose WebRTC stats already report my level.
+  void _broadcastSpeaking(double level) {
+    final roomId = _roomId;
+    final uid = _myUid;
+    if (roomId == null || uid == null || !isReady) return;
+    final quantized = (level.clamp(0.0, 1.0) * 10).round() / 10;
+    final now = DateTime.now();
+    if (quantized <= 0 && _lastSpeakingBroadcastLevel <= 0) return;
+    if (quantized > 0 &&
+        _lastSpeakingBroadcastAt != null &&
+        now.difference(_lastSpeakingBroadcastAt!) <
+            const Duration(milliseconds: 800)) {
+      return;
+    }
+    _lastSpeakingBroadcastAt = now;
+    _lastSpeakingBroadcastLevel = quantized;
+    firestore
+        .collection('rooms')
+        .doc(roomId)
+        .collection('members')
+        .doc(uid)
+        .update({
+          'speakingLevel': quantized,
+          'speakingAt': FieldValue.serverTimestamp(),
+        })
+        .catchError((Object _) {});
   }
 
   Future<void> _closePeer(String otherUid, {required bool deleteSignal}) async {

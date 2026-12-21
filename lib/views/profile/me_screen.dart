@@ -64,16 +64,15 @@ class MeScreen extends StatelessWidget {
                           state.vipTier > 0
                               ? 'VIP ${state.vipTier} >'
                               : 'Not active >',
-                          AppTheme.balanceGradient,
-                          'V',
+                          'assets/cards/vip-card.png',
+                          0.145,
+                          0.765,
+                          0.32,
                           () => Navigator.of(context).push(
                             MaterialPageRoute(
                               builder: (_) => const VipScreen(svip: false),
                             ),
                           ),
-                          badge: state.vipTier > 0
-                              ? VipBadge(tier: state.vipTier, scale: 1.25)
-                              : null,
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -82,8 +81,10 @@ class MeScreen extends StatelessWidget {
                           context,
                           'Balance',
                           '${state.formatNumber(state.coins)} >',
-                          AppTheme.balanceGradient,
-                          r'$',
+                          'assets/cards/balance-card.png',
+                          0.175,
+                          0.605,
+                          0.29,
                           () => Navigator.of(context).push(
                             MaterialPageRoute(
                               builder: (_) => const WalletScreen(),
@@ -103,16 +104,15 @@ class MeScreen extends StatelessWidget {
                           state.svipTier > 0
                               ? 'SVIP ${state.svipTier} >'
                               : 'Not active >',
-                          AppTheme.svipGradient,
-                          'V',
+                          'assets/cards/svip-card.png',
+                          0.175,
+                          0.695,
+                          0.29,
                           () => Navigator.of(context).push(
                             MaterialPageRoute(
                               builder: (_) => const VipScreen(),
                             ),
                           ),
-                          badge: state.svipTier > 0
-                              ? SvipBadge(tier: state.svipTier, scale: 1.25)
-                              : null,
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -121,8 +121,10 @@ class MeScreen extends StatelessWidget {
                           context,
                           'Withdraw',
                           '${state.formatNumber(state.beans)} beans >',
-                          AppTheme.svipGradient,
-                          'W',
+                          'assets/cards/withdraw-card.png',
+                          0.065,
+                          0.625,
+                          0.29,
                           () => Navigator.of(context).push(
                             MaterialPageRoute(
                               builder: (_) => const WalletScreen(initialTab: 1),
@@ -1004,13 +1006,15 @@ class MeScreen extends StatelessWidget {
     BuildContext context,
     String title,
     String value,
-    Gradient gradient,
-    String coinLabel,
-    VoidCallback onTap, {
-    Widget? badge,
-  }) {
+    String asset,
+    double pillX,
+    double pillY,
+    double pillW,
+    VoidCallback onTap,
+  ) {
     final textScale = MediaQuery.textScalerOf(context).scale(1);
     final radius = BorderRadius.circular(18);
+    final height = 104 * textScale.clamp(1.0, 1.2);
     return Material(
       color: Colors.transparent,
       borderRadius: radius,
@@ -1018,86 +1022,70 @@ class MeScreen extends StatelessWidget {
         onTap: onTap,
         borderRadius: radius,
         child: Ink(
-          height: 92 * textScale.clamp(1, 1.25),
+          height: height,
           decoration: BoxDecoration(
-            gradient: gradient,
             borderRadius: radius,
             boxShadow: AppTheme.cardShadow,
           ),
           child: ClipRRect(
             borderRadius: radius,
-            child: Stack(
-              children: [
-                Positioned(
-                  right: -6,
-                  top: 4,
-                  bottom: 4,
-                  width: 104,
-                  child: CustomPaint(painter: _GoldCoinPainter(coinLabel)),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 12, 70, 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerLeft,
-                              child: Text(
-                                title,
-                                maxLines: 1,
-                                style: AppTheme.display(
-                                  21,
-                                  color: const Color(0xFFFFD54F),
-                                ).copyWith(fontStyle: FontStyle.italic),
-                              ),
-                            ),
-                          ),
-                          // Exact VIP/SVIP tag artwork on the card,
-                          // same as panel grant shows on profile.
-                          if (badge != null) ...[
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.centerLeft,
-                                child: badge,
-                              ),
-                            ),
-                          ],
-                        ],
+            child: LayoutBuilder(
+              builder: (context, constraints) => Stack(
+                fit: StackFit.expand,
+                children: [
+                  // Exact supplied card artwork, whole card shown.
+                  Image.asset(
+                    asset,
+                    fit: BoxFit.fill,
+                    filterQuality: FilterQuality.high,
+                    errorBuilder: (_, _, _) => Container(
+                      decoration: const BoxDecoration(
+                        gradient: AppTheme.balanceGradient,
                       ),
-                      const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.35),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            value,
-                            maxLines: 1,
-                            style: AppTheme.body(
-                              12.5,
-                              weight: FontWeight.w800,
-                              color: Colors.white,
-                            ),
-                          ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        title,
+                        style: AppTheme.display(
+                          21,
+                          color: const Color(0xFFFFD54F),
                         ),
                       ),
-                    ],
+                    ),
                   ),
-                ),
-              ],
+                  // Dynamic amount/level pill over the artwork's
+                  // baked pill, same place and style.
+                  Positioned(
+                    left: constraints.maxWidth * pillX,
+                    top: height * pillY,
+                    width: constraints.maxWidth * pillW,
+                    height: 21,
+                    child: Container(
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF140A02),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: const Color(0xFFFFBE3C),
+                          width: 1.2,
+                        ),
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          value,
+                          maxLines: 1,
+                          style: AppTheme.body(
+                            11.5,
+                            weight: FontWeight.w900,
+                            color: const Color(0xFFFFDC78),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -1302,79 +1290,4 @@ class _FestiveBannerPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-class _GoldCoinPainter extends CustomPainter {
-  final String label;
-  const _GoldCoinPainter(this.label);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width * 0.58, size.height * 0.5);
-    // Orbit rings
-    for (final (rx, ry, tilt) in [(46.0, 15.0, -0.32), (40.0, 12.0, 0.22)]) {
-      canvas.save();
-      canvas.translate(center.dx, center.dy + 8);
-      canvas.rotate(tilt);
-      canvas.drawOval(
-        Rect.fromCenter(center: Offset.zero, width: rx * 2, height: ry * 2),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 6
-          ..shader =
-              const LinearGradient(
-                colors: [
-                  Color(0xFFFFE082),
-                  Color(0xFFD9A514),
-                  Color(0xFFFFF3C4),
-                ],
-              ).createShader(
-                Rect.fromCenter(
-                  center: Offset.zero,
-                  width: rx * 2,
-                  height: ry * 2,
-                ),
-              ),
-      );
-      canvas.restore();
-    }
-    // Coin
-    final coinRect = Rect.fromCircle(center: center, radius: 27);
-    canvas.drawCircle(
-      center,
-      27,
-      Paint()
-        ..shader = const RadialGradient(
-          center: Alignment(-0.4, -0.4),
-          colors: [Color(0xFFFFF3C4), Color(0xFFFFC93D), Color(0xFFD9A514)],
-        ).createShader(coinRect),
-    );
-    canvas.drawCircle(
-      center,
-      21,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..color = const Color(0xFFB8860B).withValues(alpha: 0.8),
-    );
-    final textPainter = TextPainter(
-      text: TextSpan(
-        text: label,
-        style: const TextStyle(
-          fontSize: 26,
-          fontWeight: FontWeight.w900,
-          color: Color(0xFF9A7408),
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    textPainter.paint(
-      canvas,
-      center - Offset(textPainter.width / 2, textPainter.height / 2),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_GoldCoinPainter oldDelegate) =>
-      oldDelegate.label != label;
 }
