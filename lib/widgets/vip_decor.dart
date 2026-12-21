@@ -98,13 +98,23 @@ class _VipFrameOverlayState extends State<VipFrameOverlay>
     final style = VipStyle.of(widget.tier);
     if (style == null) return widget.child;
     final box = widget.size * 1.42;
+    // DP sits exactly in the frame hole (centre ~47% height,
+    // diameter ~54% of the art) instead of centred behind the
+    // whole artwork, where the crown/banner covered the face.
+    final holeD = box * 0.56;
     return SizedBox(
       width: box,
       height: box,
       child: Stack(
         alignment: Alignment.center,
         children: [
-          widget.child,
+          Positioned(
+            left: (box - holeD) / 2,
+            top: box * 0.47 - holeD / 2,
+            width: holeD,
+            height: holeD,
+            child: FittedBox(fit: BoxFit.contain, child: widget.child),
+          ),
           IgnorePointer(
             child: AnimatedBuilder(
               animation: _pulse,
@@ -435,13 +445,20 @@ class _SvipFrameOverlayState extends State<SvipFrameOverlay>
     if (style == null) return widget.child;
     final box = widget.size * 1.55;
     final amp = 0.45 + 0.55 * widget.level.clamp(0.0, 1.0);
+    final holeD = box * 0.56;
     return SizedBox(
       width: box,
       height: box,
       child: Stack(
         alignment: Alignment.center,
         children: [
-          widget.child,
+          Positioned(
+            left: (box - holeD) / 2,
+            top: box * 0.47 - holeD / 2,
+            width: holeD,
+            height: holeD,
+            child: FittedBox(fit: BoxFit.contain, child: widget.child),
+          ),
           IgnorePointer(
             child: AnimatedBuilder(
               animation: Listenable.merge([_glow, _voice]),

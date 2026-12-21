@@ -1375,7 +1375,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     // trip. The remote copy of this entrance is deduped below via
     // _lastEntranceQueuedAt, so it never plays twice.
     final profile = myProfile;
-    if (room.isReal && profile != null && entryEffectOn) {
+    if (room.isReal &&
+        profile != null &&
+        (entryEffectOn || profile.equippedVehicleId.isNotEmpty)) {
       _lastEntranceQueuedAt[profile.uid] = DateTime.now();
       entranceQueue.add(
         ChatMessage(
@@ -1708,6 +1710,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
                 final queuedAt = _lastEntranceQueuedAt[entrance.senderUid];
                 if (queuedAt != null &&
                     DateTime.now().difference(queuedAt).inSeconds < 5) {
+                  continue;
+                }
+                if (!entryEffectOn && entrance.equippedVehicleId.isEmpty) {
                   continue;
                 }
                 _lastEntranceQueuedAt[entrance.senderUid] = DateTime.now();

@@ -89,6 +89,7 @@ class _CarEntryEffectState extends State<CarEntryEffect>
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Container(
+                      constraints: BoxConstraints(maxWidth: width * 0.92),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 16,
                         vertical: 7,
@@ -114,12 +115,16 @@ class _CarEntryEffectState extends State<CarEntryEffect>
                             ),
                             const SizedBox(width: 8),
                           ],
-                          Text(
-                            '${widget.name} arrived in ${item?.name ?? 'style'}',
-                            style: AppTheme.body(
-                              14,
-                              weight: FontWeight.w800,
-                              color: Colors.white,
+                          Flexible(
+                            child: Text(
+                              '${widget.name} arrived in ${item?.name ?? 'style'}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTheme.body(
+                                14,
+                                weight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
                             ),
                           ),
                         ],

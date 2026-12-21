@@ -191,9 +191,9 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     try {
       picked = await ImagePicker().pickImage(
         source: ImageSource.gallery,
-        maxWidth: 1024,
-        maxHeight: 1024,
-        imageQuality: 82,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 95,
       );
     } catch (error) {
       if (mounted) {

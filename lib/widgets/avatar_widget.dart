@@ -65,7 +65,11 @@ class AvatarWidget extends StatelessWidget {
     // pixel ratio, min 3x) so seat/profile DPs stay sharp instead
     // of being upscaled from a small cached bitmap.
     final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 3;
-    final decodePx = (size * (dpr < 3 ? 3 : dpr)).round();
+    // Request a generously sized, best-quality rendition: seat/chat
+    // DPs are small on screen but sit inside detailed frames, and a
+    // small cached bitmap looked dhundla/blurry there. Old uploads
+    // also benefit because Cloudinary re-renders from the original.
+    final decodePx = (size * (dpr < 4 ? 4 : dpr)).round().clamp(256, 720);
     final circle = CloudinaryService.isValidAvatarUrl(user.avatarUrl)
         ? ClipOval(
             child: Image.network(

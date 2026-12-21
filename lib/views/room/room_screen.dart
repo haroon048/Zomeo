@@ -108,10 +108,10 @@ class _RoomScreenState extends State<RoomScreen> {
       _entranceSvipTier = showSvip ? svipTier : 0;
     });
     _entranceTimer = Timer(
-      entryId.isNotEmpty
-          ? EntryEffectOverlay.duration
-          : CarEntryEffect.hasVehicle(vehicleId)
+      CarEntryEffect.hasVehicle(vehicleId)
           ? CarEntryEffect.duration
+          : EntryEffectOverlay.isVideoEntry(entryId)
+          ? EntryEffectOverlay.duration
           : showSvip
           ? VipEntryEffect.svipDurationFor(svipTier)
           : showVip
@@ -529,7 +529,8 @@ class _RoomScreenState extends State<RoomScreen> {
         : room.hostId == 0;
     if (_entranceName == null &&
         state.entranceQueue.isNotEmpty &&
-        state.entryEffectOn) {
+        (state.entryEffectOn ||
+            state.entranceQueue.first.equippedVehicleId.isNotEmpty)) {
       final e = state.entranceQueue.removeAt(0);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _entranceName == null) {
@@ -1245,20 +1246,10 @@ class _RoomScreenState extends State<RoomScreen> {
                         ),
                       ),
                     ),
-                  if ((_entranceEntryId ?? '').isNotEmpty &&
-                      _entranceName != null)
-                    Positioned.fill(
-                      child: EntryEffectOverlay(
-                        key: ValueKey('entry-$_entranceEntryId-$_entranceName'),
-                        effectId: _entranceEntryId!,
-                        name: _entranceName!,
-                        avatarUrl: _entranceAvatarUrl ?? '',
-                        onDone: _hideEntrance,
-                      ),
-                    )
-                  else if (CarEntryEffect.hasVehicle(
-                        _entranceVehicleId ?? '',
-                      ) &&
+                  // Equipped car entry always plays (moving, full
+                  // screen) — a stale/video entry id or VIP tier
+                  // must never suppress it to a text line only.
+                  if (CarEntryEffect.hasVehicle(_entranceVehicleId ?? '') &&
                       _entranceName != null)
                     Positioned.fill(
                       child: CarEntryEffect(
@@ -1266,6 +1257,19 @@ class _RoomScreenState extends State<RoomScreen> {
                           'car-entry-$_entranceVehicleId-$_entranceName',
                         ),
                         vehicleId: _entranceVehicleId!,
+                        name: _entranceName!,
+                        avatarUrl: _entranceAvatarUrl ?? '',
+                        onDone: _hideEntrance,
+                      ),
+                    )
+                  else if (EntryEffectOverlay.isVideoEntry(
+                        _entranceEntryId ?? '',
+                      ) &&
+                      _entranceName != null)
+                    Positioned.fill(
+                      child: EntryEffectOverlay(
+                        key: ValueKey('entry-$_entranceEntryId-$_entranceName'),
+                        effectId: _entranceEntryId!,
                         name: _entranceName!,
                         avatarUrl: _entranceAvatarUrl ?? '',
                         onDone: _hideEntrance,
@@ -1436,8 +1440,33 @@ class _RoomScreenState extends State<RoomScreen> {
         : palettes[m.sender.hashCode.abs() % palettes.length]
               .map((c) => c.withValues(alpha: 0.55))
               .toList();
-    final avatarUrl = member?.avatarUrl ?? m.avatarUrl;
-    final vipTier = m.vipTier > 0 ? m.vipTier : (member?.vipTier ?? 0);
+    final isSelfMsg = m.senderUid.isNotEmpty && m.senderUid == state.authUid;
+    final avatarUrl = isSelfMsg && (state.myProfile?.avatarUrl ?? '').isNotEmpty
+        ? state.myProfile!.avatarUrl
+        : (member?.avatarUrl ?? '').isNotEmpty
+        ? member!.avatarUrl
+        : m.avatarUrl;
+    final displayName =
+        isSelfMsg && (state.myProfile?.nickname ?? '').isNotEmpty
+        ? state.myProfile!.nickname
+        : (member?.nickname ?? '').isNotEmpty
+        ? member!.nickname
+        : m.sender;
+    // One tier everywhere: live profile/member tier wins over the
+    // tier snapshot saved in an old message doc.
+    final vipTier = isSelfMsg
+        ? state.vipTier
+        : (member?.vipTier ?? 0) > 0
+        ? member!.vipTier
+        : m.vipTier;
+    final svipTier = isSelfMsg
+        ? state.svipTier
+        : (member?.svipTier ?? 0) > 0
+        ? member!.svipTier
+        : m.svipTier;
+    final frameId = (member?.equippedFrameId ?? '').isNotEmpty
+        ? member!.equippedFrameId
+        : m.equippedFrameId;
     final roleTags = <String>[
       if (isHostMsg) 'Host',
       if (!isHostMsg && member?.role == 'cohost') 'Co-Host',
@@ -1455,15 +1484,15 @@ class _RoomScreenState extends State<RoomScreen> {
             AppUser(
               id: int.tryParse(member?.zomeoId ?? '') ?? 0,
               uid: m.senderUid,
-              name: m.sender,
+              name: displayName,
               level: member?.level ?? m.level,
               country: member?.country ?? 'PK',
               bio: '',
               muted: member?.muted ?? false,
-              equippedFrameId: member?.equippedFrameId ?? m.equippedFrameId,
+              equippedFrameId: frameId,
               avatarUrl: avatarUrl,
               vipTier: vipTier,
-              svipTier: m.svipTier,
+              svipTier: svipTier,
             ),
       );
     }
@@ -1520,18 +1549,18 @@ class _RoomScreenState extends State<RoomScreen> {
                       user: AppUser(
                         id: int.tryParse(member?.zomeoId ?? '') ?? 0,
                         uid: m.senderUid,
-                        name: m.sender,
+                        name: displayName,
                         level: member?.level ?? m.level,
                         country: member?.country ?? 'PK',
                         bio: '',
                         avatarUrl: avatarUrl,
                         vipTier: vipTier,
-                        svipTier: m.svipTier,
+                        svipTier: svipTier,
                       ),
-                      size: 38,
+                      size: 44,
                       framed: true,
-                      frameId: member?.equippedFrameId ?? m.equippedFrameId,
-                      svipTier: m.svipTier,
+                      frameId: frameId,
+                      svipTier: svipTier,
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -1543,7 +1572,7 @@ class _RoomScreenState extends State<RoomScreen> {
                         GestureDetector(
                           onTap: m.senderUid.isEmpty ? null : openProfile,
                           child: Text(
-                            m.sender,
+                            displayName,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style:
@@ -1576,7 +1605,7 @@ class _RoomScreenState extends State<RoomScreen> {
                         ProfileTags(
                           level: member?.level ?? m.level,
                           vipTier: vipTier,
-                          svipTier: m.svipTier,
+                          svipTier: svipTier,
                           tags: roleTags,
                           vipTag: vipTier > 0
                               ? VipBadge(tier: vipTier, scale: 1.15)
@@ -2491,41 +2520,42 @@ class _RoomScreenState extends State<RoomScreen> {
               )
             else
               SizedBox(
-                width: cellW + 6,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 3,
-                        vertical: 1,
-                      ),
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF38BDF8), Color(0xFF2563EB)],
+                width: cellW + 10,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 3,
+                          vertical: 1,
                         ),
-                        borderRadius: BorderRadius.circular(5),
-                      ),
-                      child: Text(
-                        '${user.level}',
-                        maxLines: 1,
-                        textScaler: TextScaler.noScaling,
-                        style: AppTheme.body(
-                          8.5,
-                          weight: FontWeight.w800,
-                          color: Colors.white,
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF38BDF8), Color(0xFF2563EB)],
+                          ),
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                        child: Text(
+                          '${user.level}',
+                          maxLines: 1,
+                          textScaler: TextScaler.noScaling,
+                          style: AppTheme.body(
+                            8.5,
+                            weight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 2),
-                    Flexible(
-                      child: Text(
+                      const SizedBox(width: 2),
+                      Text(
                         user.name,
                         maxLines: 1,
                         softWrap: false,
                         textAlign: TextAlign.center,
                         textScaler: TextScaler.noScaling,
-                        overflow: TextOverflow.ellipsis,
                         style:
                             AppTheme.body(
                               11.5,
@@ -2541,20 +2571,26 @@ class _RoomScreenState extends State<RoomScreen> {
                               ],
                             ),
                       ),
-                    ),
-                    if (user.vipTier > 0) ...[
-                      const SizedBox(width: 1),
-                      VipBadge(tier: user.vipTier, scale: 0.58),
+                      // SVIP wins over VIP everywhere (seat/chat/
+                      // profile): never show VIP 8 next to the name
+                      // while the chat tag says SVIP 5.
+                      if (SvipDecor.isValid(user.svipTier)) ...[
+                        const SizedBox(width: 1),
+                        SvipBadge(tier: user.svipTier, scale: 0.52),
+                      ] else if (user.vipTier > 0) ...[
+                        const SizedBox(width: 1),
+                        VipBadge(tier: user.vipTier, scale: 0.58),
+                      ],
+                      if (isHostSeat) ...[
+                        const SizedBox(width: 1),
+                        const Icon(
+                          Icons.workspace_premium,
+                          size: 11,
+                          color: Color(0xFFFFC107),
+                        ),
+                      ],
                     ],
-                    if (isHostSeat) ...[
-                      const SizedBox(width: 1),
-                      const Icon(
-                        Icons.workspace_premium,
-                        size: 11,
-                        color: Color(0xFFFFC107),
-                      ),
-                    ],
-                  ],
+                  ),
                 ),
               ),
             if (user != null && user.goldenId)
