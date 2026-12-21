@@ -9,6 +9,7 @@ import '../../data/economy_catalog.dart';
 import '../../data/emoji_reactions.dart';
 import '../../models/app_user.dart';
 import '../../models/chat_message.dart';
+import '../../models/room_member.dart';
 import '../../models/room_model.dart';
 import '../../models/private_chat.dart';
 import '../../models/user_profile.dart';
@@ -3927,17 +3928,7 @@ class _RoomScreenState extends State<RoomScreen> {
     );
   }
 
-  int _roleRank(String role) {
-    final r = role.toLowerCase().replaceAll(' ', '').replaceAll('_', '');
-    return switch (r) {
-      'superadmin' || 'globalmanager' || 'supervisor' || 'owner' => 100,
-      'admin' => 80,
-      'moderator' || 'csleader' => 60,
-      'host' => 50,
-      'agency' || 'bd' || 'cs' => 40,
-      _ => 0,
-    };
-  }
+  int _roleRank(String role) => RoomModeration.rankForRole(role);
 
   Widget _modBtn(
     BuildContext context,
@@ -4184,20 +4175,9 @@ class _RoomScreenState extends State<RoomScreen> {
           memberRole.toLowerCase() != 'host')
         memberRole.toLowerCase() == 'admin' ? 'Room Admin' : memberRole,
     ];
-    var myRank = _roleRank(state.adminUser?.role ?? '');
-    for (final t in state.myProfile?.tags ?? const <String>[]) {
-      if (_roleRank(t) > myRank) myRank = _roleRank(t);
-    }
-    if (isHost && myRank < 50) myRank = 50;
+    final myRank = state.myRoomRank;
     var targetRank = _roleRank(member?.role ?? '');
     if (isRoomHost && targetRank < 50) targetRank = 50;
-    final canModerate = !isSelf && myRank >= 50 && myRank > targetRank;
-    final canVoiceMute = seat != null && (canModerate || isSelf || isHost);
-    final modReason = isSelf
-        ? 'You cannot moderate yourself'
-        : myRank < 50
-        ? 'Only a Host/Admin/Supervisor can moderate'
-        : 'You cannot kick/mute someone with a higher or equal role';
     final displayId = (member?.zomeoId ?? '').isNotEmpty
         ? member!.zomeoId
         : (user.id > 0 ? '${user.id}' : '');
@@ -4214,6 +4194,26 @@ class _RoomScreenState extends State<RoomScreen> {
                 : RelationshipService().profileStream(user.uid),
             builder: (context, profileSnapshot) {
               final profile = profileSnapshot.data;
+              final liveMember =
+                  state.roomMembers
+                      .where((e) => e.uid == user.uid && user.uid.isNotEmpty)
+                      .firstOrNull ??
+                  member;
+              final liveTargetRank =
+                  targetRank >
+                      RoomModeration.rankForTags(profile?.tags ?? const [])
+                  ? targetRank
+                  : RoomModeration.rankForTags(profile?.tags ?? const []);
+              final liveCanModerate =
+                  !isSelf && myRank >= 50 && myRank > liveTargetRank;
+              final liveCanVoiceMute =
+                  seat != null && (liveCanModerate || isSelf);
+              final liveModReason = isSelf
+                  ? 'You cannot moderate yourself'
+                  : myRank < 50
+                  ? 'Only a Host/Admin/Supervisor can moderate'
+                  : 'You cannot kick/mute someone with a higher or equal role';
+              final chatMuted = liveMember?.chatMuted ?? false;
               final familyName = profile?.familyId == 'sweet-family'
                   ? 'Sweet Family'
                   : '';
@@ -4476,10 +4476,12 @@ class _RoomScreenState extends State<RoomScreen> {
                                       ? Icons.lock_open
                                       : Icons.lock_outline,
                                   'Lock seat',
-                                  canModerate && seat != null,
+                                  isHost &&
+                                      seat != null &&
+                                      (isSelf || liveCanModerate),
                                   seat == null
                                       ? 'User is not on a seat'
-                                      : modReason,
+                                      : liveModReason,
                                   () {
                                     state.toggleSeatLock(seat!);
                                     Navigator.of(sheetContext).pop();
@@ -4489,10 +4491,10 @@ class _RoomScreenState extends State<RoomScreen> {
                                   context,
                                   Icons.mic_external_off,
                                   'Remove from seat',
-                                  canModerate && seat != null,
+                                  liveCanModerate && seat != null,
                                   seat == null
                                       ? 'User is not on a seat'
-                                      : modReason,
+                                      : liveModReason,
                                   () {
                                     state.kickFromSeat(seat!);
                                     Navigator.of(sheetContext).pop();
@@ -4504,10 +4506,10 @@ class _RoomScreenState extends State<RoomScreen> {
                                       ? Icons.volume_up
                                       : Icons.volume_off,
                                   user.muted ? 'Unmute voice' : 'Mute voice',
-                                  canVoiceMute,
+                                  liveCanVoiceMute,
                                   seat == null
                                       ? 'User is not on a seat'
-                                      : modReason,
+                                      : liveModReason,
                                   () {
                                     if (isSelf) {
                                       state.toggleMic();
@@ -4519,19 +4521,91 @@ class _RoomScreenState extends State<RoomScreen> {
                                 ),
                                 _modBtn(
                                   context,
-                                  Icons.speaker_notes_off,
-                                  'Mute chat',
-                                  false,
-                                  'Chat mute is not available yet',
-                                  null,
+                                  chatMuted
+                                      ? Icons.speaker_notes
+                                      : Icons.speaker_notes_off,
+                                  chatMuted ? 'Unmute chat' : 'Mute chat',
+                                  liveCanModerate && liveMember != null,
+                                  liveMember == null
+                                      ? 'User is not in this room'
+                                      : liveModReason,
+                                  () async {
+                                    final error = await state.setRoomChatMuted(
+                                      user.uid,
+                                      !chatMuted,
+                                      targetTags: profile?.tags ?? const [],
+                                    );
+                                    if (!sheetContext.mounted) return;
+                                    ScaffoldMessenger.of(
+                                      sheetContext,
+                                    ).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          error ??
+                                              (chatMuted
+                                                  ? '${user.name} can chat again.'
+                                                  : '${user.name} is muted in room chat.'),
+                                        ),
+                                      ),
+                                    );
+                                    setSheetState(() {});
+                                  },
                                 ),
                                 _modBtn(
                                   context,
                                   Icons.logout,
                                   'Kick',
-                                  false,
-                                  'Room kick is not available yet; you can remove them from the seat',
-                                  null,
+                                  liveCanModerate && liveMember != null,
+                                  liveMember == null
+                                      ? 'User is not in this room'
+                                      : liveModReason,
+                                  () async {
+                                    final confirmed = await showDialog<bool>(
+                                      context: sheetContext,
+                                      builder: (dialogContext) => AlertDialog(
+                                        title: const Text('Remove from room?'),
+                                        content: Text(
+                                          '${user.name} will be removed '
+                                          'from this room and cannot '
+                                          'join again for 10 minutes.',
+                                        ),
+                                        actions: [
+                                          TextButton(
+                                            onPressed: () => Navigator.of(
+                                              dialogContext,
+                                            ).pop(false),
+                                            child: const Text('Cancel'),
+                                          ),
+                                          TextButton(
+                                            onPressed: () => Navigator.of(
+                                              dialogContext,
+                                            ).pop(true),
+                                            child: const Text('Remove'),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                    if (confirmed != true ||
+                                        !sheetContext.mounted) {
+                                      return;
+                                    }
+                                    final error = await state.kickRoomMember(
+                                      user.uid,
+                                      targetTags: profile?.tags ?? const [],
+                                    );
+                                    if (!sheetContext.mounted) return;
+                                    if (error == null) {
+                                      Navigator.of(sheetContext).pop();
+                                    }
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          error ??
+                                              '${user.name} has been removed from the room.',
+                                        ),
+                                      ),
+                                    );
+                                  },
                                   divider: false,
                                 ),
                               ],

@@ -1638,6 +1638,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                           manager: manager,
                           room: room,
                           uid: member.uid,
+                          nickname: member.nickname,
                         ),
                         '${member.nickname} has been kicked.',
                       );

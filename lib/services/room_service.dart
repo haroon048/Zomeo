@@ -13,7 +13,23 @@ import '../models/user_profile.dart';
 import 'phase2_service.dart';
 
 class RoomJoinException implements Exception {
-  const RoomJoinException(this.message);
+  const RoomJoinException(this.message, {this.kickedUntil});
+
+  final String message;
+  final DateTime? kickedUntil;
+
+  bool get isKickBlock => kickedUntil != null;
+
+  @override
+  String toString() => message;
+}
+
+class RoomChatMutedException implements Exception {
+  const RoomChatMutedException([
+    this.message =
+        'You are muted in this room chat. '
+        'You cannot send messages until a moderator unmutes you.',
+  ]);
 
   final String message;
 
@@ -393,7 +409,12 @@ class RoomService {
     required bool isLocked,
     required String uid,
     required bool freshMember,
+    DateTime? kickedUntil,
+    DateTime? now,
   }) {
+    if (kickedUntil != null && kickedUntil.isAfter(now ?? DateTime.now())) {
+      return RoomModeration.kickBlockMessage(kickedUntil, now: now);
+    }
     if (!roomExists) {
       return 'This room no longer exists. '
           'It may have been deleted by the host.';
@@ -445,6 +466,20 @@ class RoomService {
     try {
       final roomSnapshot = await roomRef.get();
       final memberSnapshot = await memberRef.get();
+      final kickedSnapshot = await roomRef
+          .collection('kickedUsers')
+          .doc(profile.uid)
+          .get();
+      final kickedUntilRaw = kickedSnapshot.data()?['kickedUntil'];
+      final kickedUntil = kickedUntilRaw is Timestamp
+          ? kickedUntilRaw.toDate()
+          : null;
+      if (kickedUntil != null && kickedUntil.isAfter(DateTime.now())) {
+        throw RoomJoinException(
+          RoomModeration.kickBlockMessage(kickedUntil),
+          kickedUntil: kickedUntil,
+        );
+      }
       existing = memberSnapshot.data() ?? const <String, dynamic>{};
       wasFresh =
           memberSnapshot.exists && isFreshOnline(existing, DateTime.now());
@@ -1089,9 +1124,13 @@ class RoomService {
     required String roomId,
     required UserProfile sender,
     required String hostUid,
+    bool chatMessage = false,
   }) async {
     final memberRef = _rooms.doc(roomId).collection('members').doc(sender.uid);
     final member = await memberRef.get();
+    if (chatMessage && member.data()?['chatMuted'] == true) {
+      throw const RoomChatMutedException();
+    }
     final seen = member.data()?['lastSeenAt'] ?? member.data()?['updatedAt'];
     final stale =
         seen is Timestamp &&
@@ -1118,6 +1157,7 @@ class RoomService {
     required String hostUid,
     required String messageId,
     required Map<String, dynamic> data,
+    bool chatMessage = false,
   }) async {
     final messages = _rooms.doc(roomId).collection('messages');
     Future<void> write() => messageId.isEmpty
@@ -1127,6 +1167,7 @@ class RoomService {
       roomId: roomId,
       sender: sender,
       hostUid: hostUid,
+      chatMessage: chatMessage,
     );
     try {
       await write();
@@ -1170,6 +1211,7 @@ class RoomService {
       sender: sender,
       hostUid: hostUid,
       messageId: messageId,
+      chatMessage: true,
       data: {
         'senderUid': sender.uid,
         'senderName': Phase2Service.safeName(sender.nickname),
@@ -1195,6 +1237,7 @@ class RoomService {
       sender: sender,
       hostUid: hostUid,
       messageId: messageId,
+      chatMessage: true,
       data: {
         'senderUid': sender.uid,
         'senderName': Phase2Service.safeName(sender.nickname),
@@ -1209,6 +1252,55 @@ class RoomService {
     );
   }
 
+  /// Chat-mute / unmute a room member. Hierarchy is enforced by
+  /// Firestore rules (actor rank must be above the target rank).
+  Future<void> setChatMuted({
+    required String roomId,
+    required String uid,
+    required bool chatMuted,
+  }) async {
+    await _rooms.doc(roomId).collection('members').doc(uid).update({
+      'chatMuted': chatMuted,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  /// Kick a member out of the room. They cannot rejoin for
+  /// [RoomModeration.kickRejoinBlock]; the kickedUsers doc is what
+  /// join + rules check, so deleting the member doc cannot bypass it.
+  Future<DateTime> kickMember({
+    required String roomId,
+    required String uid,
+    required String nickname,
+    required String kickedBy,
+  }) async {
+    final kickedUntil = DateTime.now().add(RoomModeration.kickRejoinBlock);
+    final roomRef = _rooms.doc(roomId);
+    final batch = firestore.batch();
+    batch.set(roomRef.collection('kickedUsers').doc(uid), {
+      'uid': uid,
+      'nickname': Phase2Service.safeName(nickname),
+      'kickedBy': kickedBy,
+      'createdAt': FieldValue.serverTimestamp(),
+      'kickedUntil': Timestamp.fromDate(kickedUntil),
+    });
+    batch.update(roomRef.collection('members').doc(uid), {
+      'online': false,
+      'seatIndex': -1,
+      'muted': true,
+      'seatSinceAt': null,
+      'seatRequestIndex': -1,
+      'seatInviteIndex': -1,
+      'seatInviteFromUid': '',
+      'reactionEmoji': '',
+      'reactionAt': null,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+    await batch.commit();
+    await _bumpOnlineCount(roomId, -1);
+    return kickedUntil;
+  }
+
   Future<void> clearChat({
     required String roomId,
     required UserProfile sender,
@@ -1220,6 +1312,7 @@ class RoomService {
       sender: sender,
       hostUid: hostUid,
       messageId: '',
+      chatMessage: true,
       data: {
         'senderUid': sender.uid,
         'senderName': name,

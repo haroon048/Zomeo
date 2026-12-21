@@ -11,6 +11,7 @@ class RoomMember {
   final String role;
   final int seatIndex;
   final bool muted;
+  final bool chatMuted;
   final bool online;
   final String equippedFrameId;
   final String equippedSeatFrameId;
@@ -38,6 +39,7 @@ class RoomMember {
     required this.role,
     required this.seatIndex,
     required this.muted,
+    this.chatMuted = false,
     required this.online,
     this.equippedFrameId = '',
     this.equippedSeatFrameId = '',
@@ -82,6 +84,7 @@ class RoomMember {
       role: data['role'] as String? ?? 'member',
       seatIndex: (data['seatIndex'] as num?)?.toInt() ?? -1,
       muted: data['muted'] as bool? ?? true,
+      chatMuted: data['chatMuted'] as bool? ?? false,
       online: data['online'] as bool? ?? false,
       equippedFrameId: data['equippedFrameId'] as String? ?? '',
       equippedSeatFrameId: data['equippedSeatFrameId'] as String? ?? '',
@@ -96,5 +99,53 @@ class RoomMember {
       reactionEmoji: data['reactionEmoji'] as String? ?? '',
       reactionAt: _date(data['reactionAt']),
     );
+  }
+}
+
+/// Shared room-moderation hierarchy used by the profile card and
+/// AppState. Firestore rules mirror these ranks, so a lower or equal
+/// post can never kick/mute a higher post even if the UI is bypassed.
+class RoomModeration {
+  static const Duration kickRejoinBlock = Duration(minutes: 10);
+
+  static int rankForRole(String role) {
+    final r = role.toLowerCase().replaceAll(' ', '').replaceAll('_', '');
+    return switch (r) {
+      'superadmin' || 'globalmanager' || 'supervisor' || 'owner' => 100,
+      'admin' || 'roomadmin' => 80,
+      'moderator' || 'csleader' => 60,
+      'host' => 50,
+      'cohost' => 45,
+      'agency' || 'bd' || 'cs' => 40,
+      _ => 0,
+    };
+  }
+
+  static int rankForTags(Iterable<String> tags) {
+    var rank = 0;
+    for (final tag in tags) {
+      final r = rankForRole(tag);
+      if (r > rank) rank = r;
+    }
+    return rank;
+  }
+
+  static bool canModerate({
+    required int actorRank,
+    required int targetRank,
+    required bool isSelf,
+  }) => !isSelf && actorRank >= 50 && actorRank > targetRank;
+
+  static String kickBlockMessage(DateTime kickedUntil, {DateTime? now}) {
+    final remaining = kickedUntil.difference(now ?? DateTime.now());
+    final minutes = remaining.inSeconds <= 0
+        ? 0
+        : (remaining.inSeconds + 59) ~/ 60;
+    if (minutes <= 0) {
+      return 'You were removed from this room. Please try joining again.';
+    }
+    return 'You were removed from this room. '
+        'You can join again in $minutes '
+        '${minutes == 1 ? 'minute' : 'minutes'}.';
   }
 }

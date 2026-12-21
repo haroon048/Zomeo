@@ -123,6 +123,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   DateTime? _lastPresenceRepairAt;
 
   void _repairPresence() {
+    if (_kickedFromRoomId != null && _kickedFromRoomId == currentRoom?.id) {
+      return;
+    }
     final room = currentRoom;
     final profile = myProfile;
     if (room == null || !room.isReal || profile == null || !inRoom) return;
@@ -151,6 +154,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void _sendPresenceHeartbeat() {
+    if (_kickedFromRoomId != null && _kickedFromRoomId == currentRoom?.id) {
+      return;
+    }
     final room = currentRoom;
     final uid = authUid;
     if (room == null || !room.isReal || uid == null || !inRoom) return;
@@ -209,6 +215,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   final Set<String> followerUids = {};
   final Set<String> pinnedRoomIds = {};
   List<RoomMember> roomMembers = [];
+  bool roomChatMuted = false;
+  String? _kickedFromRoomId;
   final RoomService roomService = RoomService();
   final SocialService socialService = SocialService();
   final Phase2Service phase2Service = Phase2Service();
@@ -414,6 +422,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   StreamSubscription<int>? _notificationsSub;
   StreamSubscription<List<BlockedUser>>? _blockedSub;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _membersSub;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _selfMemberSub;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _messagesSub;
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _roomDocSub;
   StreamSubscription<RoomMusicState?>? _roomMusicSub;
@@ -1095,6 +1104,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _musicLibrarySub?.cancel();
     musicLibrary = [];
     _membersSub?.cancel();
+    _selfMemberSub?.cancel();
     _messagesSub?.cancel();
     _roomDocSub?.cancel();
     _seatIntentTimer?.cancel();
@@ -1116,6 +1126,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _receivedGiftsSub = null;
     _musicLibrarySub = null;
     _membersSub = null;
+    _selfMemberSub = null;
     _messagesSub = null;
     _roomDocSub = null;
   }
@@ -1258,6 +1269,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     extraOnline = 0;
     _tick = 0;
     roomMembers = [];
+    roomChatMuted = false;
+    if (_kickedFromRoomId != room.id) _kickedFromRoomId = null;
     seatRequestByUid = {};
     seatInviteByUid = {};
     seatInviteFromByUid = {};
@@ -1331,6 +1344,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     final session = _roomSession;
     try {
       await roomService.joinRoom(room, myProfile!);
+      if (_kickedFromRoomId == room.id) _kickedFromRoomId = null;
       if (room.roomNumber.isEmpty && room.hostUid == authUid) {
         try {
           final fixed = await roomService.backfillRoomNumberIfHost(
@@ -1468,6 +1482,44 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
               notifyListeners();
             },
           );
+      _selfMemberSub?.cancel();
+      _selfMemberSub = roomRef
+          .collection('members')
+          .doc(authUid)
+          .snapshots()
+          .listen((snapshot) {
+            if (currentRoom?.id != room.id || session != _roomSession) {
+              return;
+            }
+            final data = snapshot.data();
+            if (data == null) return;
+            roomChatMuted = data['chatMuted'] == true;
+            if (data['online'] == false) {
+              // A moderator kicked us: presence repair must not pull
+              // us straight back in. Check the kick block, then leave.
+              () async {
+                try {
+                  final kicked = await roomRef
+                      .collection('kickedUsers')
+                      .doc(authUid)
+                      .get();
+                  final until = kicked.data()?['kickedUntil'];
+                  if (until is Timestamp &&
+                      until.toDate().isAfter(DateTime.now()) &&
+                      currentRoom?.id == room.id &&
+                      session == _roomSession) {
+                    _kickedFromRoomId = room.id;
+                    final message = RoomModeration.kickBlockMessage(
+                      until.toDate(),
+                    );
+                    await leaveRoom(silent: true);
+                    backendError = message;
+                    notifyListeners();
+                  }
+                } catch (_) {}
+              }();
+            }
+          }, onError: (_) {});
       _membersSub?.cancel();
       _messagesSub?.cancel();
       _membersSub = roomRef
@@ -1632,20 +1684,34 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       backendError = null;
       notifyListeners();
     } catch (error) {
+      if (error is RoomJoinException && error.isKickBlock) {
+        _kickedFromRoomId = room.id;
+        await leaveRoom(silent: true);
+        backendError = error.message;
+        notifyListeners();
+        return;
+      }
       backendError = friendlyErrorText('Could not join room', error);
       notifyListeners();
     }
   }
 
-  RoomMember _copyMember(RoomMember member, {int? seatIndex, bool? muted}) {
+  RoomMember _copyMember(
+    RoomMember member, {
+    int? seatIndex,
+    bool? muted,
+    bool? chatMuted,
+  }) {
     return RoomMember(
       uid: member.uid,
+      zomeoId: member.zomeoId,
       nickname: member.nickname,
       country: member.country,
       level: member.level,
       role: member.role,
       seatIndex: seatIndex ?? member.seatIndex,
       muted: muted ?? member.muted,
+      chatMuted: chatMuted ?? member.chatMuted,
       online: member.online,
       equippedFrameId: member.equippedFrameId,
       equippedSeatFrameId: member.equippedSeatFrameId,
@@ -1751,6 +1817,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         )
         .toList();
     final self = members.where((member) => member.uid == authUid).firstOrNull;
+    roomChatMuted = self?.chatMuted ?? roomChatMuted;
     if (self != null && loserUids.contains(self.uid)) {
       _seatIntentAt = null;
       micIndex = -1;
@@ -1911,10 +1978,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _roomTimer = null;
     _stopPresenceHeartbeat();
     _membersSub?.cancel();
+    _selfMemberSub?.cancel();
     _messagesSub?.cancel();
     _roomDocSub?.cancel();
     _roomMusicSub?.cancel();
     _membersSub = null;
+    _selfMemberSub = null;
     _messagesSub = null;
     _roomDocSub = null;
     _roomMusicSub = null;
@@ -1939,6 +2008,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (currentRoom?.id == leaving?.id && session == _roomSession) {
       currentRoom = null;
       roomMembers = [];
+      roomChatMuted = false;
       inRoom = false;
       roomMinimised = false;
       micIndex = -1;
@@ -2118,6 +2188,114 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       currentRoom!.isReal &&
       currentRoom!.hostUid == authUid;
 
+  /// My moderation rank in the current room: manager role, profile
+  /// tags, room member role and host post, whichever is highest.
+  int get myRoomRank {
+    var rank = RoomModeration.rankForRole(adminUser?.role ?? '');
+    // Host/agency tags alone do not grant moderation in another
+    // room; supervisor/admin/moderator tags do. Rules mirror this.
+    final tagRank = RoomModeration.rankForTags(myProfile?.tags ?? const []);
+    if (tagRank >= 60 && tagRank > rank) rank = tagRank;
+    final self = roomMembers.where((m) => m.uid == authUid).firstOrNull;
+    final memberRank = RoomModeration.rankForRole(self?.role ?? '');
+    if (memberRank > rank) rank = memberRank;
+    if (_isRoomHost && rank < 50) rank = 50;
+    if (currentRoom?.isReal != true && currentRoom?.hostId == 0 && rank < 50) {
+      rank = 50;
+    }
+    return rank;
+  }
+
+  int roomRankOfMember(RoomMember? member, {Iterable<String> tags = const []}) {
+    var rank = RoomModeration.rankForRole(member?.role ?? '');
+    final tagRank = RoomModeration.rankForTags(tags);
+    if (tagRank > rank) rank = tagRank;
+    if (member != null &&
+        member.uid.isNotEmpty &&
+        member.uid == currentRoom?.hostUid &&
+        rank < 50) {
+      rank = 50;
+    }
+    return rank;
+  }
+
+  bool canModerateMember(
+    RoomMember? member, {
+    Iterable<String> targetTags = const [],
+  }) {
+    if (member == null) return false;
+    return RoomModeration.canModerate(
+      actorRank: myRoomRank,
+      targetRank: roomRankOfMember(member, tags: targetTags),
+      isSelf: member.uid.isNotEmpty && member.uid == authUid,
+    );
+  }
+
+  /// Chat-mute / unmute. Returns an English error to show, or null.
+  Future<String?> setRoomChatMuted(
+    String uid,
+    bool chatMuted, {
+    Iterable<String> targetTags = const [],
+  }) async {
+    final room = currentRoom;
+    final member = roomMembers.where((m) => m.uid == uid).firstOrNull;
+    if (room == null || member == null) return 'User is not in this room.';
+    if (!canModerateMember(member, targetTags: targetTags)) {
+      return 'You cannot mute someone with a higher or equal role.';
+    }
+    if (room.isReal && Firebase.apps.isNotEmpty) {
+      try {
+        await roomService.setChatMuted(
+          roomId: room.id,
+          uid: uid,
+          chatMuted: chatMuted,
+        );
+      } catch (error) {
+        return friendlyErrorText(
+          chatMuted ? 'Chat mute failed' : 'Chat unmute failed',
+          error,
+        );
+      }
+    }
+    roomMembers = roomMembers
+        .map((m) => m.uid == uid ? _copyMember(m, chatMuted: chatMuted) : m)
+        .toList();
+    notifyListeners();
+    return null;
+  }
+
+  /// Kick a member out of the room (10-minute rejoin block).
+  /// Returns an English error to show, or null on success.
+  Future<String?> kickRoomMember(
+    String uid, {
+    Iterable<String> targetTags = const [],
+  }) async {
+    final room = currentRoom;
+    final member = roomMembers.where((m) => m.uid == uid).firstOrNull;
+    if (room == null || member == null) return 'User is not in this room.';
+    if (!canModerateMember(member, targetTags: targetTags)) {
+      return 'You cannot kick someone with a higher or equal role.';
+    }
+    if (room.isReal && Firebase.apps.isNotEmpty) {
+      try {
+        await roomService.kickMember(
+          roomId: room.id,
+          uid: uid,
+          nickname: member.nickname,
+          kickedBy: authUid ?? '',
+        );
+      } catch (error) {
+        return friendlyErrorText('Kick failed', error);
+      }
+    }
+    roomMembers = roomMembers.where((m) => m.uid != uid).toList();
+    for (var i = 0; i < seats.length; i++) {
+      if (seats[i]?.uid == uid) seats[i] = null;
+    }
+    notifyListeners();
+    return null;
+  }
+
   void _markSeatIntent(int index, bool isMuted) {
     _seatIntentAt = DateTime.now();
     _seatIntentIndex = index;
@@ -2294,9 +2472,15 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void toggleMuteUser(int index) {
-    if (currentRoom?.isReal == true && !_isRoomHost) return;
     final u = seats[index];
     if (u == null) return;
+    if (currentRoom?.isReal == true &&
+        u.uid != authUid &&
+        !canModerateMember(
+          roomMembers.where((m) => m.uid == u.uid).firstOrNull,
+        )) {
+      return;
+    }
     u.muted = !u.muted;
     if (u.uid.isNotEmpty) _syncSeat(index, u.muted, uid: u.uid);
     notifyListeners();
@@ -2306,8 +2490,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     final occupant = seats[index];
     if (occupant == null) return;
     if (currentRoom?.isReal == true &&
-        !_isRoomHost &&
-        occupant.uid != authUid) {
+        occupant.uid != authUid &&
+        !canModerateMember(
+          roomMembers.where((m) => m.uid == occupant.uid).firstOrNull,
+        )) {
       return;
     }
     if (micIndex == index) {
@@ -2789,6 +2975,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   void sendRoomChat(String text) {
     if (text.trim().isEmpty || currentRoom == null) return;
+    if (roomChatMuted) {
+      backendError = const RoomChatMutedException().message;
+      notifyListeners();
+      return;
+    }
     final room = currentRoom!;
     if (room.isReal && myProfile != null && Firebase.apps.isNotEmpty) {
       final messageId =
@@ -2818,7 +3009,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           .catchError((Object error) {
             _pendingRoomChat.removeWhere((m) => m.id == messageId);
             roomChat = roomChat.where((m) => m.id != messageId).toList();
-            backendError = friendlyErrorText('Message could not send', error);
+            backendError = error is RoomChatMutedException
+                ? error.message
+                : friendlyErrorText('Message could not send', error);
             notifyListeners();
           });
       return;
@@ -2829,6 +3022,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   void sendRoomChatImage(String imageUrl) {
     if (imageUrl.isEmpty || currentRoom == null) return;
+    if (roomChatMuted) {
+      backendError = const RoomChatMutedException().message;
+      notifyListeners();
+      return;
+    }
     final room = currentRoom!;
     if (room.isReal && myProfile != null && Firebase.apps.isNotEmpty) {
       final messageId =
@@ -2859,7 +3057,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           .catchError((Object error) {
             _pendingRoomChat.removeWhere((m) => m.id == messageId);
             roomChat = roomChat.where((m) => m.id != messageId).toList();
-            backendError = friendlyErrorText('Image could not send', error);
+            backendError = error is RoomChatMutedException
+                ? error.message
+                : friendlyErrorText('Image could not send', error);
             notifyListeners();
           });
       return;

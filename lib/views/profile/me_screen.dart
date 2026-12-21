@@ -76,15 +76,13 @@ class MeScreen extends StatelessWidget {
                       Expanded(
                         child: _balanceCard(
                           context,
-                          'SVIP',
-                          state.svipTier > 0
-                              ? 'SVIP ${state.svipTier} >'
-                              : 'Not active >',
-                          AppTheme.svipGradient,
-                          'V',
+                          'Balance',
+                          '${state.formatNumber(state.coins)} >',
+                          AppTheme.balanceGradient,
+                          r'$',
                           () => Navigator.of(context).push(
                             MaterialPageRoute(
-                              builder: (_) => const VipScreen(),
+                              builder: (_) => const WalletScreen(),
                             ),
                           ),
                         ),
@@ -97,13 +95,15 @@ class MeScreen extends StatelessWidget {
                       Expanded(
                         child: _balanceCard(
                           context,
-                          'Balance',
-                          '${state.formatNumber(state.coins)} >',
-                          AppTheme.balanceGradient,
-                          r'$',
+                          'SVIP',
+                          state.svipTier > 0
+                              ? 'SVIP ${state.svipTier} >'
+                              : 'Not active >',
+                          AppTheme.svipGradient,
+                          'V',
                           () => Navigator.of(context).push(
                             MaterialPageRoute(
-                              builder: (_) => const WalletScreen(),
+                              builder: (_) => const VipScreen(),
                             ),
                           ),
                         ),

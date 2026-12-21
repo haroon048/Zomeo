@@ -801,20 +801,33 @@ class ManagerService {
     required AdminUser manager,
     required RoomModel room,
     required String uid,
+    String nickname = '',
   }) async {
     _roomScope(manager, room);
-    await _db
-        .collection('rooms')
-        .doc(room.id)
-        .collection('members')
-        .doc(uid)
-        .update({
-          'online': false,
-          'seatIndex': -1,
-          'muted': true,
-          'seatSinceAt': null,
-          'updatedAt': FieldValue.serverTimestamp(),
-        });
+    final roomRef = _db.collection('rooms').doc(room.id);
+    final batch = _db.batch();
+    batch.set(roomRef.collection('kickedUsers').doc(uid), {
+      'uid': uid,
+      'nickname': nickname,
+      'kickedBy': manager.uid,
+      'createdAt': FieldValue.serverTimestamp(),
+      'kickedUntil': Timestamp.fromDate(
+        DateTime.now().add(RoomModeration.kickRejoinBlock),
+      ),
+    });
+    batch.update(roomRef.collection('members').doc(uid), {
+      'online': false,
+      'seatIndex': -1,
+      'muted': true,
+      'seatSinceAt': null,
+      'seatRequestIndex': -1,
+      'seatInviteIndex': -1,
+      'seatInviteFromUid': '',
+      'reactionEmoji': '',
+      'reactionAt': null,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+    await batch.commit();
   }
 
   Future<void> banRoomUser({
@@ -836,7 +849,12 @@ class ManagerService {
           'bannedBy': manager.uid,
           'createdAt': FieldValue.serverTimestamp(),
         });
-    await kickRoomUser(manager: manager, room: room, uid: member.uid);
+    await kickRoomUser(
+      manager: manager,
+      room: room,
+      uid: member.uid,
+      nickname: member.nickname,
+    );
   }
 
   Future<void> unbanRoomUser({

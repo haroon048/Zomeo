@@ -97,6 +97,85 @@ service cloud.firestore {
     function isManager() { return signedIn() && exists(/databases/$(database)/documents/adminUsers/$(request.auth.uid)) && managerData().get('role','') in ['admin','moderator','superadmin','globalmanager','cs','csleader','agency','bd']; }
     function isGlobalManager() { return isManager() && (managerData().get('role','') in ['superadmin','globalmanager'] || managerData().get('global',false)==true); }
     function canManageUser(uid) { return isGlobalManager() || (isManager() && (managerData().get('country','')=='' || managerData().get('country','')==profileData(uid).get('country',''))); }
+
+    // Room moderation hierarchy (mirrors RoomModeration in the app):
+    // supervisor/global 100, admin 80, moderator 60, host 50,
+    // co-host 45, agency/BD/CS 40, member 0. An actor may kick or
+    // mute only a strictly lower rank.
+    function maxRank(a, b) { return a > b ? a : b; }
+    function roleRank(role) {
+      return role in ['superadmin','globalmanager','supervisor','owner'] ? 100
+        : role in ['admin','roomadmin'] ? 80
+        : role in ['moderator','csleader'] ? 60
+        : role == 'host' ? 50
+        : role == 'cohost' ? 45
+        : role in ['agency','bd','cs'] ? 40
+        : 0;
+    }
+    function adminRoleRank(uid) {
+      return exists(/databases/$(database)/documents/adminUsers/$(uid))
+        ? roleRank(get(/databases/$(database)/documents/adminUsers/$(uid)).data.get('role', ''))
+        : 0;
+    }
+    function tagRank(uid) {
+      let tags = exists(/databases/$(database)/documents/users/$(uid))
+        ? profileData(uid).get('tags', [])
+        : [];
+      return !(tags is list) ? 0
+        : ('Supervisor' in tags || 'supervisor' in tags
+            || 'Global Manager' in tags || 'globalmanager' in tags
+            || 'Super Admin' in tags || 'superadmin' in tags
+            || 'Owner' in tags || 'owner' in tags) ? 100
+        : ('Admin' in tags || 'admin' in tags
+            || 'Room Admin' in tags || 'roomadmin' in tags) ? 80
+        : ('Moderator' in tags || 'moderator' in tags
+            || 'CS Leader' in tags || 'csleader' in tags) ? 60
+        : ('Host' in tags || 'host' in tags) ? 50
+        : ('Co-Host' in tags || 'cohost' in tags) ? 45
+        : ('Agency' in tags || 'agency' in tags
+            || 'BD' in tags || 'bd' in tags
+            || 'CS' in tags || 'cs' in tags) ? 40
+        : 0;
+    }
+    function memberRoleOf(roomId, uid) {
+      return exists(/databases/$(database)/documents/rooms/$(roomId)/members/$(uid))
+        ? get(/databases/$(database)/documents/rooms/$(roomId)/members/$(uid)).data.get('role', 'member')
+        : 'member';
+    }
+    function actorRoomRank(roomId) {
+      let tags = tagRank(request.auth.uid);
+      return maxRank(
+        maxRank(adminRoleRank(request.auth.uid), tags >= 60 ? tags : 0),
+        maxRank(
+          roleRank(memberRoleOf(roomId, request.auth.uid)),
+          roomData(roomId).hostUid == request.auth.uid ? 50 : 0
+        )
+      );
+    }
+    function targetRoomRank(roomId, uid, memberRole) {
+      return maxRank(
+        maxRank(adminRoleRank(uid), tagRank(uid)),
+        maxRank(
+          roleRank(memberRole),
+          roomData(roomId).hostUid == uid ? 50 : 0
+        )
+      );
+    }
+    function canModerateRoomMember(roomId, uid, memberRole) {
+      return signedIn()
+        && request.auth.uid != uid
+        && actorRoomRank(roomId) >= 50
+        && actorRoomRank(roomId) > targetRoomRank(roomId, uid, memberRole);
+    }
+    function notKickedFromRoom(roomId, uid) {
+      return !exists(/databases/$(database)/documents/rooms/$(roomId)/kickedUsers/$(uid))
+        || get(/databases/$(database)/documents/rooms/$(roomId)/kickedUsers/$(uid)).data.get('kickedUntil', request.time) <= request.time;
+    }
+    function senderChatMuted(roomId) {
+      return exists(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid))
+        && get(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid)).data.get('chatMuted', false) == true;
+    }
+
     function isSuspendedUid(uid) {
       return exists(/databases/$(database)/documents/moderation/$(uid))
         && get(/databases/$(database)/documents/moderation/$(uid)).data.get('status', '') == 'suspended'
@@ -648,6 +727,7 @@ service cloud.firestore {
         allow read: if signedIn();
 
         allow create: if isSelf(uid) && notSuspended()
+          && notKickedFromRoom(roomId, uid)
           && request.resource.data.keys().hasOnly([
             'uid', 'zomeoId', 'nickname', 'country', 'level', 'role', 'seatIndex', 'muted',
             'online', 'joinedAt', 'lastSeenAt', 'seatSinceAt', 'equippedFrameId',
@@ -674,6 +754,8 @@ service cloud.firestore {
         allow update: if (
             isSelf(uid)
             && (notSuspended() || request.resource.data.online == false)
+            && (request.resource.data.online == false
+              || notKickedFromRoom(roomId, uid))
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
               'uid', 'zomeoId', 'nickname', 'country', 'level', 'role', 'seatIndex', 'muted', 'online',
               'joinedAt', 'lastSeenAt', 'seatSinceAt', 'equippedFrameId',
@@ -709,22 +791,45 @@ service cloud.firestore {
             && validEquippedIdOrUnchanged(request.resource.data, resource.data, 'equippedEntryId')
           )
           || (
+            // Host seat invite only; seat/mute/kick go through the
+            // hierarchy branch below so a host cannot act on an
+            // equal or higher post.
             isRoomHost(roomId)
-            && resource.data.get('role','member') == 'member'
+            && request.auth.uid != uid
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-              'seatIndex', 'muted', 'chatMuted', 'online', 'lastSeenAt', 'seatSinceAt',
+              'seatInviteIndex', 'seatInviteFromUid', 'updatedAt'
+            ])
+            && validSeatFieldsOrUnchanged(request.resource.data, resource.data)
+            && (
+              memberString(request.resource.data, 'seatInviteFromUid') == ''
+              || memberString(request.resource.data, 'seatInviteFromUid')
+                == request.auth.uid
+            )
+          )
+          || (
+            // Moderation: remove from seat, voice mute, chat mute,
+            // kick (online=false). Strictly lower rank only.
+            canModerateRoomMember(
+              roomId, uid, resource.data.get('role', 'member'))
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'seatIndex', 'muted', 'chatMuted', 'online', 'seatSinceAt',
               'seatRequestIndex', 'seatInviteIndex', 'seatInviteFromUid',
-              'updatedAt'
+              'reactionEmoji', 'reactionAt', 'updatedAt'
             ])
             && request.resource.data.seatIndex is int
             && request.resource.data.seatIndex >= -1
             && request.resource.data.seatIndex < 15
             && request.resource.data.muted is bool
-            && validSeatFields(request.resource.data)
+            && request.resource.data.get('chatMuted', false) is bool
+            && validSeatFieldsOrUnchanged(request.resource.data, resource.data)
+            && validReactionOrUnchanged(request.resource.data, resource.data)
             && (
-              memberString(request.resource.data, 'seatInviteFromUid') == ''
-              || memberString(request.resource.data, 'seatInviteFromUid')
-                == request.auth.uid
+              request.resource.data.online == true
+              || (
+                request.resource.data.online == false
+                && request.resource.data.seatIndex == -1
+                && request.resource.data.muted == true
+              )
             )
           )
           || (
@@ -756,9 +861,12 @@ service cloud.firestore {
           );
 
         allow update: if isGlobalManager()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['muted','chatMuted','role','seatIndex','online','updatedAt'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role','updatedAt'])
           && request.resource.data.get('role','member') in ['host','cohost','member'];
-        allow delete: if isSelf(uid) || isGlobalManager() || (isRoomHost(roomId) && resource.data.get('role','member') == 'member');
+        allow delete: if (isSelf(uid)
+            && resource.data.get('chatMuted', false) != true)
+          || canModerateRoomMember(
+            roomId, uid, resource.data.get('role', 'member'));
       }
 
       match /bannedUsers/{uid} {
@@ -768,6 +876,26 @@ service cloud.firestore {
           && request.resource.data.uid == uid
           && request.resource.data.bannedBy == request.auth.uid;
         allow delete: if isGlobalManager();
+      }
+
+      match /kickedUsers/{uid} {
+        allow read: if signedIn();
+        allow create, update: if canModerateRoomMember(
+            roomId, uid, memberRoleOf(roomId, uid))
+          && request.resource.data.keys().hasOnly([
+            'uid', 'nickname', 'kickedBy', 'createdAt', 'kickedUntil'
+          ])
+          && request.resource.data.uid == uid
+          && request.resource.data.nickname is string
+          && request.resource.data.nickname.size() <= 40
+          && request.resource.data.kickedBy == request.auth.uid
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.kickedUntil is timestamp
+          && request.resource.data.kickedUntil > request.time
+          && request.resource.data.kickedUntil
+            <= request.time + duration.value(11, 'm');
+        allow delete: if canModerateRoomMember(
+          roomId, uid, memberRoleOf(roomId, uid));
       }
 
       match /music/{musicId} {
@@ -826,6 +954,9 @@ service cloud.firestore {
       match /messages/{messageId} {
         allow read: if isRoomMember(roomId);
         allow create: if notSuspended()
+          && notKickedFromRoom(roomId, request.auth.uid)
+          && !(request.resource.data.type in ['text', 'image', 'system']
+            && senderChatMuted(roomId))
           && (
             isRoomMember(roomId)
             || (
