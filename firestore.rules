@@ -293,6 +293,15 @@ service cloud.firestore {
           || validUserSettings(request.resource.data.settings));
 
       allow update: if isSelf(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['vipTier','updatedAt'])
+        && request.resource.data.vipTier is int
+        && request.resource.data.vipTier >= 0
+        && request.resource.data.vipTier <= 8
+        && (request.resource.data.vipTier == 0
+          || (exists(/databases/$(database)/documents/users/$(uid)/inventory/$('vip-' + string(request.resource.data.vipTier)))
+            && get(/databases/$(database)/documents/users/$(uid)/inventory/$('vip-' + string(request.resource.data.vipTier))).data.get('expiresAt', request.time) > request.time));
+
+      allow update: if isSelf(uid)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['zomeoId','updatedAt'])
         && resource.data.get('zomeoId','') == ''
         && request.resource.data.zomeoId.matches('^[1-9][0-9]{7}$')
@@ -626,7 +635,7 @@ service cloud.firestore {
             'uid', 'zomeoId', 'nickname', 'country', 'level', 'role', 'seatIndex', 'muted',
             'online', 'joinedAt', 'lastSeenAt', 'seatSinceAt', 'equippedFrameId',
             'equippedSeatFrameId', 'equippedMicWaveId', 'equippedVehicleId',
-            'equippedEntryId', 'avatarUrl', 'avatarPreset', 'seatRequestIndex',
+            'equippedEntryId', 'vipTier', 'avatarUrl', 'avatarPreset', 'seatRequestIndex',
             'seatInviteIndex', 'seatInviteFromUid', 'reactionEmoji', 'reactionAt',
             'liveSeconds', 'updatedAt'
           ])
@@ -652,7 +661,7 @@ service cloud.firestore {
               'uid', 'zomeoId', 'nickname', 'country', 'level', 'role', 'seatIndex', 'muted', 'online',
               'joinedAt', 'lastSeenAt', 'seatSinceAt', 'equippedFrameId',
               'equippedSeatFrameId', 'equippedMicWaveId', 'equippedVehicleId',
-              'equippedEntryId', 'avatarUrl', 'avatarPreset', 'seatRequestIndex',
+              'equippedEntryId', 'vipTier', 'avatarUrl', 'avatarPreset', 'seatRequestIndex',
               'seatInviteIndex', 'seatInviteFromUid', 'reactionEmoji',
               'reactionAt', 'liveSeconds', 'updatedAt'
             ])
@@ -799,7 +808,7 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly([
             'senderUid', 'senderName', 'senderCountry', 'senderLevel',
             'text', 'type', 'createdAt', 'equippedFrameId',
-            'equippedMicWaveId', 'equippedVehicleId', 'equippedEntryId',
+            'equippedMicWaveId', 'equippedVehicleId', 'equippedEntryId', 'vipTier',
             'avatarUrl', 'imageUrl'
           ])
           && request.resource.data.senderUid == request.auth.uid
@@ -1444,6 +1453,14 @@ service cloud.firestore {
 
     match /wallets/{uid} {
       allow read: if signedIn();
+      allow update: if isSelf(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['vipTier','updatedAt'])
+        && request.resource.data.vipTier is int
+        && request.resource.data.vipTier >= 0
+        && request.resource.data.vipTier <= 8
+        && (request.resource.data.vipTier == 0
+          || (exists(/databases/$(database)/documents/users/$(uid)/inventory/$('vip-' + string(request.resource.data.vipTier)))
+            && get(/databases/$(database)/documents/users/$(uid)/inventory/$('vip-' + string(request.resource.data.vipTier))).data.get('expiresAt', request.time) > request.time));
       allow create: if signedIn()
         && exists(/databases/$(database)/documents/users/$(uid))
         && request.resource.data.keys().hasOnly([

@@ -8,6 +8,7 @@ class WalletModel {
   final int totalGiftSent;
   final int totalGiftReceived;
   final String lastDailyCheckInDate;
+  final int vipTier;
 
   const WalletModel({
     required this.uid,
@@ -19,6 +20,7 @@ class WalletModel {
     required this.totalGiftSent,
     required this.totalGiftReceived,
     required this.lastDailyCheckInDate,
+    this.vipTier = 0,
   });
 
   factory WalletModel.fromMap(String uid, Map<String, dynamic> data) {
@@ -32,6 +34,7 @@ class WalletModel {
       totalGiftSent: (data['totalGiftSent'] as num?)?.toInt() ?? 0,
       totalGiftReceived: (data['totalGiftReceived'] as num?)?.toInt() ?? 0,
       lastDailyCheckInDate: data['lastDailyCheckInDate'] as String? ?? '',
+      vipTier: ((data['vipTier'] as num?)?.toInt() ?? 0).clamp(0, 8),
     );
   }
 }

@@ -33,6 +33,7 @@ flutter:
     - assets/seat_frames/
     - assets/gifts/
     - assets/relationship/
+    - assets/vip/
   fonts:
     - family: Baloo2
       fonts:

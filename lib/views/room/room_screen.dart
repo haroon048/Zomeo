@@ -24,6 +24,7 @@ import '../../widgets/decoration_frame.dart';
 import '../../widgets/entry_effect.dart';
 import '../../widgets/gift_art.dart';
 import '../../widgets/gold_button.dart';
+import '../../widgets/vip_decor.dart';
 import '../games/game_center_screen.dart';
 import '../host/host_center_screen.dart';
 import '../messages/chat_screen.dart';
@@ -1392,6 +1393,10 @@ class _RoomScreenState extends State<RoomScreen> {
                           const SizedBox(width: 5),
                           _miniBadge('HOST', const Color(0xFFFF6F00)),
                         ],
+                        if (m.vipTier > 0) ...[
+                          const SizedBox(width: 5),
+                          VipBadge(tier: m.vipTier, scale: 0.85),
+                        ],
                         if (m.isGift) ...[
                           const SizedBox(width: 5),
                           _miniBadge('GIFT', const Color(0xFFD32F2F)),
@@ -2170,6 +2175,18 @@ class _RoomScreenState extends State<RoomScreen> {
               clipBehavior: Clip.hardEdge,
               alignment: Alignment.center,
               children: [
+                if (user != null && user.vipTier > 0)
+                  Positioned.fill(
+                    child: Center(
+                      child: VipMicEffect(
+                        tier: user.vipTier,
+                        speaking: speaking,
+                        muted: user.muted,
+                        level: state.speakingLevels[user.uid] ?? 0,
+                        size: seatBoxW - 16,
+                      ),
+                    ),
+                  ),
                 if (showWave)
                   Positioned.fill(
                     child: MicWaveRings(
@@ -2269,6 +2286,10 @@ class _RoomScreenState extends State<RoomScreen> {
                         ),
                       ),
                     ),
+                    if (user.vipTier > 0) ...[
+                      const SizedBox(width: 2),
+                      VipBadge(tier: user.vipTier, scale: 0.72),
+                    ],
                     if (isHostSeat) ...[
                       const SizedBox(width: 2),
                       const Icon(
@@ -4326,6 +4347,7 @@ class _RoomScreenState extends State<RoomScreen> {
                             equippedMicWaveId: member.equippedMicWaveId,
                             equippedVehicleId: member.equippedVehicleId,
                             equippedEntryId: member.equippedEntryId,
+                            vipTier: member.vipTier,
                             avatarUrl: member.avatarUrl,
                             avatarPreset: member.avatarPreset,
                           );
@@ -4356,6 +4378,10 @@ class _RoomScreenState extends State<RoomScreen> {
                                       color: AppTheme.muted,
                                     ),
                                   ),
+                                if (member.vipTier > 0) ...[
+                                  const SizedBox(width: 4),
+                                  VipBadge(tier: member.vipTier, scale: 0.85),
+                                ],
                                 if (isHost) ...[
                                   const SizedBox(width: 4),
                                   const Icon(

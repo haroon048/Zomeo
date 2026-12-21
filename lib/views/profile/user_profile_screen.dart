@@ -17,6 +17,7 @@ import '../../services/relationship_service.dart';
 import '../../services/social_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
+import '../../widgets/vip_decor.dart';
 import '../../widgets/gold_button.dart';
 import '../../widgets/profile_badges.dart';
 import '../../widgets/relationship_banner.dart';
@@ -148,6 +149,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
             avatarUrl: profile!.avatarUrl,
             avatarPreset: profile!.avatarPreset,
             equippedFrameId: profile!.equippedFrameId,
+            vipTier: profile!.vipTier,
           );
     final isOwn = profile != null && profile!.uid == state.authUid;
     final following = profile == null
@@ -283,6 +285,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     children: [
                       LevelPill(level: user.level),
                       CharmPill(value: isOwn ? state.fansCount : 0),
+                      VipTag(tier: isOwn ? state.vipTier : user.vipTier),
                       SvipPill(vip: isOwn ? state.vip : 0),
                       FamilyPill(
                         name: profile?.familyId == 'sweet-family'

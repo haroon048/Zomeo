@@ -10,6 +10,7 @@ class ChatMessage {
   final String imageUrl;
   final bool isEntrance;
   final String equippedFrameId;
+  final int vipTier;
   final String equippedMicWaveId;
   final String equippedVehicleId;
   final String equippedEntryId;
@@ -27,6 +28,7 @@ class ChatMessage {
     this.imageUrl = '',
     this.isEntrance = false,
     this.equippedFrameId = '',
+    this.vipTier = 0,
     this.equippedMicWaveId = '',
     this.equippedVehicleId = '',
     this.equippedEntryId = '',

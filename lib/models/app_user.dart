@@ -13,6 +13,7 @@ class AppUser {
   final String equippedEntryId;
   final String avatarPreset;
   final String avatarUrl;
+  final int vipTier;
   final String reactionEmoji;
   final DateTime? reactionAt;
 
@@ -31,6 +32,7 @@ class AppUser {
     this.equippedEntryId = '',
     this.avatarPreset = '',
     this.avatarUrl = '',
+    this.vipTier = 0,
     this.reactionEmoji = '',
     this.reactionAt,
   });
@@ -50,6 +52,7 @@ class AppUser {
     equippedEntryId: equippedEntryId,
     avatarPreset: avatarPreset,
     avatarUrl: avatarUrl,
+    vipTier: vipTier,
     reactionEmoji: reactionEmoji,
     reactionAt: reactionAt,
   );
@@ -75,6 +78,7 @@ class AppUser {
     equippedMicWaveId: equippedMicWaveId,
     equippedVehicleId: equippedVehicleId,
     equippedEntryId: equippedEntryId,
+    vipTier: vipTier,
     avatarPreset: avatarPreset ?? this.avatarPreset,
     avatarUrl: avatarUrl ?? this.avatarUrl,
     reactionEmoji: reactionEmoji ?? this.reactionEmoji,

@@ -4,6 +4,7 @@ import '../models/app_user.dart';
 import '../services/cloudinary_service.dart';
 import '../theme/app_theme.dart';
 import 'decoration_frame.dart';
+import 'vip_decor.dart';
 
 class AvatarWidget extends StatelessWidget {
   final AppUser user;
@@ -71,6 +72,12 @@ class AvatarWidget extends StatelessWidget {
           )
         : fallback;
     final effectiveFrameId = frameId ?? user.equippedFrameId;
+    if ((framed || ring) &&
+        effectiveFrameId.isEmpty &&
+        user.vipTier >= 1 &&
+        user.vipTier <= 8) {
+      return VipFrameOverlay(tier: user.vipTier, size: size, child: circle);
+    }
     if ((framed || ring) && effectiveFrameId.isNotEmpty) {
       return AnimatedDecorationFrame(
         frameId: effectiveFrameId,

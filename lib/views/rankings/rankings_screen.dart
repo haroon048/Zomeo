@@ -5,6 +5,7 @@ import '../../models/wallet_model.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/pro_widgets.dart';
+import '../../widgets/vip_decor.dart';
 
 class RankingsScreen extends StatelessWidget {
   const RankingsScreen({super.key});
@@ -151,6 +152,7 @@ class RankingsScreen extends StatelessWidget {
               wallet.nickname,
               '${wallet.country} • Lv ${wallet.level}',
               value,
+              vipTier: wallet.vipTier,
             );
           },
         );
@@ -169,8 +171,9 @@ class RankingsScreen extends StatelessWidget {
     int index,
     String name,
     String subtitle,
-    int value,
-  ) {
+    int value, {
+    int vipTier = 0,
+  }) {
     final state = context.read<AppState>();
     final top = index < 3;
     return ProCard(
@@ -212,11 +215,21 @@ class RankingsScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTheme.body(15, weight: FontWeight.w800),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTheme.body(15, weight: FontWeight.w800),
+                      ),
+                    ),
+                    if (vipTier > 0) ...[
+                      const SizedBox(width: 6),
+                      VipBadge(tier: vipTier, scale: 0.9),
+                    ],
+                  ],
                 ),
                 const SizedBox(height: 2),
                 Text(

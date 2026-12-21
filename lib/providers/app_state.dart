@@ -444,6 +444,28 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   int get vipTier => _tierFor('vip', 8);
+  int _syncedVipTier = -1;
+  void _syncVipTier() {
+    final tier = vipTier;
+    if (authUid == null || tier == _syncedVipTier) return;
+    _syncedVipTier = tier;
+    final uid = authUid!;
+    () async {
+      try {
+        await FirebaseFirestore.instance.collection('users').doc(uid).update({
+          'vipTier': tier,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      } catch (_) {}
+      try {
+        await FirebaseFirestore.instance.collection('wallets').doc(uid).update({
+          'vipTier': tier,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      } catch (_) {}
+    }();
+  }
+
   int get svipTier => _tierFor('svip', 5);
   int get vip => svipTier;
   DateTime? get vipExpiresAt {
@@ -972,6 +994,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         .listen(
           (items) {
             inventoryItems = items;
+            _syncVipTier();
             notifyListeners();
           },
           onError: (Object error) {
@@ -1477,6 +1500,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
                   equippedMicWaveId: data['equippedMicWaveId'] as String? ?? '',
                   equippedVehicleId: data['equippedVehicleId'] as String? ?? '',
                   equippedEntryId: data['equippedEntryId'] as String? ?? '',
+                  vipTier: ((data['vipTier'] as num?)?.toInt() ?? 0).clamp(
+                    0,
+                    8,
+                  ),
                   avatarUrl: data['avatarUrl'] as String? ?? '',
                   isMe: data['senderUid'] == authUid,
                   createdAt: created is Timestamp ? created.toDate() : null,
@@ -1580,6 +1607,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       equippedMicWaveId: member.equippedMicWaveId,
       equippedVehicleId: member.equippedVehicleId,
       equippedEntryId: member.equippedEntryId,
+      vipTier: member.vipTier,
       avatarUrl: member.avatarUrl,
       avatarPreset: member.avatarPreset,
       lastSeenAt: member.lastSeenAt,
@@ -1738,6 +1766,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           equippedMicWaveId: member.equippedMicWaveId,
           equippedVehicleId: member.equippedVehicleId,
           equippedEntryId: member.equippedEntryId,
+          vipTier: member.uid == authUid ? vipTier : member.vipTier,
           avatarUrl: member.avatarUrl,
           avatarPreset: member.avatarPreset,
           reactionEmoji: member.reactionEmoji,
@@ -2727,6 +2756,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         text: text.trim(),
         isMe: true,
         avatarUrl: myProfile!.avatarUrl,
+        vipTier: vipTier,
+        equippedFrameId: myProfile!.equippedFrameId,
       );
       _pendingRoomChat.add(pending);
       roomChat = [...roomChat, pending];
@@ -2766,6 +2797,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         isMe: true,
         imageUrl: imageUrl,
         avatarUrl: myProfile!.avatarUrl,
+        vipTier: vipTier,
+        equippedFrameId: myProfile!.equippedFrameId,
       );
       _pendingRoomChat.add(pending);
       roomChat = [...roomChat, pending];

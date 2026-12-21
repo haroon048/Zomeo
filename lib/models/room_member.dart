@@ -21,6 +21,7 @@ class RoomMember {
   final String avatarPreset;
   final DateTime? lastSeenAt;
   final DateTime? seatSinceAt;
+  final int vipTier;
   final String reactionEmoji;
   final DateTime? reactionAt;
 
@@ -47,6 +48,7 @@ class RoomMember {
     this.avatarPreset = '',
     this.lastSeenAt,
     this.seatSinceAt,
+    this.vipTier = 0,
     this.reactionEmoji = '',
     this.reactionAt,
   });
@@ -90,6 +92,7 @@ class RoomMember {
       avatarPreset: data['avatarPreset'] as String? ?? '',
       lastSeenAt: _date(data['lastSeenAt']) ?? _date(data['updatedAt']),
       seatSinceAt: _date(data['seatSinceAt']),
+      vipTier: ((data['vipTier'] as num?)?.toInt() ?? 0).clamp(0, 8),
       reactionEmoji: data['reactionEmoji'] as String? ?? '',
       reactionAt: _date(data['reactionAt']),
     );

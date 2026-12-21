@@ -295,6 +295,8 @@ class _SearchScreenState extends State<SearchScreen> {
       bio: profile.bio,
       avatarUrl: profile.avatarUrl,
       avatarPreset: profile.avatarPreset,
+      equippedFrameId: profile.equippedFrameId,
+      vipTier: profile.vipTier,
     );
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
@@ -306,7 +308,7 @@ class _SearchScreenState extends State<SearchScreen> {
       child: Material(
         color: Colors.transparent,
         child: ListTile(
-          leading: AvatarWidget(user: user, size: 44),
+          leading: AvatarWidget(user: user, size: 44, framed: true),
           title: Text(
             profile.nickname,
             style: AppTheme.body(14, weight: FontWeight.w700),

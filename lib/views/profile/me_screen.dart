@@ -12,6 +12,7 @@ import '../../services/cloudinary_service.dart';
 import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
+import '../../widgets/vip_decor.dart';
 import '../../widgets/gold_button.dart';
 import '../../widgets/pro_widgets.dart';
 import '../../widgets/profile_badges.dart';
@@ -567,6 +568,7 @@ class MeScreen extends StatelessWidget {
                         children: [
                           LevelPill(level: me.level),
                           CharmPill(value: state.fansCount),
+                          VipTag(tier: state.vipTier),
                           SvipPill(vip: state.vip),
                           FamilyPill(name: familyName),
                         ],

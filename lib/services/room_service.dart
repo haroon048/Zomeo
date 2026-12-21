@@ -445,6 +445,7 @@ class RoomService {
         'equippedMicWaveId': safeEquippedId(profile.equippedMicWaveId),
         'equippedVehicleId': safeEquippedId(profile.equippedVehicleId),
         'equippedEntryId': safeEquippedId(profile.equippedEntryId),
+        'vipTier': profile.vipTier.clamp(0, 8),
         'seatRequestIndex': wasOnline
             ? ((existing['seatRequestIndex'] as num?)?.toInt() ?? -1)
             : -1,
@@ -481,6 +482,7 @@ class RoomService {
               'equippedMicWaveId': safeEquippedId(profile.equippedMicWaveId),
               'equippedVehicleId': safeEquippedId(profile.equippedVehicleId),
               'equippedEntryId': safeEquippedId(profile.equippedEntryId),
+              'vipTier': profile.vipTier.clamp(0, 8),
               'avatarUrl': Phase2Service.safeAvatarUrl(profile.avatarUrl),
               'createdAt': FieldValue.serverTimestamp(),
             });
@@ -955,6 +957,7 @@ class RoomService {
         'senderName': Phase2Service.safeName(sender.nickname),
         'senderCountry': _messageCountry(sender.country),
         'senderLevel': sender.level.clamp(1, 100),
+        'vipTier': sender.vipTier.clamp(0, 8),
         'text': clean.length > 500 ? clean.substring(0, 500) : clean,
         'type': 'text',
         'createdAt': FieldValue.serverTimestamp(),
@@ -979,6 +982,7 @@ class RoomService {
         'senderName': Phase2Service.safeName(sender.nickname),
         'senderCountry': _messageCountry(sender.country),
         'senderLevel': sender.level.clamp(1, 100),
+        'vipTier': sender.vipTier.clamp(0, 8),
         'text': '[Image]',
         'type': 'image',
         'imageUrl': imageUrl,
@@ -1003,6 +1007,7 @@ class RoomService {
         'senderName': name,
         'senderCountry': _messageCountry(sender.country),
         'senderLevel': sender.level.clamp(1, 100),
+        'vipTier': sender.vipTier.clamp(0, 8),
         'text': '$name cleared the room chat',
         'type': 'system',
         'createdAt': FieldValue.serverTimestamp(),

@@ -9,6 +9,7 @@ import '../../providers/app_state.dart';
 import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/gift_art.dart';
+import '../../widgets/vip_decor.dart';
 import '../profile/my_dress_screen.dart';
 import '../wallet/recharge_screen.dart';
 
@@ -161,6 +162,7 @@ class _GiftSheetState extends State<GiftSheet> {
                               name: m.nickname,
                               seat: m.seatIndex + 1,
                               avatarUrl: m.avatarUrl,
+                              vipTier: m.vipTier,
                               selected: !_wholeRoom && m.uid == recipientUid,
                               onTap: () => setState(() {
                                 _wholeRoom = false;
@@ -438,6 +440,7 @@ class _GiftSheetState extends State<GiftSheet> {
     required String name,
     required int? seat,
     required String avatarUrl,
+    int vipTier = 0,
     required bool selected,
     required VoidCallback onTap,
   }) {
@@ -498,6 +501,12 @@ class _GiftSheetState extends State<GiftSheet> {
                     ),
                   ),
                 ),
+              ),
+            if (vipTier > 0)
+              Positioned(
+                left: -2,
+                top: -2,
+                child: VipBadge(tier: vipTier, scale: 0.62),
               ),
             if (selected)
               const Positioned(
