@@ -31,7 +31,9 @@ class RoomMember {
 
   /// A member whose heartbeat is older than this is treated as gone
   /// (app killed / crashed) even if their doc still says online.
-  static const Duration staleAfter = Duration(seconds: 75);
+  // 120s with the 45s heartbeat: two missed beats still alive,
+  // and far fewer heartbeat reads than the old 20s/75s pair.
+  static const Duration staleAfter = Duration(seconds: 120);
 
   const RoomMember({
     required this.uid,

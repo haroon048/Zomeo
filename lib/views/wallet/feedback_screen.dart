@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../models/support_message.dart';
 import '../../providers/app_state.dart';
+import '../../services/error_text.dart';
 import '../../services/cloudinary_service.dart';
 import '../../theme/app_theme.dart';
 
@@ -59,7 +60,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       setState(() => _uploading = false);
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('Photo could not upload: $error')));
+      ).showSnackBar(SnackBar(content: Text(friendlyErrorText('Photo could not upload', error))));
     }
   }
 
@@ -98,7 +99,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       if (!mounted) return;
       setState(() => _sending = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Feedback could not send: $error')),
+        SnackBar(content: Text(friendlyErrorText('Feedback could not send', error))),
       );
     }
   }

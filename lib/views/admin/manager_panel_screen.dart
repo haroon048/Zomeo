@@ -12,6 +12,7 @@ import '../../models/room_model.dart';
 import '../../models/store_item.dart';
 import '../../models/user_profile.dart';
 import '../../providers/app_state.dart';
+import '../../services/error_text.dart';
 import '../../services/manager_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/vip_decor.dart';
@@ -184,7 +185,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+          SnackBar(content: Text(friendlyErrorText('Action could not complete', e))),
         );
       }
     } finally {
@@ -205,7 +206,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+          SnackBar(content: Text(friendlyErrorText('Action could not complete', e))),
         );
       }
     } finally {

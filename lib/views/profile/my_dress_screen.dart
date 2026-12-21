@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../data/economy_catalog.dart';
 import '../../models/store_item.dart';
 import '../../providers/app_state.dart';
+import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../widgets/decoration_frame.dart';
@@ -142,10 +143,7 @@ class _MyDressScreenState extends State<MyDressScreen> {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           content: Text(
-                            error.toString().replaceFirst(
-                              'EconomyException: ',
-                              '',
-                            ),
+                            friendlyErrorText('Item could not update', error),
                           ),
                         ),
                       );

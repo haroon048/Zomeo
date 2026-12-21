@@ -127,7 +127,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _presenceHeartbeat?.cancel();
     _sendPresenceHeartbeat();
     _presenceHeartbeat = Timer.periodic(
-      const Duration(seconds: 20),
+      // 45s (was 20s): every heartbeat write is a read for every
+      // room listener, so this alone burned Spark quota fast.
+      const Duration(seconds: 45),
       (_) => _sendPresenceHeartbeat(),
     );
   }
@@ -1390,8 +1392,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       notifyListeners();
     } catch (error) {
       _walletEnsureError =
-          'Testing coins could not be added ($error). '
-          'Check internet and Firestore rules, then reopen Wallet.';
+          friendlyErrorText('Testing coins could not be added', error);
       walletError = _walletEnsureError;
       notifyListeners();
       rethrow;
@@ -2505,7 +2506,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         _liveCheckpoint = _liveSessionStart;
         _liveHeartbeat?.cancel();
         _liveHeartbeat = Timer.periodic(
-          const Duration(seconds: 30),
+          const Duration(seconds: 60),
           (_) => _flushLiveTime(),
         );
       }

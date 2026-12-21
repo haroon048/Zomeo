@@ -112,6 +112,16 @@ void main() {
         findsNothing,
       );
       expect(tester.widget<Image>(art).image, isA<AssetImage>());
+      // Glow/sparkles clipped to the reserved box: the frame
+      // never paints past its background on seat/chat/profile.
+      for (final stack in tester.widgetList<Stack>(
+        find.descendant(
+          of: find.byType(frame.runtimeType),
+          matching: find.byType(Stack),
+        ),
+      )) {
+        expect(stack.clipBehavior, Clip.hardEdge);
+      }
     }
   });
 
@@ -143,6 +153,14 @@ void main() {
     final dpRect = tester.getRect(find.byType(FittedBox).first);
     expect(dpRect.center.dy, greaterThanOrEqualTo(boxRect.center.dy - 1));
     expect(dpRect.width, greaterThan(70));
+    for (final stack in tester.widgetList<Stack>(
+      find.descendant(
+        of: find.byType(AnimatedDecorationFrame),
+        matching: find.byType(Stack),
+      ),
+    )) {
+      expect(stack.clipBehavior, Clip.hardEdge);
+    }
   });
 
   test('Ayome-style premium frames in store with geometry', () {

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../data/economy_catalog.dart';
 import '../../providers/app_state.dart';
+import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
 
@@ -146,7 +147,7 @@ class _VipScreenState extends State<VipScreen>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            '$_label could not join: ${error.toString().replaceFirst('EconomyException: ', '')}',
+            friendlyErrorText('$_label could not be joined', error),
           ),
         ),
       );

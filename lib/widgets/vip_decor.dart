@@ -139,7 +139,7 @@ class _VipFrameOverlayState extends State<VipFrameOverlay>
       width: box,
       height: box,
       child: Stack(
-        clipBehavior: Clip.none,
+        clipBehavior: Clip.hardEdge,
         alignment: Alignment.center,
         children: [
           // Glow BEHIND the DP and ring-only: the old filled
@@ -556,7 +556,7 @@ class _SvipFrameOverlayState extends State<SvipFrameOverlay>
       width: box,
       height: box,
       child: Stack(
-        clipBehavior: Clip.none,
+        clipBehavior: Clip.hardEdge,
         alignment: Alignment.center,
         children: [
           Positioned(
@@ -604,7 +604,7 @@ class _SvipFrameOverlayState extends State<SvipFrameOverlay>
                       width: box,
                       height: box,
                       child: Stack(
-                        clipBehavior: Clip.none,
+                        clipBehavior: Clip.hardEdge,
                         children: [
                           Positioned(
                             left: centerX - cx * artW,

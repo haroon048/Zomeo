@@ -1548,7 +1548,7 @@ void main() {
       isFalse,
     );
     expect(
-      member(now.subtract(const Duration(seconds: 76))).isStaleAt(now),
+      member(now.subtract(const Duration(seconds: 121))).isStaleAt(now),
       isTrue,
     );
     expect(member(null).isStaleAt(now), isTrue);

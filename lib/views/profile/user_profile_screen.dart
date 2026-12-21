@@ -645,15 +645,20 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               ),
             ),
           ),
-          // Wings backdrop sized/placed so its ring hole matches
-          // the DP exactly: the old 256-wide backdrop left the DP
-          // small and stuck to the left inside a big empty oval.
-          const Positioned(
-            left: 2,
-            bottom: 50,
-            width: 168,
-            child: GoldenWingsBackdrop(height: 122),
-          ),
+          // One frame only: no wings backdrop behind a user who
+          // already has a VIP/SVIP/equipped frame — it stuck out
+          // past the frame and the cover edge (double frame).
+          // Without an own frame it stays inside the avatar's
+          // reserved box (92 * 1.62) at the same origin.
+          if (user.equippedFrameId.isEmpty &&
+              !(user.vipTier >= 1 && user.vipTier <= 8) &&
+              !SvipDecor.isValid(user.svipTier))
+            const Positioned(
+              left: 10,
+              bottom: 14,
+              width: 92 * 1.62,
+              child: GoldenWingsBackdrop(height: 122),
+            ),
           // No white ring container: it drew a circle OVER the
           // frame art and cut the wings/banner visually. The
           // framed avatar reserves its own box, whole frame shows.

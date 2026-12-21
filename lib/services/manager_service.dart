@@ -585,7 +585,7 @@ class ManagerService {
 
   Stream<List<AdminUser>> panelUsersStream() {
     if (Firebase.apps.isEmpty) return Stream.value(const []);
-    return _db.collection('adminUsers').snapshots().map((snap) {
+    return _db.collection('adminUsers').limit(100).snapshots().map((snap) {
       final users = snap.docs
           .map((d) => AdminUser.fromMap(d.id, d.data()))
           .where((u) => u.isManager)

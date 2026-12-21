@@ -441,7 +441,9 @@ class AnimatedDecorationFrame extends StatelessWidget {
         duration: const Duration(milliseconds: 3200),
         animate: animate,
         builder: (_, t) => Stack(
-          clipBehavior: Clip.none,
+          // Glow/sparkles stay inside the reserved box: nothing
+          // paints past the frame on seat/chat/profile.
+          clipBehavior: Clip.hardEdge,
           children: [
             Positioned(
               left: centerX - avatarD / 2,

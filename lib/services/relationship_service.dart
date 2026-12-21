@@ -39,7 +39,7 @@ class RelationshipService {
   }
 
   Stream<Set<String>> activeCpUidsStream() {
-    return _relationships.where('type', isEqualTo: 'cp').snapshots().map((
+    return _relationships.where('type', isEqualTo: 'cp').limit(200).snapshots().map((
       snapshot,
     ) {
       final uids = <String>{};

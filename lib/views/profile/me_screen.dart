@@ -422,6 +422,14 @@ class MeScreen extends StatelessWidget {
     final familyName = state.myProfile?.familyId == 'sweet-family'
         ? 'Sweet Family'
         : 'No family';
+    // One frame only: when the user has their own VIP/SVIP/equipped
+    // frame, the golden wings backdrop behind it stuck out past
+    // the frame and the header edge (double frame). It only shows
+    // for users with no frame of their own.
+    final hasOwnFrame =
+        me.equippedFrameId.isNotEmpty ||
+        (me.vipTier >= 1 && me.vipTier <= 8) ||
+        SvipDecor.isValid(state.svipTier);
     return InkWell(
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute(
@@ -432,15 +440,16 @@ class MeScreen extends StatelessWidget {
       child: Stack(
         children: [
           Positioned.fill(child: CustomPaint(painter: _FestiveBannerPainter())),
-          // Backdrop hole fitted to the DP (see profile screen):
-          // the old 290-wide art left the DP off-centre in an
-          // empty oval.
-          Positioned(
-            left: 0,
-            top: topInset + 6,
-            width: 168,
-            child: const GoldenWingsBackdrop(height: 122),
-          ),
+          // Backdrop only with no own frame, and kept inside the
+          // avatar's reserved box (84 * 1.62) at the same origin,
+          // so its wings never stick out past the header edge.
+          if (!hasOwnFrame)
+            Positioned(
+              left: 16,
+              top: topInset + 26,
+              width: 84 * 1.62,
+              child: const GoldenWingsBackdrop(height: 110),
+            ),
           Padding(
             padding: EdgeInsets.fromLTRB(16, topInset + 26, 10, 30),
             child: Row(

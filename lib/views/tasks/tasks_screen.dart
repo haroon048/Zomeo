@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../providers/app_state.dart';
+import '../../services/error_text.dart';
 import '../../data/economy_catalog.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/gold_button.dart';
@@ -122,10 +123,7 @@ class TasksScreen extends StatelessWidget {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(
-                                error.toString().replaceFirst(
-                                  'EconomyException: ',
-                                  '',
-                                ),
+                                friendlyErrorText('Daily reward could not be claimed', error),
                               ),
                             ),
                           );

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../data/economy_catalog.dart';
 import '../../providers/app_state.dart';
+import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
 import 'feedback_screen.dart';
 import 'transactions_screen.dart';
@@ -42,7 +43,11 @@ class _WalletScreenState extends State<WalletScreen> {
       } catch (error) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Testing coins could not be added: $error')),
+          SnackBar(
+            content: Text(
+              friendlyErrorText('Testing coins could not be added', error),
+            ),
+          ),
         );
       }
     });
@@ -411,7 +416,7 @@ class _WalletScreenState extends State<WalletScreen> {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text(
-                        error.toString().replaceFirst('EconomyException: ', ''),
+                        friendlyErrorText('Daily reward could not be claimed', error),
                       ),
                     ),
                   );

@@ -318,6 +318,7 @@ class Phase2Service {
     return firestore
         .collection('chats')
         .where('participants', arrayContains: uid)
+        .limit(50)
         .snapshots()
         .asyncMap((snapshot) async {
           // Resolve every chat (incl. its unread query) in parallel;
@@ -343,7 +344,16 @@ class Phase2Service {
               final lastAt = data['lastMessageAt'];
               final lastRead = isA ? data['lastReadAtA'] : data['lastReadAtB'];
               var unread = 0;
-              if (lastAt is Timestamp) {
+              // Only count unread when the other side sent after
+              // our last read; the old code queried every chat's
+              // messages on every chat-list change (quota burn).
+              final lastReadAt = lastRead is Timestamp
+                  ? lastRead.toDate()
+                  : null;
+              if (lastAt is Timestamp &&
+                  data['lastSenderUid'] != uid &&
+                  (lastReadAt == null ||
+                      lastAt.toDate().isAfter(lastReadAt))) {
                 final messages = await doc.reference
                     .collection('messages')
                     .where(
@@ -352,6 +362,7 @@ class Phase2Service {
                           ? lastRead
                           : Timestamp.fromMillisecondsSinceEpoch(0),
                     )
+                    .limit(99)
                     .get();
                 unread = messages.docs
                     .where((message) => message.data()['senderUid'] != uid)
@@ -614,6 +625,7 @@ class Phase2Service {
         .collection('families')
         .doc(defaultFamilyId)
         .collection('members')
+        .limit(100)
         .snapshots()
         .map((snapshot) {
           final members = snapshot.docs
@@ -764,6 +776,7 @@ class Phase2Service {
         .collection('communities')
         .doc(communityId)
         .collection('members')
+        .limit(100)
         .snapshots()
         .map(
           (snapshot) => snapshot.docs
@@ -927,6 +940,7 @@ class Phase2Service {
     return firestore
         .collection('supportMessages')
         .where('senderUid', isEqualTo: uid)
+        .limit(50)
         .snapshots()
         .map((snapshot) {
           final messages = snapshot.docs

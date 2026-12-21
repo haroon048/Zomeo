@@ -13,14 +13,35 @@ String friendlyErrorText(String action, Object error) {
       'unavailable' || 'deadline-exceeded' =>
         '$action. Check your internet connection and try again.',
       'unauthenticated' => '$action. Please log in again and try again.',
+      // Spark daily quota: never show the raw RESOURCE_EXHAUSTED
+      // text; the service simply needs a little time.
+      'resource-exhausted' =>
+        '$action. The service is busy right now, '
+            'please try again in a little while.',
       _ => '$action. Please try again in a little while.',
     };
   }
-  final text = error.toString().trim();
+  var text = error.toString().trim();
+  var stripped = true;
+  while (stripped) {
+    stripped = false;
+    for (final prefix in ['EconomyException: ', 'Exception: ']) {
+      if (text.startsWith(prefix)) {
+        text = text.substring(prefix.length);
+        stripped = true;
+      }
+    }
+  }
   if (text.isEmpty) return action;
   // Domain exceptions (e.g. EconomyException) already carry a clean,
   // user-facing message. Anything that looks like a raw platform error
   // must never reach the user.
+  if (text.contains('resource-exhausted') ||
+      text.contains('RESOURCE_EXHAUSTED') ||
+      text.contains('Quota exceeded')) {
+    return '$action. The service is busy right now, '
+        'please try again in a little while.';
+  }
   if (text.contains('cloud_firestore') ||
       text.contains('PERMISSION_DENIED') ||
       text.contains('permission-denied') ||
