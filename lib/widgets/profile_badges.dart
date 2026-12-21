@@ -268,3 +268,114 @@ class FamilyPill extends StatelessWidget {
     colors: const [Color(0xFF20D8A5), Color(0xFF0E9BB5)],
   );
 }
+
+class RoleTagPill extends StatelessWidget {
+  final String label;
+  const RoleTagPill({super.key, required this.label});
+  @override
+  Widget build(BuildContext context) {
+    final key = label.trim().toLowerCase();
+    final (icon, colors) = switch (key) {
+      'owner' => (
+        Icons.workspace_premium,
+        const [Color(0xFFFFD54F), Color(0xFFB8860B)],
+      ),
+      'super admin' || 'global manager' => (
+        Icons.admin_panel_settings,
+        const [Color(0xFF7B1FA2), Color(0xFF311B92)],
+      ),
+      'admin' => (Icons.shield, const [Color(0xFFE53935), Color(0xFF8E0000)]),
+      'cs leader' => (
+        Icons.support_agent,
+        const [Color(0xFF00897B), Color(0xFF004D40)],
+      ),
+      'cs' => (Icons.headset_mic, const [Color(0xFF26A69A), Color(0xFF00695C)]),
+      'bd' => (
+        Icons.business_center,
+        const [Color(0xFFFF7043), Color(0xFFD84315)],
+      ),
+      'agent' => (
+        Icons.handshake,
+        const [Color(0xFF42A5F5), Color(0xFF1565C0)],
+      ),
+      'agency' => (
+        Icons.apartment,
+        const [Color(0xFF5E35B1), Color(0xFF311B92)],
+      ),
+      'host' => (Icons.mic, const [Color(0xFFEC407A), Color(0xFFAD1457)]),
+      _ => (Icons.verified, const [Color(0xFF78909C), Color(0xFF37474F)]),
+    };
+    return BadgePill(icon: icon, label: label, colors: colors);
+  }
+}
+
+class ProfileTags extends StatelessWidget {
+  final int level;
+  final int charm;
+  final int vipTier;
+  final int svipTier;
+  final String familyName;
+  final List<String> tags;
+  final String agencyId;
+  final String bdId;
+  final String hostAgencyId;
+  final Widget? vipTag;
+  const ProfileTags({
+    super.key,
+    required this.level,
+    this.charm = 0,
+    this.vipTier = 0,
+    this.svipTier = 0,
+    this.familyName = '',
+    this.tags = const [],
+    this.agencyId = '',
+    this.bdId = '',
+    this.hostAgencyId = '',
+    this.vipTag,
+  });
+  @override
+  Widget build(BuildContext context) {
+    final roles = <String>[];
+    void add(String v) {
+      final clean = v.trim();
+      if (clean.isNotEmpty &&
+          !roles.any((e) => e.toLowerCase() == clean.toLowerCase()))
+        roles.add(clean);
+    }
+
+    for (final t in tags) add(t);
+    if (hostAgencyId.isNotEmpty) add('Host');
+    if (agencyId.isNotEmpty) add('Agency');
+    if (bdId.isNotEmpty) add('BD');
+    const order = [
+      'owner',
+      'super admin',
+      'global manager',
+      'admin',
+      'cs leader',
+      'cs',
+      'bd',
+      'agent',
+      'agency',
+      'host',
+    ];
+    roles.sort((a, b) {
+      final ai = order.indexOf(a.toLowerCase()),
+          bi = order.indexOf(b.toLowerCase());
+      return (ai < 0 ? 99 : ai).compareTo(bi < 0 ? 99 : bi);
+    });
+    return Wrap(
+      spacing: 5,
+      runSpacing: 5,
+      children: [
+        LevelPill(level: level),
+        if (charm > 0) CharmPill(value: charm),
+        for (final r in roles) RoleTagPill(label: r),
+        if (vipTag != null) vipTag!,
+        if (svipTier > 0) SvipPill(vip: svipTier),
+        if (familyName.isNotEmpty && familyName != 'No family')
+          FamilyPill(name: familyName),
+      ],
+    );
+  }
+}

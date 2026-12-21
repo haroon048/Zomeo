@@ -445,15 +445,20 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   int get vipTier => _tierFor('vip', 8);
   int _syncedVipTier = -1;
+  int _syncedSvipTier = -1;
   void _syncVipTier() {
     final tier = vipTier;
-    if (authUid == null || tier == _syncedVipTier) return;
+    final sTier = svipTier;
+    if (authUid == null || (tier == _syncedVipTier && sTier == _syncedSvipTier))
+      return;
     _syncedVipTier = tier;
+    _syncedSvipTier = sTier;
     final uid = authUid!;
     () async {
       try {
         await FirebaseFirestore.instance.collection('users').doc(uid).update({
           'vipTier': tier,
+          'svipTier': sTier,
           'updatedAt': FieldValue.serverTimestamp(),
         });
       } catch (_) {}

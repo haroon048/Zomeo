@@ -23,6 +23,7 @@ class UserProfile {
   final String bdId;
   final String hostAgencyId;
   final int vipTier;
+  final int svipTier;
 
   const UserProfile({
     required this.uid,
@@ -48,6 +49,7 @@ class UserProfile {
     this.bdId = '',
     this.hostAgencyId = '',
     this.vipTier = 0,
+    this.svipTier = 0,
     this.settings = const {},
   });
 
@@ -87,6 +89,7 @@ class UserProfile {
     bdId: bdId,
     hostAgencyId: hostAgencyId,
     vipTier: vipTier,
+    svipTier: svipTier,
   );
 
   /// The single equipped item id for an equip field ('' = none).
@@ -131,6 +134,7 @@ class UserProfile {
       bdId: data['bdId'] as String? ?? '',
       hostAgencyId: data['hostAgencyId'] as String? ?? '',
       vipTier: ((data['vipTier'] as num?)?.toInt() ?? 0).clamp(0, 8),
+      svipTier: ((data['svipTier'] as num?)?.toInt() ?? 0).clamp(0, 5),
     );
   }
 }

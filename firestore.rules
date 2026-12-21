@@ -293,10 +293,14 @@ service cloud.firestore {
           || validUserSettings(request.resource.data.settings));
 
       allow update: if isSelf(uid)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['vipTier','updatedAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['vipTier','svipTier','updatedAt'])
         && request.resource.data.vipTier is int
         && request.resource.data.vipTier >= 0
         && request.resource.data.vipTier <= 8
+        && request.resource.data.get('svipTier',0) is int
+        && request.resource.data.get('svipTier',0) >= 0
+        && request.resource.data.get('svipTier',0) <= 5
+        && (request.resource.data.get('svipTier',0) == 0 || (exists(/databases/$(database)/documents/users/$(uid)/inventory/$('svip-' + string(request.resource.data.svipTier))) && get(/databases/$(database)/documents/users/$(uid)/inventory/$('svip-' + string(request.resource.data.svipTier))).data.get('expiresAt', request.time) > request.time))
         && (request.resource.data.vipTier == 0
           || (exists(/databases/$(database)/documents/users/$(uid)/inventory/$('vip-' + string(request.resource.data.vipTier)))
             && get(/databases/$(database)/documents/users/$(uid)/inventory/$('vip-' + string(request.resource.data.vipTier))).data.get('expiresAt', request.time) > request.time));

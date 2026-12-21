@@ -279,20 +279,19 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     ),
                   ],
                   const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 5,
-                    runSpacing: 5,
-                    children: [
-                      LevelPill(level: user.level),
-                      CharmPill(value: isOwn ? state.fansCount : 0),
-                      VipTag(tier: isOwn ? state.vipTier : user.vipTier),
-                      SvipPill(vip: isOwn ? state.vip : 0),
-                      FamilyPill(
-                        name: profile?.familyId == 'sweet-family'
-                            ? 'Sweet Family'
-                            : 'No family',
-                      ),
-                    ],
+                  ProfileTags(
+                    level: user.level,
+                    charm: isOwn ? state.fansCount : 0,
+                    vipTier: isOwn ? state.vipTier : user.vipTier,
+                    svipTier: isOwn ? state.svipTier : (profile?.svipTier ?? 0),
+                    familyName: profile?.familyId == 'sweet-family'
+                        ? 'Sweet Family'
+                        : '',
+                    tags: profile?.tags ?? const [],
+                    agencyId: profile?.agencyId ?? '',
+                    bdId: profile?.bdId ?? '',
+                    hostAgencyId: profile?.hostAgencyId ?? '',
+                    vipTag: VipTag(tier: isOwn ? state.vipTier : user.vipTier),
                   ),
                   const SizedBox(height: 14),
                   _statsCard(state, user, isOwn),
