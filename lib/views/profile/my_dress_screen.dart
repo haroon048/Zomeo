@@ -186,7 +186,6 @@ class _MyDressScreenState extends State<MyDressScreen> {
                               child: Center(
                                 child: DecorationPreview(
                                   item: item,
-                                  displayName: state.me.name,
                                   sampleAvatar: AvatarWidget(
                                     user: state.me,
                                     size: 50,

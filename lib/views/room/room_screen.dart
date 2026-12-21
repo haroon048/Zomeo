@@ -933,7 +933,6 @@ class _RoomScreenState extends State<RoomScreen> {
                                     AnimatedDecorationFrame(
                                       frameId: _entranceFrameId!,
                                       size: 26,
-                                      displayName: _entranceName,
                                       child: CircleAvatar(
                                         radius: 13,
                                         backgroundColor: Colors.white,

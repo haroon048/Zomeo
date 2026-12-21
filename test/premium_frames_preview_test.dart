@@ -60,7 +60,6 @@ void main() {
                       DecorationPreview(
                         item: EconomyCatalog.storeItemById(id)!,
                         animate: false,
-                        displayName: 'Haroon',
                         sampleAvatar: const CircleAvatar(radius: 50),
                       ),
                       Text(
@@ -105,7 +104,6 @@ void main() {
           frameId: id,
           size: size,
           animate: false,
-          displayName: 'Haroon',
           child: CircleAvatar(
             radius: size / 2,
             backgroundColor: const Color(0xFF3B2A63),

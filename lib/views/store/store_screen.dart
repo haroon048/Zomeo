@@ -501,7 +501,6 @@ class _StoreScreenState extends State<StoreScreen> {
                             fit: BoxFit.scaleDown,
                             child: DecorationPreview(
                               item: item,
-                              displayName: state.me.name,
                               sampleAvatar: AvatarWidget(
                                 user: state.me,
                                 size: 54,
@@ -911,7 +910,6 @@ class _StoreScreenState extends State<StoreScreen> {
                       scale: 1.35,
                       child: DecorationPreview(
                         item: item,
-                        displayName: state.me.name,
                         sampleAvatar: AvatarWidget(user: state.me, size: 56),
                       ),
                     ),
