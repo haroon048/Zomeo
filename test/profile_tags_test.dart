@@ -80,11 +80,9 @@ void main() {
       'CS',
       'CS Leader',
       'CS Host',
+      'Co-Host',
     ]) {
       expect(find.bySemanticsLabel(tag), findsOneWidget, reason: tag);
-    }
-    for (final tag in ['Co-Host']) {
-      expect(find.text(tag), findsOneWidget, reason: tag);
     }
     expect(tester.takeException(), isNull);
   });

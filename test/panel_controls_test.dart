@@ -110,7 +110,7 @@ void main() {
       'lib/services/economy_service.dart',
     ).readAsStringSync();
     expect(economy, contains("'type': 'gift'"));
-    expect(economy, contains("'avatarUrl': sender.avatarUrl"));
+    expect(economy, contains("'avatarUrl': _safeAvatarUrl("));
     final rules = File('firestore.rules').readAsStringSync();
     expect(
       rules,
@@ -175,7 +175,7 @@ void main() {
     );
     final vip = File('lib/widgets/vip_decor.dart').readAsStringSync();
     expect(vip, contains('_FrameGlowPainter'));
-    expect(vip, contains('alpha: 0.35 + 0.25 * t'));
+    expect(vip, contains('alpha: 0.22 + 0.16 * t'));
     final room = File('lib/views/room/room_screen.dart').readAsStringSync();
     expect(room, contains('speaking: speaking,\n        muted: user.muted,'));
     expect(room, contains('size: seatBoxW,'));

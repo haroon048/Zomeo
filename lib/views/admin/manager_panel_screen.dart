@@ -90,6 +90,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
     'CS',
     'CS Leader',
     'CS Host',
+    'Assistant',
   ];
 
   @override

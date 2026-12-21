@@ -216,18 +216,18 @@ class _FrameGlowPainter extends CustomPainter {
       radius,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = radius * (0.34 + 0.10 * t)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, radius * 0.22)
-        ..color = color.withValues(alpha: 0.35 + 0.25 * t),
+        ..strokeWidth = radius * (0.16 + 0.05 * t)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, radius * 0.14)
+        ..color = color.withValues(alpha: 0.22 + 0.16 * t),
     );
     canvas.drawCircle(
       center,
       radius * 1.08,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = radius * 0.20
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, radius * 0.30)
-        ..color = const Color(0xFFFFC107).withValues(alpha: 0.20 + 0.15 * t),
+        ..strokeWidth = radius * 0.10
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, radius * 0.18)
+        ..color = const Color(0xFFFFC107).withValues(alpha: 0.12 + 0.10 * t),
     );
   }
 

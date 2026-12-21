@@ -413,6 +413,10 @@ class ExactRoleTag extends StatelessWidget {
     'cs': 'assets/tags/cs-tag.png',
     'cs host': 'assets/tags/cs-host-tag.png',
     'cshost': 'assets/tags/cs-host-tag.png',
+    'co-host': 'assets/tags/co-host-tag.png',
+    'co host': 'assets/tags/co-host-tag.png',
+    'cohost': 'assets/tags/co-host-tag.png',
+    'assistant': 'assets/tags/assistant-tag.png',
   };
 
   @override

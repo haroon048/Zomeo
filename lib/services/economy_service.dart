@@ -55,6 +55,14 @@ class EconomyService {
     }
   }
 
+  static String _safeAvatarUrl(String url) {
+    final clean = url.trim();
+    final ok =
+        clean.startsWith('https://res.cloudinary.com/lvjjcyef/') ||
+        clean.startsWith('https://res.cloudinary.com/jevhaphy/');
+    return ok && clean.length <= 500 ? clean : '';
+  }
+
   DocumentReference<Map<String, dynamic>> _walletRef(String uid) =>
       firestore.collection('wallets').doc(uid);
 
@@ -342,7 +350,13 @@ class EconomyService {
       // the rules use when no override is saved.
     }
     gift = effectiveGift;
-    await ensureWallet(sender);
+    try {
+      await ensureWallet(sender);
+    } catch (_) {
+      // Wallet repair must never block a gift when an existing
+      // wallet already has balance; the gift transaction below
+      // is the real check (same guard as buyStoreItem).
+    }
     final total = gift.price * quantity;
     final beans = EconomyCatalog.beansForGift(total);
     final rebate = EconomyCatalog.rebateForGift(gift, total);
@@ -529,13 +543,30 @@ class EconomyService {
           'senderName': safeSenderName,
           'senderCountry': safeSenderCountry,
           'senderLevel': safeSenderLevel,
-          'vipTier': sender.vipTier.clamp(0, 8),
-          'goldenId': sender.goldenId,
-          'senderTags': List<String>.from(sender.tags),
-          'senderZomeoId': sender.zomeoId,
-          'svipTier': sender.svipTier.clamp(0, 5),
-          'avatarUrl': sender.avatarUrl,
-          'equippedFrameId': sender.equippedFrameId,
+          // Rules compare senderTags exactly with the profile doc
+          // tags; the in-memory profile can carry auto-added tags
+          // (Global Manager etc.) or a different order, which
+          // permission-denied the whole gift. Mirror the stored
+          // profile doc for every identity field, like the name.
+          'vipTier': ((senderData['vipTier'] as num?)?.toInt() ??
+                  sender.vipTier)
+              .clamp(0, 8),
+          'goldenId': senderData['goldenId'] as bool? ?? sender.goldenId,
+          'senderTags': senderData['tags'] is List
+              ? List<String>.from(
+                  (senderData['tags'] as List).whereType<String>(),
+                )
+              : List<String>.from(sender.tags),
+          'senderZomeoId':
+              senderData['zomeoId'] as String? ?? sender.zomeoId,
+          'svipTier': ((senderData['svipTier'] as num?)?.toInt() ??
+                  sender.svipTier)
+              .clamp(0, 5),
+          'avatarUrl': _safeAvatarUrl(
+            senderData['avatarUrl'] as String? ?? sender.avatarUrl,
+          ),
+          'equippedFrameId': senderData['equippedFrameId'] as String? ??
+              sender.equippedFrameId,
           'recipientUid': recipientUid,
           'recipientName': safeRecipientName,
           'giftName': gift.name,

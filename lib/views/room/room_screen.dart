@@ -1689,24 +1689,38 @@ class _RoomScreenState extends State<RoomScreen> {
                           ),
                           const SizedBox(height: 5),
                         ],
-                        if (CloudinaryService.isValidAvatarUrl(m.imageUrl))
+                        if (m.imageUrl.startsWith('https://'))
                           ClipRRect(
                             borderRadius: BorderRadius.circular(10),
                             child: Image.network(
-                              m.imageUrl,
+                              CloudinaryService.sharpAvatarUrl(m.imageUrl),
                               width: 180,
                               height: 140,
                               fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => Text(
-                                '[Image]',
-                                style: AppTheme.body(13.5, color: Colors.white),
+                              filterQuality: FilterQuality.high,
+                              errorBuilder: (_, _, _) => Container(
+                                width: 180,
+                                height: 140,
+                                alignment: Alignment.center,
+                                color: Colors.white.withValues(alpha: 0.12),
+                                child: const Icon(
+                                  Icons.image_outlined,
+                                  size: 34,
+                                  color: Colors.white70,
+                                ),
                               ),
                             ),
                           )
-                        else
+                        else if (m.text != '[Image]')
                           Text(
                             m.text,
                             style: AppTheme.body(13.5, color: Colors.white),
+                          )
+                        else
+                          const Icon(
+                            Icons.image_outlined,
+                            size: 30,
+                            color: Colors.white70,
                           ),
                       ],
                     ),
@@ -2397,9 +2411,16 @@ class _RoomScreenState extends State<RoomScreen> {
         // Bigger seat avatar so the frame art and the DP inside
         // its hole are premium-big and clear, not smaller than
         // the empty seat circles next to it.
-        size: effectiveFrameId.isEmpty
-            ? (seatBoxW - 14 > 50 ? 50 : seatBoxW - 14)
-            : seatBoxW / 1.45,
+        // Frame overlays reserve a 1.62x box around the avatar;
+        // size from that box so the whole frame stays inside the
+        // seat cell and never spills over neighbours or the name.
+        size: (isCp ||
+                user.equippedSeatFrameId.isEmpty &&
+                    (effectiveFrameId.isNotEmpty ||
+                        user.vipTier > 0 ||
+                        user.svipTier > 0))
+            ? seatBoxW / 1.62
+            : (seatBoxW - 14 > 50 ? 50 : seatBoxW - 14),
         framed: isCp || user.equippedSeatFrameId.isEmpty,
         speaking: speaking,
         muted: user.muted,
@@ -2986,7 +3007,7 @@ class _RoomScreenState extends State<RoomScreen> {
                   ),
                 ),
                 Text(
-                  reply.imageUrl.isNotEmpty ? '[Image]' : reply.text,
+                  reply.imageUrl.isNotEmpty ? 'Photo' : reply.text,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTheme.body(12, color: AppTheme.muted),

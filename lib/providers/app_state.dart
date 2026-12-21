@@ -3473,7 +3473,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         replyToSender: replyTo?.sender ?? '',
         replyToText: replyTo == null
             ? ''
-            : (replyTo.imageUrl.isNotEmpty ? '[Image]' : replyTo.text),
+            : (replyTo.imageUrl.isNotEmpty ? 'Photo' : replyTo.text),
       );
       _pendingRoomChat.add(pending);
       roomChat = [...roomChat, pending];
@@ -3489,7 +3489,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
             replyToSender: replyTo?.sender ?? '',
             replyToText: replyTo == null
                 ? ''
-                : (replyTo.imageUrl.isNotEmpty ? '[Image]' : replyTo.text),
+                : (replyTo.imageUrl.isNotEmpty ? 'Photo' : replyTo.text),
           )
           .catchError((Object error) {
             _pendingRoomChat.removeWhere((m) => m.id == messageId);
@@ -3510,7 +3510,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         replyToSender: replyTo?.sender ?? '',
         replyToText: replyTo == null
             ? ''
-            : (replyTo.imageUrl.isNotEmpty ? '[Image]' : replyTo.text),
+            : (replyTo.imageUrl.isNotEmpty ? 'Photo' : replyTo.text),
       ),
     );
     notifyListeners();

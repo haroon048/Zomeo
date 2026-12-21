@@ -953,6 +953,15 @@ class EconomyCatalog {
       perDay: false,
     ),
     StoreItem(
+      id: 'assistant-frame',
+      name: 'ASSISTANT',
+      price: 0,
+      category: 'Frame',
+      icon: Icons.support_agent,
+      colors: [Color(0xFFB91C1C), Color(0xFFD4AF37)],
+      perDay: false,
+    ),
+    StoreItem(
       id: 'official-frame',
       name: 'OFFICIAL',
       price: 0,
@@ -1087,6 +1096,7 @@ class EconomyCatalog {
             item.id != 'cs-leader-frame' &&
             item.id != 'cs-host-frame' &&
             item.id != 'owner-frame' &&
+            item.id != 'assistant-frame' &&
             !item.id.startsWith('official-'),
       )
       .toList();
