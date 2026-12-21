@@ -72,7 +72,10 @@ class AvatarWidget extends StatelessWidget {
     final decodePx = (size * (dpr < 4 ? 4 : dpr)).round().clamp(256, 720);
     final circle = CloudinaryService.isValidAvatarUrl(user.avatarUrl)
         ? ClipOval(
+            // Key by URL so a changed DP swaps the image at once
+            // instead of reusing the old element/cache entry.
             child: Image.network(
+              key: ValueKey(user.avatarUrl),
               user.avatarUrl.replaceFirst(
                 '/upload/',
                 '/upload/w_$decodePx,h_$decodePx,c_fill,g_face,f_auto,q_auto:best/',

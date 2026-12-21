@@ -366,24 +366,24 @@ class AnimatedDecorationFrame extends StatelessWidget {
   // frameId: (holeCx, holeCy, holeRadius, aspect) as fractions of
   // the asset width/height, measured from the supplied artwork.
   static const _geometry = <String, (double, double, double, double)>{
-    'ice-dragon-frame': (0.4688, 0.4841, 0.2979, 1.0435),
-    'royal-crown-frame': (0.5015, 0.5384, 0.2614, 1.0752),
-    'pagoda-dragon-frame': (0.5236, 0.5007, 0.3528, 1.0000),
-    'white-fire-dragon-frame': (0.4934, 0.5156, 0.2923, 0.9758),
-    'admin-dragon-frame': (0.4938, 0.4286, 0.2820, 1.0084),
-    'dragon-snake-frame': (0.5368, 0.5028, 0.3285, 1.0000),
-    'pagoda-girl-frame': (0.6122, 0.5003, 0.2721, 1.4035),
-    'twin-dragon-frame': (0.5530, 0.5000, 0.3600, 1.0375),
-    'warrior-queen-frame': (0.6900, 0.5300, 0.2500, 1.0000),
-    'mrs-joker-frame': (0.4996, 0.4710, 0.2715, 1.0000),
-    'joker-frame': (0.4931, 0.4382, 0.2792, 1.0000),
-    'malik-sab-frame': (0.4993, 0.4661, 0.2590, 1.2500),
-    'mrs-malik-frame': (0.4993, 0.4792, 0.2590, 1.2500),
-    'cp-matching-frame': (0.5000, 0.5233, 0.3813, 0.9302),
-    'official-cs-team-frame': (0.5000, 0.4200, 0.3000, 0.9781),
-    'official-assistant-frame': (0.5000, 0.4300, 0.2900, 0.9953),
-    'official-cs-frame': (0.5000, 0.4400, 0.3000, 1.0155),
-    'official-helpline-frame': (0.5000, 0.3740, 0.1640, 1.0191),
+    'ice-dragon-frame': (0.469, 0.484, 0.297, 1.0435),
+    'royal-crown-frame': (0.502, 0.532, 0.263, 1.0752),
+    'pagoda-dragon-frame': (0.524, 0.51, 0.354, 1.0),
+    'white-fire-dragon-frame': (0.493, 0.516, 0.294, 0.9758),
+    'admin-dragon-frame': (0.494, 0.429, 0.279, 1.0084),
+    'dragon-snake-frame': (0.537, 0.496, 0.329, 1.0),
+    'pagoda-girl-frame': (0.613, 0.499, 0.268, 1.4035),
+    'twin-dragon-frame': (0.553, 0.496, 0.366, 1.0375),
+    'warrior-queen-frame': (0.719, 0.547, 0.242, 1.0),
+    'mrs-joker-frame': (0.499, 0.422, 0.265, 1.0),
+    'joker-frame': (0.498, 0.422, 0.268, 1.0),
+    'malik-sab-frame': (0.499, 0.451, 0.256, 1.25),
+    'mrs-malik-frame': (0.499, 0.476, 0.257, 1.25),
+    'cp-matching-frame': (0.5, 0.523, 0.388, 0.9302),
+    'official-cs-team-frame': (0.5, 0.492, 0.283, 0.9781),
+    'official-assistant-frame': (0.502, 0.48, 0.251, 0.9953),
+    'official-cs-frame': (0.503, 0.459, 0.273, 1.0155),
+    'official-helpline-frame': (0.5, 0.374, 0.164, 1.0191),
     'global-manager-frame': (0.5000, 0.5000, 0.1700, 2.2177),
   };
 
@@ -409,11 +409,13 @@ class AnimatedDecorationFrame extends StatelessWidget {
     // and the whole frame (including wide asymmetric art like
     // Warrior Queen / Pagoda Girl) fits without crop. When capped,
     // the avatar shrinks to the hole instead of spilling out.
-    var frameW = size * 0.98 / (2 * radius);
-    final maxByWidth = outer / (2 * (cx > 0.5 ? cx : 1 - cx));
-    final maxByHeight = outer / (2 * (cy > 0.5 ? cy : 1 - cy)) * aspect;
-    if (frameW > maxByWidth) frameW = maxByWidth;
-    if (frameW > maxByHeight) frameW = maxByHeight;
+    // Art may spill past the reserved box (wings/banner overlap
+    // neighbours a little, Ayome-style) so the hole — and the DP
+    // in it — stays big and recognisable at seat size instead of
+    // shrinking to fit the whole artwork inside the box.
+    var frameW = size * 1.02 / (2 * radius);
+    if (frameW > outer * 1.32) frameW = outer * 1.32;
+    if (frameW / aspect > outer * 1.32) frameW = outer * 1.32 * aspect;
     final frameH = frameW / aspect;
     final holeD = frameW * 2 * radius;
     final avatarD = holeD * 1.05;
@@ -451,9 +453,9 @@ class AnimatedDecorationFrame extends StatelessWidget {
                     children: [
                       Image.asset(
                         'assets/frames/$frameId.png',
-                        cacheWidth: (frameW * 2).round(),
+                        cacheWidth: (frameW * 3).round(),
                         fit: BoxFit.fill,
-                        filterQuality: FilterQuality.medium,
+                        filterQuality: FilterQuality.high,
                         errorBuilder: (_, _, _) => const SizedBox.shrink(),
                       ),
                       CustomPaint(

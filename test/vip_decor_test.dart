@@ -50,4 +50,40 @@ void main() {
     }
     expect(VipStyle.of(0), isNull);
   });
+
+  test('frame hole geometry measured for every tier', () {
+    for (var t = 1; t <= 8; t++) {
+      final g = VipStyle.frameGeometry(t)!;
+      expect(g.$1, inInclusiveRange(0.45, 0.55));
+      expect(g.$2, inInclusiveRange(0.40, 0.55));
+      expect(g.$3, inInclusiveRange(0.45, 0.78));
+    }
+    for (var t = 1; t <= 5; t++) {
+      final g = SvipDecor.frameGeometry(t)!;
+      expect(g.$3, inInclusiveRange(0.48, 0.75));
+    }
+  });
+
+  testWidgets('seat DP fills VIP8/SVIP5 hole big and clear', (tester) async {
+    for (final frame in [
+      const VipFrameOverlay(
+        tier: 8,
+        size: 48,
+        child: SizedBox(width: 48, height: 48),
+      ),
+      const SvipFrameOverlay(
+        tier: 5,
+        size: 48,
+        child: SizedBox(width: 48, height: 48),
+      ),
+    ]) {
+      await tester.pumpWidget(
+        MaterialApp(home: Scaffold(body: Center(child: frame))),
+      );
+      final dp = tester.getSize(find.byType(FittedBox).first);
+      // DP must stay recognisable at seat size, not shrink to the
+      // old ~28px visible hole behind the VIP8 crown/banner.
+      expect(dp.width, greaterThan(42));
+    }
+  });
 }

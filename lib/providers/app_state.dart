@@ -381,6 +381,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   bool _seatIntentMuted = true;
   Timer? _seatIntentTimer;
   List<RoomMember> _lastRawMembers = [];
+  String _lastAvatarSyncKey = '';
   Timer? _presenceHeartbeat;
   final Map<String, DateTime> _staleCleanupAt = {};
   Map<String, DateTime?> _memberSeatSince = {};
@@ -1795,6 +1796,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     int? seatIndex,
     bool? muted,
     bool? chatMuted,
+    String? avatarUrl,
+    String? avatarPreset,
   }) {
     return RoomMember(
       uid: member.uid,
@@ -1815,8 +1818,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       vipTier: member.vipTier,
       svipTier: member.svipTier,
       goldenId: member.goldenId,
-      avatarUrl: member.avatarUrl,
-      avatarPreset: member.avatarPreset,
+      avatarUrl: avatarUrl ?? member.avatarUrl,
+      avatarPreset: avatarPreset ?? member.avatarPreset,
       lastSeenAt: member.lastSeenAt,
       seatSinceAt: member.seatSinceAt,
       reactionEmoji: member.reactionEmoji,
@@ -1882,6 +1885,38 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           lastSeenAt: DateTime.now(),
         ),
       ];
+    }
+    // My seat/chat DP must always be the live profile DP, never the
+    // stale snapshot stored in the member doc at join time. Override
+    // locally at once and push the fresh value to the member doc so
+    // everyone else's seat/chat updates live too.
+    final profile = myProfile;
+    if (profile != null && authUid != null) {
+      rawMembers = rawMembers
+          .map(
+            (member) => member.uid == authUid
+                ? _copyMember(
+                    member,
+                    avatarUrl: profile.avatarUrl,
+                    avatarPreset: profile.avatarPreset,
+                  )
+                : member,
+          )
+          .toList();
+      final stored = _lastRawMembers
+          .where((member) => member.uid == authUid)
+          .firstOrNull;
+      final syncKey = '${room.id}|${profile.avatarUrl}|${profile.avatarPreset}';
+      if (stored != null &&
+          (stored.avatarUrl != profile.avatarUrl ||
+              stored.avatarPreset != profile.avatarPreset) &&
+          _lastAvatarSyncKey != syncKey) {
+        _lastAvatarSyncKey = syncKey;
+        _updateMemberFields(authUid!, {
+          'avatarUrl': profile.avatarUrl,
+          'avatarPreset': profile.avatarPreset,
+        });
+      }
     }
     final currentUids = rawMembers.map((member) => member.uid).toSet();
     if (!_membersBaselineDone) {
@@ -3636,7 +3671,46 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       avatarPreset: presetId,
       avatarUrl: me.avatarUrl,
     );
+    await _syncMyAvatarToRoom();
     notifyListeners();
+  }
+
+  /// Push a fresh DP to the current room member doc and patch the
+  /// local seat/member lists at once, so the mic seat and chat show
+  /// the updated DP immediately instead of the join-time snapshot.
+  Future<void> _syncMyAvatarToRoom() async {
+    final profile = myProfile;
+    if (profile == null || authUid == null) return;
+    roomMembers = roomMembers
+        .map(
+          (member) => member.uid == authUid
+              ? _copyMember(
+                  member,
+                  avatarUrl: profile.avatarUrl,
+                  avatarPreset: profile.avatarPreset,
+                )
+              : member,
+        )
+        .toList();
+    seats = seats
+        .map(
+          (seat) => seat != null && seat.uid == authUid
+              ? seat.copyWith(
+                  avatarUrl: profile.avatarUrl,
+                  avatarPreset: profile.avatarPreset,
+                )
+              : seat,
+        )
+        .toList();
+    notifyListeners();
+    if (currentRoom != null) {
+      _lastAvatarSyncKey =
+          '${currentRoom!.id}|${profile.avatarUrl}|${profile.avatarPreset}';
+      await _updateMemberFields(authUid!, {
+        'avatarUrl': profile.avatarUrl,
+        'avatarPreset': profile.avatarPreset,
+      });
+    }
   }
 
   Future<void> uploadProfilePhoto(XFile file) async {
@@ -3652,6 +3726,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       await phase5Service.saveAvatarUrl(profile.uid, url);
       myProfile = profile.copyWith(avatarUrl: url);
       me = me.copyWith(avatarUrl: url);
+      await _syncMyAvatarToRoom();
     } finally {
       avatarUploading = false;
       notifyListeners();
@@ -3667,6 +3742,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       await phase5Service.saveAvatarUrl(profile.uid, '');
       myProfile = profile.copyWith(avatarUrl: '');
       me = me.copyWith(avatarUrl: '');
+      await _syncMyAvatarToRoom();
     } finally {
       avatarUploading = false;
       notifyListeners();

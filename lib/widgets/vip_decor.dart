@@ -28,6 +28,23 @@ class VipStyle {
   static String tagAsset(int tier) => 'assets/vip/vip-$tier-tag.png';
   static String speakingAsset(int tier) => 'assets/vip/vip-$tier-speaking.png';
   static String label(int tier) => 'VIP $tier';
+
+  /// Measured hole geometry per tier: (holeCx, holeCy, ringInnerD)
+  /// as fractions of the square frame art. The ring inner diameter
+  /// shrinks a lot on high tiers (VIP 8 is only 0.485 of the art),
+  /// so a one-size hole left the DP tiny behind crown/banner.
+  static const _geometry = <(double, double, double)>[
+    (0.499, 0.483, 0.740),
+    (0.499, 0.482, 0.674),
+    (0.500, 0.454, 0.669),
+    (0.500, 0.497, 0.608),
+    (0.504, 0.477, 0.597),
+    (0.499, 0.503, 0.618),
+    (0.499, 0.503, 0.514),
+    (0.499, 0.492, 0.485),
+  ];
+  static (double, double, double)? frameGeometry(int tier) =>
+      tier >= 1 && tier <= 8 ? _geometry[tier - 1] : null;
 }
 
 /// Small premium VIP pill shown next to names (chat, leaderboard,
@@ -98,21 +115,26 @@ class _VipFrameOverlayState extends State<VipFrameOverlay>
     final style = VipStyle.of(widget.tier);
     if (style == null) return widget.child;
     final box = widget.size * 1.42;
-    // DP sits exactly in the frame hole (centre ~47% height,
-    // diameter ~54% of the art) instead of centred behind the
-    // whole artwork, where the crown/banner covered the face.
-    final holeD = box * 0.56;
+    // Scale the art so its measured ring hole is as large as the
+    // avatar itself (capped so wings only spill a little past the
+    // reserved box). The DP then fills the hole big and clear at
+    // seat size instead of shrinking behind crown/banner.
+    final (cx, cy, ringD) = VipStyle.frameGeometry(widget.tier)!;
+    var artW = widget.size / ringD;
+    if (artW > box * 1.32) artW = box * 1.32;
+    final avatarD = artW * ringD * 1.04;
     return SizedBox(
       width: box,
       height: box,
       child: Stack(
+        clipBehavior: Clip.none,
         alignment: Alignment.center,
         children: [
           Positioned(
-            left: (box - holeD) / 2,
-            top: box * 0.47 - holeD / 2,
-            width: holeD,
-            height: holeD,
+            left: (box - avatarD) / 2,
+            top: (box - avatarD) / 2,
+            width: avatarD,
+            height: avatarD,
             child: FittedBox(fit: BoxFit.contain, child: widget.child),
           ),
           IgnorePointer(
@@ -142,11 +164,28 @@ class _VipFrameOverlayState extends State<VipFrameOverlay>
                         ),
                       ],
                     ),
-                    child: Image.asset(
-                      VipStyle.frameAsset(widget.tier),
-                      cacheWidth: (widget.size * 3).round(),
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    child: SizedBox(
+                      width: box,
+                      height: box,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Positioned(
+                            left: box / 2 - cx * artW,
+                            top: box / 2 - cy * artW,
+                            width: artW,
+                            height: artW,
+                            child: Image.asset(
+                              VipStyle.frameAsset(widget.tier),
+                              cacheWidth: (artW * 3).round(),
+                              fit: BoxFit.fill,
+                              filterQuality: FilterQuality.high,
+                              errorBuilder: (_, _, _) =>
+                                  const SizedBox.shrink(),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 );
@@ -311,6 +350,18 @@ class SvipDecor {
   static String tagAsset(int tier) => 'assets/svip/svip-$tier-tag.png';
   static String label(int tier) => 'SVIP $tier';
 
+  /// Measured hole geometry per tier, same meaning as
+  /// [VipStyle.frameGeometry].
+  static const _geometry = <(double, double, double)>[
+    (0.501, 0.485, 0.719),
+    (0.499, 0.498, 0.568),
+    (0.499, 0.500, 0.507),
+    (0.501, 0.481, 0.517),
+    (0.497, 0.478, 0.508),
+  ];
+  static (double, double, double)? frameGeometry(int tier) =>
+      isValid(tier) ? _geometry[tier - 1] : null;
+
   static bool showSvip({required int vipTier, required int svipTier}) =>
       isValid(svipTier);
 
@@ -445,18 +496,22 @@ class _SvipFrameOverlayState extends State<SvipFrameOverlay>
     if (style == null) return widget.child;
     final box = widget.size * 1.55;
     final amp = 0.45 + 0.55 * widget.level.clamp(0.0, 1.0);
-    final holeD = box * 0.56;
+    final (cx, cy, ringD) = SvipDecor.frameGeometry(widget.tier)!;
+    var artW = widget.size / ringD;
+    if (artW > box * 1.32) artW = box * 1.32;
+    final avatarD = artW * ringD * 1.04;
     return SizedBox(
       width: box,
       height: box,
       child: Stack(
+        clipBehavior: Clip.none,
         alignment: Alignment.center,
         children: [
           Positioned(
-            left: (box - holeD) / 2,
-            top: box * 0.47 - holeD / 2,
-            width: holeD,
-            height: holeD,
+            left: (box - avatarD) / 2,
+            top: (box - avatarD) / 2,
+            width: avatarD,
+            height: avatarD,
             child: FittedBox(fit: BoxFit.contain, child: widget.child),
           ),
           IgnorePointer(
@@ -499,13 +554,28 @@ class _SvipFrameOverlayState extends State<SvipFrameOverlay>
                       ),
                     Transform.scale(
                       scale: scale,
-                      child: Image.asset(
-                        SvipDecor.frameAsset(widget.tier),
-                        cacheWidth: (box * 2).round(),
+                      child: SizedBox(
                         width: box,
                         height: box,
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Positioned(
+                              left: box / 2 - cx * artW,
+                              top: box / 2 - cy * artW,
+                              width: artW,
+                              height: artW,
+                              child: Image.asset(
+                                SvipDecor.frameAsset(widget.tier),
+                                cacheWidth: (artW * 3).round(),
+                                fit: BoxFit.fill,
+                                filterQuality: FilterQuality.high,
+                                errorBuilder: (_, _, _) =>
+                                    const SizedBox.shrink(),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     CustomPaint(
