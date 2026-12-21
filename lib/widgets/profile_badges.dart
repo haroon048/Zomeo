@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import 'vip_decor.dart';
 
 class DecoratedName extends StatelessWidget {
   final String name;
@@ -249,12 +250,15 @@ class SvipPill extends StatelessWidget {
   const SvipPill({super.key, required this.vip});
 
   @override
-  Widget build(BuildContext context) => BadgePill(
-    label: vip > 0 ? 'SVIP $vip' : 'SVIP',
-    colors: vip > 0
-        ? const [Color(0xFFFFB03A), Color(0xFFE51B23)]
-        : const [Color(0xFFB8B2C4), Color(0xFF8E87A0)],
-  );
+  Widget build(BuildContext context) {
+    if (SvipDecor.isValid(vip)) {
+      return Semantics(label: 'SVIP $vip', child: SvipBadge(tier: vip));
+    }
+    return const BadgePill(
+      label: 'SVIP',
+      colors: [Color(0xFFB8B2C4), Color(0xFF8E87A0)],
+    );
+  }
 }
 
 class FamilyPill extends StatelessWidget {
@@ -371,8 +375,10 @@ class ProfileTags extends StatelessWidget {
         LevelPill(level: level),
         if (charm > 0) CharmPill(value: charm),
         for (final r in roles) RoleTagPill(label: r),
-        if (vipTag != null) vipTag!,
-        if (svipTier > 0) SvipPill(vip: svipTier),
+        if (SvipDecor.isValid(svipTier))
+          SvipTag(tier: svipTier)
+        else if (vipTag != null)
+          vipTag!,
         if (familyName.isNotEmpty && familyName != 'No family')
           FamilyPill(name: familyName),
       ],

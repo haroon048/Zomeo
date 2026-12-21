@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 import '../theme/app_theme.dart';
+import 'vip_decor.dart';
 
 /// The only room-entry effects: the two supplied videos, played as-is
 /// (same picture and music audio) full-screen to everyone in the room
@@ -233,4 +236,420 @@ class EntryEffectPreview extends StatelessWidget {
       ],
     );
   }
+}
+
+class VipEntryEffect extends StatefulWidget {
+  final int level;
+  final String name;
+  final String avatarUrl;
+  final VoidCallback onDone;
+
+  const VipEntryEffect({
+    super.key,
+    required this.level,
+    required this.name,
+    this.avatarUrl = '',
+    required this.onDone,
+  });
+
+  static bool hasEffect(int level) => level >= 1 && level <= 8;
+
+  static String assetFor(int level) => 'assets/entries/vip-entry-$level.png';
+
+  static Duration durationFor(int level) => hasEffect(level)
+      ? Duration(milliseconds: 3000 + (level - 1) * 140)
+      : Duration.zero;
+
+  @override
+  State<VipEntryEffect> createState() => _VipEntryEffectState();
+}
+
+class _VipEntryEffectState extends State<VipEntryEffect>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _anim;
+  Timer? _timer;
+  bool _done = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _anim = AnimationController(
+      vsync: this,
+      duration: VipEntryEffect.durationFor(widget.level),
+    );
+    if (!VipEntryEffect.hasEffect(widget.level)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _finish());
+      return;
+    }
+    _anim.forward();
+    _timer = Timer(VipEntryEffect.durationFor(widget.level), _finish);
+  }
+
+  void _finish() {
+    if (_done) return;
+    _done = true;
+    _timer?.cancel();
+    widget.onDone();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _anim.dispose();
+    super.dispose();
+  }
+
+  double _phase(double t, double start, double end, Curve curve) {
+    final v = ((t - start) / (end - start)).clamp(0.0, 1.0);
+    return curve.transform(v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final style = VipStyle.of(widget.level);
+    if (style == null) return const SizedBox.shrink();
+    final level = widget.level;
+    final asset = VipEntryEffect.assetFor(level);
+    final size = MediaQuery.sizeOf(context);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _finish,
+      child: AnimatedBuilder(
+        animation: _anim,
+        builder: (context, _) {
+          final t = _anim.value;
+          final fadeIn = _phase(t, 0, 0.10, Curves.easeOut);
+          final fadeOut = 1 - _phase(t, 0.86, 1, Curves.easeIn);
+          final opacity = math.min(fadeIn, fadeOut);
+          final enter = _phase(t, 0, 0.20, Curves.easeOutBack);
+          final zoom = 1 + 0.035 * t * (0.6 + level * 0.09);
+          final scale = (0.80 + 0.20 * enter) * zoom;
+          final shine = _phase(t, 0.24, 0.64, Curves.easeInOut);
+          final bannerWidth = size.width * (0.92 + level * 0.01);
+          return Opacity(
+            opacity: opacity.clamp(0.0, 1.0),
+            child: Material(
+              type: MaterialType.transparency,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  const ColoredBox(color: Colors.black),
+                  Transform.scale(
+                    scale: 1.12,
+                    child: ImageFiltered(
+                      imageFilter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                      child: Image.asset(
+                        asset,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) =>
+                            const ColoredBox(color: Colors.black),
+                      ),
+                    ),
+                  ),
+                  ColoredBox(
+                    color: Colors.black.withValues(alpha: 0.70 - level * 0.02),
+                  ),
+                  IgnorePointer(
+                    child: CustomPaint(
+                      painter: _VipSparklePainter(
+                        level: level,
+                        t: t,
+                        color: style.light,
+                      ),
+                    ),
+                  ),
+                  Center(
+                    child: Transform.scale(
+                      scale: scale,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: bannerWidth,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: style.light.withValues(
+                                  alpha: 0.45 + level * 0.05,
+                                ),
+                                width: 1 + level * 0.18,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: style.main.withValues(
+                                    alpha: 0.38 + level * 0.045,
+                                  ),
+                                  blurRadius: 20 + level * 6,
+                                  spreadRadius: 1 + level * 0.7,
+                                ),
+                              ],
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(20),
+                              child: AspectRatio(
+                                aspectRatio: (level == 4 || level == 6)
+                                    ? 2.336
+                                    : 2.105,
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    Image.asset(
+                                      asset,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, _, _) =>
+                                          ColoredBox(color: style.dark),
+                                    ),
+                                    Positioned.fill(
+                                      child: IgnorePointer(
+                                        child: CustomPaint(
+                                          painter: _VipShinePainter(
+                                            progress: shine,
+                                            strength: 0.14 + level * 0.016,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          SizedBox(height: 16 + level * 1.2),
+                          _namePill(style),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    top: 14,
+                    right: 14,
+                    child: SafeArea(
+                      child: Material(
+                        color: Colors.black.withValues(alpha: 0.55),
+                        borderRadius: BorderRadius.circular(999),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(999),
+                          onTap: _finish,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
+                            child: Text(
+                              'Skip',
+                              style: AppTheme.body(
+                                14,
+                                weight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _namePill(VipStyle style) {
+    final level = widget.level;
+    final avatarSize = 34.0 + level * 1.6;
+    final initial = widget.name.trim().isEmpty
+        ? '?'
+        : widget.name.trim().substring(0, 1).toUpperCase();
+    final fallback = Container(
+      width: avatarSize,
+      height: avatarSize,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(colors: [style.dark, style.main]),
+      ),
+      child: Text(
+        initial,
+        style: AppTheme.display(avatarSize * 0.46).copyWith(color: style.light),
+      ),
+    );
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 340),
+      padding: EdgeInsets.symmetric(
+        horizontal: 14 + level * 0.8,
+        vertical: 8 + level * 0.5,
+      ),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.62),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: style.light.withValues(alpha: 0.75),
+          width: 1 + level * 0.12,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: style.main.withValues(alpha: 0.45),
+            blurRadius: 14 + level * 3,
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: avatarSize,
+            height: avatarSize,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: style.light, width: 1.6),
+            ),
+            child: ClipOval(
+              child: widget.avatarUrl.startsWith('http')
+                  ? Image.network(
+                      widget.avatarUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => fallback,
+                    )
+                  : fallback,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Flexible(
+            child: Text(
+              widget.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTheme.display(16 + level * 0.9).copyWith(
+                color: Colors.white,
+                shadows: [
+                  Shadow(
+                    color: style.main.withValues(alpha: 0.9),
+                    blurRadius: 8 + level * 1.5,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Container(
+            padding: EdgeInsets.symmetric(
+              horizontal: 9 + level * 0.5,
+              vertical: 3 + level * 0.3,
+            ),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [style.dark, style.main, style.dark],
+              ),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: style.light.withValues(alpha: 0.9),
+                width: 1,
+              ),
+            ),
+            child: Text(
+              'VIP $level',
+              style: AppTheme.display(12.5 + level * 0.55).copyWith(
+                color: style.light,
+                shadows: const [Shadow(color: Colors.black54, blurRadius: 4)],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _VipShinePainter extends CustomPainter {
+  final double progress;
+  final double strength;
+
+  const _VipShinePainter({required this.progress, required this.strength});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (progress <= 0 || progress >= 1) return;
+    final bandWidth = size.width * 0.34;
+    final cx = -bandWidth + (size.width + bandWidth * 2) * progress;
+    final rect = Rect.fromLTWH(cx - bandWidth / 2, 0, bandWidth, size.height);
+    final paint = Paint()
+      ..shader = ui.Gradient.linear(
+        rect.topLeft,
+        rect.bottomRight,
+        [
+          Colors.white.withValues(alpha: 0),
+          Colors.white.withValues(alpha: strength),
+          Colors.white.withValues(alpha: 0),
+        ],
+        const [0, 0.5, 1],
+      );
+    canvas.save();
+    canvas.translate(size.width / 2, size.height / 2);
+    canvas.rotate(-0.32);
+    canvas.translate(-size.width / 2, -size.height / 2);
+    canvas.drawRect(
+      Rect.fromLTWH(
+        rect.left,
+        -size.height * 0.4,
+        bandWidth,
+        size.height * 1.8,
+      ),
+      paint,
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_VipShinePainter old) =>
+      old.progress != progress || old.strength != strength;
+}
+
+class _VipSparklePainter extends CustomPainter {
+  final int level;
+  final double t;
+  final Color color;
+
+  const _VipSparklePainter({
+    required this.level,
+    required this.t,
+    required this.color,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rng = math.Random(level * 131 + 7);
+    final count = 12 + level * 6;
+    for (var i = 0; i < count; i++) {
+      final x = rng.nextDouble() * size.width;
+      final y = rng.nextDouble() * size.height;
+      final baseR = 2.2 + rng.nextDouble() * (2.4 + level * 0.55);
+      final speed = 1.4 + rng.nextDouble() * 2.2;
+      final phase = rng.nextDouble() * math.pi * 2;
+      final twinkle = 0.5 + 0.5 * math.sin(t * math.pi * 2 * speed + phase);
+      final alpha = (0.12 + 0.78 * twinkle) * (0.45 + level * 0.07);
+      final r = baseR * (0.65 + 0.6 * twinkle);
+      final paint = Paint()
+        ..color = color.withValues(alpha: alpha.clamp(0.0, 1.0));
+      final path = Path()
+        ..moveTo(x, y - r * 2.1)
+        ..quadraticBezierTo(x, y, x + r * 2.1, y)
+        ..quadraticBezierTo(x, y, x, y + r * 2.1)
+        ..quadraticBezierTo(x, y, x - r * 2.1, y)
+        ..quadraticBezierTo(x, y, x, y - r * 2.1)
+        ..close();
+      canvas.drawPath(path, paint);
+      canvas.drawCircle(
+        Offset(x, y),
+        r * 0.32,
+        Paint()..color = Colors.white.withValues(alpha: alpha.clamp(0.0, 1.0)),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_VipSparklePainter old) =>
+      old.t != t || old.level != level || old.color != color;
 }

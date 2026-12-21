@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zomeo/widgets/profile_badges.dart';
+import 'package:zomeo/widgets/vip_decor.dart';
 
 void main() {
   testWidgets('profile shows all tags', (tester) async {
@@ -30,10 +31,10 @@ void main() {
       'CS',
       'Host',
       'Agency',
-      'SVIP 5',
       'Sweet Family',
     ]) {
       expect(find.text(t), findsOneWidget, reason: t);
     }
+    expect(find.byType(SvipBadge), findsOneWidget);
   });
 }

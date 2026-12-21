@@ -1,12 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../data/economy_catalog.dart';
 import '../../models/admin_user.dart';
+import '../../models/report_item.dart';
+import '../../models/room_member.dart';
+import '../../models/room_model.dart';
 import '../../models/store_item.dart';
 import '../../models/user_profile.dart';
 import '../../providers/app_state.dart';
 import '../../services/manager_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/vip_decor.dart';
 import '../../widgets/decoration_frame.dart';
 import '../../widgets/entry_effect.dart';
 
@@ -22,7 +28,42 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
   final _agencyCtrl = TextEditingController();
   final _bdCtrl = TextEditingController();
   final _newIdCtrl = TextEditingController();
+  final _coinsCtrl = TextEditingController();
+  final _roomTitleCtrl = TextEditingController();
+  final _roomAnnouncementCtrl = TextEditingController();
+  final _roomBgCtrl = TextEditingController();
+  final _priceCtrl = TextEditingController();
+  final _giftIdCtrl = TextEditingController();
+  final _giftNameCtrl = TextEditingController();
+  final _giftPriceCtrl = TextEditingController();
+  final _giftCategoryCtrl = TextEditingController(text: 'Popular');
+  final _packIdCtrl = TextEditingController();
+  final _packCoinsCtrl = TextEditingController();
+  final _packPriceCtrl = TextEditingController();
+  final _badWordsCtrl = TextEditingController();
+  final _bannerTitleCtrl = TextEditingController();
+  final _bannerTextCtrl = TextEditingController();
+  final _noticeCtrl = TextEditingController();
+  final _maintenanceCtrl = TextEditingController();
   final _service = ManagerService();
+  late Future<ManagerDashboard> _dashboard;
+  Future<EarningReport>? _earning;
+  StreamSubscription<Map<String, dynamic>>? _configSub;
+  Map<String, dynamic> _extras = const {};
+  RoomModel? _selectedRoom;
+  int _vipDays = 30;
+  bool _equipOnGrant = true;
+  StoreItem? _tierFrameItem;
+  StoreItem? _tierEntryItem;
+  bool _priceSvip = false;
+  int _priceTier = 1;
+  bool _entryEnabled = true;
+  bool _giftEnabled = true;
+  bool _maintenance = false;
+  bool _configError = false;
+  int _reportDays = 1;
+  bool _grantSvip = false;
+  int _grantTier = 1;
   UserProfile? _target;
   final Set<String> _tags = {};
   StoreItem? _selectedItem;
@@ -31,6 +72,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
   String _roleCountry = 'PK';
   static const _allTags = [
     'Host',
+    'Co-Host',
     'Agency',
     'BD',
     'Admin',
@@ -40,8 +82,61 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    _dashboard = _service.dashboard();
+    _priceCtrl.text = '${EconomyCatalog.vipPrices.first}';
+    _configSub = _service.configStream().listen(
+      (config) {
+        if (!mounted || config.isEmpty) return;
+        setState(() {
+          _entryEnabled = config['entryEffectsEnabled'] != false;
+          _maintenance = config['maintenanceMode'] == true;
+          _badWordsCtrl.text = config['badWords'] is List
+              ? (config['badWords'] as List).join(', ')
+              : _badWordsCtrl.text;
+          _bannerTitleCtrl.text =
+              config['bannerTitle'] as String? ?? _bannerTitleCtrl.text;
+          _bannerTextCtrl.text =
+              config['bannerText'] as String? ?? _bannerTextCtrl.text;
+          _noticeCtrl.text = config['notice'] as String? ?? _noticeCtrl.text;
+          _maintenanceCtrl.text =
+              config['maintenanceMessage'] as String? ?? _maintenanceCtrl.text;
+        });
+      },
+      onError: (_) {
+        if (mounted) setState(() => _configError = true);
+      },
+    );
+  }
+
+  @override
   void dispose() {
-    for (final c in [_idCtrl, _reasonCtrl, _agencyCtrl, _bdCtrl, _newIdCtrl]) {
+    _configSub?.cancel();
+    for (final c in [
+      _idCtrl,
+      _reasonCtrl,
+      _agencyCtrl,
+      _bdCtrl,
+      _newIdCtrl,
+      _coinsCtrl,
+      _roomTitleCtrl,
+      _roomAnnouncementCtrl,
+      _roomBgCtrl,
+      _priceCtrl,
+      _giftIdCtrl,
+      _giftNameCtrl,
+      _giftPriceCtrl,
+      _giftCategoryCtrl,
+      _packIdCtrl,
+      _packCoinsCtrl,
+      _packPriceCtrl,
+      _badWordsCtrl,
+      _bannerTitleCtrl,
+      _bannerTextCtrl,
+      _noticeCtrl,
+      _maintenanceCtrl,
+    ]) {
       c.dispose();
     }
     super.dispose();
@@ -64,6 +159,39 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
     }
   }
 
+  Future<void> _runMessage(Future<String> Function() fn) async {
+    setState(() => _busy = true);
+    try {
+      final message = await fn();
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(message)));
+      }
+      await _refreshTarget();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _refreshTarget() async {
+    if (_target == null) return;
+    final refreshed = await _service.findUser(_target!.uid);
+    final extras = await _service.userExtras(_target!.uid);
+    if (mounted) {
+      setState(() {
+        if (refreshed != null) _target = refreshed;
+        _extras = extras;
+      });
+    }
+  }
+
   Future<void> _find(AppState state) => _run(() async {
     final user = await _service.findUser(_idCtrl.text);
     if (user == null) throw Exception('User ID not found.');
@@ -82,6 +210,8 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
         _roleCountry = user.country;
       }
     });
+    _extras = await _service.userExtras(user.uid);
+    if (mounted) setState(() {});
   }, 'User loaded.');
 
   @override
@@ -112,307 +242,141 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
               : 'Manager Panel (${manager.country})',
         ),
       ),
-      body: ListView(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
-        children: [
-          _card('Find User by Email / ID', [
-            _field(_idCtrl, 'Email / User Short ID / UID / nickname'),
-            const SizedBox(height: 10),
-            _goldButton('Search ID', _busy ? null : () => _find(state)),
-            if (_target != null) ...[
-              const SizedBox(height: 12),
-              Text(
-                '${_target!.nickname} • ID ${_target!.zomeoId.isEmpty ? _target!.uid : _target!.zomeoId} • ${_target!.country} • Lv${_target!.level}',
-                style: AppTheme.body(
-                  14,
-                  color: const Color(0xFFFFD76A),
-                  weight: FontWeight.w800,
-                ),
-              ),
-              Text(
-                'Tags: ${_target!.tags.isEmpty ? 'none' : _target!.tags.join(', ')} • Agency: ${_target!.agencyId.isEmpty ? '-' : _target!.agencyId} • BD: ${_target!.bdId.isEmpty ? '-' : _target!.bdId}',
-                style: AppTheme.body(12, color: Colors.white70),
-              ),
-            ],
-          ]),
-          if (manager.isGlobalManager) _panelAccessCard(manager),
-          _card('Tag & Frame Powers (Up to 3 Tags + Frames)', [
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final tag in _allTags)
-                  ChoiceChip(
-                    label: Text(tag),
-                    selected: _tags.contains(tag),
-                    selectedColor: const Color(0xFFFFC400),
-                    onSelected: (v) => setState(() {
-                      if (v && _tags.length < 3) _tags.add(tag);
-                      if (!v) _tags.remove(tag);
-                    }),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _dashboardCard(manager),
+            _card('Find User by Email / ID', [
+              _field(_idCtrl, 'Email / User Short ID / UID / nickname'),
+              const SizedBox(height: 10),
+              _goldButton('Search ID', _busy ? null : () => _find(state)),
+              if (_target != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  '${_target!.nickname} • ID ${_target!.zomeoId.isEmpty ? _target!.uid : _target!.zomeoId} • ${_target!.country} • Lv${_target!.level}',
+                  style: AppTheme.body(
+                    14,
+                    color: const Color(0xFFFFD76A),
+                    weight: FontWeight.w800,
                   ),
-                ActionChip(
-                  label: const Text('Clear Tags'),
-                  onPressed: () => setState(_tags.clear),
+                ),
+                Text(
+                  'Tags: ${_target!.tags.isEmpty ? 'none' : _target!.tags.join(', ')} • Agency: ${_target!.agencyId.isEmpty ? '-' : _target!.agencyId} • BD: ${_target!.bdId.isEmpty ? '-' : _target!.bdId}',
+                  style: AppTheme.body(12, color: Colors.white70),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  _profileLine(),
+                  style: AppTheme.body(12, color: Colors.white70),
                 ),
               ],
-            ),
-            const SizedBox(height: 10),
-            _field(_agencyCtrl, 'Agency ID'),
-            const SizedBox(height: 8),
-            _field(_bdCtrl, 'BD ID'),
-            const SizedBox(height: 10),
-            _goldButton(
-              'Apply Tags',
-              _target == null || _busy
-                  ? null
-                  : () => _run(
-                      () => _service.setTags(
-                        manager: manager,
-                        target: _target!,
-                        tags: _tags.toList(),
-                        agencyId: _agencyCtrl.text,
-                        bdId: _bdCtrl.text,
-                      ),
-                      'Tags applied.',
-                    ),
-            ),
-          ]),
-          _card('Send Frame / Entry to ID', [
-            const Text(
-              'Frames (with pic)',
-              style: TextStyle(
-                color: Color(0xFFFFD76A),
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: [
-                for (final item in frames)
-                  GestureDetector(
-                    onTap: () => setState(() => _selectedItem = item),
-                    child: Container(
-                      width: 86,
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF241806),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: _selectedItem?.id == item.id
-                              ? const Color(0xFFFFC400)
-                              : Colors.white24,
-                          width: 2,
-                        ),
-                      ),
-                      child: Column(
-                        children: [
-                          AnimatedDecorationFrame(
-                            frameId: item.id,
-                            size: 42,
-                            animate: false,
-                            child: const CircleAvatar(
-                              radius: 21,
-                              child: Icon(Icons.person),
-                            ),
-                          ),
-                          Text(
-                            item.name,
-                            maxLines: 2,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 10,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            const Text(
-              'Entries',
-              style: TextStyle(
-                color: Color(0xFFFFD76A),
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final item in entries)
-                  ChoiceChip(
-                    avatar: Icon(item.icon, size: 16),
-                    label: Text(item.name),
-                    selected: _selectedItem?.id == item.id,
-                    selectedColor: const Color(0xFFFFC400),
-                    onSelected: (_) => setState(() => _selectedItem = item),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            _goldButton(
-              _selectedItem == null
-                  ? 'Select frame/entry'
-                  : 'Send ${_selectedItem!.name} to ID',
-              _target == null || _selectedItem == null || _busy
-                  ? null
-                  : () => _runConfirm(
-                      'Send ${_selectedItem!.name}?',
-                      '${_selectedItem!.name} will be sent to ${_target!.nickname} (ID ${_target!.zomeoId}) inventory.',
-                      () => _service.grantItem(
-                        manager: manager,
-                        target: _target!,
-                        item: _selectedItem!,
-                      ),
-                      '${_selectedItem!.name} sent to user inventory.',
-                    ),
-            ),
-          ]),
-          _card('Ban / Unban (3 or 7 Days)', [
-            _field(_reasonCtrl, 'Reason'),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: _redButton(
-                    'Ban 3 Days',
-                    _target == null || _busy
-                        ? null
-                        : () => _run(
-                            () => _service.ban(
-                              manager: manager,
-                              target: _target!,
-                              days: 3,
-                              reason: _reasonCtrl.text,
-                            ),
-                            'Banned for 3 days.',
-                          ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _redButton(
-                    'Ban 7 Days',
-                    _target == null || _busy
-                        ? null
-                        : () => _run(
-                            () => _service.ban(
-                              manager: manager,
-                              target: _target!,
-                              days: 7,
-                              reason: _reasonCtrl.text,
-                            ),
-                            'Banned for 7 days.',
-                          ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _goldButton(
-                    'Unban',
-                    _target == null || _busy
-                        ? null
-                        : () => _run(
-                            () => _service.unban(
-                              manager: manager,
-                              target: _target!,
-                            ),
-                            'User unbanned.',
-                          ),
-                  ),
-                ),
-              ],
-            ),
-          ]),
-          if (manager.isGlobalManager)
-            _card('Global Manager — A to Z', [
-              _field(_newIdCtrl, 'New ID number'),
-              const SizedBox(height: 8),
-              _goldButton(
-                'Change ID Number',
-                _target == null || _busy
-                    ? null
-                    : () => _runConfirm(
-                        'Change ID number?',
-                        '${_target!.nickname} ID ${_target!.zomeoId} will become ${_newIdCtrl.text.trim()}.',
-                        () => _service.changeZomeoId(
-                          manager: manager,
-                          target: _target!,
-                          newId: _newIdCtrl.text,
-                        ),
-                        'ID number changed.',
-                      ),
-              ),
-              const SizedBox(height: 14),
-              const Text(
-                'Grant VIP',
-                style: TextStyle(
-                  color: Color(0xFFFFD76A),
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
+            ]),
+            _userActionsCard(manager),
+            if (manager.isGlobalManager) _panelAccessCard(manager),
+            _card('Tag & Frame Powers (Up to 3 Tags + Frames)', [
               Wrap(
                 spacing: 8,
+                runSpacing: 8,
                 children: [
-                  for (var t = 1; t <= 8; t++)
-                    ActionChip(
-                      label: Text('VIP$t'),
-                      onPressed: _target == null
-                          ? null
-                          : () => _runConfirm(
-                              'Grant VIP$t?',
-                              'VIP$t (30 days) will be sent to ${_target!.nickname} (ID ${_target!.zomeoId}).',
-                              () => _service.grantTier(
-                                manager: manager,
-                                target: _target!,
-                                svip: false,
-                                tier: t,
-                              ),
-                              'VIP$t granted.',
-                            ),
+                  for (final tag in _allTags)
+                    ChoiceChip(
+                      label: Text(tag),
+                      selected: _tags.contains(tag),
+                      selectedColor: const Color(0xFFFFC400),
+                      onSelected: (v) => setState(() {
+                        if (v && _tags.length < 3) _tags.add(tag);
+                        if (!v) _tags.remove(tag);
+                      }),
                     ),
+                  ActionChip(
+                    label: const Text('Clear Tags'),
+                    onPressed: () => setState(_tags.clear),
+                  ),
                 ],
               ),
               const SizedBox(height: 10),
+              _field(_agencyCtrl, 'Agency ID'),
+              const SizedBox(height: 8),
+              _field(_bdCtrl, 'BD ID'),
+              const SizedBox(height: 10),
+              _goldButton(
+                'Apply Tags',
+                _target == null || _busy
+                    ? null
+                    : () => _run(
+                        () => _service.setTags(
+                          manager: manager,
+                          target: _target!,
+                          tags: _tags.toList(),
+                          agencyId: _agencyCtrl.text,
+                          bdId: _bdCtrl.text,
+                        ),
+                        'Tags applied.',
+                      ),
+              ),
+            ]),
+            _card('Frame / Tag Control — Send Frame / Entry to ID', [
+              _tierControl(manager, frames, entries),
+              const SizedBox(height: 16),
               const Text(
-                'Grant SVIP',
+                'Frames (with pic)',
                 style: TextStyle(
                   color: Color(0xFFFFD76A),
                   fontWeight: FontWeight.w800,
                 ),
               ),
+              const SizedBox(height: 8),
               Wrap(
-                spacing: 8,
+                spacing: 10,
+                runSpacing: 10,
                 children: [
-                  for (var t = 1; t <= 5; t++)
-                    ActionChip(
-                      label: Text('SVIP$t'),
-                      onPressed: _target == null
-                          ? null
-                          : () => _runConfirm(
-                              'Grant SVIP$t?',
-                              'SVIP$t (30 days) will be sent to ${_target!.nickname} (ID ${_target!.zomeoId}).',
-                              () => _service.grantTier(
-                                manager: manager,
-                                target: _target!,
-                                svip: true,
-                                tier: t,
+                  for (final item in frames)
+                    GestureDetector(
+                      onTap: () => setState(() => _selectedItem = item),
+                      child: Container(
+                        width: 86,
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF241806),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: _selectedItem?.id == item.id
+                                ? const Color(0xFFFFC400)
+                                : Colors.white24,
+                            width: 2,
+                          ),
+                        ),
+                        child: Column(
+                          children: [
+                            AnimatedDecorationFrame(
+                              frameId: item.id,
+                              size: 42,
+                              animate: false,
+                              child: const CircleAvatar(
+                                radius: 21,
+                                child: Icon(Icons.person),
                               ),
-                              'SVIP$t granted.',
                             ),
+                            Text(
+                              item.name,
+                              maxLines: 2,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                 ],
               ),
               const SizedBox(height: 14),
               const Text(
-                'Remove / Transfer Host • Agency • BD',
+                'Entries',
                 style: TextStyle(
                   color: Color(0xFFFFD76A),
                   fontWeight: FontWeight.w800,
@@ -423,106 +387,338 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  ActionChip(
-                    label: const Text('Remove Host Agency'),
-                    onPressed: _target == null
-                        ? null
-                        : () => _run(
-                            () => _service.transfer(
-                              manager: manager,
-                              target: _target!,
-                              field: 'hostAgencyId',
-                              value: '',
-                            ),
-                            'Host agency removed.',
-                          ),
+                  for (final item in entries)
+                    ChoiceChip(
+                      avatar: Icon(item.icon, size: 16),
+                      label: Text(item.name),
+                      selected: _selectedItem?.id == item.id,
+                      selectedColor: const Color(0xFFFFC400),
+                      onSelected: (_) => setState(() => _selectedItem = item),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text(
+                  'Send karte hi equip kar do',
+                  style: TextStyle(color: Colors.white),
+                ),
+                value: _equipOnGrant,
+                activeThumbColor: const Color(0xFFFFC400),
+                onChanged: (v) => setState(() => _equipOnGrant = v),
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: _goldButton(
+                      _selectedItem == null
+                          ? 'Select frame/entry'
+                          : 'Send ${_selectedItem!.name} to ID',
+                      _target == null || _selectedItem == null || _busy
+                          ? null
+                          : () async {
+                              final ok = await _confirm(
+                                'Send ${_selectedItem!.name}?',
+                                '${_selectedItem!.name} ${_target!.nickname} '
+                                    '(ID ${_target!.zomeoId}) ko jayega'
+                                    '${_equipOnGrant ? ' aur equip ho jayega' : ''}.',
+                              );
+                              if (!ok || !mounted) return;
+                              await _runMessage(
+                                () => _service.grantItem(
+                                  manager: manager,
+                                  target: _target!,
+                                  item: _selectedItem!,
+                                  equip: _equipOnGrant,
+                                ),
+                              );
+                            },
+                    ),
                   ),
-                  ActionChip(
-                    label: const Text('Transfer Host Agency'),
-                    onPressed: _target == null
-                        ? null
-                        : () => _run(
-                            () => _service.transfer(
-                              manager: manager,
-                              target: _target!,
-                              field: 'hostAgencyId',
-                              value: _agencyCtrl.text,
-                            ),
-                            'Host agency transferred.',
-                          ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _redButton(
+                      'Remove from ID',
+                      _target == null || _selectedItem == null || _busy
+                          ? null
+                          : () async {
+                              final ok = await _confirm(
+                                'Remove ${_selectedItem!.name}?',
+                                '${_selectedItem!.name} ${_target!.nickname} '
+                                    'se remove ho jayega.',
+                              );
+                              if (!ok || !mounted) return;
+                              await _runMessage(
+                                () => _service.revokeItem(
+                                  manager: manager,
+                                  target: _target!,
+                                  item: _selectedItem!,
+                                ),
+                              );
+                            },
+                    ),
                   ),
-                  ActionChip(
-                    label: const Text('Remove Agency'),
-                    onPressed: _target == null
-                        ? null
-                        : () => _run(
-                            () => _service.transfer(
-                              manager: manager,
-                              target: _target!,
-                              field: 'agencyId',
-                              value: '',
+                ],
+              ),
+            ]),
+            _card('Ban / Unban (3 or 7 Days)', [
+              _field(_reasonCtrl, 'Reason'),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: _redButton(
+                      'Ban 3 Days',
+                      _target == null || _busy
+                          ? null
+                          : () => _run(
+                              () => _service.ban(
+                                manager: manager,
+                                target: _target!,
+                                days: 3,
+                                reason: _reasonCtrl.text,
+                              ),
+                              'Banned for 3 days.',
                             ),
-                            'Agency removed.',
-                          ),
+                    ),
                   ),
-                  ActionChip(
-                    label: const Text('Transfer Agency'),
-                    onPressed: _target == null
-                        ? null
-                        : () => _run(
-                            () => _service.transfer(
-                              manager: manager,
-                              target: _target!,
-                              field: 'agencyId',
-                              value: _agencyCtrl.text,
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _redButton(
+                      'Ban 7 Days',
+                      _target == null || _busy
+                          ? null
+                          : () => _run(
+                              () => _service.ban(
+                                manager: manager,
+                                target: _target!,
+                                days: 7,
+                                reason: _reasonCtrl.text,
+                              ),
+                              'Banned for 7 days.',
                             ),
-                            'Agency transferred.',
-                          ),
+                    ),
                   ),
-                  ActionChip(
-                    label: const Text('Remove BD'),
-                    onPressed: _target == null
-                        ? null
-                        : () => _run(
-                            () => _service.transfer(
-                              manager: manager,
-                              target: _target!,
-                              field: 'bdId',
-                              value: '',
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _redButton(
+                      'Ban Permanent',
+                      _target == null || _busy
+                          ? null
+                          : () => _run(
+                              () => _service.ban(
+                                manager: manager,
+                                target: _target!,
+                                days: 0,
+                                reason: _reasonCtrl.text,
+                              ),
+                              'Permanently banned.',
                             ),
-                            'BD removed.',
-                          ),
-                  ),
-                  ActionChip(
-                    label: const Text('Transfer BD'),
-                    onPressed: _target == null
-                        ? null
-                        : () => _run(
-                            () => _service.transfer(
-                              manager: manager,
-                              target: _target!,
-                              field: 'bdId',
-                              value: _bdCtrl.text,
-                            ),
-                            'BD transferred.',
-                          ),
+                    ),
                   ),
                 ],
               ),
               const SizedBox(height: 8),
-              const Text(
-                'All frames + entries above can be sent by global manager to any country ID.',
-                style: TextStyle(color: Colors.white60, fontSize: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: _goldButton(
+                      'Unban',
+                      _target == null || _busy
+                          ? null
+                          : () => _run(
+                              () => _service.unban(
+                                manager: manager,
+                                target: _target!,
+                              ),
+                              'User unbanned.',
+                            ),
+                    ),
+                  ),
+                ],
               ),
             ]),
-          const SizedBox(height: 8),
-          Text(
-            EntryEffectOverlay.duration.inSeconds > 0
-                ? 'Entry effects play full-screen first when a user joins a room.'
-                : '',
-            style: const TextStyle(color: Colors.white38, fontSize: 11),
-          ),
-        ],
+            if (manager.isGlobalManager)
+              _card('Global Manager — A to Z', [
+                _field(_newIdCtrl, 'New ID number'),
+                const SizedBox(height: 8),
+                _goldButton(
+                  'Change ID Number',
+                  _target == null || _busy
+                      ? null
+                      : () => _runConfirm(
+                          'Change ID number?',
+                          '${_target!.nickname} ID ${_target!.zomeoId} will become ${_newIdCtrl.text.trim()}.',
+                          () => _service.changeZomeoId(
+                            manager: manager,
+                            target: _target!,
+                            newId: _newIdCtrl.text,
+                          ),
+                          'ID number changed.',
+                        ),
+                ),
+                const SizedBox(height: 14),
+                const Text(
+                  'VIP/SVIP grant upar Frame / Tag Control section se hota hai. '
+                  'Yahan se remove karo:',
+                  style: TextStyle(color: Colors.white60, fontSize: 12),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (var t = 1; t <= 8; t++)
+                      ActionChip(
+                        label: Text('Remove VIP$t'),
+                        onPressed: _target == null || _busy
+                            ? null
+                            : () => _runMessage(
+                                () => _service.removeTier(
+                                  manager: manager,
+                                  target: _target!,
+                                  svip: false,
+                                  tier: t,
+                                ),
+                              ),
+                      ),
+                    for (var t = 1; t <= 5; t++)
+                      ActionChip(
+                        label: Text('Remove SVIP$t'),
+                        onPressed: _target == null || _busy
+                            ? null
+                            : () => _runMessage(
+                                () => _service.removeTier(
+                                  manager: manager,
+                                  target: _target!,
+                                  svip: true,
+                                  tier: t,
+                                ),
+                              ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                const Text(
+                  'Remove / Transfer Host • Agency • BD',
+                  style: TextStyle(
+                    color: Color(0xFFFFD76A),
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    ActionChip(
+                      label: const Text('Remove Host Agency'),
+                      onPressed: _target == null
+                          ? null
+                          : () => _run(
+                              () => _service.transfer(
+                                manager: manager,
+                                target: _target!,
+                                field: 'hostAgencyId',
+                                value: '',
+                              ),
+                              'Host agency removed.',
+                            ),
+                    ),
+                    ActionChip(
+                      label: const Text('Transfer Host Agency'),
+                      onPressed: _target == null
+                          ? null
+                          : () => _run(
+                              () => _service.transfer(
+                                manager: manager,
+                                target: _target!,
+                                field: 'hostAgencyId',
+                                value: _agencyCtrl.text,
+                              ),
+                              'Host agency transferred.',
+                            ),
+                    ),
+                    ActionChip(
+                      label: const Text('Remove Agency'),
+                      onPressed: _target == null
+                          ? null
+                          : () => _run(
+                              () => _service.transfer(
+                                manager: manager,
+                                target: _target!,
+                                field: 'agencyId',
+                                value: '',
+                              ),
+                              'Agency removed.',
+                            ),
+                    ),
+                    ActionChip(
+                      label: const Text('Transfer Agency'),
+                      onPressed: _target == null
+                          ? null
+                          : () => _run(
+                              () => _service.transfer(
+                                manager: manager,
+                                target: _target!,
+                                field: 'agencyId',
+                                value: _agencyCtrl.text,
+                              ),
+                              'Agency transferred.',
+                            ),
+                    ),
+                    ActionChip(
+                      label: const Text('Remove BD'),
+                      onPressed: _target == null
+                          ? null
+                          : () => _run(
+                              () => _service.transfer(
+                                manager: manager,
+                                target: _target!,
+                                field: 'bdId',
+                                value: '',
+                              ),
+                              'BD removed.',
+                            ),
+                    ),
+                    ActionChip(
+                      label: const Text('Transfer BD'),
+                      onPressed: _target == null
+                          ? null
+                          : () => _run(
+                              () => _service.transfer(
+                                manager: manager,
+                                target: _target!,
+                                field: 'bdId',
+                                value: _bdCtrl.text,
+                              ),
+                              'BD transferred.',
+                            ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'All frames + entries above can be sent by global manager to any country ID.',
+                  style: TextStyle(color: Colors.white60, fontSize: 12),
+                ),
+              ]),
+            _roomCard(manager),
+            if (manager.isGlobalManager) _priceCard(manager),
+            if (manager.isGlobalManager) _giftCard(manager),
+            _earningCard(manager),
+            _settingsCard(manager),
+            _permissionsCard(manager),
+            const SizedBox(height: 8),
+            Text(
+              EntryEffectOverlay.duration.inSeconds > 0
+                  ? 'Entry effects play full-screen first when a user joins a room.'
+                  : '',
+              style: const TextStyle(color: Colors.white38, fontSize: 11),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -588,7 +784,11 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
               label: Text(entry.value),
               selected: _role == entry.key,
               selectedColor: const Color(0xFFFFC400),
-              onSelected: (_) => setState(() => _role = entry.key),
+              onSelected:
+                  !_service.isOwner(manager) &&
+                      AdminUser.isGlobalRole(entry.key)
+                  ? null
+                  : (_) => setState(() => _role = entry.key),
             ),
         ],
       ),
@@ -711,6 +911,9 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                   ),
                   trailing: user.uid == manager.uid
                       ? const Chip(label: Text('You'))
+                      : !_service.isOwner(manager) &&
+                            AdminUser.isGlobalRole(user.role)
+                      ? const Chip(label: Text('Owner only'))
                       : IconButton(
                           icon: const Icon(
                             Icons.person_remove_outlined,
@@ -783,6 +986,1135 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
     ]);
   }
 
+  String _profileLine() {
+    final target = _target!;
+    final wallet = _extras['wallet'] as Map<String, dynamic>?;
+    final moderation = _extras['moderation'] as Map<String, dynamic>?;
+    final admin = _extras['admin'] as Map<String, dynamic>?;
+    final parts = <String>[
+      if (target.gender.isNotEmpty) target.gender,
+      if (target.age > 0) 'Age ${target.age}',
+      if (target.bio.isNotEmpty) target.bio,
+      'VIP ${target.vipTier} • SVIP ${target.svipTier}',
+      if (target.equippedFrameId.isNotEmpty) 'Frame: ${target.equippedFrameId}',
+      if (target.equippedEntryId.isNotEmpty) 'Entry: ${target.equippedEntryId}',
+      if (wallet != null)
+        'Coins: ${wallet['coins'] ?? 0} • Beans: ${wallet['beans'] ?? 0}',
+      if (moderation != null) 'Moderation: ${moderation['status'] ?? '-'}',
+      if (admin != null)
+        'Panel role: ${AdminUser.labelForRole(admin['role'] as String?)}',
+    ];
+    return parts.join('\n');
+  }
+
+  Widget _label(String text) => Padding(
+    padding: const EdgeInsets.only(bottom: 8, top: 4),
+    child: Text(
+      text,
+      style: const TextStyle(
+        color: Color(0xFFFFD76A),
+        fontWeight: FontWeight.w800,
+      ),
+    ),
+  );
+
+  Widget _note(String text) =>
+      Text(text, style: const TextStyle(color: Colors.white60, fontSize: 12));
+
+  Widget _stat(String label, String value) => Container(
+    width: 104,
+    padding: const EdgeInsets.all(10),
+    decoration: BoxDecoration(
+      color: const Color(0xFF171006),
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: const Color(0xFF5C4300)),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          value,
+          style: const TextStyle(
+            color: Color(0xFFFFD76A),
+            fontSize: 18,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        Text(
+          label,
+          style: const TextStyle(color: Colors.white60, fontSize: 11),
+        ),
+      ],
+    ),
+  );
+
+  Widget _dashboardCard(AdminUser manager) {
+    return _card('Dashboard', [
+      FutureBuilder<ManagerDashboard>(
+        future: _dashboard,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return _note('Dashboard load nahi hua. Refresh try karo.');
+          }
+          if (!snapshot.hasData) {
+            return const Center(
+              child: CircularProgressIndicator(color: Color(0xFFFFC400)),
+            );
+          }
+          final data = snapshot.data!;
+          return Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _stat('Online in rooms', '${data.onlineInRooms}'),
+              _stat('Live rooms', '${data.liveRooms}/${data.totalRooms}'),
+              _stat('Total users', '${data.totalUsers}'),
+              _stat('VIP users', '${data.vipUsers}'),
+              _stat('SVIP users', '${data.svipUsers}'),
+              _stat(
+                'Today gift coins',
+                data.todayBlocked
+                    ? 'Rules blocked'
+                    : '${data.todayGiftCoins ?? 0}',
+              ),
+              _stat(
+                'Today gifts',
+                data.todayBlocked
+                    ? 'Rules blocked'
+                    : '${data.todayGiftCount ?? 0}',
+              ),
+            ],
+          );
+        },
+      ),
+      const SizedBox(height: 10),
+      _goldButton(
+        'Refresh Dashboard',
+        _busy ? null : () => setState(() => _dashboard = _service.dashboard()),
+      ),
+      const SizedBox(height: 6),
+      _note(
+        'Online sirf rooms ke andar ka hai, app presence collection nahi hai. '
+        'Today earning giftTransactions se hai.',
+      ),
+    ]);
+  }
+
+  Widget _userActionsCard(AdminUser manager) {
+    final owner = _service.isOwner(manager);
+    return _card('User Management — Role / Mute / Free Coins', [
+      _label('Role do (pehle user search karo)'),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final entry in const [
+            ('owner', 'Owner'),
+            ('manager', 'Manager'),
+            ('admin', 'Admin'),
+            ('host', 'Host'),
+            ('cohost', 'Co-Host'),
+            ('none', 'Remove Role'),
+          ])
+            ActionChip(
+              label: Text(entry.$2),
+              onPressed:
+                  _target == null ||
+                      _busy ||
+                      ((entry.$1 == 'owner' || entry.$1 == 'manager') && !owner)
+                  ? null
+                  : () async {
+                      final ok = await _confirm(
+                        '${entry.$2} role?',
+                        '${_target!.nickname} ko ${entry.$2} role milega.',
+                      );
+                      if (!ok || !mounted) return;
+                      await _runMessage(
+                        () => _service.setUserRole(
+                          manager: manager,
+                          target: _target!,
+                          role: entry.$1,
+                        ),
+                      );
+                    },
+            ),
+        ],
+      ),
+      if (!owner) _note('Owner/Manager role sirf Owner de sakta hai.'),
+      const SizedBox(height: 12),
+      _label('Mute / Unmute (1 day)'),
+      Row(
+        children: [
+          Expanded(
+            child: _redButton(
+              'Mute',
+              _target == null || _busy
+                  ? null
+                  : () => _run(
+                      () => _service.setMuted(
+                        manager: manager,
+                        target: _target!,
+                        muted: true,
+                      ),
+                      'User muted for 1 day.',
+                    ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: _goldButton(
+              'Unmute',
+              _target == null || _busy
+                  ? null
+                  : () => _run(
+                      () => _service.setMuted(
+                        manager: manager,
+                        target: _target!,
+                        muted: false,
+                      ),
+                      'User unmuted.',
+                    ),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 12),
+      _label('Free Coins (Global Manager only)'),
+      _field(_coinsCtrl, 'Coins amount, maslan 50000'),
+      const SizedBox(height: 8),
+      _goldButton(
+        'Send Free Coins',
+        _target == null || _busy || !manager.isGlobalManager
+            ? null
+            : () async {
+                final amount = int.tryParse(_coinsCtrl.text.trim()) ?? 0;
+                final ok = await _confirm(
+                  'Send $amount coins?',
+                  '$amount free coins ${_target!.nickname} '
+                      '(ID ${_target!.zomeoId}) ko jayenge.',
+                );
+                if (!ok || !mounted) return;
+                await _run(
+                  () => _service.grantFreeCoins(
+                    manager: manager,
+                    target: _target!,
+                    amount: amount,
+                  ),
+                  '$amount coins bhej diye.',
+                );
+                await _refreshTarget();
+              },
+      ),
+    ]);
+  }
+
+  Widget _tierControl(
+    AdminUser manager,
+    List<StoreItem> frames,
+    List<StoreItem> entries,
+  ) {
+    if (!manager.isGlobalManager) {
+      return _note(
+        'VIP/SVIP frame+tag grant sirf Global Manager kar sakta hai. '
+        'App mein purchase sirf VIP section se coins se hoti hai.',
+      );
+    }
+    final maxTier = _grantSvip ? 5 : 8;
+    final tier = _grantTier.clamp(1, maxTier);
+    final price = _grantSvip
+        ? EconomyCatalog.svipPrices[tier - 1]
+        : EconomyCatalog.vipPrices[tier - 1];
+    final label = _grantSvip ? 'SVIP $tier' : 'VIP $tier';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _label('VIP / SVIP Frame + Tag Grant (ID par send karo)'),
+        _note(
+          'Flow: upar user ID search karo, level select karo, Send/Grant '
+          'dabao. Account par frame+tag lag jayega. App se purchase sirf '
+          'VIP section mein coins se hai, price $price coins.',
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          children: [
+            ChoiceChip(
+              label: const Text('VIP 1-8'),
+              selected: !_grantSvip,
+              selectedColor: const Color(0xFFFFC400),
+              onSelected: (_) => setState(() {
+                _grantSvip = false;
+                _grantTier = _grantTier.clamp(1, 8);
+              }),
+            ),
+            ChoiceChip(
+              label: const Text('SVIP 1-5'),
+              selected: _grantSvip,
+              selectedColor: const Color(0xFFFFC400),
+              onSelected: (_) => setState(() {
+                _grantSvip = true;
+                _grantTier = _grantTier.clamp(1, 5);
+              }),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            for (var t = 1; t <= maxTier; t++)
+              GestureDetector(
+                onTap: () => setState(() => _grantTier = t),
+                child: Container(
+                  width: 76,
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF171006),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: tier == t
+                          ? const Color(0xFFFFC400)
+                          : Colors.white24,
+                      width: 2,
+                    ),
+                  ),
+                  child: Column(
+                    children: [
+                      if (!_grantSvip)
+                        Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            const CircleAvatar(
+                              radius: 18,
+                              child: Icon(Icons.person, size: 18),
+                            ),
+                            Image.asset(
+                              VipStyle.frameAsset(t),
+                              width: 56,
+                              height: 56,
+                              errorBuilder: (_, _, _) =>
+                                  const SizedBox(width: 56, height: 56),
+                            ),
+                          ],
+                        )
+                      else
+                        const Icon(
+                          Icons.workspace_premium,
+                          color: Color(0xFFFFD76A),
+                          size: 40,
+                        ),
+                      if (!_grantSvip)
+                        Image.asset(
+                          VipStyle.tagAsset(t),
+                          height: 16,
+                          errorBuilder: (_, _, _) => Text(
+                            'VIP $t',
+                            style: const TextStyle(
+                              color: Color(0xFFFFD76A),
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        )
+                      else
+                        Text(
+                          'SVIP $t',
+                          style: const TextStyle(
+                            color: Color(0xFFFFD76A),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      Text(
+                        '${_grantSvip ? EconomyCatalog.svipPrices[t - 1] : EconomyCatalog.vipPrices[t - 1]} coins',
+                        style: const TextStyle(
+                          color: Colors.white60,
+                          fontSize: 9,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        _label('Duration'),
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final days in const [7, 30, 90, 0])
+              ChoiceChip(
+                label: Text(days == 0 ? 'Permanent' : '$days days'),
+                selected: _vipDays == days,
+                selectedColor: const Color(0xFFFFC400),
+                onSelected: (_) => setState(() => _vipDays = days),
+              ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        _label('Saath mein frame bhi equip karo (optional)'),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            ChoiceChip(
+              label: const Text('No extra frame'),
+              selected: _tierFrameItem == null,
+              selectedColor: const Color(0xFFFFC400),
+              onSelected: (_) => setState(() => _tierFrameItem = null),
+            ),
+            for (final item in frames)
+              ChoiceChip(
+                label: Text(item.name),
+                selected: _tierFrameItem?.id == item.id,
+                selectedColor: const Color(0xFFFFC400),
+                onSelected: (_) => setState(() => _tierFrameItem = item),
+              ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        _label('Saath mein entry bhi equip karo (optional)'),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            ChoiceChip(
+              label: const Text('No entry'),
+              selected: _tierEntryItem == null,
+              selectedColor: const Color(0xFFFFC400),
+              onSelected: (_) => setState(() => _tierEntryItem = null),
+            ),
+            for (final item in entries)
+              ChoiceChip(
+                label: Text(item.name),
+                selected: _tierEntryItem?.id == item.id,
+                selectedColor: const Color(0xFFFFC400),
+                onSelected: (_) => setState(() => _tierEntryItem = item),
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        _goldButton(
+          _target == null
+              ? 'Pehle user ID search karo'
+              : 'Send/Grant $label to ${_target!.nickname}',
+          _target == null || _busy
+              ? null
+              : () async {
+                  final ok = await _confirm(
+                    'Grant $label?',
+                    '$label frame+tag ${_target!.nickname} '
+                        '(ID ${_target!.zomeoId}) par lag jayega'
+                        '${_tierFrameItem == null ? '' : ', frame ${_tierFrameItem!.name} equip hoga'}'
+                        '${_tierEntryItem == null ? '' : ', entry ${_tierEntryItem!.name} equip hogi'}.',
+                  );
+                  if (!ok || !mounted) return;
+                  await _runMessage(
+                    () => _service.grantTier(
+                      manager: manager,
+                      target: _target!,
+                      svip: _grantSvip,
+                      tier: tier,
+                      days: _vipDays,
+                      frameItem: _tierFrameItem,
+                      entryItem: _tierEntryItem,
+                    ),
+                  );
+                },
+        ),
+      ],
+    );
+  }
+
+  Widget _roomCard(AdminUser manager) {
+    return _card('Room Management — Live Rooms', [
+      StreamBuilder<List<RoomModel>>(
+        stream: _service.roomsStream(),
+        builder: (context, snapshot) {
+          if (snapshot.hasError) return _note('Rooms load nahi hue.');
+          if (!snapshot.hasData) {
+            return const Center(
+              child: CircularProgressIndicator(color: Color(0xFFFFC400)),
+            );
+          }
+          final rooms = snapshot.data!;
+          if (rooms.isEmpty) return _note('Abhi koi room nahi.');
+          return Column(
+            children: [
+              for (final room in rooms.take(20))
+                ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(
+                    room.locked ? Icons.lock : Icons.meeting_room,
+                    color: const Color(0xFFFFD76A),
+                  ),
+                  title: Text(
+                    '${room.title} • ID ${room.displayRoomId}',
+                    style: const TextStyle(color: Colors.white),
+                  ),
+                  subtitle: Text(
+                    'Host ${room.hostName} • ${room.country} • '
+                    'Online ${room.online} • Coins ${room.coins}',
+                    style: const TextStyle(color: Colors.white60),
+                  ),
+                  trailing: _selectedRoom?.id == room.id
+                      ? const Chip(label: Text('Selected'))
+                      : null,
+                  onTap: () => setState(() {
+                    _selectedRoom = room;
+                    _roomTitleCtrl.text = room.title;
+                    _roomAnnouncementCtrl.text = room.announcement;
+                    _roomBgCtrl.text = room.themeImageUrl;
+                  }),
+                ),
+            ],
+          );
+        },
+      ),
+      if (_selectedRoom != null) ...[
+        const SizedBox(height: 12),
+        _label('Selected: ${_selectedRoom!.title}'),
+        _field(_roomTitleCtrl, 'Room name'),
+        const SizedBox(height: 8),
+        _field(_roomAnnouncementCtrl, 'Announcement'),
+        const SizedBox(height: 8),
+        _field(_roomBgCtrl, 'Background image URL (https)'),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (var i = 0; i < 8; i++)
+              ActionChip(
+                label: Text('BG ${i + 1}'),
+                onPressed: _busy
+                    ? null
+                    : () => _run(
+                        () => _service.updateRoom(
+                          manager: manager,
+                          room: _selectedRoom!,
+                          themeIndex: i,
+                        ),
+                        'Background theme ${i + 1} lag gaya.',
+                      ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: _goldButton(
+                'Save Room',
+                _busy
+                    ? null
+                    : () => _run(
+                        () => _service.updateRoom(
+                          manager: manager,
+                          room: _selectedRoom!,
+                          title: _roomTitleCtrl.text,
+                          announcement: _roomAnnouncementCtrl.text,
+                          themeImageUrl: _roomBgCtrl.text,
+                        ),
+                        'Room save ho gaya.',
+                      ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _goldButton(
+                _selectedRoom!.locked ? 'Unlock Room' : 'Lock Room',
+                _busy
+                    ? null
+                    : () => _run(
+                        () => _service.updateRoom(
+                          manager: manager,
+                          room: _selectedRoom!,
+                          isLocked: !_selectedRoom!.locked,
+                        ),
+                        _selectedRoom!.locked
+                            ? 'Room unlock ho gaya.'
+                            : 'Room lock ho gaya.',
+                      ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: _goldButton(
+                _target == null
+                    ? 'Host change: user search karo'
+                    : 'Make ${_target!.nickname} Host',
+                _target == null || _busy || !manager.isGlobalManager
+                    ? null
+                    : () async {
+                        final ok = await _confirm(
+                          'Change host?',
+                          '${_target!.nickname} is room ka host ban jayega.',
+                        );
+                        if (!ok || !mounted) return;
+                        await _run(
+                          () => _service.changeRoomHost(
+                            manager: manager,
+                            room: _selectedRoom!,
+                            newHost: _target!,
+                          ),
+                          'Host change ho gaya.',
+                        );
+                      },
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _redButton(
+                'Close Room',
+                _busy
+                    ? null
+                    : () async {
+                        final ok = await _confirm(
+                          'Close room?',
+                          '${_selectedRoom!.title} band ho jayega.',
+                        );
+                        if (!ok || !mounted) return;
+                        await _run(
+                          () => _service.closeRoom(
+                            manager: manager,
+                            room: _selectedRoom!,
+                          ),
+                          'Room close ho gaya.',
+                        );
+                        if (mounted) setState(() => _selectedRoom = null);
+                      },
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        _label('Room Users (online)'),
+        _roomUsers(manager, _selectedRoom!),
+      ],
+    ]);
+  }
+
+  Widget _roomUsers(AdminUser manager, RoomModel room) {
+    return StreamBuilder<List<RoomMember>>(
+      stream: _service.roomMembersStream(room.id),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) return _note('Room users load nahi hue.');
+        if (!snapshot.hasData) {
+          return const Center(
+            child: CircularProgressIndicator(color: Color(0xFFFFC400)),
+          );
+        }
+        final members = snapshot.data!;
+        if (members.isEmpty) return _note('Room mein abhi koi online nahi.');
+        return Column(
+          children: [
+            for (final member in members)
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  '${member.nickname} • ID ${member.zomeoId} • ${member.role}',
+                  style: const TextStyle(color: Colors.white),
+                ),
+                subtitle: Text(
+                  'Seat ${member.seatIndex} • ${member.muted ? 'Muted' : 'Unmuted'} • VIP ${member.vipTier}',
+                  style: const TextStyle(color: Colors.white60),
+                ),
+                trailing: PopupMenuButton<String>(
+                  icon: const Icon(Icons.more_vert, color: Colors.white70),
+                  onSelected: (action) async {
+                    if (action == 'kick') {
+                      await _run(
+                        () => _service.kickRoomUser(
+                          manager: manager,
+                          room: room,
+                          uid: member.uid,
+                        ),
+                        '${member.nickname} kick ho gaya.',
+                      );
+                    } else if (action == 'ban') {
+                      await _run(
+                        () => _service.banRoomUser(
+                          manager: manager,
+                          room: room,
+                          member: member,
+                          reason: _reasonCtrl.text,
+                        ),
+                        '${member.nickname} room se ban ho gaya.',
+                      );
+                    } else if (action == 'unban') {
+                      await _run(
+                        () => _service.unbanRoomUser(
+                          manager: manager,
+                          room: room,
+                          uid: member.uid,
+                        ),
+                        '${member.nickname} room ban hat gaya.',
+                      );
+                    } else if (action == 'mute' || action == 'unmute') {
+                      await _run(
+                        () => _service.setRoomMemberMuted(
+                          manager: manager,
+                          room: room,
+                          uid: member.uid,
+                          muted: action == 'mute',
+                        ),
+                        action == 'mute'
+                            ? '${member.nickname} muted.'
+                            : '${member.nickname} unmuted.',
+                      );
+                    } else if (action == 'cohost' || action == 'member') {
+                      await _run(
+                        () => _service.setRoomMemberRole(
+                          manager: manager,
+                          room: room,
+                          uid: member.uid,
+                          role: action,
+                        ),
+                        '${member.nickname} ab $action hai.',
+                      );
+                    }
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'kick', child: Text('Kick')),
+                    PopupMenuItem(value: 'ban', child: Text('Ban from room')),
+                    PopupMenuItem(value: 'unban', child: Text('Unban room')),
+                    PopupMenuItem(value: 'mute', child: Text('Mute')),
+                    PopupMenuItem(value: 'unmute', child: Text('Unmute')),
+                    PopupMenuItem(value: 'cohost', child: Text('Make Co-Host')),
+                    PopupMenuItem(value: 'member', child: Text('Make Member')),
+                  ],
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _priceCard(AdminUser manager) {
+    final maxTier = _priceSvip ? 5 : 8;
+    final tier = _priceTier.clamp(1, maxTier);
+    return _card('VIP / SVIP Price + Entry ON/OFF', [
+      _note(
+        'Price appConfig mein save hoti hai. App/catalog aur rules mein '
+        'price abhi fixed hai, is liye nayi price config wiring ke baad '
+        'lagegi. Purchase sirf VIP section se coins se hoti hai.',
+      ),
+      const SizedBox(height: 10),
+      Wrap(
+        spacing: 8,
+        children: [
+          ChoiceChip(
+            label: const Text('VIP'),
+            selected: !_priceSvip,
+            selectedColor: const Color(0xFFFFC400),
+            onSelected: (_) => setState(() {
+              _priceSvip = false;
+              _priceCtrl.text =
+                  '${EconomyCatalog.vipPrices[_priceTier.clamp(1, 8) - 1]}';
+            }),
+          ),
+          ChoiceChip(
+            label: const Text('SVIP'),
+            selected: _priceSvip,
+            selectedColor: const Color(0xFFFFC400),
+            onSelected: (_) => setState(() {
+              _priceSvip = true;
+              _priceTier = _priceTier.clamp(1, 5);
+              _priceCtrl.text = '${EconomyCatalog.svipPrices[_priceTier - 1]}';
+            }),
+          ),
+          for (var t = 1; t <= maxTier; t++)
+            ChoiceChip(
+              label: Text('${_priceSvip ? 'SVIP' : 'VIP'}$t'),
+              selected: tier == t,
+              selectedColor: const Color(0xFFFFC400),
+              onSelected: (_) => setState(() {
+                _priceTier = t;
+                _priceCtrl.text =
+                    '${_priceSvip ? EconomyCatalog.svipPrices[t - 1] : EconomyCatalog.vipPrices[t - 1]}';
+              }),
+            ),
+        ],
+      ),
+      const SizedBox(height: 10),
+      _field(_priceCtrl, 'New price (coins)'),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: const Text(
+          'Entry effects ON',
+          style: TextStyle(color: Colors.white),
+        ),
+        value: _entryEnabled,
+        activeThumbColor: const Color(0xFFFFC400),
+        onChanged: (v) => setState(() => _entryEnabled = v),
+      ),
+      _goldButton(
+        'Save Price + Entry Setting',
+        _busy
+            ? null
+            : () async {
+                final price = int.tryParse(_priceCtrl.text.trim()) ?? 0;
+                if (price <= 0) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Sahi price likho.')),
+                  );
+                  return;
+                }
+                await _run(
+                  () => _service.saveConfig(
+                    manager: manager,
+                    values: {
+                      _priceSvip ? 'svipPrices' : 'vipPrices': {'$tier': price},
+                      'entryEffectsEnabled': _entryEnabled,
+                    },
+                  ),
+                  '${_priceSvip ? 'SVIP' : 'VIP'}$tier price save ho gayi.',
+                );
+              },
+      ),
+    ]);
+  }
+
+  Widget _giftCard(AdminUser manager) {
+    return _card('Gift / Coins Control', [
+      _note(
+        'Gift add/price/ON-OFF aur coin pack appConfig mein save hota hai. '
+        'App gift list catalog se parhti hai, is liye effect config '
+        'wiring ke baad ayega.',
+      ),
+      const SizedBox(height: 10),
+      _label('Existing gift select karo ya naya banao'),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final gift in EconomyCatalog.gifts.take(24))
+            ActionChip(
+              label: Text('${gift.name} ${gift.price}'),
+              onPressed: () => setState(() {
+                _giftIdCtrl.text = gift.id;
+                _giftNameCtrl.text = gift.name;
+                _giftPriceCtrl.text = '${gift.price}';
+                _giftCategoryCtrl.text = gift.category;
+              }),
+            ),
+        ],
+      ),
+      const SizedBox(height: 10),
+      _field(_giftIdCtrl, 'Gift ID (maslan rose-new)'),
+      const SizedBox(height: 8),
+      _field(_giftNameCtrl, 'Gift name'),
+      const SizedBox(height: 8),
+      _field(_giftPriceCtrl, 'Gift price (coins)'),
+      const SizedBox(height: 8),
+      _field(_giftCategoryCtrl, 'Category'),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: const Text('Gift ON', style: TextStyle(color: Colors.white)),
+        value: _giftEnabled,
+        activeThumbColor: const Color(0xFFFFC400),
+        onChanged: (v) => setState(() => _giftEnabled = v),
+      ),
+      _goldButton(
+        'Save Gift',
+        _busy
+            ? null
+            : () async {
+                final id = _giftIdCtrl.text.trim();
+                final price = int.tryParse(_giftPriceCtrl.text.trim()) ?? 0;
+                if (id.isEmpty || price <= 0) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Gift ID aur sahi price likho.'),
+                    ),
+                  );
+                  return;
+                }
+                await _run(
+                  () => _service.saveConfig(
+                    manager: manager,
+                    values: {
+                      'giftOverrides': {
+                        id: {
+                          'name': _giftNameCtrl.text.trim(),
+                          'price': price,
+                          'category': _giftCategoryCtrl.text.trim(),
+                          'enabled': _giftEnabled,
+                        },
+                      },
+                    },
+                  ),
+                  'Gift save ho gaya.',
+                );
+              },
+      ),
+      const SizedBox(height: 14),
+      _label('Coin pack add karo'),
+      _field(_packIdCtrl, 'Pack ID (maslan pack-100k)'),
+      const SizedBox(height: 8),
+      _field(_packCoinsCtrl, 'Coins'),
+      const SizedBox(height: 8),
+      _field(_packPriceCtrl, 'Price label (maslan Rs 500)'),
+      const SizedBox(height: 8),
+      _goldButton(
+        'Save Coin Pack',
+        _busy
+            ? null
+            : () async {
+                final id = _packIdCtrl.text.trim();
+                final coins = int.tryParse(_packCoinsCtrl.text.trim()) ?? 0;
+                if (id.isEmpty || coins <= 0) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Pack ID aur sahi coins likho.'),
+                    ),
+                  );
+                  return;
+                }
+                await _run(
+                  () => _service.saveConfig(
+                    manager: manager,
+                    values: {
+                      'coinPacks': {
+                        id: {
+                          'coins': coins,
+                          'priceLabel': _packPriceCtrl.text.trim(),
+                          'enabled': true,
+                        },
+                      },
+                    },
+                  ),
+                  'Coin pack save ho gaya.',
+                );
+              },
+      ),
+    ]);
+  }
+
+  Widget _earningCard(AdminUser manager) {
+    return _card('Earning Reports — Host / Room', [
+      Wrap(
+        spacing: 8,
+        children: [
+          for (final entry in const [
+            (1, 'Daily'),
+            (7, 'Weekly'),
+            (30, 'Monthly'),
+          ])
+            ChoiceChip(
+              label: Text(entry.$2),
+              selected: _reportDays == entry.$1,
+              selectedColor: const Color(0xFFFFC400),
+              onSelected: (_) => setState(() => _reportDays = entry.$1),
+            ),
+        ],
+      ),
+      const SizedBox(height: 10),
+      _goldButton(
+        'Load Report',
+        _busy
+            ? null
+            : () => setState(
+                () => _earning = _service.earningReport(days: _reportDays),
+              ),
+      ),
+      if (_earning != null) ...[
+        const SizedBox(height: 12),
+        FutureBuilder<EarningReport>(
+          future: _earning,
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return _note(
+                'Report load nahi hua. giftTransactions read rules se '
+                'sirf apni gifts par allowed hai, manager read publish '
+                'hona baqi hai.',
+              );
+            }
+            if (!snapshot.hasData) {
+              return const Center(
+                child: CircularProgressIndicator(color: Color(0xFFFFC400)),
+              );
+            }
+            final report = snapshot.data!;
+            if (report.giftCount == 0) {
+              return _note('Is period mein koi gift nahi hua.');
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _stat('Gift coins', '${report.totalCoins}'),
+                    _stat('Beans earned', '${report.totalBeans}'),
+                    _stat('Gifts', '${report.giftCount}'),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                _label('Top Hosts'),
+                for (final entry in report.byHost)
+                  Text(
+                    '${entry.key}: ${entry.value} coins',
+                    style: const TextStyle(color: Colors.white70),
+                  ),
+                const SizedBox(height: 8),
+                _label('Top Rooms'),
+                for (final entry in report.byRoom)
+                  Text(
+                    'Room ${entry.key}: ${entry.value} coins',
+                    style: const TextStyle(color: Colors.white70),
+                  ),
+              ],
+            );
+          },
+        ),
+      ],
+    ]);
+  }
+
+  Widget _settingsCard(AdminUser manager) {
+    return _card('Settings — Bad Words / Banner / Notice / Maintenance', [
+      if (_configError)
+        _note(
+          'appConfig read rules se block hai, saved settings yahan load '
+          'nahi hongi jab tak rules publish na hon.',
+        ),
+      _label('Bad words (comma se alag karo)'),
+      _field(_badWordsCtrl, 'word1, word2, word3'),
+      const SizedBox(height: 8),
+      _field(_bannerTitleCtrl, 'Banner title'),
+      const SizedBox(height: 8),
+      _field(_bannerTextCtrl, 'Banner text'),
+      const SizedBox(height: 8),
+      _field(_noticeCtrl, 'Notice (sab users ke liye)'),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: const Text(
+          'Maintenance mode ON',
+          style: TextStyle(color: Colors.white),
+        ),
+        value: _maintenance,
+        activeThumbColor: const Color(0xFFFFC400),
+        onChanged: manager.isGlobalManager
+            ? (v) => setState(() => _maintenance = v)
+            : null,
+      ),
+      _field(_maintenanceCtrl, 'Maintenance message'),
+      const SizedBox(height: 10),
+      _goldButton(
+        'Save Settings',
+        _busy || !manager.isGlobalManager
+            ? null
+            : () => _run(
+                () => _service.saveConfig(
+                  manager: manager,
+                  values: {
+                    'badWords': _badWordsCtrl.text
+                        .split(',')
+                        .map((word) => word.trim().toLowerCase())
+                        .where((word) => word.isNotEmpty)
+                        .toList(),
+                    'bannerTitle': _bannerTitleCtrl.text.trim(),
+                    'bannerText': _bannerTextCtrl.text.trim(),
+                    'notice': _noticeCtrl.text.trim(),
+                    'maintenanceMode': _maintenance,
+                    'maintenanceMessage': _maintenanceCtrl.text.trim(),
+                  },
+                ),
+                'Settings save ho gayin.',
+              ),
+      ),
+      const SizedBox(height: 14),
+      _label('Reports List'),
+      StreamBuilder<List<ReportItem>>(
+        stream: _service.reportsStream(),
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return _note(
+              'Reports load nahi hue. Reports sirf Admin/Global Manager '
+              'parh sakta hai.',
+            );
+          }
+          if (!snapshot.hasData) {
+            return const Center(
+              child: CircularProgressIndicator(color: Color(0xFFFFC400)),
+            );
+          }
+          final reports = snapshot.data!;
+          if (reports.isEmpty) return _note('Abhi koi report nahi.');
+          return Column(
+            children: [
+              for (final report in reports.take(20))
+                ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    '${report.targetType} • ${report.status} • ${report.reason}',
+                    style: const TextStyle(color: Colors.white),
+                  ),
+                  subtitle: Text(
+                    'By ${report.reporterName} • Target ${report.targetId}\n${report.details}',
+                    style: const TextStyle(color: Colors.white60),
+                  ),
+                  trailing: PopupMenuButton<String>(
+                    icon: const Icon(Icons.more_vert, color: Colors.white70),
+                    onSelected: (status) => _run(
+                      () => _service.reviewReport(
+                        manager: manager,
+                        reportId: report.id,
+                        status: status,
+                      ),
+                      'Report $status ho gaya.',
+                    ),
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'reviewed', child: Text('Reviewed')),
+                      PopupMenuItem(value: 'dismissed', child: Text('Dismiss')),
+                      PopupMenuItem(value: 'actioned', child: Text('Actioned')),
+                    ],
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    ]);
+  }
+
+  Widget _permissionsCard(AdminUser manager) {
+    final owner = _service.isOwner(manager);
+    return _card('Role Permissions', [
+      Text(
+        'Aap: ${manager.roleLabel}${owner ? ' (Owner)' : ''}'
+        '${manager.country.isEmpty ? '' : ' • ${manager.country}'}',
+        style: const TextStyle(
+          color: Color(0xFFFFD76A),
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+      const SizedBox(height: 8),
+      _note(
+        'Owner (Super Admin): full access, Owner/Manager access de/remove '
+        'kar sakta hai.\n'
+        'Global Manager: sab countries, VIP/SVIP grant, free coins, rooms, '
+        'settings — lekin Owner ya doosre Manager ko change nahi kar sakta.\n'
+        'Admin / Moderator / CS / Agency / BD: sirf apne country ke users, '
+        'tags, frames/entries, ban. VIP/SVIP aur panel access nahi.\n'
+        'Host / Co-Host / normal user: panel nahi dikhta.',
+      ),
+    ]);
+  }
+
   Widget _card(String title, List<Widget> children) => Container(
     margin: const EdgeInsets.only(bottom: 16),
     padding: const EdgeInsets.all(16),
@@ -791,16 +2123,19 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
       borderRadius: BorderRadius.circular(20),
       border: Border.all(color: const Color(0xFF5C4300)),
     ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          title,
-          style: AppTheme.display(16, color: const Color(0xFFFFD76A)),
-        ),
-        const SizedBox(height: 12),
-        ...children,
-      ],
+    child: Material(
+      type: MaterialType.transparency,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            title,
+            style: AppTheme.display(16, color: const Color(0xFFFFD76A)),
+          ),
+          const SizedBox(height: 12),
+          ...children,
+        ],
+      ),
     ),
   );
 

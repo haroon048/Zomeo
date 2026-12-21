@@ -270,3 +270,389 @@ class _VipMicPainter extends CustomPainter {
   bool shouldRepaint(_VipMicPainter old) =>
       old.t != t || old.amp != amp || old.tier != tier;
 }
+
+class SvipDecor {
+  static const _styles = <VipStyle>[
+    VipStyle(Color(0xFFD4AF37), Color(0xFFFFE9A8), Color(0xFF1A1A1E)),
+    VipStyle(Color(0xFF963CDC), Color(0xFFDCAAFF), Color(0xFF2D0A5A)),
+    VipStyle(Color(0xFFDC2830), Color(0xFFFFAAAA), Color(0xFF5A050F)),
+    VipStyle(Color(0xFFF2C14E), Color(0xFFFFFFFF), Color(0xFF7A5410)),
+    VipStyle(Color(0xFFFF5ED2), Color(0xFF9FE8FF), Color(0xFF3A0A5A)),
+  ];
+
+  static int clampTier(int tier) => tier.clamp(0, 5);
+  static bool isValid(int tier) => tier >= 1 && tier <= 5;
+  static VipStyle? styleOf(int tier) =>
+      isValid(tier) ? _styles[tier - 1] : null;
+  static String frameAsset(int tier) => 'assets/svip/svip-$tier-frame.png';
+  static String tagAsset(int tier) => 'assets/svip/svip-$tier-tag.png';
+  static String label(int tier) => 'SVIP $tier';
+
+  static bool showSvip({required int vipTier, required int svipTier}) =>
+      isValid(svipTier);
+
+  static Widget badge({
+    required int vipTier,
+    required int svipTier,
+    double scale = 1,
+  }) {
+    if (isValid(svipTier)) return SvipBadge(tier: svipTier, scale: scale);
+    if (VipStyle.of(vipTier) != null) {
+      return VipBadge(tier: vipTier, scale: scale);
+    }
+    return const SizedBox.shrink();
+  }
+
+  static Widget frame({
+    required int vipTier,
+    required int svipTier,
+    required double size,
+    required Widget child,
+    bool speaking = false,
+    bool muted = false,
+    double level = 0,
+  }) {
+    if (isValid(svipTier)) {
+      return SvipFrameOverlay(
+        tier: svipTier,
+        size: size,
+        speaking: speaking,
+        muted: muted,
+        level: level,
+        child: child,
+      );
+    }
+    if (VipStyle.of(vipTier) != null) {
+      return VipFrameOverlay(tier: vipTier, size: size, child: child);
+    }
+    return child;
+  }
+}
+
+class SvipBadge extends StatelessWidget {
+  final int tier;
+  final double scale;
+  const SvipBadge({super.key, required this.tier, this.scale = 1});
+
+  @override
+  Widget build(BuildContext context) {
+    if (!SvipDecor.isValid(tier)) return const SizedBox.shrink();
+    return Image.asset(
+      SvipDecor.tagAsset(tier),
+      height: 18 * scale,
+      fit: BoxFit.contain,
+      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+    );
+  }
+}
+
+class SvipTag extends StatelessWidget {
+  final int tier;
+  const SvipTag({super.key, required this.tier});
+
+  @override
+  Widget build(BuildContext context) {
+    if (!SvipDecor.isValid(tier)) return const SizedBox.shrink();
+    return SvipBadge(tier: tier, scale: 1.3);
+  }
+}
+
+class SvipFrameOverlay extends StatefulWidget {
+  final int tier;
+  final double size;
+  final Widget child;
+  final bool speaking;
+  final bool muted;
+  final double level;
+  const SvipFrameOverlay({
+    super.key,
+    required this.tier,
+    required this.size,
+    required this.child,
+    this.speaking = false,
+    this.muted = false,
+    this.level = 0,
+  });
+
+  @override
+  State<SvipFrameOverlay> createState() => _SvipFrameOverlayState();
+}
+
+class _SvipFrameOverlayState extends State<SvipFrameOverlay>
+    with TickerProviderStateMixin {
+  late final AnimationController _glow = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2600),
+  )..repeat(reverse: true);
+  late final AnimationController _voice = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
+
+  bool get _speaking => widget.speaking && !widget.muted;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_speaking) _voice.repeat();
+  }
+
+  @override
+  void didUpdateWidget(SvipFrameOverlay old) {
+    super.didUpdateWidget(old);
+    if (_speaking && !_voice.isAnimating) {
+      _voice.repeat();
+    } else if (!_speaking && _voice.isAnimating) {
+      _voice.stop();
+      _voice.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _glow.dispose();
+    _voice.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final style = SvipDecor.styleOf(widget.tier);
+    if (style == null) return widget.child;
+    final box = widget.size * 1.55;
+    final amp = 0.45 + 0.55 * widget.level.clamp(0.0, 1.0);
+    return SizedBox(
+      width: box,
+      height: box,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          widget.child,
+          IgnorePointer(
+            child: AnimatedBuilder(
+              animation: Listenable.merge([_glow, _voice]),
+              builder: (_, _) {
+                final t = Curves.easeInOut.transform(_glow.value);
+                final pulse = _speaking
+                    ? 0.5 + 0.5 * math.sin(_voice.value * math.pi * 2)
+                    : 0.0;
+                final scale = 1 + (_speaking ? 0.025 * amp * pulse : 0.006 * t);
+                return Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Container(
+                      width: box * 0.82,
+                      height: box * 0.82,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: style.main.withValues(
+                              alpha: 0.22 + 0.20 * t + 0.30 * pulse,
+                            ),
+                            blurRadius: 12 + 10 * t + 14 * pulse,
+                            spreadRadius: 1 + 2 * t + 3 * pulse,
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (_speaking)
+                      CustomPaint(
+                        size: Size.square(box),
+                        painter: _SvipRingPainter(
+                          style,
+                          _voice.value,
+                          amp,
+                          widget.tier,
+                        ),
+                      ),
+                    Transform.scale(
+                      scale: scale,
+                      child: Image.asset(
+                        SvipDecor.frameAsset(widget.tier),
+                        width: box,
+                        height: box,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      ),
+                    ),
+                    CustomPaint(
+                      size: Size.square(box),
+                      painter: _SvipSparklePainter(
+                        style,
+                        _glow.value,
+                        widget.tier,
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class SvipMicEffect extends StatefulWidget {
+  final int tier;
+  final bool speaking;
+  final bool muted;
+  final double level;
+  final double size;
+  const SvipMicEffect({
+    super.key,
+    required this.tier,
+    required this.speaking,
+    required this.muted,
+    this.level = 0,
+    required this.size,
+  });
+
+  @override
+  State<SvipMicEffect> createState() => _SvipMicEffectState();
+}
+
+class _SvipMicEffectState extends State<SvipMicEffect>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _anim = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
+
+  bool get _active =>
+      SvipDecor.isValid(widget.tier) && widget.speaking && !widget.muted;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_active) _anim.repeat();
+  }
+
+  @override
+  void didUpdateWidget(SvipMicEffect old) {
+    super.didUpdateWidget(old);
+    if (_active && !_anim.isAnimating) {
+      _anim.repeat();
+    } else if (!_active && _anim.isAnimating) {
+      _anim.stop();
+      _anim.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _anim.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final style = SvipDecor.styleOf(widget.tier);
+    if (style == null || !_active) return const SizedBox.shrink();
+    final amp = 0.45 + 0.55 * widget.level.clamp(0.0, 1.0);
+    final box = widget.size * 1.9;
+    return IgnorePointer(
+      child: AnimatedBuilder(
+        animation: _anim,
+        builder: (_, _) {
+          final pulse = 0.5 + 0.5 * math.sin(_anim.value * math.pi * 2);
+          return Stack(
+            alignment: Alignment.center,
+            children: [
+              CustomPaint(
+                size: Size.square(box),
+                painter: _SvipRingPainter(style, _anim.value, amp, widget.tier),
+              ),
+              Opacity(
+                opacity: 0.35 + 0.40 * pulse,
+                child: Transform.scale(
+                  scale: 0.82 + 0.05 * amp * pulse,
+                  child: Image.asset(
+                    SvipDecor.frameAsset(widget.tier),
+                    width: box,
+                    height: box,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _SvipRingPainter extends CustomPainter {
+  final VipStyle style;
+  final double t;
+  final double amp;
+  final int tier;
+  const _SvipRingPainter(this.style, this.t, this.amp, this.tier);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final base = size.width / 3.1;
+    for (var i = 0; i < 3; i++) {
+      final phase = (t + i / 3) % 1.0;
+      final r = base * (1 + phase * 0.55 * amp);
+      final color = tier == 5
+          ? HSVColor.fromAHSV(1, (i * 120 + t * 360) % 360, 0.75, 1).toColor()
+          : style.main;
+      canvas.drawCircle(
+        center,
+        r,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3.0 - phase * 1.8
+          ..color = color.withValues(alpha: (1 - phase) * 0.8),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SvipRingPainter old) =>
+      old.t != t || old.amp != amp || old.tier != tier;
+}
+
+class _SvipSparklePainter extends CustomPainter {
+  final VipStyle style;
+  final double t;
+  final int tier;
+  const _SvipSparklePainter(this.style, this.t, this.tier);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.width * 0.44;
+    final count = 6 + tier * 2;
+    for (var i = 0; i < count; i++) {
+      final a = i / count * math.pi * 2 + t * math.pi * 0.35;
+      final twinkle = 0.5 + 0.5 * math.sin(t * math.pi * 4 + i * 1.7);
+      if (twinkle < 0.25) continue;
+      final p = center + Offset(math.cos(a), math.sin(a)) * radius;
+      final s = size.width * 0.016 * (0.6 + twinkle);
+      final color = tier == 5
+          ? HSVColor.fromAHSV(1, (i * 47 + t * 180) % 360, 0.65, 1).toColor()
+          : style.light;
+      final path = Path()
+        ..moveTo(p.dx, p.dy - s)
+        ..quadraticBezierTo(p.dx, p.dy, p.dx + s, p.dy)
+        ..quadraticBezierTo(p.dx, p.dy, p.dx, p.dy + s)
+        ..quadraticBezierTo(p.dx, p.dy, p.dx - s, p.dy)
+        ..quadraticBezierTo(p.dx, p.dy, p.dx, p.dy - s)
+        ..close();
+      canvas.drawPath(
+        path,
+        Paint()..color = color.withValues(alpha: 0.25 + 0.65 * twinkle),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SvipSparklePainter old) => old.t != t || old.tier != tier;
+}

@@ -25,6 +25,7 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _signUp = false;
   bool _terms = false;
   bool _busy = false;
+  String? _busyAction;
   bool _showPassword = false;
   String? _emailError;
   String? _passwordError;
@@ -237,7 +238,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                         horizontal: 12,
                                       ),
                                       child: Text(
-                                        'or',
+                                        'or continue with',
                                         style: AppTheme.body(
                                           12.5,
                                           weight: FontWeight.w700,
@@ -251,10 +252,39 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ],
                                 ),
                                 const SizedBox(height: 14),
+                                _socialButton(
+                                  label: 'Continue with Google',
+                                  action: 'google',
+                                  leading: const _GoogleMark(size: 22),
+                                  background: Colors.white,
+                                  foreground: AppTheme.ink,
+                                  borderColor: AppTheme.line,
+                                ),
+                                const SizedBox(height: 12),
+                                _socialButton(
+                                  label: 'Continue with Facebook',
+                                  action: 'facebook',
+                                  leading: const _FacebookMark(size: 22),
+                                  background: const Color(0xFF1877F2),
+                                  foreground: Colors.white,
+                                  borderColor: const Color(0xFF1877F2),
+                                ),
+                                const SizedBox(height: 12),
                                 GoldButton(
                                   label: 'Continue as guest',
                                   ghost: true,
                                   onPressed: _busy ? null : _guest,
+                                ),
+                                const SizedBox(height: 14),
+                                Text(
+                                  'By continuing, you agree to the Terms of '
+                                  'Service and Privacy Policy.',
+                                  textAlign: TextAlign.center,
+                                  style: AppTheme.body(
+                                    11.5,
+                                    weight: FontWeight.w600,
+                                    color: AppTheme.muted,
+                                  ),
                                 ),
                               ],
                             ),
@@ -355,7 +385,8 @@ class _LoginScreenState extends State<LoginScreen> {
                   Text(
                     _signUp
                         ? 'Create your account to join live voice rooms.'
-                        : 'Log in with your email to join live voice rooms.',
+                        : 'Log in with Google, Facebook or email to join '
+                              'live voice rooms.',
                     style: AppTheme.body(
                       14,
                       weight: FontWeight.w600,
@@ -447,6 +478,70 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  Widget _socialButton({
+    required String label,
+    required String action,
+    required Widget leading,
+    required Color background,
+    required Color foreground,
+    required Color borderColor,
+  }) {
+    final busy = _busyAction == action;
+    final radius = BorderRadius.circular(16);
+    return Semantics(
+      button: true,
+      label: label,
+      child: Material(
+        color: background,
+        borderRadius: radius,
+        child: InkWell(
+          onTap: _busy ? null : () => _social(action),
+          borderRadius: radius,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 54),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              border: Border.all(color: borderColor),
+              boxShadow: [
+                BoxShadow(
+                  color: AppTheme.deepPurple.withValues(alpha: 0.08),
+                  blurRadius: 12,
+                  offset: const Offset(0, 5),
+                ),
+              ],
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (busy)
+                  SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.4,
+                      color: foreground,
+                    ),
+                  )
+                else
+                  leading,
+                const SizedBox(width: 12),
+                Flexible(
+                  child: Text(
+                    busy ? 'Please wait...' : label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.display(15, color: foreground),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _fieldLabel(String label) {
     return Text(
       label,
@@ -521,6 +616,30 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  Future<void> _social(String action) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _busyAction = action;
+    });
+    try {
+      final profile = action == 'google'
+          ? await _auth.signInWithGoogle()
+          : await _auth.signInWithFacebook();
+      if (!mounted) return;
+      _openProfile(profile);
+    } catch (error) {
+      if (mounted) _showError(error);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _busyAction = null;
+        });
+      }
+    }
+  }
+
   Future<void> _guest() async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -571,5 +690,97 @@ class _LoginScreenState extends State<LoginScreen> {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text(AuthService.messageFor(error))));
+  }
+}
+
+class _GoogleMark extends StatelessWidget {
+  const _GoogleMark({required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(painter: _GoogleMarkPainter()),
+    );
+  }
+}
+
+class _GoogleMarkPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final stroke = size.width * 0.21;
+    final rect = Rect.fromCircle(
+      center: Offset(size.width / 2, size.height / 2),
+      radius: size.width / 2 - stroke / 2,
+    );
+    Paint arc(Color color) => Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke;
+    const start = -0.35;
+    canvas.drawArc(rect, start, 1.75, false, arc(const Color(0xFF4285F4)));
+    canvas.drawArc(
+      rect,
+      start + 1.75,
+      1.55,
+      false,
+      arc(const Color(0xFF34A853)),
+    );
+    canvas.drawArc(
+      rect,
+      start + 3.3,
+      1.45,
+      false,
+      arc(const Color(0xFFFBBC05)),
+    );
+    canvas.drawArc(
+      rect,
+      start + 4.75,
+      1.28,
+      false,
+      arc(const Color(0xFFEA4335)),
+    );
+    final bar = Paint()..color = const Color(0xFF4285F4);
+    canvas.drawRect(
+      Rect.fromLTWH(
+        size.width * 0.52,
+        size.height * 0.44,
+        size.width * 0.48,
+        stroke * 0.92,
+      ),
+      bar,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _FacebookMark extends StatelessWidget {
+  const _FacebookMark({required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Center(
+        child: Text(
+          'f',
+          style: TextStyle(
+            fontFamily: AppTheme.displayFont,
+            fontSize: size * 1.05,
+            height: 1,
+            fontWeight: FontWeight.w800,
+            color: Colors.white,
+          ),
+        ),
+      ),
+    );
   }
 }

@@ -53,6 +53,123 @@ void main() {
     expect(RoomService.normalizedSeatLocks(List.filled(20, true)).length, 15);
   });
 
+  test('core join payload is a subset of the member create rule fields', () {
+    expect(
+      RoomService.publishedMemberFields.difference(
+        RoomService.memberCreateFields,
+      ),
+      isEmpty,
+    );
+    final payload = RoomService.coreMemberPayload(
+      profile: const UserProfile(
+        uid: 'u2',
+        email: '',
+        nickname: 'Guest',
+        gender: '',
+        country: '',
+        level: 0,
+        bio: '',
+        isAnonymous: false,
+      ),
+      isHost: false,
+      includeRole: false,
+      seatIndex: 99,
+      muted: false,
+      liveSeconds: -5,
+    );
+    expect(payload.containsKey('role'), isFalse);
+    expect(payload['seatIndex'], 14);
+    expect(payload['liveSeconds'], 0);
+    expect(payload['country'], 'PK');
+    expect(payload['level'], 1);
+    expect(
+      payload.keys.toSet().difference(RoomService.memberCreateFields),
+      isEmpty,
+    );
+  });
+
+  test('join blocker covers deleted, broken and locked rooms', () {
+    expect(
+      RoomService.joinBlocker(
+        roomExists: false,
+        hostUid: 'host',
+        isLocked: false,
+        uid: 'u1',
+        freshMember: false,
+      ),
+      contains('no longer exists'),
+    );
+    expect(
+      RoomService.joinBlocker(
+        roomExists: true,
+        hostUid: '',
+        isLocked: false,
+        uid: 'u1',
+        freshMember: false,
+      ),
+      contains('not available'),
+    );
+    expect(
+      RoomService.joinBlocker(
+        roomExists: true,
+        hostUid: 'host',
+        isLocked: true,
+        uid: 'u1',
+        freshMember: false,
+      ),
+      contains('locked'),
+    );
+    expect(
+      RoomService.joinBlocker(
+        roomExists: true,
+        hostUid: 'u1',
+        isLocked: true,
+        uid: 'u1',
+        freshMember: false,
+      ),
+      isNull,
+    );
+    expect(
+      RoomService.joinBlocker(
+        roomExists: true,
+        hostUid: 'host',
+        isLocked: true,
+        uid: 'u1',
+        freshMember: true,
+      ),
+      isNull,
+    );
+    expect(
+      RoomService.joinBlocker(
+        roomExists: true,
+        hostUid: 'host',
+        isLocked: false,
+        uid: 'u1',
+        freshMember: false,
+      ),
+      isNull,
+    );
+  });
+
+  test('stale online member is not treated as fresh presence', () {
+    final now = DateTime.now();
+    expect(
+      RoomService.isFreshOnline({
+        'online': true,
+        'updatedAt': now.subtract(const Duration(minutes: 10)),
+      }, now),
+      isFalse,
+    );
+    expect(
+      RoomService.isFreshOnline({'online': true, 'updatedAt': now}, now),
+      isTrue,
+    );
+    expect(RoomService.isFreshOnline({'online': false}, now), isFalse);
+    expect(RoomService.normalizedSeatRequest(99), -1);
+    expect(RoomService.normalizedSeatRequest('3'), -1);
+    expect(RoomService.normalizedSeatRequest(3), 3);
+  });
+
   test('legacy room display id is numeric, never a dash', () {
     final room = RoomModel(
       id: 'personal_u1',

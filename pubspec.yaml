@@ -20,6 +20,8 @@ dependencies:
   video_player: ^2.10.0
   just_audio: ^0.10.5
   flutter_local_notifications: ^23.0.4
+  google_sign_in: ^7.2.0
+  flutter_facebook_auth: ^7.3.3
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -34,6 +36,7 @@ flutter:
     - assets/gifts/
     - assets/relationship/
     - assets/vip/
+    - assets/svip/
   fonts:
     - family: Baloo2
       fonts:

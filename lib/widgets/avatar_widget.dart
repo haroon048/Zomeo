@@ -12,6 +12,10 @@ class AvatarWidget extends StatelessWidget {
   final bool ring;
   final bool framed;
   final String? frameId;
+  final int svipTier;
+  final bool speaking;
+  final bool muted;
+  final double level;
   const AvatarWidget({
     super.key,
     required this.user,
@@ -19,6 +23,10 @@ class AvatarWidget extends StatelessWidget {
     this.ring = false,
     this.framed = false,
     this.frameId,
+    this.svipTier = 0,
+    this.speaking = false,
+    this.muted = false,
+    this.level = 0,
   });
 
   @override
@@ -72,6 +80,17 @@ class AvatarWidget extends StatelessWidget {
           )
         : fallback;
     final effectiveFrameId = frameId ?? user.equippedFrameId;
+    final effectiveSvip = svipTier > 0 ? svipTier : user.svipTier;
+    if ((framed || ring) && SvipDecor.isValid(effectiveSvip)) {
+      return SvipFrameOverlay(
+        tier: effectiveSvip,
+        size: size,
+        speaking: speaking,
+        muted: muted,
+        level: level,
+        child: circle,
+      );
+    }
     if ((framed || ring) &&
         effectiveFrameId.isEmpty &&
         user.vipTier >= 1 &&

@@ -324,6 +324,15 @@ service cloud.firestore {
             && existsAfter(/databases/$(database)/documents/zomeoIds/$(request.resource.data.zomeoId))
             && getAfter(/databases/$(database)/documents/zomeoIds/$(request.resource.data.zomeoId)).data.uid == uid));
 
+      allow update: if isGlobalManager()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['vipTier','svipTier','equippedFrameId','equippedSeatFrameId','equippedMicWaveId','equippedVehicleId','equippedEntryId','updatedAt'])
+        && request.resource.data.get('vipTier',0) is int
+        && request.resource.data.get('vipTier',0) >= 0
+        && request.resource.data.get('vipTier',0) <= 8
+        && request.resource.data.get('svipTier',0) is int
+        && request.resource.data.get('svipTier',0) >= 0
+        && request.resource.data.get('svipTier',0) <= 5;
+
       allow delete: if isSelf(uid);
 
       match /following/{targetUid} {
@@ -631,6 +640,10 @@ service cloud.firestore {
 
       allow delete: if (signedIn() && resource.data.hostUid == request.auth.uid) || isAdmin();
 
+      allow update: if isGlobalManager()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','titleLower','hostUid','hostName','hostZomeoId','hostCountry','hostLevel','themeIndex','themeImageUrl','coverUrl','isLocked','announcement','seatLocks','updatedAt'])
+        && request.resource.data.get('titleLower','') == request.resource.data.get('title','').lower();
+
       match /members/{uid} {
         allow read: if signedIn();
 
@@ -697,8 +710,9 @@ service cloud.firestore {
           )
           || (
             isRoomHost(roomId)
+            && resource.data.get('role','member') == 'member'
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-              'seatIndex', 'muted', 'online', 'lastSeenAt', 'seatSinceAt',
+              'seatIndex', 'muted', 'chatMuted', 'online', 'lastSeenAt', 'seatSinceAt',
               'seatRequestIndex', 'seatInviteIndex', 'seatInviteFromUid',
               'updatedAt'
             ])
@@ -741,7 +755,19 @@ service cloud.firestore {
             && request.resource.data.reactionAt == null
           );
 
-        allow delete: if isSelf(uid) || isRoomHost(roomId);
+        allow update: if isGlobalManager()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['muted','chatMuted','role','seatIndex','online','updatedAt'])
+          && request.resource.data.get('role','member') in ['host','cohost','member'];
+        allow delete: if isSelf(uid) || isGlobalManager() || (isRoomHost(roomId) && resource.data.get('role','member') == 'member');
+      }
+
+      match /bannedUsers/{uid} {
+        allow read: if signedIn();
+        allow create, update: if isGlobalManager()
+          && request.resource.data.keys().hasOnly(['uid','nickname','reason','bannedBy','createdAt'])
+          && request.resource.data.uid == uid
+          && request.resource.data.bannedBy == request.auth.uid;
+        allow delete: if isGlobalManager();
       }
 
       match /music/{musicId} {
@@ -1465,6 +1491,14 @@ service cloud.firestore {
         && (request.resource.data.vipTier == 0
           || (exists(/databases/$(database)/documents/users/$(uid)/inventory/$('vip-' + string(request.resource.data.vipTier)))
             && get(/databases/$(database)/documents/users/$(uid)/inventory/$('vip-' + string(request.resource.data.vipTier))).data.get('expiresAt', request.time) > request.time));
+      allow update: if isGlobalManager()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['coins','lastTransactionId','updatedAt'])
+        && request.resource.data.coins > resource.data.get('coins',0)
+        && request.resource.data.coins <= resource.data.get('coins',0) + 10000000
+        && existsAfter(/databases/$(database)/documents/walletLedger/$(request.resource.data.lastTransactionId))
+        && getAfter(/databases/$(database)/documents/walletLedger/$(request.resource.data.lastTransactionId)).data.type == 'manager_grant'
+        && getAfter(/databases/$(database)/documents/walletLedger/$(request.resource.data.lastTransactionId)).data.uid == uid
+        && getAfter(/databases/$(database)/documents/walletLedger/$(request.resource.data.lastTransactionId)).data.amountCoins == request.resource.data.coins - resource.data.get('coins',0);
       allow create: if signedIn()
         && exists(/databases/$(database)/documents/users/$(uid))
         && request.resource.data.keys().hasOnly([
@@ -1627,13 +1661,13 @@ service cloud.firestore {
     }
 
     match /giftTransactions/{giftId} {
-      allow get: if signedIn()
+      allow get: if isGlobalManager() || (signedIn()
         && (resource == null
           || resource.data.senderUid == request.auth.uid
-          || resource.data.recipientUid == request.auth.uid);
-      allow list: if signedIn()
+          || resource.data.recipientUid == request.auth.uid));
+      allow list: if isGlobalManager() || (signedIn()
         && (resource.data.senderUid == request.auth.uid
-          || resource.data.recipientUid == request.auth.uid);
+          || resource.data.recipientUid == request.auth.uid));
       allow create: if notSuspended()
         && request.resource.data.keys().hasOnly([
           'senderUid', 'senderName', 'recipientUid', 'recipientName',
@@ -1742,6 +1776,15 @@ service cloud.firestore {
             && getAfter(/databases/$(database)/documents/withdrawalRequests/$(ledgerId)).data.beansAmount == -request.resource.data.amountBeans
           )
           || (
+            request.resource.data.type == 'manager_grant'
+            && isGlobalManager()
+            && ledgerId == request.resource.data.relatedId
+            && request.resource.data.amountCoins >= 1
+            && request.resource.data.amountCoins <= 10000000
+            && request.resource.data.amountBeans == 0
+            && getAfter(walletPath(request.resource.data.uid)).data.get('lastTransactionId', '') == ledgerId
+          )
+          || (
             request.resource.data.type == 'withdrawal_refund'
             && isAdmin()
             && ledgerId == request.resource.data.relatedId + '_refund'
@@ -1809,7 +1852,7 @@ service cloud.firestore {
       allow create, update: if canManageUser(uid)
         && request.resource.data.keys().hasOnly([
           'uid', 'status', 'reason', 'suspendedBy', 'suspendedAt',
-          'suspendedUntil', 'updatedAt'
+          'suspendedUntil', 'mutedUntil', 'mutedBy', 'updatedAt'
         ])
         && request.resource.data.uid == uid
         && request.resource.data.status in ['active', 'suspended']
@@ -2021,6 +2064,13 @@ service cloud.firestore {
 
     match /paymentOrders/{orderId} {
       allow read, write: if false;
+    }
+
+    match /appConfig/{configId} {
+      allow read: if signedIn();
+      allow create, update: if isGlobalManager()
+        && request.resource.data.keys().hasOnly(['vipPrices','svipPrices','entryEnabled','giftOverrides','coinPacks','badWords','bannerTitle','bannerText','notice','maintenanceMode','maintenanceMessage','updatedAt','updatedBy']);
+      allow delete: if false;
     }
 
     match /{document=**} {

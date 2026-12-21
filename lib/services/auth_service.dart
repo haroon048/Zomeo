@@ -1,10 +1,22 @@
+import 'dart:math' as math;
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'dart:math' as math;
+import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 import '../models/user_profile.dart';
 import 'email_index.dart';
+
+class SocialSignInCancelled implements Exception {
+  const SocialSignInCancelled(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
 
 class AuthService {
   AuthService({FirebaseAuth? auth, FirebaseFirestore? firestore})
@@ -38,6 +50,83 @@ class AuthService {
     return loadOrCreateProfile(credential.user!);
   }
 
+  static Future<void>? _googleInit;
+
+  Future<void> _ensureGoogleInitialized() async {
+    final pending = _googleInit ??= GoogleSignIn.instance.initialize();
+    try {
+      await pending;
+    } catch (_) {
+      if (identical(_googleInit, pending)) _googleInit = null;
+      rethrow;
+    }
+  }
+
+  Future<UserProfile> signInWithGoogle() async {
+    await _ensureGoogleInitialized();
+    final GoogleSignInAccount account;
+    try {
+      account = await GoogleSignIn.instance.authenticate();
+    } on GoogleSignInException catch (error) {
+      if (error.code == GoogleSignInExceptionCode.canceled) {
+        throw const SocialSignInCancelled('Google sign-in was cancelled.');
+      }
+      rethrow;
+    }
+    final idToken = account.authentication.idToken;
+    if (idToken == null || idToken.isEmpty) {
+      throw FirebaseAuthException(
+        code: 'google-id-token-missing',
+        message: 'Google sign-in did not return a token. Please try again.',
+      );
+    }
+    final credential = GoogleAuthProvider.credential(idToken: idToken);
+    final result = await auth.signInWithCredential(credential);
+    return loadOrCreateProfile(
+      result.user!,
+      fallbackNickname: account.displayName,
+    );
+  }
+
+  Future<UserProfile> signInWithFacebook() async {
+    final result = await FacebookAuth.instance.login(
+      permissions: const ['email', 'public_profile'],
+      loginTracking: LoginTracking.enabled,
+    );
+    switch (result.status) {
+      case LoginStatus.cancelled:
+        throw const SocialSignInCancelled('Facebook sign-in was cancelled.');
+      case LoginStatus.failed:
+      case LoginStatus.operationInProgress:
+        throw FirebaseAuthException(
+          code: 'facebook-login-failed',
+          message:
+              result.message ??
+              'Facebook sign-in failed. Please try again later.',
+        );
+      case LoginStatus.success:
+        break;
+    }
+    final token = result.accessToken;
+    if (token == null || token.tokenString.isEmpty) {
+      throw FirebaseAuthException(
+        code: 'facebook-token-missing',
+        message: 'Facebook sign-in did not return a token. Please try again.',
+      );
+    }
+    if (token is LimitedToken) {
+      throw FirebaseAuthException(
+        code: 'facebook-limited-login',
+        message:
+            'Facebook limited login is not supported yet. '
+            'Please use Google or email instead.',
+      );
+    }
+    final credential = FacebookAuthProvider.credential(token.tokenString);
+    final signedIn = await auth.signInWithCredential(credential);
+    return loadOrCreateProfile(signedIn.user!);
+  }
+
   Future<UserProfile> continueAsGuest() async {
     final user = currentUser ?? (await auth.signInAnonymously()).user!;
     return loadOrCreateProfile(user);
@@ -53,9 +142,6 @@ class AuthService {
     return loadOrCreateProfile(user);
   }
 
-  /// Minimal profile built from the Auth session alone. Used when the
-  /// Firestore profile read fails (rules/offline) but the user is still
-  /// signed in: a database error must never look like a logout.
   UserProfile fallbackProfile(User user) {
     final email = user.email ?? '';
     final nickname = (user.displayName ?? '').trim().isNotEmpty
@@ -73,14 +159,29 @@ class AuthService {
     );
   }
 
-  Future<UserProfile> loadOrCreateProfile(User user) async {
+  static String _cleanNickname(String? value) {
+    final clean = (value ?? '').trim();
+    return clean.length > 40 ? clean.substring(0, 40).trim() : clean;
+  }
+
+  Future<UserProfile> loadOrCreateProfile(
+    User user, {
+    String? fallbackNickname,
+  }) async {
     await writeEmailIndex(firestore, user);
     final ref = firestore.collection('users').doc(user.uid);
     final snapshot = await ref.get();
     if (snapshot.exists && snapshot.data() != null) {
       final data = Map<String, dynamic>.from(snapshot.data()!);
-      final nickname = data['nickname'] as String? ?? user.displayName ?? '';
+      var nickname = _cleanNickname(data['nickname'] as String?);
       final updates = <String, dynamic>{};
+      if (nickname.isEmpty) {
+        nickname = _cleanNickname(user.displayName ?? fallbackNickname);
+        if (nickname.isNotEmpty) {
+          updates['nickname'] = nickname;
+          data['nickname'] = nickname;
+        }
+      }
       if (data.containsKey('email')) {
         updates['email'] = FieldValue.delete();
         data.remove('email');
@@ -93,9 +194,7 @@ class AuthService {
         updates['updatedAt'] = FieldValue.serverTimestamp();
         try {
           await ref.update(updates);
-        } catch (_) {
-          // Profile repair is best-effort; it must never block login.
-        }
+        } catch (_) {}
       }
       data['email'] = user.email ?? '';
       var profile = UserProfile.fromMap(user.uid, data);
@@ -104,9 +203,10 @@ class AuthService {
       }
       return profile;
     }
+    final nickname = _cleanNickname(user.displayName ?? fallbackNickname);
     final data = <String, dynamic>{
-      'nickname': (user.displayName ?? '').trim(),
-      'nicknameLower': (user.displayName ?? '').trim().toLowerCase(),
+      'nickname': nickname,
+      'nicknameLower': nickname.toLowerCase(),
       'gender': '',
       'country': 'PK',
       'level': 1,
@@ -154,8 +254,6 @@ class AuthService {
       } on StateError {
         continue;
       } catch (_) {
-        // Rules not published yet or offline: login must not break.
-        // ID will be allocated on a later login.
         return profile;
       }
     }
@@ -190,9 +288,6 @@ class AuthService {
       }, SetOptions(merge: true));
     } on FirebaseException catch (error) {
       if (error.code != 'permission-denied') rethrow;
-      // A stale equipped cosmetic or legacy field can make the general
-      // profile rule deny the full write. Retry with only the fields
-      // this screen owns.
       await ref.update({
         'nickname': nickname.trim(),
         'nicknameLower': nickname.trim().toLowerCase(),
@@ -206,7 +301,17 @@ class AuthService {
     return UserProfile.fromMap(user.uid, data);
   }
 
-  Future<void> signOut() => auth.signOut();
+  Future<void> signOut() async {
+    if (_googleInit != null) {
+      try {
+        await GoogleSignIn.instance.signOut();
+      } catch (_) {}
+    }
+    try {
+      await FacebookAuth.instance.logOut();
+    } catch (_) {}
+    await auth.signOut();
+  }
 
   Future<void> deleteAccount() async {
     final user = auth.currentUser;
@@ -224,6 +329,19 @@ class AuthService {
   }
 
   static String messageFor(Object error) {
+    if (error is SocialSignInCancelled) return error.message;
+    if (error is GoogleSignInException) {
+      return switch (error.code) {
+        GoogleSignInExceptionCode.canceled => 'Google sign-in was cancelled.',
+        GoogleSignInExceptionCode.clientConfigurationError ||
+        GoogleSignInExceptionCode.providerConfigurationError =>
+          'Google sign-in is not set up yet. Please use email for now.',
+        GoogleSignInExceptionCode.interrupted ||
+        GoogleSignInExceptionCode.uiUnavailable =>
+          'Google sign-in was interrupted. Please try again.',
+        _ => 'Google sign-in failed. Please try again.',
+      };
+    }
     if (error is FirebaseAuthException) {
       switch (error.code) {
         case 'invalid-email':
@@ -246,6 +364,12 @@ class AuthService {
           return 'Please log out, log in again, then delete your account.';
         case 'operation-not-allowed':
           return 'This sign-in method is not enabled yet.';
+        case 'account-exists-with-different-credential':
+          return 'An account already exists with this email using another '
+              'sign-in method. Log in with that method instead.';
+        case 'facebook-login-failed':
+          return 'Facebook sign-in is not set up yet or failed. '
+              'Please use Google or email for now.';
         default:
           return error.message ?? 'Authentication failed. Please try again.';
       }

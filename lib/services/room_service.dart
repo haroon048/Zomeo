@@ -10,6 +10,15 @@ import '../data/emoji_reactions.dart';
 import '../models/user_profile.dart';
 import 'phase2_service.dart';
 
+class RoomJoinException implements Exception {
+  const RoomJoinException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 class RoomService {
   RoomService({FirebaseFirestore? firestore}) : _firestore = firestore;
 
@@ -293,9 +302,36 @@ class RoomService {
     return future.whenComplete(() => _joinInFlight.remove(key));
   }
 
-  /// The only fields the currently published member-create rule allows.
-  /// Join writes exactly these first; everything cosmetic is best-effort
-  /// afterwards so a rules/client skew can never block entry again.
+  static const Set<String> memberCreateFields = {
+    'uid',
+    'zomeoId',
+    'nickname',
+    'country',
+    'level',
+    'role',
+    'seatIndex',
+    'muted',
+    'online',
+    'joinedAt',
+    'lastSeenAt',
+    'seatSinceAt',
+    'equippedFrameId',
+    'equippedSeatFrameId',
+    'equippedMicWaveId',
+    'equippedVehicleId',
+    'equippedEntryId',
+    'vipTier',
+    'avatarUrl',
+    'avatarPreset',
+    'seatRequestIndex',
+    'seatInviteIndex',
+    'seatInviteFromUid',
+    'reactionEmoji',
+    'reactionAt',
+    'liveSeconds',
+    'updatedAt',
+  };
+
   static const Set<String> publishedMemberFields = {
     'uid',
     'nickname',
@@ -319,6 +355,7 @@ class RoomService {
     required int liveSeconds,
   }) {
     final country = profile.country.trim();
+    final zomeoId = profile.zomeoId.trim();
     return <String, dynamic>{
       'uid': profile.uid,
       'nickname': Phase2Service.safeName(profile.nickname),
@@ -326,9 +363,9 @@ class RoomService {
           ? 'PK'
           : country.substring(0, country.length > 8 ? 8 : country.length),
       'level': profile.level.clamp(1, 100),
-      'zomeoId': profile.zomeoId.trim(),
+      'zomeoId': zomeoId.length > 32 ? zomeoId.substring(0, 32) : zomeoId,
       if (includeRole) 'role': isHost ? 'host' : 'member',
-      'seatIndex': seatIndex,
+      'seatIndex': seatIndex.clamp(-1, 14),
       'muted': muted,
       'online': true,
       'liveSeconds': liveSeconds < 0 ? 0 : liveSeconds,
@@ -336,84 +373,177 @@ class RoomService {
     };
   }
 
+  static bool isFreshOnline(Map<String, dynamic> data, DateTime now) {
+    if (data['online'] != true) return false;
+    final seen = data['lastSeenAt'] ?? data['updatedAt'];
+    final date = seen is Timestamp
+        ? seen.toDate()
+        : seen is DateTime
+        ? seen
+        : null;
+    if (date == null) return true;
+    return now.difference(date) <= RoomMember.staleAfter;
+  }
+
+  static String? joinBlocker({
+    required bool roomExists,
+    required String hostUid,
+    required bool isLocked,
+    required String uid,
+    required bool freshMember,
+  }) {
+    if (!roomExists) {
+      return 'This room no longer exists. '
+          'It may have been deleted by the host.';
+    }
+    if (hostUid.isEmpty) {
+      return 'This room is not available right now. '
+          'Please try another room.';
+    }
+    if (isLocked && hostUid != uid && !freshMember) {
+      return 'This room is locked. '
+          'The host invite is required to join this room.';
+    }
+    return null;
+  }
+
+  static int normalizedSeatRequest(Object? value) {
+    final parsed = value is num ? value.toInt() : -1;
+    return parsed >= -1 && parsed < 15 ? parsed : -1;
+  }
+
+  static RoomJoinException _joinError(FirebaseException error) {
+    return RoomJoinException(switch (error.code) {
+      'permission-denied' =>
+        'Could not join this room. Your account may be restricted, '
+            'or the room may have changed. Please try another room '
+            'or try again later.',
+      'unavailable' || 'deadline-exceeded' =>
+        'Could not join this room. Please check your internet '
+            'connection and try again.',
+      'unauthenticated' =>
+        'Could not join this room. Please log in again and try again.',
+      'not-found' =>
+        'This room no longer exists. It may have been deleted by the host.',
+      _ =>
+        'Could not join this room right now. '
+            'Please try again in a little while.',
+    });
+  }
+
   Future<void> _joinRoom(RoomModel room, UserProfile profile) async {
     final roomRef = _rooms.doc(room.id);
     final memberRef = roomRef.collection('members').doc(profile.uid);
-    var wasOnline = false;
+    var wasFresh = false;
+    var wasCounted = false;
     var keptSeat = -1;
     var keptMuted = true;
     Map<String, dynamic> existing = const {};
 
-    // Core presence only, in its own transaction. No room-doc write, no
-    // profile pointer, no entrance message, no cosmetic field in here:
-    // none of those may fail the join.
+    try {
+      final roomSnapshot = await roomRef.get();
+      final memberSnapshot = await memberRef.get();
+      existing = memberSnapshot.data() ?? const <String, dynamic>{};
+      wasFresh =
+          memberSnapshot.exists && isFreshOnline(existing, DateTime.now());
+      wasCounted = memberSnapshot.exists && existing['online'] == true;
+      final hostUid = roomSnapshot.data()?['hostUid']?.toString() ?? '';
+      final blocker = joinBlocker(
+        roomExists: roomSnapshot.exists,
+        hostUid: hostUid,
+        isLocked: roomSnapshot.data()?['isLocked'] == true,
+        uid: profile.uid,
+        freshMember: wasFresh,
+      );
+      if (blocker != null) throw RoomJoinException(blocker);
+      final expectedRole = hostUid == profile.uid ? 'host' : 'member';
+      if (memberSnapshot.exists && existing['role'] != expectedRole) {
+        try {
+          await memberRef.delete();
+          existing = const {};
+          wasFresh = false;
+          wasCounted = false;
+        } catch (_) {}
+      }
+    } on RoomJoinException {
+      rethrow;
+    } on FirebaseException catch (error) {
+      throw _joinError(error);
+    }
+
     Future<void> coreJoin() => firestore.runTransaction((transaction) async {
       final member = await transaction.get(memberRef);
       final roomSnapshot = await transaction.get(roomRef);
-      if (!roomSnapshot.exists) {
-        throw StateError('This room no longer exists.');
-      }
-      existing = member.data() ?? const <String, dynamic>{};
-      wasOnline = member.exists && existing['online'] == true;
-      int seatValue(Object? value) {
-        final parsed = value is num ? value.toInt() : -1;
-        return parsed >= -1 && parsed < 15 ? parsed : -1;
-      }
-
-      // Offline members rejoin as listeners; never resurrect an old seat.
-      keptSeat = wasOnline ? seatValue(existing['seatIndex']) : -1;
-      keptMuted = wasOnline && existing['muted'] is bool
-          ? existing['muted'] as bool
-          : true;
-      final hostUid =
-          roomSnapshot.data()?['hostUid']?.toString() ?? room.hostUid;
+      final data = member.data() ?? const <String, dynamic>{};
+      final fresh = member.exists && isFreshOnline(data, DateTime.now());
+      final hostUid = roomSnapshot.data()?['hostUid']?.toString() ?? '';
+      final blocker = joinBlocker(
+        roomExists: roomSnapshot.exists,
+        hostUid: hostUid,
+        isLocked: roomSnapshot.data()?['isLocked'] == true,
+        uid: profile.uid,
+        freshMember: fresh,
+      );
+      if (blocker != null) throw RoomJoinException(blocker);
+      existing = data;
+      wasFresh = fresh;
+      wasCounted = member.exists && data['online'] == true;
+      keptSeat = fresh ? normalizedSeatRequest(data['seatIndex']) : -1;
+      keptMuted = fresh && data['muted'] is bool ? data['muted'] as bool : true;
       transaction.set(
         memberRef,
         coreMemberPayload(
           profile: profile,
           isHost: hostUid == profile.uid,
-          // Update rules may pin role to the stored value; only set it
-          // on first create.
           includeRole: !member.exists,
           seatIndex: keptSeat,
           muted: keptMuted,
-          liveSeconds: existing['liveSeconds'] is num
-              ? (existing['liveSeconds'] as num).toInt()
+          liveSeconds: data['liveSeconds'] is num
+              ? (data['liveSeconds'] as num).toInt()
               : 0,
         ),
         SetOptions(merge: true),
       );
     });
+
     try {
       await coreJoin();
+    } on RoomJoinException {
+      rethrow;
     } on FirebaseException catch (error) {
-      if (error.code != 'permission-denied') rethrow;
-      // A legacy member doc can poison every self-update: rules validate
-      // the whole resulting doc, so an old invalid equipped id, avatar
-      // url, reaction or seat-request field denies join/seat/message
-      // forever. Minimal presence first, then delete + recreate core.
+      if (error.code != 'permission-denied') throw _joinError(error);
       var repaired = false;
-      try {
-        await memberRef.update({
-          'online': true,
-          'seatIndex': keptSeat,
-          'muted': keptMuted,
-          'updatedAt': FieldValue.serverTimestamp(),
-        });
-        repaired = true;
-      } catch (_) {}
+      if (existing.isNotEmpty) {
+        try {
+          await memberRef.update({
+            'online': true,
+            'seatIndex': keptSeat,
+            'muted': keptMuted,
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+          repaired = true;
+        } catch (_) {}
+      }
       if (!repaired) {
-        await memberRef.delete();
+        try {
+          await memberRef.delete();
+        } catch (_) {}
         existing = const {};
-        wasOnline = false;
+        wasFresh = false;
+        wasCounted = false;
         keptSeat = -1;
         keptMuted = true;
-        await coreJoin();
+        try {
+          await coreJoin();
+        } on RoomJoinException {
+          rethrow;
+        } on FirebaseException catch (retryError) {
+          throw _joinError(retryError);
+        }
       }
     }
 
-    if (!wasOnline) {
-      // Best-effort count; entry must not depend on it.
+    if (!wasCounted) {
       try {
         await firestore.runTransaction((transaction) async {
           final roomSnapshot = await transaction.get(roomRef);
@@ -428,16 +558,33 @@ class RoomService {
         });
       } catch (_) {}
     }
-    // Best-effort cosmetic fields in one isolated update. Published
-    // rules that do not know these fields reject only this write.
+    final inviteIndex = wasFresh
+        ? normalizedSeatRequest(existing['seatInviteIndex'])
+        : -1;
+    final inviteFrom = existing['seatInviteFromUid'];
     try {
-      final inviteFrom = existing['seatInviteFromUid'];
       await memberRef.update({
-        'joinedAt': existing['joinedAt'] ?? FieldValue.serverTimestamp(),
+        'joinedAt': existing['joinedAt'] is Timestamp
+            ? existing['joinedAt']
+            : FieldValue.serverTimestamp(),
         'lastSeenAt': FieldValue.serverTimestamp(),
         'seatSinceAt': keptSeat >= 0
-            ? (existing['seatSinceAt'] ?? FieldValue.serverTimestamp())
+            ? (existing['seatSinceAt'] is Timestamp
+                  ? existing['seatSinceAt']
+                  : FieldValue.serverTimestamp())
             : null,
+        'seatRequestIndex': wasFresh
+            ? normalizedSeatRequest(existing['seatRequestIndex'])
+            : -1,
+        'seatInviteIndex': inviteIndex,
+        'seatInviteFromUid':
+            inviteIndex >= 0 && inviteFrom is String && inviteFrom.length <= 128
+            ? inviteFrom
+            : '',
+      });
+    } catch (_) {}
+    try {
+      await memberRef.update({
         'avatarUrl': Phase2Service.safeAvatarUrl(profile.avatarUrl),
         'avatarPreset': profile.avatarPreset,
         'equippedFrameId': safeEquippedId(profile.equippedFrameId),
@@ -446,16 +593,6 @@ class RoomService {
         'equippedVehicleId': safeEquippedId(profile.equippedVehicleId),
         'equippedEntryId': safeEquippedId(profile.equippedEntryId),
         'vipTier': profile.vipTier.clamp(0, 8),
-        'seatRequestIndex': wasOnline
-            ? ((existing['seatRequestIndex'] as num?)?.toInt() ?? -1)
-            : -1,
-        'seatInviteIndex': wasOnline
-            ? ((existing['seatInviteIndex'] as num?)?.toInt() ?? -1)
-            : -1,
-        'seatInviteFromUid':
-            wasOnline && inviteFrom is String && inviteFrom.length <= 128
-            ? inviteFrom
-            : '',
       });
     } catch (_) {}
     try {
@@ -464,7 +601,7 @@ class RoomService {
         'updatedAt': FieldValue.serverTimestamp(),
       });
     } catch (_) {}
-    if (!wasOnline) {
+    if (!wasFresh) {
       try {
         final window = DateTime.now().millisecondsSinceEpoch ~/ (5 * 60 * 1000);
         await roomRef
@@ -473,8 +610,8 @@ class RoomService {
             .set({
               'senderUid': profile.uid,
               'senderName': Phase2Service.safeName(profile.nickname),
-              'senderCountry': profile.country,
-              'senderLevel': profile.level,
+              'senderCountry': _messageCountry(profile.country),
+              'senderLevel': profile.level.clamp(1, 100),
               'text':
                   '${Phase2Service.safeName(profile.nickname)} entered the room',
               'type': 'entrance',
@@ -776,16 +913,29 @@ class RoomService {
     try {
       await ref.update(seatUpdatePayload(seatIndex: seatIndex, muted: muted));
     } on FirebaseException catch (error) {
-      if (error.code != 'permission-denied') rethrow;
-      // Host moving/muting/kicking another member: the published host
-      // branch allows seatIndex/muted but not updatedAt.
-      await ref.update(
-        seatUpdatePayload(
+      if (error.code != 'permission-denied' && error.code != 'not-found') {
+        rethrow;
+      }
+      try {
+        await ref.update(
+          seatUpdatePayload(
+            seatIndex: seatIndex,
+            muted: muted,
+            includeUpdatedAt: false,
+          ),
+        );
+      } on FirebaseException catch (retryError) {
+        if (retryError.code != 'permission-denied' &&
+            retryError.code != 'not-found') {
+          rethrow;
+        }
+        await _recreateMemberForSeat(
+          roomId: roomId,
+          uid: uid,
           seatIndex: seatIndex,
           muted: muted,
-          includeUpdatedAt: false,
-        ),
-      );
+        );
+      }
     }
     try {
       await ref.update({
@@ -793,6 +943,49 @@ class RoomService {
         'lastSeenAt': FieldValue.serverTimestamp(),
       });
     } catch (_) {}
+  }
+
+  Future<void> _recreateMemberForSeat({
+    required String roomId,
+    required String uid,
+    required int seatIndex,
+    required bool muted,
+  }) async {
+    final roomRef = _rooms.doc(roomId);
+    final ref = roomRef.collection('members').doc(uid);
+    final roomSnap = await roomRef.get();
+    final memberSnap = await ref.get();
+    final old = memberSnap.data() ?? const <String, dynamic>{};
+    final isHost = roomSnap.data()?['hostUid'] == uid;
+    String text(String key, String fallback) {
+      final value = old[key];
+      return value is String && value.trim().isNotEmpty ? value : fallback;
+    }
+
+    int number(String key, int fallback) {
+      final value = old[key];
+      return value is num ? value.toInt() : fallback;
+    }
+
+    final payload = <String, dynamic>{
+      'uid': uid,
+      'nickname': text('nickname', 'Zomeo user'),
+      'country': text('country', 'PK'),
+      'level': number('level', 1).clamp(1, 100),
+      'zomeoId': text('zomeoId', ''),
+      'role': isHost ? 'host' : 'member',
+      'seatIndex': seatIndex.clamp(-1, 14),
+      'muted': muted,
+      'online': true,
+      'liveSeconds': number('liveSeconds', 0) < 0
+          ? 0
+          : number('liveSeconds', 0),
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+    if (memberSnap.exists) {
+      await ref.delete();
+    }
+    await ref.set(payload);
   }
 
   Future<void> updateMemberSeat({
