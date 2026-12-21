@@ -32,7 +32,7 @@ class RoomCard extends StatelessWidget {
       messenger.showSnackBar(
         const SnackBar(
           content: Text(
-            'Pin save nahi hua. Internet check karke dobara try karo.',
+            'Could not save the pin. Check your internet connection and try again.',
           ),
         ),
       );

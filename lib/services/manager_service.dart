@@ -153,7 +153,7 @@ class ManagerService {
         return '${item.name} sent and equipped on ${target.nickname}.';
       } catch (_) {
         return '${item.name} sent to ${target.nickname} inventory. '
-            'Auto-equip rules se block hai, user My Dress se equip karega.';
+            'Auto-equip is blocked by the rules; the user will equip it from My Dress.';
       }
     }
     return '${item.name} sent to ${target.nickname} inventory.';
@@ -197,8 +197,8 @@ class ManagerService {
           'updatedAt': FieldValue.serverTimestamp(),
         });
       } catch (_) {
-        return '${item.name} removed from inventory. Equipped field rules '
-            'se clear nahi hua, user app kholte hi sync ho jayega.';
+        return '${item.name} removed from inventory. The equipped field could not '
+            'be cleared because of the rules; it will sync as soon as the user opens the app.';
       }
     }
     return '${item.name} removed from ${target.nickname}.';
@@ -221,17 +221,17 @@ class ManagerService {
       item: svip ? EconomyCatalog.svipItem(tier) : EconomyCatalog.vipItem(tier),
       days: days,
     );
-    final notes = <String>['$label inventory mein lag gaya'];
+    final notes = <String>['$label added to inventory'];
     try {
       await _db.collection('users').doc(target.uid).update({
         svip ? 'svipTier' : 'vipTier': tier,
         'updatedAt': FieldValue.serverTimestamp(),
       });
-      notes.add('profile par frame+tag lag gaya');
+      notes.add('frame+tag applied to the profile');
     } catch (_) {
       notes.add(
-        'users doc tier field rules se block hai, user app kholte hi '
-        'frame+tag sync ho jayega',
+        'the users document tier field is blocked by the rules; '
+        'the frame+tag will sync as soon as the user opens the app',
       );
     }
     if (frameItem != null) {
@@ -277,10 +277,10 @@ class ManagerService {
         svip ? 'svipTier' : 'vipTier': 0,
         'updatedAt': FieldValue.serverTimestamp(),
       });
-      return '$label removed, profile frame+tag hat gaya.';
+      return '$label removed; the profile frame+tag has been removed.';
     } catch (_) {
-      return '$label inventory se removed. Profile tier field rules se '
-          'block hai, user app kholte hi frame+tag hat jayega.';
+      return '$label removed from inventory. The profile tier field is '
+          'blocked by the rules; the frame+tag will be removed when the user opens the app.';
     }
   }
 
@@ -356,7 +356,7 @@ class ManagerService {
     _requireGlobal(manager, 'send free coins');
     _scope(manager, target);
     if (amount < 1 || amount > 10000000) {
-      throw Exception('Coins 1 se 10,000,000 ke darmiyan hon.');
+      throw Exception('Coins must be between 1 and 10,000,000.');
     }
     final txId =
         'manager_coins_${manager.uid}_${DateTime.now().millisecondsSinceEpoch}';
@@ -365,7 +365,9 @@ class ManagerService {
     await _db.runTransaction((transaction) async {
       final wallet = await transaction.get(walletRef);
       if (!wallet.exists) {
-        throw Exception('User wallet abhi ready nahi, pehle app khulwayen.');
+        throw Exception(
+          'The user wallet is not ready yet. Please ask the user to open the app first.',
+        );
       }
       final coins = (wallet.data()?['coins'] as num?)?.toInt() ?? 0;
       transaction.update(walletRef, {
@@ -399,7 +401,7 @@ class ManagerService {
           role: 'superadmin',
           country: '',
         );
-        return '${target.nickname} Owner (Super Admin) ban gaya.';
+        return '${target.nickname} is now Owner (Super Admin).';
       case 'manager':
         await grantRole(
           manager: manager,
@@ -407,7 +409,7 @@ class ManagerService {
           role: 'globalmanager',
           country: '',
         );
-        return '${target.nickname} Global Manager ban gaya.';
+        return '${target.nickname} is now Global Manager.';
       case 'admin':
         await grantRole(
           manager: manager,
@@ -415,7 +417,7 @@ class ManagerService {
           role: 'admin',
           country: target.country,
         );
-        return '${target.nickname} Admin (${target.country}) ban gaya.';
+        return '${target.nickname} is now Admin (${target.country}).';
       case 'host':
       case 'cohost':
         final tag = role == 'host' ? 'Host' : 'Co-Host';
@@ -423,7 +425,7 @@ class ManagerService {
             .where((t) => t != 'Host' && t != 'Co-Host')
             .toList();
         if (tags.length >= 3) {
-          throw Exception('Pehle ek tag remove karo, max 3 tags hain.');
+          throw Exception('Remove one tag first; there can be at most 3 tags.');
         }
         tags.add(tag);
         await setTags(
@@ -433,7 +435,7 @@ class ManagerService {
           agencyId: target.agencyId,
           bdId: target.bdId,
         );
-        return '${target.nickname} ko $tag tag lag gaya.';
+        return 'The $tag tag has been applied to ${target.nickname}.';
       case 'none':
         final tags = target.tags
             .where((t) => t != 'Host' && t != 'Co-Host')
@@ -452,7 +454,7 @@ class ManagerService {
             targetNickname: target.nickname,
           );
         }
-        return '${target.nickname} ka role/tag remove ho gaya.';
+        return 'The role/tag has been removed from ${target.nickname}.';
       default:
         throw Exception('Select a valid role.');
     }
@@ -568,7 +570,7 @@ class ManagerService {
     if (!isOwner(manager)) {
       if (AdminUser.isGlobalRole(cleanRole)) {
         throw Exception(
-          'Manager Owner/Global Manager access nahi de sakta, sirf Owner de sakta hai.',
+          'A Manager cannot give Owner/Global Manager access; only the Owner can.',
         );
       }
       final existing = await _db.collection('adminUsers').doc(target.uid).get();
@@ -577,7 +579,7 @@ class ManagerService {
       );
       if (AdminUser.isGlobalRole(existingRole)) {
         throw Exception(
-          'Manager Owner/doosre Manager ko change nahi kar sakta.',
+          'A Manager cannot change the Owner or another Manager.',
         );
       }
     }
@@ -633,7 +635,7 @@ class ManagerService {
       );
       if (AdminUser.isGlobalRole(existingRole)) {
         throw Exception(
-          'Manager Owner/doosre Manager ki access remove nahi kar sakta.',
+          'A Manager cannot remove access from the Owner or another Manager.',
         );
       }
     }

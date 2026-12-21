@@ -115,7 +115,7 @@ void main() {
     await tester.pump();
     expect(find.text('Vs AI'), findsOneWidget);
     expect(find.text('Pass & Play'), findsOneWidget);
-    await tester.tap(find.text('Game Shuru Karo'));
+    await tester.tap(find.text('Start Game'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('ROLL'), findsOneWidget);
@@ -127,7 +127,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(const MaterialApp(home: LudoScreen()));
-    await tester.tap(find.text('Game Shuru Karo'));
+    await tester.tap(find.text('Start Game'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('ROLL'), findsOneWidget);

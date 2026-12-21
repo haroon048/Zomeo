@@ -190,7 +190,7 @@ class _EditRoomScreenState extends State<EditRoomScreen> {
               children: [
                 _sectionTitle('Room picture (DP)'),
                 Text(
-                  'Ye picture home par room card aur room ke upar dikhegi.',
+                  'This picture will appear on the room card on Home and at the top of the room.',
                   style: AppTheme.body(12.5, color: AppTheme.muted),
                 ),
                 const SizedBox(height: 10),
@@ -248,8 +248,8 @@ class _EditRoomScreenState extends State<EditRoomScreen> {
                 const SizedBox(height: 26),
                 _sectionTitle('Room background'),
                 Text(
-                  'Background mic seats ke peeche dikhta hai, sab members '
-                  'ko. Theme chuno ya apni photo lagao.',
+                  'The background appears behind the mic seats for all '
+                  'members. Choose a theme or add your own photo.',
                   style: AppTheme.body(12.5, color: AppTheme.muted),
                 ),
                 const SizedBox(height: 10),

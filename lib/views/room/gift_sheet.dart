@@ -666,7 +666,7 @@ class _GiftSheetState extends State<GiftSheet> {
                   (recipientUid.isEmpty || recipientUid == state.authUid)) {
                 setState(
                   () => _error =
-                      'Room mein koi aur seat par nahi hai gift bhejne ke liye.',
+                      'No one else is seated in the room to send a gift to.',
                 );
                 return;
               }
@@ -701,7 +701,7 @@ class _GiftSheetState extends State<GiftSheet> {
                     content: Text(
                       _wholeRoom
                           ? 'Sent ${selected.name} x${state.giftQuantity} '
-                                'to whole room ($sentCount logo ko)'
+                                'to the whole room ($sentCount people)'
                           : 'Sent ${selected.name} x${state.giftQuantity} '
                                 'to $recipientName',
                     ),
@@ -711,7 +711,7 @@ class _GiftSheetState extends State<GiftSheet> {
                 if (!mounted) return;
                 setState(() {
                   _sending = false;
-                  _error = friendlyErrorText('Gift', error);
+                  _error = friendlyErrorText('Gift could not be sent', error);
                 });
               }
             },

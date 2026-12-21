@@ -8,6 +8,7 @@ import 'package:zomeo/models/room_model.dart';
 import 'package:zomeo/providers/app_state.dart';
 import 'package:zomeo/theme/app_theme.dart';
 import 'package:zomeo/views/room/room_screen.dart';
+import 'package:zomeo/widgets/profile_badges.dart';
 
 void main() {
   testWidgets('seat tap opens golden profile card with actions', (
@@ -86,15 +87,22 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Farhan').first);
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('ID 10425585'), findsOneWidget);
+    // Reference card: wings backdrop, ID pill + number, tag row,
+    // Follow/Mention/Chat/Profile/Gift, icon-only moderation row,
+    // speaker + report side buttons.
+    expect(find.byType(GoldenWingsBackdrop), findsOneWidget);
+    expect(find.byType(GlowingGoldCard), findsOneWidget);
+    expect(find.text('ID'), findsOneWidget);
+    expect(find.text('10425585'), findsOneWidget);
     expect(find.text('Follow'), findsOneWidget);
     expect(find.text('Mention'), findsOneWidget);
     expect(find.text('Chat'), findsWidgets);
     expect(find.text('Profile'), findsOneWidget);
     expect(find.text('Gift'), findsOneWidget);
-    expect(find.text('Unmute'), findsOneWidget);
-    expect(find.text('Lock seat'), findsOneWidget);
-    expect(find.text('Chat band'), findsOneWidget);
+    expect(find.byIcon(Icons.lock_outline), findsOneWidget);
+    expect(find.byIcon(Icons.mic_external_off), findsOneWidget);
+    expect(find.byIcon(Icons.speaker_notes_off), findsOneWidget);
+    expect(find.byIcon(Icons.logout), findsOneWidget);
     expect(find.byIcon(Icons.notifications_outlined), findsOneWidget);
     expect(tester.takeException(), isNull);
     state.leaveRoom();

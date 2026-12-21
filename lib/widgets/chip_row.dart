@@ -5,7 +5,12 @@ class ChipRow extends StatelessWidget {
   final List<String> items;
   final String selected;
   final ValueChanged<String> onSelected;
-  const ChipRow({super.key, required this.items, required this.selected, required this.onSelected});
+  const ChipRow({
+    super.key,
+    required this.items,
+    required this.selected,
+    required this.onSelected,
+  });
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
@@ -23,9 +28,15 @@ class ChipRow extends StatelessWidget {
               onSelected: (_) => onSelected(c),
               selectedColor: AppTheme.gold,
               backgroundColor: AppTheme.card,
-              labelStyle: AppTheme.body(13, weight: on ? FontWeight.w700 : FontWeight.w500, color: on ? AppTheme.darkText : AppTheme.muted),
+              labelStyle: AppTheme.body(
+                13,
+                weight: on ? FontWeight.w700 : FontWeight.w500,
+                color: on ? AppTheme.darkText : AppTheme.muted,
+              ),
               side: BorderSide(color: on ? AppTheme.gold : AppTheme.line),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(999),
+              ),
             ),
           );
         }).toList(),

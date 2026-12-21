@@ -559,38 +559,7 @@ class SeatDecoration extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    if (seatFrameId.isEmpty) return child;
-    return SizedBox(
-      width: width,
-      height: height,
-      child: Stack(
-        alignment: Alignment.center,
-        clipBehavior: Clip.none,
-        children: [
-          if (speaking)
-            Positioned.fill(
-              child: MicWaveRings(
-                micWaveId: seatFrameId,
-                speaking: true,
-                animate: animate,
-              ),
-            ),
-          child,
-          Positioned.fill(
-            child: IgnorePointer(
-              child: Image.asset(
-                'assets/seat_frames/$seatFrameId.webp',
-                fit: BoxFit.contain,
-                filterQuality: FilterQuality.medium,
-                errorBuilder: (_, _, _) => const SizedBox.shrink(),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => child;
 }
 
 /// Equalizer bars under the avatar, themed per mic-wave id.
@@ -708,15 +677,6 @@ class DecorationPreview extends StatelessWidget {
               ),
             ],
           ),
-        );
-      case 'Seat Frame':
-        return SeatDecoration(
-          seatFrameId: item.id,
-          speaking: true,
-          animate: animate,
-          width: 112,
-          height: 104,
-          child: sampleAvatar,
         );
       case 'Car':
         return SizedBox(

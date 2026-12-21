@@ -16,14 +16,12 @@ class MyDressScreen extends StatefulWidget {
 
 class _MyDressScreenState extends State<MyDressScreen> {
   String _tab = 'Cars';
-  static const _tabs = ['Cars', 'Frames', 'Seat Frames', 'Mic Waves', 'Entry'];
+  static const _tabs = ['Cars', 'Frames', 'Mic Waves', 'Entry'];
 
   String _category(String tab) {
     switch (tab) {
       case 'Frames':
         return 'Frame';
-      case 'Seat Frames':
-        return 'Seat Frame';
       case 'Mic Waves':
         return 'Mic Wave';
       case 'Entry':

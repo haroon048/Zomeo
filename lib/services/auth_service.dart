@@ -263,6 +263,8 @@ class AuthService {
   Future<UserProfile> saveProfile({
     required String nickname,
     required String gender,
+    String bio = '',
+    String avatarUrl = '',
   }) async {
     final user = auth.currentUser;
     if (user == null) {
@@ -282,7 +284,8 @@ class AuthService {
         'nicknameLower': nickname.trim().toLowerCase(),
         'gender': gender,
         'country': 'PK',
-        'bio': 'New to Zomeo.',
+        'bio': bio.trim().isEmpty ? 'New to Zomeo.' : bio.trim(),
+        if (avatarUrl.isNotEmpty) 'avatarUrl': avatarUrl,
         'isAnonymous': user.isAnonymous,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
@@ -292,6 +295,8 @@ class AuthService {
         'nickname': nickname.trim(),
         'nicknameLower': nickname.trim().toLowerCase(),
         'gender': gender,
+        if (bio.trim().isNotEmpty) 'bio': bio.trim(),
+        if (avatarUrl.isNotEmpty) 'avatarUrl': avatarUrl,
         'updatedAt': FieldValue.serverTimestamp(),
       });
     }
@@ -375,8 +380,8 @@ class AuthService {
       }
     }
     if (error is FirebaseException && error.code == 'permission-denied') {
-      return 'Profile load nahi ho saka. Thodi dair baad dobara try karo; '
-          'phir bhi na ho to screenshot bhej do.';
+      return 'Could not load your profile. Please try again in a little while; '
+          'if it still does not work, please send a screenshot.';
     }
     return 'Something went wrong. Please try again.';
   }

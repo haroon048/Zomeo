@@ -38,7 +38,7 @@ class _RelationshipTabState extends State<RelationshipTab> {
         const Padding(
           padding: EdgeInsets.symmetric(vertical: 36),
           child: Text(
-            'Relationship system login ke baad available hoga.',
+            'The relationship system will be available after you log in.',
             textAlign: TextAlign.center,
             style: TextStyle(color: Color(0xFFFFE6A3)),
           ),
@@ -237,7 +237,7 @@ class _RelationshipTabState extends State<RelationshipTab> {
           Padding(
             padding: const EdgeInsets.only(top: 14),
             child: Text(
-              'Relationship load nahi ho saka. Thodi dair baad dobara try karein.',
+              'Could not load relationships. Please try again in a little while.',
               style: AppTheme.body(
                 13,
                 weight: FontWeight.w700,
@@ -345,17 +345,17 @@ class _RelationshipTabState extends State<RelationshipTab> {
 
     if (record == null) {
       if (isOwn) {
-        return _hint('Kisi user ki profile se ${type.label} request bhejein.');
+        return _hint('Send a ${type.label} request from a user profile.');
       }
       if (viewerRecord != null) {
-        return _hint('Aap ka ${type.label} slot pehle se occupied hai.');
+        return _hint('Your ${type.label} slot is already occupied.');
       }
       return _goldButton(
         'Request ${type.label}',
         Icons.favorite,
         () => _run(
           () => _service.request(me: me, target: widget.profile, type: type),
-          '${type.label} request bhej di gayi hai.',
+          '${type.label} request has been sent.',
         ),
       );
     }
@@ -364,14 +364,14 @@ class _RelationshipTabState extends State<RelationshipTab> {
       if (record.requestedBy == me.uid) {
         return Row(
           children: [
-            Expanded(child: _hint('${type.label} request pending hai.')),
+            Expanded(child: _hint('${type.label} request is pending.')),
             TextButton(
               onPressed: _busy
                   ? null
                   : () => _confirmRemove(
                       record,
                       'Cancel request?',
-                      'Ye ${type.label} request cancel ho jayegi.',
+                      'This ${type.label} request will be cancelled.',
                       me.uid,
                     ),
               child: const Text('Cancel'),
@@ -387,7 +387,7 @@ class _RelationshipTabState extends State<RelationshipTab> {
               Icons.check_circle,
               () => _run(
                 () => _service.accept(me: me, record: record),
-                '${type.label} accept ho gaya hai.',
+                '${type.label} has been accepted.',
               ),
             ),
           ),
@@ -398,7 +398,7 @@ class _RelationshipTabState extends State<RelationshipTab> {
                 : () => _confirmRemove(
                     record,
                     'Decline request?',
-                    'Ye ${type.label} request decline ho jayegi.',
+                    'This ${type.label} request will be declined.',
                     me.uid,
                   ),
             style: OutlinedButton.styleFrom(
@@ -416,7 +416,7 @@ class _RelationshipTabState extends State<RelationshipTab> {
         children: [
           Expanded(
             child: _hint(
-              '${type.label} active hai • ${record.daysAt(DateTime.now())} Days',
+              '${type.label} is active • ${record.daysAt(DateTime.now())} Days',
             ),
           ),
           TextButton.icon(
@@ -425,7 +425,7 @@ class _RelationshipTabState extends State<RelationshipTab> {
                 : () => _confirmRemove(
                     record,
                     'Remove ${type.label}?',
-                    'Dono profiles se ${type.label} banner hat jayega.',
+                    'The ${type.label} banner will be removed from both profiles.',
                     me.uid,
                   ),
             icon: const Icon(Icons.heart_broken, size: 17),
@@ -438,8 +438,8 @@ class _RelationshipTabState extends State<RelationshipTab> {
       );
     }
 
-    if (record.isPending) return _hint('${type.label} request pending hai.');
-    return _hint('${type.label} active hai.');
+    if (record.isPending) return _hint('${type.label} request is pending.');
+    return _hint('${type.label} is active.');
   }
 
   Widget _hint(String text) => Text(
@@ -498,7 +498,7 @@ class _RelationshipTabState extends State<RelationshipTab> {
     if (confirmed != true || !mounted) return;
     await _run(
       () => _service.remove(myUid: myUid, record: record),
-      '${record.type.label} remove ho gaya hai.',
+      '${record.type.label} has been removed.',
     );
   }
 

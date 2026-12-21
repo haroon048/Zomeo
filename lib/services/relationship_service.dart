@@ -65,7 +65,7 @@ class RelationshipService {
     required RelationshipType type,
   }) async {
     if (me.uid.isEmpty || target.uid.isEmpty || me.uid == target.uid) {
-      throw StateError('Apne aap ko relationship request nahi bhej sakte.');
+      throw StateError('You cannot send a relationship request to yourself.');
     }
     final pair = sortedPair(me.uid, target.uid);
     final id = relationshipId(type, me.uid, target.uid);
@@ -79,7 +79,7 @@ class RelationshipService {
       final targetLock = await transaction.get(targetLockRef);
       if (relationship.exists || myLock.exists || targetLock.exists) {
         throw StateError(
-          'Ye ${type.label} slot pehle se occupied hai ya request pending hai.',
+          'This ${type.label} slot is already occupied, or a request is pending.',
         );
       }
       final now = FieldValue.serverTimestamp();
@@ -117,7 +117,7 @@ class RelationshipService {
       recipientUid: target.uid,
       type: 'relationship_request',
       title: '${type.label} request',
-      body: '${me.nickname} ne aap ko ${type.label} request bheji hai.',
+      body: '${me.nickname} sent you a ${type.label} request.',
       relatedId: id,
     );
   }
@@ -127,7 +127,7 @@ class RelationshipService {
     required RelationshipRecord record,
   }) async {
     if (!record.involves(me.uid) || record.requestedBy == me.uid) {
-      throw StateError('Ye request sirf doosra user accept kar sakta hai.');
+      throw StateError('Only the other user can accept this request.');
     }
     final partnerUid = record.partnerFor(me.uid);
     final relationshipRef = _relationships.doc(record.id);
@@ -144,7 +144,7 @@ class RelationshipService {
           data?['requestedBy'] == me.uid ||
           !myLock.exists ||
           !partnerLock.exists) {
-        throw StateError('Ye relationship request ab available nahi hai.');
+        throw StateError('This relationship request is no longer available.');
       }
       final now = FieldValue.serverTimestamp();
       transaction.update(relationshipRef, {
@@ -164,8 +164,7 @@ class RelationshipService {
       recipientUid: partnerUid,
       type: 'relationship_accepted',
       title: '${record.type.label} accepted',
-      body:
-          '${me.nickname} ne aap ki ${record.type.label} request accept kar li hai.',
+      body: '${me.nickname} accepted your ${record.type.label} request.',
       relatedId: record.id,
     );
   }
@@ -175,7 +174,7 @@ class RelationshipService {
     required RelationshipRecord record,
   }) async {
     if (!record.involves(myUid)) {
-      throw StateError('Sirf relationship members ye action kar sakte hain.');
+      throw StateError('Only relationship members can perform this action.');
     }
     final partnerUid = record.partnerFor(myUid);
     final relationshipRef = _relationships.doc(record.id);
@@ -189,7 +188,7 @@ class RelationshipService {
       if (!relationship.exists) return;
       final members = relationship.data()?['members'];
       if (members is! List || !members.contains(myUid)) {
-        throw StateError('Sirf relationship members ye action kar sakte hain.');
+        throw StateError('Only relationship members can perform this action.');
       }
       transaction.delete(relationshipRef);
       transaction.delete(myLockRef);

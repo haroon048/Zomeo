@@ -129,7 +129,7 @@ void main() {
 
   test('permission denied never reaches the user raw', () {
     final text = friendlyErrorText(
-      'Gift',
+      'Gift could not be sent',
       FirebaseException(
         plugin: 'cloud_firestore',
         code: 'permission-denied',
@@ -138,7 +138,7 @@ void main() {
     );
     expect(text, isNot(contains('PERMISSION_DENIED')));
     expect(text, isNot(contains('cloud_firestore')));
-    expect(text, contains('dobara try karo'));
+    expect(text, contains('try again'));
     expect(text, isNot(contains('App update')));
     expect(text, isNot(contains('login')));
   });

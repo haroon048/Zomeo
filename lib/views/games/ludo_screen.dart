@@ -115,7 +115,7 @@ class _LudoScreenState extends State<LudoScreen>
       _busy = false;
       _rolling = false;
       _diceFace = 6;
-      _message = '${_currentPlayer.name} ki baari hai — dice roll karo!';
+      _message = '${_currentPlayer.name}\'s turn — roll the dice!';
     });
   }
 
@@ -145,14 +145,14 @@ class _LudoScreenState extends State<LudoScreen>
     if (_engine.forfeited) {
       setState(
         () => _message =
-            'Teen 6 lagataar! ${_currentPlayer.name} ki baari khatam.',
+            'Three 6s in a row! ${_currentPlayer.name}\'s turn is over.',
       );
       await Future<void>.delayed(const Duration(milliseconds: 1100));
       if (!mounted || gen != _generation) return;
       _engine.endTurn();
       setState(() {
         _busy = false;
-        _message = '${_currentPlayer.name} ki baari hai — dice roll karo!';
+        _message = '${_currentPlayer.name}\'s turn — roll the dice!';
       });
       _maybeAiTurn();
       return;
@@ -161,15 +161,15 @@ class _LudoScreenState extends State<LudoScreen>
     final legal = _engine.legalMoves;
     if (legal.isEmpty) {
       setState(
-        () =>
-            _message = '${_currentPlayer.name} ko $value mila, koi move nahi.',
+        () => _message =
+            '${_currentPlayer.name} rolled $value; no moves available.',
       );
       await Future<void>.delayed(const Duration(milliseconds: 1000));
       if (!mounted || gen != _generation) return;
       _engine.endTurn();
       setState(() {
         _busy = false;
-        _message = '${_currentPlayer.name} ki baari hai — dice roll karo!';
+        _message = '${_currentPlayer.name}\'s turn — roll the dice!';
       });
       _maybeAiTurn();
       return;
@@ -178,8 +178,8 @@ class _LudoScreenState extends State<LudoScreen>
     setState(() {
       _busy = false;
       _message = _currentPlayer.isAi
-          ? '${_currentPlayer.name} ko $value mila…'
-          : '$value mila! Chamakta hua token tap karo.';
+          ? '${_currentPlayer.name} rolled $value…'
+          : 'You rolled $value! Tap a glowing token.';
     });
 
     if (_currentPlayer.isAi) {
@@ -224,19 +224,19 @@ class _LudoScreenState extends State<LudoScreen>
     setState(() {
       _busy = false;
       if (_engine.gameOver) {
-        _message = 'Game khatam!';
+        _message = 'Game over!';
       } else if (result.playerFinished) {
         _message =
             '${_playerName(result.color)} finish! Rank ${_engine.rankings.length} 🎉';
       } else if (result.captured > 0) {
         _message =
-            '${_playerName(result.color)} ne token kaat diya! Ek aur baari.';
+            '${_playerName(result.color)} captured a token! One more turn.';
       } else if (result.finishedToken) {
-        _message = 'Token ghar pohanch gaya! Ek aur baari.';
+        _message = 'Token reached home! One more turn.';
       } else if (result.extraTurn) {
-        _message = '${_currentPlayer.name} ko 6 mila — ek aur baari!';
+        _message = '${_currentPlayer.name} rolled a 6 — one more turn!';
       } else {
-        _message = '${_currentPlayer.name} ki baari hai — dice roll karo!';
+        _message = '${_currentPlayer.name}\'s turn — roll the dice!';
       }
     });
 
@@ -396,7 +396,7 @@ class _LudoScreenState extends State<LudoScreen>
         ),
         Center(
           child: Text(
-            'Zomeo Ludo — doston ke sath khelo',
+            'Zomeo Ludo — play with friends',
             style: AppTheme.body(14, color: Colors.white70),
           ),
         ),
@@ -405,7 +405,7 @@ class _LudoScreenState extends State<LudoScreen>
           selected: _vsAi,
           icon: Icons.smart_toy,
           title: 'Vs AI',
-          subtitle: 'Tum + 3 smart computer players',
+          subtitle: 'You + 3 smart computer players',
           onTap: () => setState(() => _vsAi = true),
         ),
         const SizedBox(height: 12),
@@ -413,13 +413,13 @@ class _LudoScreenState extends State<LudoScreen>
           selected: !_vsAi,
           icon: Icons.groups,
           title: 'Pass & Play',
-          subtitle: 'Ek hi mobile par 2–4 dost',
+          subtitle: '2–4 friends on one mobile',
           onTap: () => setState(() => _vsAi = false),
         ),
         if (!_vsAi) ...[
           const SizedBox(height: 18),
           Text(
-            'Kitne players?',
+            'How many players?',
             style: AppTheme.body(
               15,
               weight: FontWeight.w800,
@@ -474,7 +474,7 @@ class _LudoScreenState extends State<LudoScreen>
             onPressed: _startGame,
             icon: const Icon(Icons.play_arrow, size: 28),
             label: Text(
-              'Game Shuru Karo',
+              'Start Game',
               style: AppTheme.body(17, weight: FontWeight.w900),
             ),
             style: FilledButton.styleFrom(
@@ -488,8 +488,8 @@ class _LudoScreenState extends State<LudoScreen>
         ),
         const SizedBox(height: 16),
         Text(
-          'Rules: 6 par token bahar • dusre ka token kaato to extra baari • '
-          'star wali jagah safe hai • ghar ke liye exact number chahiye.',
+          'Rules: roll a 6 to bring a token out • capture another token for an extra turn • '
+          'star spaces are safe • an exact number is needed to reach home.',
           textAlign: TextAlign.center,
           style: AppTheme.body(12, color: Colors.white60),
         ),
@@ -700,7 +700,7 @@ class _LudoScreenState extends State<LudoScreen>
                   rankIndex >= 0 && _engine.isFinishedColor(player.color)
                       ? 'Rank ${rankIndex + 1} 🏆'
                       : isTurn
-                      ? (player.isAi ? 'AI ki baari…' : 'Tumhari baari')
+                      ? (player.isAi ? 'AI turn…' : 'Your turn')
                       : _colorNames[player.color],
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

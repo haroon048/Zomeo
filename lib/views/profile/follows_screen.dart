@@ -566,33 +566,33 @@ class _ProfileStatsScreenState extends State<ProfileStatsScreen> {
     final (icon, title, subtitle) = switch (tab) {
       'Fans' => (
         Icons.favorite_border,
-        'Abhi koi fan nahi',
-        'Jab koi aap ko follow karega, yahan dikhega.',
+        'No fans yet',
+        'When someone follows you, they will appear here.',
       ),
       'Friends' => (
         Icons.people_outline,
-        'Abhi koi friend nahi',
-        'Friend wo hai jo aap ko follow kare aur aap use follow karein.',
+        'No friends yet',
+        'A friend is someone who follows you and whom you follow back.',
       ),
       'Visitors' => (
         Icons.visibility_outlined,
-        'Abhi koi visitor nahi',
-        'Jo aap ki profile dekhega, yahan dikhega.',
+        'No visitors yet',
+        'People who view your profile will appear here.',
       ),
       'Sent' => (
         Icons.card_giftcard_outlined,
-        'Abhi gift nahi bheja',
-        'Room mein gift bhejein, receiver yahan dikhega.',
+        'No gifts sent yet',
+        'Send a gift in a room and the receiver will appear here.',
       ),
       'Received' => (
         Icons.redeem_outlined,
-        'Abhi gift nahi mila',
-        'Jo aap ko gift bhejega, yahan dikhega.',
+        'No gifts received yet',
+        'People who send you a gift will appear here.',
       ),
       _ => (
         Icons.person_add_alt_outlined,
-        'Abhi kisi ko follow nahi kiya',
-        'Rooms mein hosts ko follow karein.',
+        'You are not following anyone yet',
+        'Follow hosts in rooms.',
       ),
     };
     return Padding(
@@ -604,13 +604,13 @@ class _ProfileStatsScreenState extends State<ProfileStatsScreen> {
           const SizedBox(height: 14),
           Text(
             signedOut
-                ? 'Login karein'
+                ? 'Log in'
                 : error
-                ? 'List load nahi hui'
+                ? 'Could not load the list'
                 : searching
-                ? 'Koi result nahi mila'
+                ? 'No results found'
                 : privateGifts
-                ? 'Gift list private hai'
+                ? 'This gift list is private'
                 : title,
             textAlign: TextAlign.center,
             style: AppTheme.display(17),
@@ -618,13 +618,13 @@ class _ProfileStatsScreenState extends State<ProfileStatsScreen> {
           const SizedBox(height: 6),
           Text(
             signedOut
-                ? 'Apni list dekhne ke liye login zaroori hai.'
+                ? 'You need to log in to see your list.'
                 : error
-                ? 'Internet check karke dobara try karein.'
+                ? 'Check your internet connection and try again.'
                 : searching
-                ? 'Doosra naam ya ID search karein.'
+                ? 'Search for another name or ID.'
                 : privateGifts
-                ? 'Sent/Received sirf apni profile par dikhta hai.'
+                ? 'Sent/Received is shown only on your own profile.'
                 : subtitle,
             textAlign: TextAlign.center,
             style: AppTheme.body(13, color: AppTheme.muted),

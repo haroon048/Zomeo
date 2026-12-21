@@ -8,13 +8,12 @@ import 'package:zomeo/data/economy_catalog.dart';
 import 'package:zomeo/widgets/decoration_frame.dart';
 
 void main() {
-  testWidgets('real cars seat frames mic waves preview', (tester) async {
+  testWidgets('real cars mic waves preview', (tester) async {
     final items = [
       ...EconomyCatalog.storeItemsFor('Car'),
-      ...EconomyCatalog.storeItemsFor('Seat Frame'),
       ...EconomyCatalog.storeItemsFor('Mic Wave'),
     ];
-    expect(items.length, 17);
+    expect(items.length, 13);
     final key = GlobalKey();
     tester.view.physicalSize = const Size(900, 1400);
     tester.view.devicePixelRatio = 1;

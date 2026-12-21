@@ -401,7 +401,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text(
-                  'Send karte hi equip kar do',
+                  'Equip immediately after sending',
                   style: TextStyle(color: Colors.white),
                 ),
                 value: _equipOnGrant,
@@ -420,9 +420,9 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                           : () async {
                               final ok = await _confirm(
                                 'Send ${_selectedItem!.name}?',
-                                '${_selectedItem!.name} ${_target!.nickname} '
-                                    '(ID ${_target!.zomeoId}) ko jayega'
-                                    '${_equipOnGrant ? ' aur equip ho jayega' : ''}.',
+                                '${_selectedItem!.name} will be sent to ${_target!.nickname} '
+                                    '(ID ${_target!.zomeoId})'
+                                    '${_equipOnGrant ? ' and equipped' : ''}.',
                               );
                               if (!ok || !mounted) return;
                               await _runMessage(
@@ -445,8 +445,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                           : () async {
                               final ok = await _confirm(
                                 'Remove ${_selectedItem!.name}?',
-                                '${_selectedItem!.name} ${_target!.nickname} '
-                                    'se remove ho jayega.',
+                                '${_selectedItem!.name} will be removed from ${_target!.nickname}.',
                               );
                               if (!ok || !mounted) return;
                               await _runMessage(
@@ -560,8 +559,8 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                 ),
                 const SizedBox(height: 14),
                 const Text(
-                  'VIP/SVIP grant upar Frame / Tag Control section se hota hai. '
-                  'Yahan se remove karo:',
+                  'VIP/SVIP grants are done from the Frame / Tag Control section above. '
+                  'Remove them from here:',
                   style: TextStyle(color: Colors.white60, fontSize: 12),
                 ),
                 const SizedBox(height: 8),
@@ -765,13 +764,13 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
     final isGlobalRole = AdminUser.isGlobalRole(_role);
     return _card('Panel Access — Roles (Super Admin)', [
       const Text(
-        'Firebase mein har dafa manual nahi karna. User ko upar email / ID se search karo, role aur country select karke access do. '
-        'Email search ke liye user ka ek dafa app mein login hona zaroori hai. Apni khud ki access yahan se change nahi hoti.',
+        'You do not need to do this manually in Firebase every time. Search for the user above by email / ID, select a role and country, and give access. '
+        'For email search, the user must have logged in to the app at least once. You cannot change your own access from here.',
         style: TextStyle(color: Colors.white70, fontSize: 12),
       ),
       const SizedBox(height: 12),
       const Text(
-        'Role select karo',
+        'Select a role',
         style: TextStyle(color: Color(0xFFFFD76A), fontWeight: FontWeight.w800),
       ),
       const SizedBox(height: 8),
@@ -794,7 +793,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
       ),
       const SizedBox(height: 12),
       Text(
-        isGlobalRole ? 'Country: all countries' : 'Country select karo',
+        isGlobalRole ? 'Country: all countries' : 'Select a country',
         style: const TextStyle(
           color: Color(0xFFFFD76A),
           fontWeight: FontWeight.w800,
@@ -821,14 +820,14 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
         children: [
           Expanded(
             child: _goldButton(
-              _target == null ? 'Pehle user search karo' : 'Give Panel Access',
+              _target == null ? 'Search for a user first' : 'Give Panel Access',
               _target == null || _busy || _target!.uid == manager.uid
                   ? null
                   : () async {
                       final ok = await _confirm(
                         'Give panel access?',
-                        '${_target!.nickname} ko ${AdminUser.labelForRole(_role)}'
-                            '${isGlobalRole ? '' : ' (${AdminUser.countryLabels[_roleCountry]})'} access milegi.',
+                        '${_target!.nickname} will get ${AdminUser.labelForRole(_role)}'
+                            '${isGlobalRole ? '' : ' (${AdminUser.countryLabels[_roleCountry]})'} access.',
                       );
                       if (!ok || !mounted) return;
                       await _run(
@@ -838,7 +837,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                           role: _role,
                           country: _roleCountry,
                         ),
-                        'Panel access de di gayi. User app dobara khole to panel dikhega.',
+                        'Panel access has been given. The panel will appear when the user reopens the app.',
                       );
                     },
             ),
@@ -852,7 +851,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                   : () async {
                       final ok = await _confirm(
                         'Remove panel access?',
-                        '${_target!.nickname} ki panel access khatam ho jayegi.',
+                        'Panel access for ${_target!.nickname} will be removed.',
                       );
                       if (!ok || !mounted) return;
                       await _run(
@@ -861,7 +860,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                           targetUid: _target!.uid,
                           targetNickname: _target!.nickname,
                         ),
-                        'Panel access remove kar di.',
+                        'Panel access has been removed.',
                       );
                     },
             ),
@@ -879,14 +878,14 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return const Text(
-              'Panel users load nahi hue. Thodi dair baad dobara try karo.',
+              'Could not load panel users. Please try again in a little while.',
               style: TextStyle(color: Colors.white60, fontSize: 12),
             );
           }
           final users = snapshot.data ?? const <AdminUser>[];
           if (users.isEmpty) {
             return const Text(
-              'Abhi koi panel user nahi.',
+              'There are no panel users yet.',
               style: TextStyle(color: Colors.white60, fontSize: 12),
             );
           }
@@ -925,7 +924,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                               : () async {
                                   final ok = await _confirm(
                                     'Remove panel access?',
-                                    '${user.nickname.isEmpty ? user.uid : user.nickname} ki panel access khatam ho jayegi.',
+                                    'Panel access for ${user.nickname.isEmpty ? user.uid : user.nickname} will be removed.',
                                   );
                                   if (!ok || !mounted) return;
                                   await _run(
@@ -934,7 +933,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                                       targetUid: user.uid,
                                       targetNickname: user.nickname,
                                     ),
-                                    'Panel access remove kar di.',
+                                    'Panel access has been removed.',
                                   );
                                 },
                         ),
@@ -954,14 +953,14 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return const Text(
-              'History load nahi hui. Thodi dair baad dobara try karo.',
+              'Could not load history. Please try again in a little while.',
               style: TextStyle(color: Colors.white60, fontSize: 12),
             );
           }
           final logs = snapshot.data ?? const <Map<String, dynamic>>[];
           if (logs.isEmpty) {
             return const Text(
-              'Abhi koi history nahi.',
+              'There is no history yet.',
               style: TextStyle(color: Colors.white60, fontSize: 12),
             );
           }
@@ -972,7 +971,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 4),
                   child: Text(
-                    '${log['action'] == 'grant_role' ? 'Access di' : 'Access remove'}: '
+                    '${log['action'] == 'grant_role' ? 'Access given' : 'Access removed'}: '
                     '${log['targetNickname'] ?? log['targetUid'] ?? ''}'
                     '${(log['role'] as String? ?? '').isEmpty ? '' : ' • ${AdminUser.labelForRole(log['role'] as String?)}'}'
                     '${(log['country'] as String? ?? '').isEmpty ? '' : ' • ${log['country']}'}',
@@ -1054,7 +1053,9 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
         future: _dashboard,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return _note('Dashboard load nahi hua. Refresh try karo.');
+            return _note(
+              'Could not load the dashboard. Please try refreshing.',
+            );
           }
           if (!snapshot.hasData) {
             return const Center(
@@ -1094,8 +1095,8 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
       ),
       const SizedBox(height: 6),
       _note(
-        'Online sirf rooms ke andar ka hai, app presence collection nahi hai. '
-        'Today earning giftTransactions se hai.',
+        'Online counts only users inside rooms; there is no app presence collection. '
+        'Earnings for today come from giftTransactions.',
       ),
     ]);
   }
@@ -1103,7 +1104,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
   Widget _userActionsCard(AdminUser manager) {
     final owner = _service.isOwner(manager);
     return _card('User Management — Role / Mute / Free Coins', [
-      _label('Role do (pehle user search karo)'),
+      _label('Give a role (search for a user first)'),
       Wrap(
         spacing: 8,
         runSpacing: 8,
@@ -1126,7 +1127,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                   : () async {
                       final ok = await _confirm(
                         '${entry.$2} role?',
-                        '${_target!.nickname} ko ${entry.$2} role milega.',
+                        '${_target!.nickname} will get the ${entry.$2} role.',
                       );
                       if (!ok || !mounted) return;
                       await _runMessage(
@@ -1140,7 +1141,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
             ),
         ],
       ),
-      if (!owner) _note('Owner/Manager role sirf Owner de sakta hai.'),
+      if (!owner) _note('Only the Owner can give the Owner/Manager role.'),
       const SizedBox(height: 12),
       _label('Mute / Unmute (1 day)'),
       Row(
@@ -1180,7 +1181,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
       ),
       const SizedBox(height: 12),
       _label('Free Coins (Global Manager only)'),
-      _field(_coinsCtrl, 'Coins amount, maslan 50000'),
+      _field(_coinsCtrl, 'Coins amount, for example 50000'),
       const SizedBox(height: 8),
       _goldButton(
         'Send Free Coins',
@@ -1190,8 +1191,8 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                 final amount = int.tryParse(_coinsCtrl.text.trim()) ?? 0;
                 final ok = await _confirm(
                   'Send $amount coins?',
-                  '$amount free coins ${_target!.nickname} '
-                      '(ID ${_target!.zomeoId}) ko jayenge.',
+                  '$amount free coins will be sent to ${_target!.nickname} '
+                      '(ID ${_target!.zomeoId}).',
                 );
                 if (!ok || !mounted) return;
                 await _run(
@@ -1200,7 +1201,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                     target: _target!,
                     amount: amount,
                   ),
-                  '$amount coins bhej diye.',
+                  '$amount coins have been sent.',
                 );
                 await _refreshTarget();
               },
@@ -1215,8 +1216,8 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
   ) {
     if (!manager.isGlobalManager) {
       return _note(
-        'VIP/SVIP frame+tag grant sirf Global Manager kar sakta hai. '
-        'App mein purchase sirf VIP section se coins se hoti hai.',
+        'Only a Global Manager can grant VIP/SVIP frame+tag. '
+        'In the app, purchases are made with coins only from the VIP section.',
       );
     }
     final maxTier = _grantSvip ? 5 : 8;
@@ -1228,11 +1229,11 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _label('VIP / SVIP Frame + Tag Grant (ID par send karo)'),
+        _label('VIP / SVIP Frame + Tag Grant (send to an ID)'),
         _note(
-          'Flow: upar user ID search karo, level select karo, Send/Grant '
-          'dabao. Account par frame+tag lag jayega. App se purchase sirf '
-          'VIP section mein coins se hai, price $price coins.',
+          'Flow: search for the user ID above, select a level, and tap '
+          'Send/Grant. The frame+tag will be applied to the account. '
+          'In the app, purchases are made with coins only in the VIP section; the price is $price coins.',
         ),
         const SizedBox(height: 10),
         Wrap(
@@ -1354,7 +1355,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
           ],
         ),
         const SizedBox(height: 6),
-        _label('Saath mein frame bhi equip karo (optional)'),
+        _label('Also equip a frame (optional)'),
         Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -1375,7 +1376,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
           ],
         ),
         const SizedBox(height: 6),
-        _label('Saath mein entry bhi equip karo (optional)'),
+        _label('Also equip an entry (optional)'),
         Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -1398,17 +1399,17 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
         const SizedBox(height: 12),
         _goldButton(
           _target == null
-              ? 'Pehle user ID search karo'
+              ? 'Search for a user ID first'
               : 'Send/Grant $label to ${_target!.nickname}',
           _target == null || _busy
               ? null
               : () async {
                   final ok = await _confirm(
                     'Grant $label?',
-                    '$label frame+tag ${_target!.nickname} '
-                        '(ID ${_target!.zomeoId}) par lag jayega'
-                        '${_tierFrameItem == null ? '' : ', frame ${_tierFrameItem!.name} equip hoga'}'
-                        '${_tierEntryItem == null ? '' : ', entry ${_tierEntryItem!.name} equip hogi'}.',
+                    '$label frame+tag will be applied to ${_target!.nickname} '
+                        '(ID ${_target!.zomeoId})'
+                        '${_tierFrameItem == null ? '' : ', frame ${_tierFrameItem!.name} will be equipped'}'
+                        '${_tierEntryItem == null ? '' : ', entry ${_tierEntryItem!.name} will be equipped'}.',
                   );
                   if (!ok || !mounted) return;
                   await _runMessage(
@@ -1433,14 +1434,14 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
       StreamBuilder<List<RoomModel>>(
         stream: _service.roomsStream(),
         builder: (context, snapshot) {
-          if (snapshot.hasError) return _note('Rooms load nahi hue.');
+          if (snapshot.hasError) return _note('Could not load rooms.');
           if (!snapshot.hasData) {
             return const Center(
               child: CircularProgressIndicator(color: Color(0xFFFFC400)),
             );
           }
           final rooms = snapshot.data!;
-          if (rooms.isEmpty) return _note('Abhi koi room nahi.');
+          if (rooms.isEmpty) return _note('There are no rooms yet.');
           return Column(
             children: [
               for (final room in rooms.take(20))
@@ -1498,7 +1499,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                           room: _selectedRoom!,
                           themeIndex: i,
                         ),
-                        'Background theme ${i + 1} lag gaya.',
+                        'Background theme ${i + 1} has been applied.',
                       ),
               ),
           ],
@@ -1519,7 +1520,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                           announcement: _roomAnnouncementCtrl.text,
                           themeImageUrl: _roomBgCtrl.text,
                         ),
-                        'Room save ho gaya.',
+                        'Room has been saved.',
                       ),
               ),
             ),
@@ -1536,8 +1537,8 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                           isLocked: !_selectedRoom!.locked,
                         ),
                         _selectedRoom!.locked
-                            ? 'Room unlock ho gaya.'
-                            : 'Room lock ho gaya.',
+                            ? 'Room has been unlocked.'
+                            : 'Room has been locked.',
                       ),
               ),
             ),
@@ -1549,14 +1550,14 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
             Expanded(
               child: _goldButton(
                 _target == null
-                    ? 'Host change: user search karo'
+                    ? 'Change host: search for a user'
                     : 'Make ${_target!.nickname} Host',
                 _target == null || _busy || !manager.isGlobalManager
                     ? null
                     : () async {
                         final ok = await _confirm(
                           'Change host?',
-                          '${_target!.nickname} is room ka host ban jayega.',
+                          '${_target!.nickname} will become the host of this room.',
                         );
                         if (!ok || !mounted) return;
                         await _run(
@@ -1565,7 +1566,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                             room: _selectedRoom!,
                             newHost: _target!,
                           ),
-                          'Host change ho gaya.',
+                          'Host has been changed.',
                         );
                       },
               ),
@@ -1579,7 +1580,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                     : () async {
                         final ok = await _confirm(
                           'Close room?',
-                          '${_selectedRoom!.title} band ho jayega.',
+                          '${_selectedRoom!.title} will be closed.',
                         );
                         if (!ok || !mounted) return;
                         await _run(
@@ -1587,7 +1588,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                             manager: manager,
                             room: _selectedRoom!,
                           ),
-                          'Room close ho gaya.',
+                          'Room has been closed.',
                         );
                         if (mounted) setState(() => _selectedRoom = null);
                       },
@@ -1606,14 +1607,14 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
     return StreamBuilder<List<RoomMember>>(
       stream: _service.roomMembersStream(room.id),
       builder: (context, snapshot) {
-        if (snapshot.hasError) return _note('Room users load nahi hue.');
+        if (snapshot.hasError) return _note('Could not load room users.');
         if (!snapshot.hasData) {
           return const Center(
             child: CircularProgressIndicator(color: Color(0xFFFFC400)),
           );
         }
         final members = snapshot.data!;
-        if (members.isEmpty) return _note('Room mein abhi koi online nahi.');
+        if (members.isEmpty) return _note('No one is online in this room yet.');
         return Column(
           children: [
             for (final member in members)
@@ -1638,7 +1639,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                           room: room,
                           uid: member.uid,
                         ),
-                        '${member.nickname} kick ho gaya.',
+                        '${member.nickname} has been kicked.',
                       );
                     } else if (action == 'ban') {
                       await _run(
@@ -1648,7 +1649,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                           member: member,
                           reason: _reasonCtrl.text,
                         ),
-                        '${member.nickname} room se ban ho gaya.',
+                        '${member.nickname} has been banned from the room.',
                       );
                     } else if (action == 'unban') {
                       await _run(
@@ -1657,7 +1658,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                           room: room,
                           uid: member.uid,
                         ),
-                        '${member.nickname} room ban hat gaya.',
+                        'The room ban for ${member.nickname} has been removed.',
                       );
                     } else if (action == 'mute' || action == 'unmute') {
                       await _run(
@@ -1679,7 +1680,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                           uid: member.uid,
                           role: action,
                         ),
-                        '${member.nickname} ab $action hai.',
+                        '${member.nickname} is now $action.',
                       );
                     }
                   },
@@ -1705,9 +1706,9 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
     final tier = _priceTier.clamp(1, maxTier);
     return _card('VIP / SVIP Price + Entry ON/OFF', [
       _note(
-        'Price appConfig mein save hoti hai. App/catalog aur rules mein '
-        'price abhi fixed hai, is liye nayi price config wiring ke baad '
-        'lagegi. Purchase sirf VIP section se coins se hoti hai.',
+        'The price is saved in appConfig. The price in the app/catalog and rules is '
+        'currently fixed, so the new price will apply after the config '
+        'wiring is done. Purchases are made with coins only from the VIP section.',
       ),
       const SizedBox(height: 10),
       Wrap(
@@ -1766,7 +1767,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                 final price = int.tryParse(_priceCtrl.text.trim()) ?? 0;
                 if (price <= 0) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Sahi price likho.')),
+                    const SnackBar(content: Text('Enter a valid price.')),
                   );
                   return;
                 }
@@ -1778,7 +1779,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                       'entryEffectsEnabled': _entryEnabled,
                     },
                   ),
-                  '${_priceSvip ? 'SVIP' : 'VIP'}$tier price save ho gayi.',
+                  'The ${_priceSvip ? 'SVIP' : 'VIP'}$tier price has been saved.',
                 );
               },
       ),
@@ -1788,12 +1789,12 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
   Widget _giftCard(AdminUser manager) {
     return _card('Gift / Coins Control', [
       _note(
-        'Gift add/price/ON-OFF aur coin pack appConfig mein save hota hai. '
-        'App gift list catalog se parhti hai, is liye effect config '
-        'wiring ke baad ayega.',
+        'Gift additions, prices, ON/OFF settings, and coin packs are saved in appConfig. '
+        'The app reads the gift list from the catalog, so changes will take effect after the config '
+        'wiring is done.',
       ),
       const SizedBox(height: 10),
-      _label('Existing gift select karo ya naya banao'),
+      _label('Select an existing gift or create a new one'),
       Wrap(
         spacing: 8,
         runSpacing: 8,
@@ -1811,7 +1812,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
         ],
       ),
       const SizedBox(height: 10),
-      _field(_giftIdCtrl, 'Gift ID (maslan rose-new)'),
+      _field(_giftIdCtrl, 'Gift ID (for example rose-new)'),
       const SizedBox(height: 8),
       _field(_giftNameCtrl, 'Gift name'),
       const SizedBox(height: 8),
@@ -1835,7 +1836,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                 if (id.isEmpty || price <= 0) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('Gift ID aur sahi price likho.'),
+                      content: Text('Enter a gift ID and a valid price.'),
                     ),
                   );
                   return;
@@ -1854,17 +1855,17 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                       },
                     },
                   ),
-                  'Gift save ho gaya.',
+                  'Gift has been saved.',
                 );
               },
       ),
       const SizedBox(height: 14),
-      _label('Coin pack add karo'),
-      _field(_packIdCtrl, 'Pack ID (maslan pack-100k)'),
+      _label('Add a coin pack'),
+      _field(_packIdCtrl, 'Pack ID (for example pack-100k)'),
       const SizedBox(height: 8),
       _field(_packCoinsCtrl, 'Coins'),
       const SizedBox(height: 8),
-      _field(_packPriceCtrl, 'Price label (maslan Rs 500)'),
+      _field(_packPriceCtrl, 'Price label (for example Rs 500)'),
       const SizedBox(height: 8),
       _goldButton(
         'Save Coin Pack',
@@ -1876,7 +1877,9 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                 if (id.isEmpty || coins <= 0) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('Pack ID aur sahi coins likho.'),
+                      content: Text(
+                        'Enter a pack ID and a valid number of coins.',
+                      ),
                     ),
                   );
                   return;
@@ -1894,7 +1897,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                       },
                     },
                   ),
-                  'Coin pack save ho gaya.',
+                  'Coin pack has been saved.',
                 );
               },
       ),
@@ -1935,9 +1938,9 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
           builder: (context, snapshot) {
             if (snapshot.hasError) {
               return _note(
-                'Report load nahi hua. giftTransactions read rules se '
-                'sirf apni gifts par allowed hai, manager read publish '
-                'hona baqi hai.',
+                'Could not load the report. Under the giftTransactions read rules, '
+                'reading is allowed only for your own gifts; manager read access still needs to be '
+                'published.',
               );
             }
             if (!snapshot.hasData) {
@@ -1947,7 +1950,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
             }
             final report = snapshot.data!;
             if (report.giftCount == 0) {
-              return _note('Is period mein koi gift nahi hua.');
+              return _note('There were no gifts in this period.');
             }
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1987,17 +1990,17 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
     return _card('Settings — Bad Words / Banner / Notice / Maintenance', [
       if (_configError)
         _note(
-          'appConfig read rules se block hai, saved settings yahan load '
-          'nahi hongi jab tak rules publish na hon.',
+          'appConfig reading is blocked by the rules; saved settings will not load here '
+          'until the rules are published.',
         ),
-      _label('Bad words (comma se alag karo)'),
+      _label('Bad words (separate with commas)'),
       _field(_badWordsCtrl, 'word1, word2, word3'),
       const SizedBox(height: 8),
       _field(_bannerTitleCtrl, 'Banner title'),
       const SizedBox(height: 8),
       _field(_bannerTextCtrl, 'Banner text'),
       const SizedBox(height: 8),
-      _field(_noticeCtrl, 'Notice (sab users ke liye)'),
+      _field(_noticeCtrl, 'Notice (for all users)'),
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
         title: const Text(
@@ -2032,7 +2035,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                     'maintenanceMessage': _maintenanceCtrl.text.trim(),
                   },
                 ),
-                'Settings save ho gayin.',
+                'Settings have been saved.',
               ),
       ),
       const SizedBox(height: 14),
@@ -2042,8 +2045,8 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return _note(
-              'Reports load nahi hue. Reports sirf Admin/Global Manager '
-              'parh sakta hai.',
+              'Could not load reports. Only an Admin/Global Manager '
+              'can read reports.',
             );
           }
           if (!snapshot.hasData) {
@@ -2052,7 +2055,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
             );
           }
           final reports = snapshot.data!;
-          if (reports.isEmpty) return _note('Abhi koi report nahi.');
+          if (reports.isEmpty) return _note('There are no reports yet.');
           return Column(
             children: [
               for (final report in reports.take(20))
@@ -2075,7 +2078,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                         reportId: report.id,
                         status: status,
                       ),
-                      'Report $status ho gaya.',
+                      'Report marked as $status.',
                     ),
                     itemBuilder: (_) => const [
                       PopupMenuItem(value: 'reviewed', child: Text('Reviewed')),
@@ -2095,7 +2098,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
     final owner = _service.isOwner(manager);
     return _card('Role Permissions', [
       Text(
-        'Aap: ${manager.roleLabel}${owner ? ' (Owner)' : ''}'
+        'You: ${manager.roleLabel}${owner ? ' (Owner)' : ''}'
         '${manager.country.isEmpty ? '' : ' • ${manager.country}'}',
         style: const TextStyle(
           color: Color(0xFFFFD76A),
@@ -2104,13 +2107,13 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
       ),
       const SizedBox(height: 8),
       _note(
-        'Owner (Super Admin): full access, Owner/Manager access de/remove '
-        'kar sakta hai.\n'
-        'Global Manager: sab countries, VIP/SVIP grant, free coins, rooms, '
-        'settings — lekin Owner ya doosre Manager ko change nahi kar sakta.\n'
-        'Admin / Moderator / CS / Agency / BD: sirf apne country ke users, '
-        'tags, frames/entries, ban. VIP/SVIP aur panel access nahi.\n'
-        'Host / Co-Host / normal user: panel nahi dikhta.',
+        'Owner (Super Admin): full access; can give/remove Owner/Manager '
+        'access.\n'
+        'Global Manager: all countries, VIP/SVIP grants, free coins, rooms, and '
+        'settings — but cannot change the Owner or another Manager.\n'
+        'Admin / Moderator / CS / Agency / BD: only users in their own country, '
+        'tags, frames/entries, and bans. No VIP/SVIP or panel access.\n'
+        'Host / Co-Host / normal user: the panel is not shown.',
       ),
     ]);
   }

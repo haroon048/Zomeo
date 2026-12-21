@@ -28,7 +28,7 @@ void main() {
     final service = File(
       'lib/services/economy_service.dart',
     ).readAsStringSync();
-    expect(service, contains('Guest mode mein frame/item'));
+    expect(service, contains('You cannot buy frames or items in guest mode'));
     expect(service, contains('_invalidEquippedClears'));
     expect(service, contains('_requirePurchaseSession'));
     expect(service, contains("error.code != 'permission-denied'"));

@@ -112,7 +112,7 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Ludo is live — khelo!',
+                      'Ludo is live — play now!',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: AppTheme.display(19, color: Colors.white),

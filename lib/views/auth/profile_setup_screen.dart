@@ -1,7 +1,12 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../../providers/app_state.dart';
 import '../../services/auth_service.dart';
+import '../../services/cloudinary_service.dart';
+import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../models/app_user.dart';
@@ -16,6 +21,10 @@ class ProfileSetupScreen extends StatefulWidget {
 
 class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   final _nickCtrl = TextEditingController();
+  final _bioCtrl = TextEditingController();
+  XFile? _photo;
+  Uint8List? _photoBytes;
+  bool _uploadingPhoto = false;
   String? _gender;
   String? _nickError;
   String? _genderError;
@@ -23,6 +32,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   @override
   void dispose() {
     _nickCtrl.dispose();
+    _bioCtrl.dispose();
     super.dispose();
   }
 
@@ -44,16 +54,65 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
             ),
             const SizedBox(height: 18),
             Center(
-              child: AvatarWidget(
-                user: AppUser(
-                  id: 3,
-                  name: _nickCtrl.text.isEmpty ? 'You' : _nickCtrl.text,
-                  level: 6,
-                  country: 'PK',
-                  bio: '',
+              child: InkWell(
+                onTap: _busy || _uploadingPhoto ? null : _pickPhoto,
+                customBorder: const CircleBorder(),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    if (_photoBytes != null)
+                      CircleAvatar(
+                        radius: 42,
+                        backgroundImage: MemoryImage(_photoBytes!),
+                      )
+                    else
+                      AvatarWidget(
+                        user: AppUser(
+                          id: 3,
+                          name: _nickCtrl.text.isEmpty ? 'You' : _nickCtrl.text,
+                          level: 6,
+                          country: 'PK',
+                          bio: '',
+                        ),
+                        size: 84,
+                        ring: true,
+                      ),
+                    Positioned(
+                      right: -2,
+                      bottom: -2,
+                      child: Container(
+                        width: 34,
+                        height: 34,
+                        decoration: const BoxDecoration(
+                          color: AppTheme.gold,
+                          shape: BoxShape.circle,
+                        ),
+                        child: _uploadingPhoto
+                            ? const Padding(
+                                padding: EdgeInsets.all(8),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(
+                                Icons.camera_alt,
+                                size: 18,
+                                color: Colors.white,
+                              ),
+                      ),
+                    ),
+                  ],
                 ),
-                size: 84,
-                ring: true,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Center(
+              child: Text(
+                _photo == null
+                    ? 'Tap camera to add profile photo'
+                    : 'Photo selected — tap to change',
+                style: AppTheme.body(12, color: AppTheme.muted),
               ),
             ),
             const SizedBox(height: 16),
@@ -67,6 +126,17 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                 errorText: _nickError,
               ),
               onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 16),
+            Text('Bio', style: AppTheme.body(12, color: AppTheme.muted)),
+            const SizedBox(height: 6),
+            TextField(
+              controller: _bioCtrl,
+              maxLength: 80,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                hintText: 'Tell people about yourself',
+              ),
             ),
             const SizedBox(height: 16),
             Text('Gender', style: AppTheme.body(12, color: AppTheme.muted)),
@@ -116,6 +186,36 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     );
   }
 
+  Future<void> _pickPhoto() async {
+    XFile? picked;
+    try {
+      picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1024,
+        maxHeight: 1024,
+        imageQuality: 82,
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              friendlyErrorText('Photo picker could not open', error),
+            ),
+          ),
+        );
+      }
+      return;
+    }
+    if (picked == null) return;
+    final bytes = await picked.readAsBytes();
+    if (!mounted) return;
+    setState(() {
+      _photo = picked;
+      _photoBytes = bytes;
+    });
+  }
+
   Future<void> _finish() async {
     final nick = _nickCtrl.text.trim();
     setState(() {
@@ -127,9 +227,27 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     if (_nickError != null || _genderError != null || _busy) return;
     setState(() => _busy = true);
     try {
+      var avatarUrl = '';
+      final photo = _photo;
+      if (photo != null) {
+        final uid = AuthService().currentUser?.uid ?? '';
+        if (uid.isEmpty) {
+          throw const CloudinaryException(
+            'Sign in again to upload a profile photo.',
+          );
+        }
+        setState(() => _uploadingPhoto = true);
+        try {
+          avatarUrl = await CloudinaryService().uploadProfileImage(photo, uid);
+        } finally {
+          if (mounted) setState(() => _uploadingPhoto = false);
+        }
+      }
       final profile = await AuthService().saveProfile(
         nickname: nick,
         gender: _gender!,
+        bio: _bioCtrl.text,
+        avatarUrl: avatarUrl,
       );
       if (!mounted) return;
       context.read<AppState>().setAuthenticatedProfile(profile);

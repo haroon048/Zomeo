@@ -43,13 +43,13 @@ class EconomyService {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null || user.uid != profile.uid) {
       throw const EconomyException(
-        'Session match nahi ho raha. Dobara login karke try karo.',
+        'Your session does not match. Please log in again and try again.',
       );
     }
     if (user.isAnonymous || profile.isAnonymous) {
       throw const EconomyException(
-        'Guest mode mein frame/item nahi khareed sakte. '
-        'Email se login karke try karo.',
+        'You cannot buy frames or items in guest mode. '
+        'Please log in with email and try again.',
       );
     }
   }
@@ -310,7 +310,7 @@ class EconomyService {
     if (!isReady) throw const EconomyException('Wallet is not ready yet.');
     if (sender.isAnonymous) {
       throw const EconomyException(
-        'Guest mode mein gift nahi bhej sakte. Email se login karo.',
+        'You cannot send gifts in guest mode. Please log in with email.',
       );
     }
     if (recipientUid.isEmpty) {
@@ -649,9 +649,9 @@ class EconomyService {
     }
     if (lastDenied != null) {
       throw EconomyException(
-        'Purchase nahi ho saka (${canonical.name}). '
-        'Thodi dair baad dobara try karo; phir bhi na ho to '
-        'screenshot bhej do.',
+        'Purchase failed (${canonical.name}). '
+        'Please try again in a little while; if it still does not work, '
+        'please send a screenshot.',
       );
     }
   }
@@ -752,8 +752,8 @@ class EconomyService {
     } on FirebaseException catch (error) {
       if (error.code == 'permission-denied') {
         throw EconomyException(
-          '$itemLabel lag nahi saka. Thodi dair baad dobara try karo; '
-          'phir bhi na ho to screenshot bhej do.',
+          'Could not equip $itemLabel. Please try again in a little while; '
+          'if it still does not work, please send a screenshot.',
         );
       }
       rethrow;
@@ -768,7 +768,7 @@ class EconomyService {
     final profileSnap = await userRef.get();
     if (!profileSnap.exists) {
       throw const EconomyException(
-        'Profile load nahi ho saka. Thodi dair baad dobara try karo.',
+        'Could not load your profile. Please try again in a little while.',
       );
     }
     final inventorySnap = await userRef
@@ -777,12 +777,12 @@ class EconomyService {
         .get();
     if (!inventorySnap.exists) {
       throw EconomyException(
-        '${item.name} owned nahi hai. Pehle Store se purchase karo.',
+        'You do not own ${item.name}. Please purchase it from the Store first.',
       );
     }
     if (!_inventoryActive(inventorySnap.data())) {
       throw EconomyException(
-        '${item.name} expire ho gaya hai. Dobara purchase karo.',
+        '${item.name} has expired. Please purchase it again.',
       );
     }
     final profileData = profileSnap.data() ?? {};

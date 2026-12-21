@@ -6,7 +6,6 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/avatar_presets.dart';
-import '../../data/economy_catalog.dart';
 import '../../providers/app_state.dart';
 import '../../services/cloudinary_service.dart';
 import '../../services/error_text.dart';
@@ -220,21 +219,6 @@ class MeScreen extends StatelessWidget {
                   _menuGroup([
                     _menuRow(
                       context,
-                      Icons.settings_outlined,
-                      'Setting',
-                      () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const SettingsScreen(),
-                        ),
-                      ),
-                    ),
-                  ]),
-                  const SizedBox(height: 16),
-                  _vehicleCard(context, state),
-                  const SizedBox(height: 16),
-                  _menuGroup([
-                    _menuRow(
-                      context,
                       Icons.diversity_3_outlined,
                       'Community',
                       () => Navigator.of(context).push(
@@ -316,6 +300,19 @@ class MeScreen extends StatelessWidget {
                         ),
                       ),
                   ]),
+                  const SizedBox(height: 16),
+                  _menuGroup([
+                    _menuRow(
+                      context,
+                      Icons.settings_outlined,
+                      'Setting',
+                      () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const SettingsScreen(),
+                        ),
+                      ),
+                    ),
+                  ]),
                   if (state.isSuspended) ...[
                     const SizedBox(height: 16),
                     ProCard(
@@ -367,9 +364,9 @@ class MeScreen extends StatelessWidget {
               Text('Transfer songs', style: AppTheme.display(19)),
               const SizedBox(height: 8),
               Text(
-                'Song transfer is not live yet. Jab ye feature ayega, '
-                'aap apne songs apne personal room mein transfer kar '
-                'sakenge. Abhi koi song upload ya transfer nahi hota.',
+                'Song transfer is not live yet. When this feature arrives, '
+                'you will be able to transfer your songs to your personal room. '
+                'No songs are uploaded or transferred yet.',
                 style: AppTheme.body(
                   13.5,
                   weight: FontWeight.w600,
@@ -380,7 +377,7 @@ class MeScreen extends StatelessWidget {
               SizedBox(
                 width: double.infinity,
                 child: GoldButton(
-                  label: 'Samajh gaya',
+                  label: 'Got it',
                   onPressed: () => Navigator.of(sheetContext).pop(),
                 ),
               ),
@@ -428,6 +425,12 @@ class MeScreen extends StatelessWidget {
       child: Stack(
         children: [
           Positioned.fill(child: CustomPaint(painter: _FestiveBannerPainter())),
+          const Positioned(
+            left: -34,
+            top: -6,
+            width: 290,
+            child: GoldenWingsBackdrop(height: 168),
+          ),
           Padding(
             padding: EdgeInsets.fromLTRB(16, topInset + 26, 10, 30),
             child: Row(
@@ -440,7 +443,15 @@ class MeScreen extends StatelessWidget {
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         border: Border.all(color: Colors.white, width: 2.5),
-                        boxShadow: AppTheme.cardShadow,
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(
+                              0xFFFFB300,
+                            ).withValues(alpha: 0.7),
+                            blurRadius: 24,
+                            spreadRadius: 3,
+                          ),
+                        ],
                       ),
                       child: AvatarWidget(
                         user: me,
@@ -559,6 +570,11 @@ class MeScreen extends StatelessWidget {
                               ),
                             ),
                           ),
+                          const SizedBox(width: 4),
+                          if (state.svipTier >= 1)
+                            SvipTag(tier: state.svipTier)
+                          else
+                            VipTag(tier: state.vipTier),
                         ],
                       ),
                       const SizedBox(height: 6),
@@ -573,6 +589,7 @@ class MeScreen extends StatelessWidget {
                         bdId: state.myProfile?.bdId ?? '',
                         hostAgencyId: state.myProfile?.hostAgencyId ?? '',
                         vipTag: VipTag(tier: state.vipTier),
+                        showTierTag: false,
                       ),
                     ],
                   ),
@@ -589,90 +606,6 @@ class MeScreen extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _vehicleCard(BuildContext context, AppState state) {
-    final me = state.me;
-    final radius = BorderRadius.circular(AppTheme.radiusLg);
-    return Material(
-      color: Colors.transparent,
-      borderRadius: radius,
-      child: InkWell(
-        onTap: () => Navigator.of(
-          context,
-        ).push(MaterialPageRoute(builder: (_) => const MyDressScreen())),
-        borderRadius: radius,
-        child: Ink(
-          padding: const EdgeInsets.all(15),
-          decoration: BoxDecoration(
-            gradient: AppTheme.festiveGradient,
-            borderRadius: radius,
-            border: Border.all(color: Colors.white.withValues(alpha: 0.5)),
-            boxShadow: AppTheme.cardShadow,
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 58,
-                height: 58,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.35),
-                  ),
-                ),
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 0, end: 6),
-                  duration: const Duration(milliseconds: 900),
-                  curve: Curves.easeInOut,
-                  builder: (_, value, child) => Transform.translate(
-                    offset: Offset(value, 0),
-                    child: child,
-                  ),
-                  child: const Icon(
-                    Icons.directions_car,
-                    size: 36,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Animated vehicle',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTheme.display(17, color: Colors.white),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      EconomyCatalog.storeItemById(
-                            me.equippedVehicleId,
-                          )?.name ??
-                          'Equip a vehicle from My dress',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTheme.body(
-                        12.5,
-                        weight: FontWeight.w600,
-                        color: Colors.white.withValues(alpha: 0.9),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 6),
-              const Icon(Icons.chevron_right, color: Colors.white),
-            ],
-          ),
-        ),
       ),
     );
   }

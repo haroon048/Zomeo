@@ -113,7 +113,7 @@ class _RoomMusicSheetState extends State<RoomMusicSheet> {
       final file = await AudioPickerService.pickAudio();
       if (file == null || !mounted) return;
       if (file.size > 25 * 1024 * 1024) {
-        _show('Song 25 MB se bara hai. Chhota song select karo.');
+        _show('This song is larger than 25 MB. Please select a smaller song.');
         return;
       }
       setState(() => _busy = true);
@@ -130,7 +130,7 @@ class _RoomMusicSheetState extends State<RoomMusicSheet> {
         category: _uploadCategory,
       );
       if (!mounted) return;
-      _show('Music library mein add ho gaya.');
+      _show('Added to the music library.');
       if (state.canPlayRoomMusic) {
         await state.playRoomMusicItem(
           item,
@@ -139,7 +139,7 @@ class _RoomMusicSheetState extends State<RoomMusicSheet> {
       }
     } catch (error) {
       await state.stopLocalMusicPreview();
-      if (mounted) _show(friendlyErrorText('Music add nahi ho saka', error));
+      if (mounted) _show(friendlyErrorText('Could not add music', error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -155,7 +155,7 @@ class _RoomMusicSheetState extends State<RoomMusicSheet> {
     try {
       await action();
     } catch (error) {
-      if (mounted) _show(friendlyErrorText('Music action nahi ho saka', error));
+      if (mounted) _show(friendlyErrorText('Music action failed', error));
     }
   }
 
@@ -164,7 +164,9 @@ class _RoomMusicSheetState extends State<RoomMusicSheet> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Delete song?'),
-        content: Text('"${item.title}" music library se delete ho jayega.'),
+        content: Text(
+          '"${item.title}" will be deleted from the music library.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -350,9 +352,7 @@ class _RoomMusicSheetState extends State<RoomMusicSheet> {
                             ),
                             onTap: () {
                               if (!state.canPlayRoomMusic) {
-                                _show(
-                                  'Music chalane ke liye pehle mic seat lo.',
-                                );
+                                _show('Take a mic seat first to play music.');
                                 return;
                               }
                               _run(() => state.playRoomMusicItem(item));
@@ -365,8 +365,8 @@ class _RoomMusicSheetState extends State<RoomMusicSheet> {
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                 child: Text(
                   state.canPlayRoomMusic
-                      ? 'Song upload hoga taake room mein sab ko sunai de. Max 25 MB.'
-                      : 'Music chalane ke liye mic seat lo. Song upload hoga taake room mein sab ko sunai de. Max 25 MB.',
+                      ? 'The song will be uploaded so everyone in the room can hear it. Max 25 MB.'
+                      : 'Take a mic seat to play music. The song will be uploaded so everyone in the room can hear it. Max 25 MB.',
                   textAlign: TextAlign.center,
                   style: AppTheme.body(11.5, color: AppTheme.muted),
                 ),
@@ -403,7 +403,7 @@ class _RoomMusicSheetState extends State<RoomMusicSheet> {
                       label: Text(
                         _busy || state.roomMusicLoading
                             ? state.roomMusicUploadProgress != null
-                                  ? 'Uploading ${(state.roomMusicUploadProgress! * 100).round()}% — song chal raha hai'
+                                  ? 'Uploading ${(state.roomMusicUploadProgress! * 100).round()}% — song is playing'
                                   : 'Uploading music...'
                             : 'Add Music',
                         style: AppTheme.display(16, color: Colors.white),
@@ -474,7 +474,7 @@ class _PlayerCard extends StatelessWidget {
                     ),
                     Text(
                       music == null
-                          ? 'Add Music se mobile song select karo'
+                          ? 'Select a song from your mobile with Add Music'
                           : '${music.category} • ${music.ownerName}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -634,7 +634,7 @@ class _EmptyMusic extends StatelessWidget {
             Text(
               error ??
                   (hasAny
-                      ? 'Is category/search mein song nahi hai.'
+                      ? 'There are no songs in this category/search.'
                       : 'No music can be displayed'),
               textAlign: TextAlign.center,
               style: AppTheme.body(13, color: AppTheme.muted),

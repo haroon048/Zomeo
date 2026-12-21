@@ -43,7 +43,6 @@ class _StoreScreenState extends State<StoreScreen> {
   static const _tabs = [
     'Car',
     'Frame',
-    'Seat Frame',
     'Mic Wave',
     'Entry',
     'Special',
@@ -52,7 +51,6 @@ class _StoreScreenState extends State<StoreScreen> {
   static const _tabIcons = <String, IconData>{
     'Car': Icons.directions_car_filled_outlined,
     'Frame': Icons.crop_square_rounded,
-    'Seat Frame': Icons.chair_outlined,
     'Mic Wave': Icons.graphic_eq_rounded,
     'Entry': Icons.auto_awesome_rounded,
     'Special': Icons.auto_awesome_outlined,
@@ -791,7 +789,7 @@ class _StoreScreenState extends State<StoreScreen> {
         !state.isAdmin &&
         !state.ownedStoreItems.contains(item.id)) {
       messenger.showSnackBar(
-        const SnackBar(content: Text('ADMIN Dragon sirf admin ke liye hai')),
+        const SnackBar(content: Text('ADMIN Dragon is for admins only')),
       );
       return;
     }
@@ -830,8 +828,8 @@ class _StoreScreenState extends State<StoreScreen> {
           messenger.showSnackBar(
             SnackBar(
               content: Text(
-                '${item.name} purchase ho gaya, equip nahi ho saka. '
-                'Dobara tap karke equip karo.',
+                '${item.name} has been purchased but could not be equipped. '
+                'Tap again to equip it.',
               ),
             ),
           );

@@ -32,7 +32,6 @@ flutter:
     - assets/frames/
     - assets/entries/
     - assets/cars/
-    - assets/seat_frames/
     - assets/gifts/
     - assets/relationship/
     - assets/vip/

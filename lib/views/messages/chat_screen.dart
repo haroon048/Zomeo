@@ -365,11 +365,11 @@ class _ChatScreenState extends State<ChatScreen> {
       final room = await state.roomService.findUserRoom(widget.profile.uid);
       if (!mounted) return;
       if (room == null) {
-        _snack('${widget.profile.nickname} abhi kisi room mein nahi hai.');
+        _snack('${widget.profile.nickname} is not in any room right now.');
         return;
       }
       if (room.locked && room.hostUid != state.authUid) {
-        _snack('Ye room locked hai, host ki invite chahiye.');
+        _snack('This room is locked; you need an invite from the host.');
         return;
       }
       state.enterRoomModel(room);
@@ -379,11 +379,11 @@ class _ChatScreenState extends State<ChatScreen> {
           context,
         ).push(MaterialPageRoute(builder: (_) => const RoomScreen()));
       } else {
-        _snack(state.backendError ?? 'Room open nahi ho saka.');
+        _snack(state.backendError ?? 'Could not open the room.');
       }
     } catch (error) {
       if (mounted) {
-        _snack(friendlyErrorText('Track nahi ho saka', error));
+        _snack(friendlyErrorText('Could not track this user', error));
       }
     } finally {
       if (mounted) setState(() => _tracking = false);
@@ -579,7 +579,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     tooltip: 'Voice message',
                     icon: const Icon(Icons.mic_none, size: 28),
                     color: AppTheme.text,
-                    onPressed: () => _snack('Voice message jald aa raha hai.'),
+                    onPressed: () => _snack('Voice messages are coming soon.'),
                   ),
                   Expanded(
                     child: Container(

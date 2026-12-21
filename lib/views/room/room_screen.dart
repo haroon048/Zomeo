@@ -21,6 +21,7 @@ import '../../theme/app_theme.dart';
 import 'room_information_screen.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../widgets/decoration_frame.dart';
+import '../../widgets/car_entry_effect.dart';
 import '../../widgets/entry_effect.dart';
 import '../../widgets/gift_art.dart';
 import '../../widgets/gold_button.dart';
@@ -92,6 +93,8 @@ class _RoomScreenState extends State<RoomScreen> {
     _entranceTimer = Timer(
       entryId.isNotEmpty
           ? EntryEffectOverlay.duration
+          : CarEntryEffect.hasVehicle(vehicleId)
+          ? CarEntryEffect.duration
           : VipEntryEffect.hasEffect(vipTier)
           ? VipEntryEffect.durationFor(vipTier)
           : const Duration(seconds: 4),
@@ -1185,6 +1188,21 @@ class _RoomScreenState extends State<RoomScreen> {
                       child: EntryEffectOverlay(
                         key: ValueKey('entry-$_entranceEntryId-$_entranceName'),
                         effectId: _entranceEntryId!,
+                        name: _entranceName!,
+                        avatarUrl: _entranceAvatarUrl ?? '',
+                        onDone: _hideEntrance,
+                      ),
+                    )
+                  else if (CarEntryEffect.hasVehicle(
+                        _entranceVehicleId ?? '',
+                      ) &&
+                      _entranceName != null)
+                    Positioned.fill(
+                      child: CarEntryEffect(
+                        key: ValueKey(
+                          'car-entry-$_entranceVehicleId-$_entranceName',
+                        ),
+                        vehicleId: _entranceVehicleId!,
                         name: _entranceName!,
                         avatarUrl: _entranceAvatarUrl ?? '',
                         onDone: _hideEntrance,
@@ -3927,51 +3945,53 @@ class _RoomScreenState extends State<RoomScreen> {
     String label,
     bool enabled,
     String reason,
-    VoidCallback? onTap,
-  ) {
-    return InkWell(
-      onTap: enabled
-          ? onTap
-          : () => ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text(reason))),
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        width: 62,
-        padding: const EdgeInsets.symmetric(vertical: 7),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: enabled ? 0.5 : 0.25),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: const Color(0xFFB8860B).withValues(alpha: 0.4),
+    VoidCallback? onTap, {
+    bool divider = true,
+  }) {
+    return Expanded(
+      child: Tooltip(
+        message: label,
+        child: InkWell(
+          onTap: enabled
+              ? onTap
+              : () => ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(SnackBar(content: Text(reason))),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            decoration: BoxDecoration(
+              border: divider
+                  ? Border(
+                      right: BorderSide(
+                        color: const Color(0xFFB8860B).withValues(alpha: 0.35),
+                      ),
+                    )
+                  : null,
+            ),
+            child: Icon(
+              icon,
+              size: 24,
+              color: enabled
+                  ? const Color(0xFF4E342E)
+                  : const Color(0xFF9E9E9E).withValues(alpha: 0.55),
+            ),
           ),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              size: 20,
-              color: enabled
-                  ? const Color(0xFFB71C1C)
-                  : const Color(0xFF9E9E9E),
-            ),
-            const SizedBox(height: 2),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                label,
-                maxLines: 1,
-                style: AppTheme.body(
-                  10,
-                  weight: FontWeight.w700,
-                  color: enabled
-                      ? const Color(0xFF5D4037)
-                      : const Color(0xFF9E9E9E),
-                ),
-              ),
-            ),
-          ],
+      ),
+    );
+  }
+
+  Widget _sideCircleBtn(IconData icon, String tooltip, VoidCallback onTap) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 8),
+      child: Material(
+        color: const Color(0xFF8D6E63).withValues(alpha: 0.45),
+        shape: const CircleBorder(),
+        child: IconButton(
+          tooltip: tooltip,
+          visualDensity: VisualDensity.compact,
+          icon: Icon(icon, size: 21, color: Colors.white),
+          onPressed: onTap,
         ),
       ),
     );
@@ -4110,7 +4130,7 @@ class _RoomScreenState extends State<RoomScreen> {
             children: [
               Icon(
                 icon,
-                size: 26,
+                size: 29,
                 color: onTap == null ? color.withValues(alpha: 0.35) : color,
               ),
               const SizedBox(height: 3),
@@ -4156,21 +4176,13 @@ class _RoomScreenState extends State<RoomScreen> {
         : state.currentRoom?.hostId == 0;
     final isRoomHost =
         user.uid.isNotEmpty && user.uid == state.currentRoom?.hostUid;
-    final recent = state.roomChat
-        .where((m) => m.senderUid == user.uid && !m.isSystem && !m.isGift)
-        .toList()
-        .reversed
-        .take(3)
-        .toList()
-        .reversed
-        .toList();
+    final memberRole = member?.role.trim() ?? '';
     final roleTags = <String>[
       if (isRoomHost) 'Host',
-      if (member != null &&
-          member.role.trim().isNotEmpty &&
-          member.role.trim().toLowerCase() != 'member' &&
-          member.role.trim().toLowerCase() != 'host')
-        member.role.trim(),
+      if (memberRole.isNotEmpty &&
+          memberRole.toLowerCase() != 'member' &&
+          memberRole.toLowerCase() != 'host')
+        memberRole.toLowerCase() == 'admin' ? 'Room Admin' : memberRole,
     ];
     var myRank = _roleRank(state.adminUser?.role ?? '');
     for (final t in state.myProfile?.tags ?? const <String>[]) {
@@ -4180,11 +4192,12 @@ class _RoomScreenState extends State<RoomScreen> {
     var targetRank = _roleRank(member?.role ?? '');
     if (isRoomHost && targetRank < 50) targetRank = 50;
     final canModerate = !isSelf && myRank >= 50 && myRank > targetRank;
+    final canVoiceMute = seat != null && (canModerate || isSelf || isHost);
     final modReason = isSelf
-        ? 'Apne aap ko moderate nahi kar sakte'
+        ? 'You cannot moderate yourself'
         : myRank < 50
-        ? 'Sirf Host/Admin/Supervisor moderate kar sakta hai'
-        : 'Apne se upar ya barabar post wale ko kick/mute nahi kar sakte';
+        ? 'Only a Host/Admin/Supervisor can moderate'
+        : 'You cannot kick/mute someone with a higher or equal role';
     final displayId = (member?.zomeoId ?? '').isNotEmpty
         ? member!.zomeoId
         : (user.id > 0 ? '${user.id}' : '');
@@ -4195,490 +4208,403 @@ class _RoomScreenState extends State<RoomScreen> {
       builder: (sheetContext) => StatefulBuilder(
         builder: (sheetContext, setSheetState) {
           final following = state.followingUids.contains(user.uid);
-          return SafeArea(
-            top: false,
-            child: Stack(
-              clipBehavior: Clip.none,
-              alignment: Alignment.topCenter,
-              children: [
-                Container(
-                  width: double.infinity,
-                  margin: const EdgeInsets.only(top: 86),
-                  padding: const EdgeInsets.fromLTRB(16, 62, 16, 10),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Color(0xFFFFB26B),
-                        Color(0xFFFFD9A0),
-                        Color(0xFFFFF6E0),
-                      ],
+          return StreamBuilder<UserProfile?>(
+            stream: user.uid.isEmpty || Firebase.apps.isEmpty
+                ? null
+                : RelationshipService().profileStream(user.uid),
+            builder: (context, profileSnapshot) {
+              final profile = profileSnapshot.data;
+              final familyName = profile?.familyId == 'sweet-family'
+                  ? 'Sweet Family'
+                  : '';
+              final badgeCount =
+                  (SvipDecor.isValid(user.svipTier) || user.vipTier > 0
+                      ? 1
+                      : 0) +
+                  (isRoomHost ? 1 : 0) +
+                  (familyName.isNotEmpty ? 1 : 0) +
+                  roleTags.length;
+              return SafeArea(
+                top: false,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  alignment: Alignment.topCenter,
+                  children: [
+                    // Large golden wings + crown around the DP; supplied
+                    // artwork as-is, hidden behind the banner card.
+                    const Positioned(
+                      left: -38,
+                      right: -38,
+                      top: -2,
+                      child: GoldenWingsBackdrop(height: 262),
                     ),
-                    borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(26),
-                    ),
-                    border: Border.all(
-                      color: const Color(0xFFD4AF37),
-                      width: 2,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFFFF9800).withValues(alpha: 0.45),
-                        blurRadius: 24,
-                        offset: const Offset(0, -4),
-                      ),
-                    ],
-                  ),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                    GlowingGoldCard(
+                      margin: const EdgeInsets.only(top: 148),
+                      padding: const EdgeInsets.fromLTRB(16, 66, 16, 8),
+                      topRadius: 20,
+                      child: SingleChildScrollView(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Flexible(
-                              child: Text(
-                                user.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTheme.display(
-                                  19,
-                                ).copyWith(color: const Color(0xFF4E2A00)),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            const Icon(
-                              Icons.favorite,
-                              size: 16,
-                              color: Color(0xFFFF2E88),
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              _flagEmoji(user.country),
-                              style: const TextStyle(fontSize: 16),
-                            ),
-                          ],
-                        ),
-                        if (displayId.isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.55),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              'ID $displayId',
-                              style: AppTheme.body(
-                                12,
-                                weight: FontWeight.w800,
-                                color: const Color(0xFF5D4037),
-                              ),
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 10),
-                        _GlowPulse(
-                          child: ProfileTags(
-                            level: user.level,
-                            vipTier: user.vipTier,
-                            svipTier: user.svipTier,
-                            tags: roleTags,
-                            vipTag: user.vipTier > 0
-                                ? VipBadge(tier: user.vipTier)
-                                : null,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Wrap(
-                          alignment: WrapAlignment.center,
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: [
-                            _miniBadge(
-                              'Lv ${user.level}',
-                              const Color(0xFF2E7D32),
-                            ),
-                            if (SvipDecor.isValid(user.svipTier))
-                              _miniBadge(
-                                'SVIP${user.svipTier}',
-                                const Color(0xFFB8860B),
-                              )
-                            else if (user.vipTier > 0)
-                              _miniBadge(
-                                'VIP${user.vipTier}',
-                                const Color(0xFF7B1FA2),
-                              ),
-                            if (isRoomHost)
-                              _miniBadge('HOST', const Color(0xFFFF6F00)),
-                            if (seat != null)
-                              _miniBadge(
-                                user.muted ? 'Muted' : 'On mic',
-                                user.muted
-                                    ? const Color(0xFFE53935)
-                                    : const Color(0xFF00897B),
-                              ),
-                            if (user.country.trim().isNotEmpty)
-                              _miniBadge(
-                                user.country.trim().toUpperCase(),
-                                const Color(0xFF1565C0),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.45),
-                            borderRadius: BorderRadius.circular(12),
-                            border: const Border(
-                              left: BorderSide(
-                                color: Color(0xFF00BFA5),
-                                width: 3,
-                              ),
-                            ),
-                          ),
-                          child: recent.isEmpty
-                              ? Text(
-                                  'No recent messages in this room',
-                                  style: AppTheme.body(
-                                    12.5,
-                                    color: const Color(0xFF795548),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Flexible(
+                                  child: DecoratedName(
+                                    name: user.name,
+                                    size: 21,
                                   ),
-                                )
-                              : Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    for (final m in recent)
-                                      Padding(
-                                        padding: const EdgeInsets.only(
-                                          bottom: 3,
-                                        ),
-                                        child: RichText(
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          text: TextSpan(
-                                            style: AppTheme.body(
-                                              13,
-                                              color: const Color(0xFF4E342E),
-                                            ),
-                                            children: [
-                                              TextSpan(
-                                                text: '${m.sender}: ',
-                                                style: AppTheme.body(
-                                                  13,
-                                                  weight: FontWeight.w800,
-                                                  color: const Color(
-                                                    0xFF00897B,
+                                ),
+                                const SizedBox(width: 7),
+                                FlagChip(country: user.country),
+                              ],
+                            ),
+                            if (displayId.isNotEmpty) ...[
+                              const SizedBox(height: 5),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF8E87A0),
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: Text(
+                                      'ID',
+                                      style: AppTheme.body(
+                                        11,
+                                        weight: FontWeight.w800,
+                                        color: Colors.white,
+                                      ).copyWith(fontStyle: FontStyle.italic),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 7),
+                                  Text(
+                                    displayId,
+                                    style: AppTheme.display(
+                                      18,
+                                      color: const Color(0xFF3A3A44),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                            const SizedBox(height: 9),
+                            _GlowPulse(
+                              child: ProfileTags(
+                                level: user.level,
+                                charm: isSelf ? state.fansCount : 0,
+                                vipTier: user.vipTier,
+                                svipTier: user.svipTier,
+                                familyName: familyName,
+                                tags: [
+                                  ...roleTags,
+                                  ...(profile?.tags ?? const <String>[]),
+                                ],
+                                agencyId: profile?.agencyId ?? '',
+                                bdId: profile?.bdId ?? '',
+                                hostAgencyId: profile?.hostAgencyId ?? '',
+                                vipTag: user.vipTier > 0
+                                    ? VipBadge(tier: user.vipTier)
+                                    : null,
+                              ),
+                            ),
+                            if (badgeCount > 0) ...[
+                              const SizedBox(height: 9),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(7),
+                                    child: Image.asset(
+                                      'assets/relationship/honors_badge.png',
+                                      width: 36,
+                                      height: 28,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, _, _) =>
+                                          const SizedBox.shrink(),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  const Icon(
+                                    Icons.military_tech,
+                                    size: 26,
+                                    color: Color(0xFFFF8F00),
+                                  ),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    '($badgeCount)',
+                                    style: AppTheme.body(
+                                      15,
+                                      weight: FontWeight.w800,
+                                      color: const Color(0xFFFF8F00),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                if (!isSelf)
+                                  _popupAction(
+                                    Icons.favorite,
+                                    following ? 'Followed' : 'Follow',
+                                    following
+                                        ? const Color(0xFFB0BEC5)
+                                        : const Color(0xFFFF2E88),
+                                    user.uid.isEmpty
+                                        ? null
+                                        : () async {
+                                            await state.toggleFollowUid(
+                                              user.uid,
+                                            );
+                                            if (sheetContext.mounted) {
+                                              setSheetState(() {});
+                                            }
+                                          },
+                                  ),
+                                _popupAction(
+                                  Icons.alternate_email,
+                                  'Mention',
+                                  const Color(0xFF00BFA5),
+                                  () {
+                                    Navigator.of(sheetContext).pop();
+                                    setState(() => _showInput = true);
+                                    _chatCtrl.text = '@${user.name} ';
+                                    _chatCtrl.selection =
+                                        TextSelection.fromPosition(
+                                          TextPosition(
+                                            offset: _chatCtrl.text.length,
+                                          ),
+                                        );
+                                    _inputFocus.requestFocus();
+                                  },
+                                ),
+                                if (!isSelf)
+                                  _popupAction(
+                                    Icons.chat_bubble,
+                                    'Chat',
+                                    const Color(0xFF43A047),
+                                    user.uid.isEmpty
+                                        ? null
+                                        : () {
+                                            Navigator.of(sheetContext).pop();
+                                            Navigator.of(context).push(
+                                              MaterialPageRoute(
+                                                builder: (_) => ChatScreen(
+                                                  profile: UserProfile(
+                                                    uid: user.uid,
+                                                    email: '',
+                                                    nickname: user.name,
+                                                    gender: '',
+                                                    country: user.country,
+                                                    level: user.level,
+                                                    bio: user.bio,
+                                                    isAnonymous: false,
+                                                    avatarUrl: user.avatarUrl,
+                                                    vipTier: user.vipTier,
+                                                    svipTier: user.svipTier,
                                                   ),
                                                 ),
                                               ),
-                                              TextSpan(text: m.text),
-                                            ],
-                                          ),
+                                            );
+                                          },
+                                  ),
+                                _popupAction(
+                                  Icons.description,
+                                  'Profile',
+                                  const Color(0xFF42A5F5),
+                                  () {
+                                    Navigator.of(sheetContext).pop();
+                                    Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (_) => UserProfileScreen(
+                                          userId: user.id,
+                                          profile: user.uid.isEmpty
+                                              ? null
+                                              : profile ??
+                                                    UserProfile(
+                                                      uid: user.uid,
+                                                      email: '',
+                                                      nickname: user.name,
+                                                      gender: '',
+                                                      country: user.country,
+                                                      level: user.level,
+                                                      bio: user.bio,
+                                                      isAnonymous: false,
+                                                      avatarUrl: user.avatarUrl,
+                                                      vipTier: user.vipTier,
+                                                      svipTier: user.svipTier,
+                                                    ),
                                         ),
                                       ),
-                                  ],
+                                    );
+                                  },
                                 ),
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            if (!isSelf)
-                              _popupAction(
-                                following
-                                    ? Icons.favorite
-                                    : Icons.favorite_border,
-                                following ? 'Followed' : 'Follow',
-                                const Color(0xFFFF2E88),
-                                user.uid.isEmpty
-                                    ? null
-                                    : () async {
-                                        await state.toggleFollowUid(user.uid);
-                                        if (sheetContext.mounted) {
-                                          setSheetState(() {});
-                                        }
-                                      },
-                              ),
-                            _popupAction(
-                              Icons.alternate_email,
-                              'Mention',
-                              const Color(0xFF00897B),
-                              () {
-                                Navigator.of(sheetContext).pop();
-                                setState(() => _showInput = true);
-                                _chatCtrl.text = '@${user.name} ';
-                                _chatCtrl
-                                    .selection = TextSelection.fromPosition(
-                                  TextPosition(offset: _chatCtrl.text.length),
-                                );
-                                _inputFocus.requestFocus();
-                              },
-                            ),
-                            if (!isSelf)
-                              _popupAction(
-                                Icons.chat_bubble,
-                                'Chat',
-                                const Color(0xFF43A047),
-                                user.uid.isEmpty
-                                    ? null
-                                    : () {
-                                        Navigator.of(sheetContext).pop();
-                                        Navigator.of(context).push(
-                                          MaterialPageRoute(
-                                            builder: (_) => ChatScreen(
-                                              profile: UserProfile(
-                                                uid: user.uid,
-                                                email: '',
-                                                nickname: user.name,
-                                                gender: '',
-                                                country: user.country,
-                                                level: user.level,
-                                                bio: user.bio,
-                                                isAnonymous: false,
-                                                avatarUrl: user.avatarUrl,
-                                                vipTier: user.vipTier,
-                                                svipTier: user.svipTier,
-                                              ),
+                                _popupAction(
+                                  Icons.card_giftcard,
+                                  'Gift',
+                                  const Color(0xFFFF5722),
+                                  user.uid.isEmpty
+                                      ? null
+                                      : () {
+                                          Navigator.of(sheetContext).pop();
+                                          showModalBottomSheet(
+                                            context: context,
+                                            isScrollControlled: true,
+                                            backgroundColor: Colors.transparent,
+                                            builder: (_) => GiftSheet(
+                                              targetUid: user.uid,
+                                              targetName: user.name,
                                             ),
-                                          ),
-                                        );
-                                      },
-                              ),
-                            _popupAction(
-                              Icons.badge_outlined,
-                              'Profile',
-                              const Color(0xFF1E88E5),
-                              () {
-                                Navigator.of(sheetContext).pop();
-                                Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) => UserProfileScreen(
-                                      userId: user.id,
-                                      profile: user.uid.isEmpty
-                                          ? null
-                                          : UserProfile(
-                                              uid: user.uid,
-                                              email: '',
-                                              nickname: user.name,
-                                              gender: '',
-                                              country: user.country,
-                                              level: user.level,
-                                              bio: user.bio,
-                                              isAnonymous: false,
-                                              avatarUrl: user.avatarUrl,
-                                              vipTier: user.vipTier,
-                                              svipTier: user.svipTier,
-                                            ),
-                                    ),
-                                  ),
-                                );
-                              },
+                                          );
+                                        },
+                                ),
+                              ],
                             ),
-                            if (seat != null)
-                              _popupAction(
-                                user.muted ? Icons.mic : Icons.mic_off,
-                                user.muted ? 'Unmute' : 'Mute',
-                                const Color(0xFF6D4C41),
-                                (isSelf || isHost)
-                                    ? () {
-                                        if (isSelf) {
-                                          state.toggleMic();
-                                        } else {
-                                          state.toggleMuteUser(seat);
-                                        }
-                                        Navigator.of(sheetContext).pop();
-                                      }
-                                    : null,
-                              ),
-                            if (!isSelf)
-                              _popupAction(
-                                Icons.card_giftcard,
-                                'Gift',
-                                const Color(0xFFE53935),
-                                user.uid.isEmpty
-                                    ? null
-                                    : () {
-                                        Navigator.of(sheetContext).pop();
-                                        showModalBottomSheet(
-                                          context: context,
-                                          isScrollControlled: true,
-                                          backgroundColor: Colors.transparent,
-                                          builder: (_) => GiftSheet(
-                                            targetUid: user.uid,
-                                            targetName: user.name,
-                                          ),
-                                        );
-                                      },
-                              ),
-                            if (isSelf && seat != null)
-                              _popupAction(
-                                Icons.exit_to_app,
-                                'Leave mic',
-                                const Color(0xFFE53935),
-                                () {
-                                  state.leaveMic();
-                                  Navigator.of(sheetContext).pop();
-                                },
-                              ),
-                          ],
-                        ),
-                        const Divider(color: Color(0x33B8860B), height: 14),
-                        Wrap(
-                          alignment: WrapAlignment.center,
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: [
-                            _modBtn(
-                              context,
-                              seat != null && state.seatLocked[seat]
-                                  ? Icons.lock_open
-                                  : Icons.lock_outline,
-                              'Lock seat',
-                              canModerate && seat != null,
-                              seat == null
-                                  ? 'User seat par nahi hai'
-                                  : modReason,
-                              () {
-                                state.toggleSeatLock(seat!);
-                                Navigator.of(sheetContext).pop();
-                              },
-                            ),
-                            _modBtn(
-                              context,
-                              Icons.person_remove_outlined,
-                              'Seat se hatao',
-                              canModerate && seat != null,
-                              seat == null
-                                  ? 'User seat par nahi hai'
-                                  : modReason,
-                              () {
-                                state.kickFromSeat(seat!);
-                                Navigator.of(sheetContext).pop();
-                              },
-                            ),
-                            _modBtn(
-                              context,
-                              user.muted ? Icons.mic : Icons.mic_off,
-                              user.muted ? 'Voice on' : 'Voice band',
-                              canModerate && seat != null,
-                              seat == null
-                                  ? 'User seat par nahi hai'
-                                  : modReason,
-                              () {
-                                state.toggleMuteUser(seat!);
-                                Navigator.of(sheetContext).pop();
-                              },
-                            ),
-                            _modBtn(
-                              context,
-                              Icons.chat_bubble_outline,
-                              'Chat band',
-                              false,
-                              'Chat mute abhi available nahi hai',
-                              null,
-                            ),
-                            _modBtn(
-                              context,
-                              Icons.logout,
-                              'Kick',
-                              false,
-                              'Room kick abhi available nahi hai, seat se hata sakte hain',
-                              null,
-                            ),
-                            _modBtn(
-                              context,
-                              state.voiceSpeakerOn
-                                  ? Icons.volume_up
-                                  : Icons.volume_off,
-                              'Speaker',
-                              true,
-                              '',
-                              () {
-                                state.toggleSpeaker();
-                                setSheetState(() {});
-                              },
-                            ),
-                            _modBtn(
-                              context,
-                              Icons.share,
-                              'Share',
-                              true,
-                              '',
-                              () {
-                                final roomId = state.currentRoom?.id ?? '';
-                                Navigator.of(sheetContext).pop();
-                                if (roomId.isNotEmpty) {
-                                  _shareRoom(context, roomId);
-                                }
-                              },
+                            const Divider(color: Color(0x33B8860B), height: 14),
+                            Row(
+                              children: [
+                                _modBtn(
+                                  context,
+                                  seat != null && state.seatLocked[seat]
+                                      ? Icons.lock_open
+                                      : Icons.lock_outline,
+                                  'Lock seat',
+                                  canModerate && seat != null,
+                                  seat == null
+                                      ? 'User is not on a seat'
+                                      : modReason,
+                                  () {
+                                    state.toggleSeatLock(seat!);
+                                    Navigator.of(sheetContext).pop();
+                                  },
+                                ),
+                                _modBtn(
+                                  context,
+                                  Icons.mic_external_off,
+                                  'Remove from seat',
+                                  canModerate && seat != null,
+                                  seat == null
+                                      ? 'User is not on a seat'
+                                      : modReason,
+                                  () {
+                                    state.kickFromSeat(seat!);
+                                    Navigator.of(sheetContext).pop();
+                                  },
+                                ),
+                                _modBtn(
+                                  context,
+                                  user.muted
+                                      ? Icons.volume_up
+                                      : Icons.volume_off,
+                                  user.muted ? 'Unmute voice' : 'Mute voice',
+                                  canVoiceMute,
+                                  seat == null
+                                      ? 'User is not on a seat'
+                                      : modReason,
+                                  () {
+                                    if (isSelf) {
+                                      state.toggleMic();
+                                    } else {
+                                      state.toggleMuteUser(seat!);
+                                    }
+                                    setSheetState(() {});
+                                  },
+                                ),
+                                _modBtn(
+                                  context,
+                                  Icons.speaker_notes_off,
+                                  'Mute chat',
+                                  false,
+                                  'Chat mute is not available yet',
+                                  null,
+                                ),
+                                _modBtn(
+                                  context,
+                                  Icons.logout,
+                                  'Kick',
+                                  false,
+                                  'Room kick is not available yet; you can remove them from the seat',
+                                  null,
+                                  divider: false,
+                                ),
+                              ],
                             ),
                           ],
                         ),
-                      ],
-                    ),
-                  ),
-                ),
-                Positioned(
-                  top: 0,
-                  // One frame only around the DP (SVIP > equipped > VIP),
-                  // never stacked with extra decoration.
-                  child: AvatarWidget(
-                    user: user,
-                    frameId: user.equippedFrameId,
-                    size: 76,
-                    framed: true,
-                  ),
-                ),
-                if (SvipDecor.isValid(user.svipTier) || user.vipTier > 0)
-                  Positioned(
-                    top: 96,
-                    right: 14,
-                    child: Text(
-                      SvipDecor.isValid(user.svipTier)
-                          ? 'SVIP${user.svipTier}'
-                          : 'VIP${user.vipTier}',
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w900,
-                        fontStyle: FontStyle.italic,
-                        color: Color(0xFFB8860B),
                       ),
                     ),
-                  ),
-                Positioned(
-                  top: 92,
-                  left: 8,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
+                    const Positioned(
+                      top: 118,
+                      left: 24,
+                      child: Icon(
                         Icons.auto_awesome,
-                        size: 18,
-                        color: Color(0xFFD4AF37),
+                        size: 19,
+                        color: Color(0xFFFFD54F),
                       ),
-                      if (!isSelf)
-                        IconButton(
-                          tooltip: 'Report or block',
-                          visualDensity: VisualDensity.compact,
-                          icon: const Icon(
-                            Icons.notifications_outlined,
-                            size: 22,
-                            color: Color(0xFF6D4C41),
-                          ),
-                          onPressed: () =>
-                              _reportBlockSheet(context, state, user),
+                    ),
+                    Positioned(
+                      top: 34,
+                      // One frame only around the DP (SVIP > equipped
+                      // > VIP), never stacked; wings are card decor.
+                      child: Container(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(
+                                0xFFFFB300,
+                              ).withValues(alpha: 0.65),
+                              blurRadius: 28,
+                              spreadRadius: 4,
+                            ),
+                          ],
                         ),
-                    ],
-                  ),
+                        child: AvatarWidget(
+                          user: user,
+                          frameId: user.equippedFrameId,
+                          size: 100,
+                          framed: true,
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      top: 166,
+                      right: 12,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _sideCircleBtn(
+                            state.voiceSpeakerOn
+                                ? Icons.volume_up
+                                : Icons.volume_off,
+                            state.voiceSpeakerOn
+                                ? 'Speaker on - tap for earpiece'
+                                : 'Earpiece on - tap for speaker',
+                            () {
+                              state.toggleSpeaker();
+                              setSheetState(() {});
+                            },
+                          ),
+                          if (!isSelf)
+                            _sideCircleBtn(
+                              Icons.notifications_outlined,
+                              'Report or block',
+                              () => _reportBlockSheet(context, state, user),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              );
+            },
           );
         },
       ),
@@ -5191,7 +5117,7 @@ class _RoomScreenState extends State<RoomScreen> {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                       child: Text(
-                        'Abhi koi online nahi hai.',
+                        'No one is online yet.',
                         style: AppTheme.body(13, color: AppTheme.muted),
                       ),
                     )
@@ -5877,7 +5803,6 @@ class _ReactionBubbleState extends State<_ReactionBubble>
     );
   }
 }
-
 
 class _GlowPulse extends StatefulWidget {
   final Widget child;

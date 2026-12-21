@@ -970,7 +970,6 @@ void main() {
       'Family',
       'Level',
       'Transfer songs',
-      'Setting',
       'Community',
     ];
     for (var i = 1; i < profileOrder.length; i++) {
@@ -980,6 +979,11 @@ void main() {
         reason: profileOrder[i],
       );
     }
+    expect(
+      tester.getTopLeft(find.text('Setting')).dy,
+      greaterThan(tester.getTopLeft(find.text('Community')).dy),
+    );
+    expect(find.text('Animated vehicle'), findsNothing);
     await pumpScreen(
       tester,
       state,
@@ -1217,11 +1221,9 @@ void main() {
       equippedFrameId: 'ice-dragon-frame',
     );
     final items = EconomyCatalog.storeItems
-        .where(
-          (item) => ['Frame', 'Seat Frame', 'Mic Wave'].contains(item.category),
-        )
+        .where((item) => ['Frame', 'Mic Wave'].contains(item.category))
         .toList();
-    expect(items.length, 25);
+    expect(items.length, 21);
     expect(
       items.map((item) => DecorationStyle.forItem(item).motif).toSet().length,
       greaterThanOrEqualTo(17),
@@ -1254,7 +1256,7 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byType(AnimatedDecorationFrame), findsWidgets);
-    expect(find.byType(SeatDecoration), findsWidgets);
+    expect(find.byType(SeatDecoration), findsNothing);
     expect(find.byType(MicWaveDecoration), findsWidgets);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());

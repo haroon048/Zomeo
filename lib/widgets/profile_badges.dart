@@ -195,6 +195,13 @@ class BadgePill extends StatelessWidget {
         ),
         borderRadius: BorderRadius.circular(999),
         border: Border.all(color: Colors.white.withValues(alpha: 0.55)),
+        boxShadow: [
+          BoxShadow(
+            color: colors.first.withValues(alpha: 0.55),
+            blurRadius: 7,
+            spreadRadius: 0.5,
+          ),
+        ],
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -252,7 +259,10 @@ class SvipPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (SvipDecor.isValid(vip)) {
-      return Semantics(label: 'SVIP $vip', child: SvipBadge(tier: vip));
+      return Semantics(
+        label: 'SVIP $vip',
+        child: SvipBadge(tier: vip),
+      );
     }
     return const BadgePill(
       label: 'SVIP',
@@ -289,6 +299,14 @@ class RoleTagPill extends StatelessWidget {
         const [Color(0xFF7B1FA2), Color(0xFF311B92)],
       ),
       'admin' => (Icons.shield, const [Color(0xFFE53935), Color(0xFF8E0000)]),
+      'room admin' => (
+        Icons.verified_user,
+        const [Color(0xFF26C6DA), Color(0xFF00838F)],
+      ),
+      'supervisor' => (
+        Icons.supervisor_account,
+        const [Color(0xFFAB47BC), Color(0xFF6A1B9A)],
+      ),
       'cs leader' => (
         Icons.support_agent,
         const [Color(0xFF00897B), Color(0xFF004D40)],
@@ -324,6 +342,7 @@ class ProfileTags extends StatelessWidget {
   final String bdId;
   final String hostAgencyId;
   final Widget? vipTag;
+  final bool showTierTag;
   const ProfileTags({
     super.key,
     required this.level,
@@ -336,6 +355,7 @@ class ProfileTags extends StatelessWidget {
     this.bdId = '',
     this.hostAgencyId = '',
     this.vipTag,
+    this.showTierTag = true,
   });
   @override
   Widget build(BuildContext context) {
@@ -371,17 +391,125 @@ class ProfileTags extends StatelessWidget {
     return Wrap(
       spacing: 5,
       runSpacing: 5,
+      alignment: WrapAlignment.center,
       children: [
         LevelPill(level: level),
         if (charm > 0) CharmPill(value: charm),
-        for (final r in roles) RoleTagPill(label: r),
-        if (SvipDecor.isValid(svipTier))
+        if (showTierTag && SvipDecor.isValid(svipTier))
           SvipTag(tier: svipTier)
-        else if (vipTag != null)
+        else if (showTierTag && vipTag != null)
           vipTag!,
         if (familyName.isNotEmpty && familyName != 'No family')
           FamilyPill(name: familyName),
+        for (final r in roles) RoleTagPill(label: r),
       ],
+    );
+  }
+}
+
+/// Big golden wings + crown decoration behind a profile DP, taken
+/// as-it-is from the supplied SVIP-4 frame artwork (no redraw).
+/// Only the top wings/crown band is shown: the artwork's bottom
+/// "SVIP 4" banner is cropped out by layout, so this decoration
+/// never claims a tier the user does not have. The user's own
+/// equipped/VIP/SVIP frame still sits on the DP itself, one frame
+/// at a time.
+class GoldenWingsBackdrop extends StatelessWidget {
+  final double height;
+  const GoldenWingsBackdrop({super.key, this.height = 264});
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: SizedBox(
+        height: height,
+        child: Stack(
+          clipBehavior: Clip.hardEdge,
+          children: [
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: const Alignment(0, -0.25),
+                    radius: 0.85,
+                    colors: [
+                      const Color(0xFFFFC107).withValues(alpha: 0.55),
+                      const Color(0xFFFF9800).withValues(alpha: 0.18),
+                      Colors.transparent,
+                    ],
+                    stops: const [0, 0.55, 1],
+                  ),
+                ),
+              ),
+            ),
+            // Artwork is taller than the visible band; the banner at
+            // its bottom (~74% down) stays below the clip.
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              height: height / 0.72,
+              child: Image.asset(
+                'assets/svip/svip-4-frame.png',
+                fit: BoxFit.fill,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Orange-gold glowing profile card (reference popup / own profile).
+class GlowingGoldCard extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final EdgeInsetsGeometry? margin;
+  final double topRadius;
+  final double bottomRadius;
+  const GlowingGoldCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+    this.margin,
+    this.topRadius = 26,
+    this.bottomRadius = 0,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      margin: margin,
+      padding: padding,
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color(0xFFFF9E3D),
+            Color(0xFFFFC46B),
+            Color(0xFFFFF0BE),
+            Color(0xFFFFFDE7),
+          ],
+          stops: [0, 0.38, 0.72, 1],
+        ),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(topRadius),
+          bottom: Radius.circular(bottomRadius),
+        ),
+        border: Border.all(color: const Color(0xFFD4AF37), width: 2),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFFFF9800).withValues(alpha: 0.5),
+            blurRadius: 26,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      ),
+      child: child,
     );
   }
 }

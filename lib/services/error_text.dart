@@ -8,12 +8,12 @@ String friendlyErrorText(String action, Object error) {
   if (error is FirebaseException) {
     return switch (error.code) {
       'permission-denied' =>
-        '$action nahi ho saka. Thodi dair baad dobara try karo; '
-            'phir bhi na ho to screenshot bhej do.',
+        '$action. Please try again in a little while; '
+            'if it still does not work, please send a screenshot.',
       'unavailable' || 'deadline-exceeded' =>
-        '$action nahi ho saka. Internet check karke dobara try karo.',
-      'unauthenticated' => '$action nahi ho saka. Dobara login karke try karo.',
-      _ => '$action nahi ho saka. Thodi dair baad dobara try karo.',
+        '$action. Check your internet connection and try again.',
+      'unauthenticated' => '$action. Please log in again and try again.',
+      _ => '$action. Please try again in a little while.',
     };
   }
   final text = error.toString().trim();
@@ -25,8 +25,8 @@ String friendlyErrorText(String action, Object error) {
       text.contains('PERMISSION_DENIED') ||
       text.contains('permission-denied') ||
       text.contains('FirebaseException')) {
-    return '$action nahi ho saka. Thodi dair baad dobara try karo; '
-        'phir bhi na ho to screenshot bhej do.';
+    return '$action. Please try again in a little while; '
+        'if it still does not work, please send a screenshot.';
   }
   if (text.length > 30) return text;
   return '$action ($text)';

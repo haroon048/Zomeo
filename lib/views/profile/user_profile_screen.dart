@@ -87,7 +87,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       if (room == null) {
         messenger.showSnackBar(
           SnackBar(
-            content: Text('${user.name} ka personal room abhi nahi bana.'),
+            content: Text(
+              'A personal room has not been created for ${user.name} yet.',
+            ),
           ),
         );
         return;
@@ -95,7 +97,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       if (room.locked && room.hostUid != state.authUid) {
         messenger.showSnackBar(
           const SnackBar(
-            content: Text('Ye room locked hai, host ki invite chahiye.'),
+            content: Text(
+              'This room is locked; you need an invite from the host.',
+            ),
           ),
         );
         return;
@@ -118,7 +122,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       } else {
         messenger.showSnackBar(
           SnackBar(
-            content: Text(state.backendError ?? 'Room open nahi ho saka.'),
+            content: Text(state.backendError ?? 'Could not open the room.'),
           ),
         );
       }
@@ -126,7 +130,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       if (overlayOpen && mounted) navigator.pop();
       if (mounted) {
         messenger.showSnackBar(
-          const SnackBar(content: Text('Room open nahi ho saka.')),
+          const SnackBar(content: Text('Could not open the room.')),
         );
       }
     } finally {
@@ -170,129 +174,161 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Flexible(child: DecoratedName(name: user.name, size: 23)),
-                      const SizedBox(width: 7),
-                      if (profile != null && profile!.gender.isNotEmpty)
-                        Container(
-                          width: 22,
-                          height: 22,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: profile!.gender.toLowerCase() == 'female'
-                                ? AppTheme.pink
-                                : AppTheme.linkBlue,
-                            shape: BoxShape.circle,
+                  GlowingGoldCard(
+                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+                    topRadius: 20,
+                    bottomRadius: 20,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Flexible(
+                              child: DecoratedName(name: user.name, size: 23),
+                            ),
+                            const SizedBox(width: 7),
+                            if (profile != null && profile!.gender.isNotEmpty)
+                              Container(
+                                width: 22,
+                                height: 22,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color:
+                                      profile!.gender.toLowerCase() == 'female'
+                                      ? AppTheme.pink
+                                      : AppTheme.linkBlue,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  profile!.gender.toLowerCase() == 'female'
+                                      ? Icons.female
+                                      : Icons.male,
+                                  size: 14,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            const SizedBox(width: 6),
+                            FlagChip(country: user.country),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF8E87A0),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                'ID',
+                                style: AppTheme.body(
+                                  10.5,
+                                  weight: FontWeight.w800,
+                                  color: Colors.white,
+                                ).copyWith(fontStyle: FontStyle.italic),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              '${user.id}',
+                              style: AppTheme.display(
+                                17,
+                                color: const Color(0xFF3A3A44),
+                              ),
+                            ),
+                            InkWell(
+                              onTap: () async {
+                                await Clipboard.setData(
+                                  ClipboardData(text: '${user.id}'),
+                                );
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(content: Text('ID copied')),
+                                  );
+                                }
+                              },
+                              customBorder: const CircleBorder(),
+                              child: const Padding(
+                                padding: EdgeInsets.all(5),
+                                child: Icon(
+                                  Icons.copy,
+                                  size: 16,
+                                  color: Color(0xFF6B6B78),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            if ((isOwn
+                                    ? state.svipTier
+                                    : (profile?.svipTier ?? 0)) >=
+                                1)
+                              SvipTag(
+                                tier: isOwn
+                                    ? state.svipTier
+                                    : (profile?.svipTier ?? 0),
+                              )
+                            else
+                              VipTag(
+                                tier: isOwn ? state.vipTier : user.vipTier,
+                              ),
+                            const Spacer(),
+                            const Icon(
+                              Icons.cake_outlined,
+                              size: 18,
+                              color: Color(0xFFFF7A2F),
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                'Birthday not set',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTheme.body(
+                                  13,
+                                  weight: FontWeight.w700,
+                                  color: const Color(0xFFFF7A2F),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (user.bio.trim().isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            user.bio,
+                            style: AppTheme.body(
+                              14,
+                              weight: FontWeight.w500,
+                              color: const Color(0xFF8A8A96),
+                            ),
                           ),
-                          child: Icon(
-                            profile!.gender.toLowerCase() == 'female'
-                                ? Icons.female
-                                : Icons.male,
-                            size: 14,
-                            color: Colors.white,
+                        ],
+                        const SizedBox(height: 10),
+                        ProfileTags(
+                          level: user.level,
+                          charm: isOwn ? state.fansCount : 0,
+                          vipTier: isOwn ? state.vipTier : user.vipTier,
+                          svipTier: isOwn
+                              ? state.svipTier
+                              : (profile?.svipTier ?? 0),
+                          familyName: profile?.familyId == 'sweet-family'
+                              ? 'Sweet Family'
+                              : '',
+                          tags: profile?.tags ?? const [],
+                          agencyId: profile?.agencyId ?? '',
+                          bdId: profile?.bdId ?? '',
+                          hostAgencyId: profile?.hostAgencyId ?? '',
+                          vipTag: VipTag(
+                            tier: isOwn ? state.vipTier : user.vipTier,
                           ),
+                          showTierTag: false,
                         ),
-                      const SizedBox(width: 6),
-                      FlagChip(country: user.country),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF8E87A0),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          'ID',
-                          style: AppTheme.body(
-                            10.5,
-                            weight: FontWeight.w800,
-                            color: Colors.white,
-                          ).copyWith(fontStyle: FontStyle.italic),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        '${user.id}',
-                        style: AppTheme.display(
-                          17,
-                          color: const Color(0xFF3A3A44),
-                        ),
-                      ),
-                      InkWell(
-                        onTap: () async {
-                          await Clipboard.setData(
-                            ClipboardData(text: '${user.id}'),
-                          );
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('ID copied')),
-                            );
-                          }
-                        },
-                        customBorder: const CircleBorder(),
-                        child: const Padding(
-                          padding: EdgeInsets.all(5),
-                          child: Icon(
-                            Icons.copy,
-                            size: 16,
-                            color: Color(0xFF6B6B78),
-                          ),
-                        ),
-                      ),
-                      const Spacer(),
-                      const Icon(
-                        Icons.cake_outlined,
-                        size: 18,
-                        color: Color(0xFFFF7A2F),
-                      ),
-                      const SizedBox(width: 4),
-                      Flexible(
-                        child: Text(
-                          'Birthday not set',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTheme.body(
-                            13,
-                            weight: FontWeight.w700,
-                            color: const Color(0xFFFF7A2F),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (user.bio.trim().isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      user.bio,
-                      style: AppTheme.body(
-                        14,
-                        weight: FontWeight.w500,
-                        color: const Color(0xFF8A8A96),
-                      ),
+                      ],
                     ),
-                  ],
-                  const SizedBox(height: 10),
-                  ProfileTags(
-                    level: user.level,
-                    charm: isOwn ? state.fansCount : 0,
-                    vipTier: isOwn ? state.vipTier : user.vipTier,
-                    svipTier: isOwn ? state.svipTier : (profile?.svipTier ?? 0),
-                    familyName: profile?.familyId == 'sweet-family'
-                        ? 'Sweet Family'
-                        : '',
-                    tags: profile?.tags ?? const [],
-                    agencyId: profile?.agencyId ?? '',
-                    bdId: profile?.bdId ?? '',
-                    hostAgencyId: profile?.hostAgencyId ?? '',
-                    vipTag: VipTag(tier: isOwn ? state.vipTier : user.vipTier),
                   ),
                   const SizedBox(height: 14),
                   _statsCard(state, user, isOwn),
@@ -509,6 +545,12 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               ),
             ),
           ),
+          const Positioned(
+            left: -40,
+            bottom: -4,
+            width: 256,
+            child: GoldenWingsBackdrop(height: 152),
+          ),
           Positioned(
             left: 16,
             bottom: 8,
@@ -516,7 +558,13 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(color: Colors.white, width: 3),
-                boxShadow: AppTheme.cardShadow,
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFFFFB300).withValues(alpha: 0.7),
+                    blurRadius: 24,
+                    spreadRadius: 3,
+                  ),
+                ],
               ),
               child: AvatarWidget(user: user, size: 92, framed: true),
             ),
@@ -741,7 +789,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                 2 => _medalTab(context, user, isOwn),
                 _ =>
                   profile == null
-                      ? _emptyTab('Relationship available nahi hai.')
+                      ? _emptyTab('Relationship is not available.')
                       : RelationshipTab(profile: profile!),
               },
             ),
@@ -901,8 +949,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               Expanded(
                 child: Text(
                   isOwn
-                      ? 'Aapke medals aapki real activity se bante hain.'
-                      : '${user.name} ke medals unki activity se bante hain.',
+                      ? 'Your medals are earned from your real activity.'
+                      : 'The medals of ${user.name} are earned from their activity.',
                   style: AppTheme.body(14, weight: FontWeight.w600),
                 ),
               ),

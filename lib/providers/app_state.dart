@@ -1051,7 +1051,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
             notifyListeners();
           },
           onError: (Object error) {
-            musicLibraryError = 'Music library load nahi ho saki.';
+            musicLibraryError = 'Could not load the music library.';
             notifyListeners();
           },
         );
@@ -1295,6 +1295,33 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
     _roomTimer?.cancel();
     _roomTimer = Timer.periodic(const Duration(seconds: 1), (_) => _roomTick());
+    // Instant local entry: show own entry effect immediately on
+    // entering, without waiting for the Firestore entrance round
+    // trip. The remote copy of this entrance is deduped below via
+    // _lastEntranceQueuedAt, so it never plays twice.
+    final profile = myProfile;
+    if (room.isReal && profile != null && entryEffectOn) {
+      _lastEntranceQueuedAt[profile.uid] = DateTime.now();
+      entranceQueue.add(
+        ChatMessage(
+          id: 'local-entrance-${DateTime.now().millisecondsSinceEpoch}',
+          senderUid: profile.uid,
+          sender: profile.nickname,
+          text: '${profile.nickname} entered the room',
+          isSystem: true,
+          isEntrance: true,
+          equippedFrameId: profile.equippedFrameId,
+          equippedMicWaveId: profile.equippedMicWaveId,
+          equippedVehicleId: profile.equippedVehicleId,
+          equippedEntryId: profile.equippedEntryId,
+          vipTier: profile.vipTier.clamp(0, 8),
+          avatarUrl: profile.avatarUrl,
+          isMe: true,
+          createdAt: DateTime.now(),
+        ),
+      );
+      entranceCounter++;
+    }
     notifyListeners();
     _joinRealRoom(room);
   }
@@ -1429,7 +1456,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
                   return;
                 }
                 roomMusicError =
-                    'Music play nahi ho saka. Internet check karke dobara try karo.';
+                    'Could not play the music. Check your internet connection and try again.';
                 notifyListeners();
               }
             },
@@ -1437,7 +1464,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
               if (currentRoom?.id != room.id || session != _roomSession) {
                 return;
               }
-              roomMusicError = 'Room music load nahi ho saka.';
+              roomMusicError = 'Could not load the room music.';
               notifyListeners();
             },
           );
@@ -1517,7 +1544,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
                 );
               }).toList();
               final ordered = dedupeEntrances(messages.reversed.toList());
-              final entrances = messages.reversed.where((m) => m.isEntrance).toList();
+              final entrances = messages.reversed
+                  .where((m) => m.isEntrance)
+                  .toList();
               if (!_entranceBaselineDone) {
                 _entranceBaselineDone = true;
                 _seenEntranceIds = entrances.map((m) => m.id).toSet();
@@ -2323,10 +2352,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }) async {
     final uid = authUid;
     if (uid == null || isGuest) {
-      throw StateError('Music add karne ke liye login karo.');
+      throw StateError('Log in to add music.');
     }
     if (!MusicLibraryItem.categories.contains(category)) {
-      throw StateError('Music category select karo.');
+      throw StateError('Select a music category.');
     }
     roomMusicLoading = true;
     roomMusicUploadProgress = 0;
@@ -2362,7 +2391,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       }
       return item;
     } catch (error) {
-      roomMusicError = friendlyErrorText('Music upload nahi ho saka', error);
+      roomMusicError = friendlyErrorText('Music upload failed', error);
       rethrow;
     } finally {
       roomMusicLoading = false;
@@ -2433,7 +2462,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     final room = currentRoom;
     final uid = authUid;
     if (!canPlayRoomMusic || room == null || uid == null) {
-      throw StateError('Music chalane ke liye pehle mic seat lo.');
+      throw StateError('Take a mic seat first to play music.');
     }
     roomMusicLoading = true;
     roomMusicError = null;
@@ -2477,7 +2506,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       await roomMusicService.setVolume(roomMusicVolume);
       await roomMusicService.sync(music);
     } catch (error) {
-      roomMusicError = friendlyErrorText('Music play nahi ho saka', error);
+      roomMusicError = friendlyErrorText('Music playback failed', error);
       rethrow;
     } finally {
       roomMusicLoading = false;
@@ -2889,7 +2918,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       );
     } on FirebaseException catch (error) {
       if (error.code != 'permission-denied') {
-        throw EconomyException(friendlyErrorText('Gift', error));
+        throw EconomyException(
+          friendlyErrorText('Gift could not be sent', error),
+        );
       }
       await roomService.joinRoom(currentRoom!, myProfile!);
       try {
@@ -2903,7 +2934,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           idempotencyKey: key,
         );
       } on FirebaseException catch (retryError) {
-        throw EconomyException(friendlyErrorText('Gift', retryError));
+        throw EconomyException(
+          friendlyErrorText('Gift could not be sent', retryError),
+        );
       }
     }
     final mi = missions.indexWhere((m) => m.title == 'Send a gift');
@@ -2929,7 +2962,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
     if (recipients.isEmpty) {
       throw const EconomyException(
-        'Room mein koi seat par nahi hai gift bhejne ke liye.',
+        'No one is seated in the room to send a gift to.',
       );
     }
     var sent = 0;
@@ -2941,8 +2974,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     } catch (error) {
       if (sent > 0) {
         throw EconomyException(
-          '$sent logo ko gift chala gaya, baqi nahi gaya. '
-          '${friendlyErrorText('Gift', error)}',
+          'The gift was sent to $sent people, but not to the rest. '
+          '${friendlyErrorText('Gift could not be sent', error)}',
         );
       }
       rethrow;

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'dart:math' as math;
@@ -543,6 +545,35 @@ class RoomService {
       }
     }
 
+    if (!wasFresh) {
+      try {
+        // Unique id per join: re-entering must create a new entrance
+        // message so the entry effect plays again for everyone.
+        final stamp = DateTime.now().millisecondsSinceEpoch;
+        unawaited(
+          roomRef
+              .collection('messages')
+              .doc('entrance_${profile.uid}_$stamp')
+              .set({
+                'senderUid': profile.uid,
+                'senderName': Phase2Service.safeName(profile.nickname),
+                'senderCountry': _messageCountry(profile.country),
+                'senderLevel': profile.level.clamp(1, 100),
+                'text':
+                    '${Phase2Service.safeName(profile.nickname)} entered the room',
+                'type': 'entrance',
+                'equippedFrameId': safeEquippedId(profile.equippedFrameId),
+                'equippedMicWaveId': safeEquippedId(profile.equippedMicWaveId),
+                'equippedVehicleId': safeEquippedId(profile.equippedVehicleId),
+                'equippedEntryId': safeEquippedId(profile.equippedEntryId),
+                'vipTier': profile.vipTier.clamp(0, 8),
+                'avatarUrl': Phase2Service.safeAvatarUrl(profile.avatarUrl),
+                'createdAt': FieldValue.serverTimestamp(),
+              })
+              .catchError((_) {}),
+        );
+      } catch (_) {}
+    }
     if (!wasCounted) {
       try {
         await firestore.runTransaction((transaction) async {
@@ -563,70 +594,62 @@ class RoomService {
         : -1;
     final inviteFrom = existing['seatInviteFromUid'];
     try {
-      await memberRef.update({
-        'joinedAt': existing['joinedAt'] is Timestamp
-            ? existing['joinedAt']
-            : FieldValue.serverTimestamp(),
-        'lastSeenAt': FieldValue.serverTimestamp(),
-        'seatSinceAt': keptSeat >= 0
-            ? (existing['seatSinceAt'] is Timestamp
-                  ? existing['seatSinceAt']
-                  : FieldValue.serverTimestamp())
-            : null,
-        'seatRequestIndex': wasFresh
-            ? normalizedSeatRequest(existing['seatRequestIndex'])
-            : -1,
-        'seatInviteIndex': inviteIndex,
-        'seatInviteFromUid':
-            inviteIndex >= 0 && inviteFrom is String && inviteFrom.length <= 128
-            ? inviteFrom
-            : '',
-      });
+      unawaited(
+        memberRef
+            .update({
+              'joinedAt': existing['joinedAt'] is Timestamp
+                  ? existing['joinedAt']
+                  : FieldValue.serverTimestamp(),
+              'lastSeenAt': FieldValue.serverTimestamp(),
+              'seatSinceAt': keptSeat >= 0
+                  ? (existing['seatSinceAt'] is Timestamp
+                        ? existing['seatSinceAt']
+                        : FieldValue.serverTimestamp())
+                  : null,
+              'seatRequestIndex': wasFresh
+                  ? normalizedSeatRequest(existing['seatRequestIndex'])
+                  : -1,
+              'seatInviteIndex': inviteIndex,
+              'seatInviteFromUid':
+                  inviteIndex >= 0 &&
+                      inviteFrom is String &&
+                      inviteFrom.length <= 128
+                  ? inviteFrom
+                  : '',
+            })
+            .catchError((_) {}),
+      );
     } catch (_) {}
     try {
-      await memberRef.update({
-        'avatarUrl': Phase2Service.safeAvatarUrl(profile.avatarUrl),
-        'avatarPreset': profile.avatarPreset,
-        'equippedFrameId': safeEquippedId(profile.equippedFrameId),
-        'equippedSeatFrameId': safeEquippedId(profile.equippedSeatFrameId),
-        'equippedMicWaveId': safeEquippedId(profile.equippedMicWaveId),
-        'equippedVehicleId': safeEquippedId(profile.equippedVehicleId),
-        'equippedEntryId': safeEquippedId(profile.equippedEntryId),
-        'vipTier': profile.vipTier.clamp(0, 8),
-      });
-    } catch (_) {}
-    try {
-      await firestore.collection('users').doc(profile.uid).update({
-        'currentRoomId': room.id,
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
-    } catch (_) {}
-    if (!wasFresh) {
-      try {
-        // Unique id per join: re-entering must create a new entrance
-        // message so the entry effect plays again for everyone.
-        final stamp = DateTime.now().millisecondsSinceEpoch;
-        await roomRef
-            .collection('messages')
-            .doc('entrance_${profile.uid}_$stamp')
-            .set({
-              'senderUid': profile.uid,
-              'senderName': Phase2Service.safeName(profile.nickname),
-              'senderCountry': _messageCountry(profile.country),
-              'senderLevel': profile.level.clamp(1, 100),
-              'text':
-                  '${Phase2Service.safeName(profile.nickname)} entered the room',
-              'type': 'entrance',
+      unawaited(
+        memberRef
+            .update({
+              'avatarUrl': Phase2Service.safeAvatarUrl(profile.avatarUrl),
+              'avatarPreset': profile.avatarPreset,
               'equippedFrameId': safeEquippedId(profile.equippedFrameId),
+              'equippedSeatFrameId': safeEquippedId(
+                profile.equippedSeatFrameId,
+              ),
               'equippedMicWaveId': safeEquippedId(profile.equippedMicWaveId),
               'equippedVehicleId': safeEquippedId(profile.equippedVehicleId),
               'equippedEntryId': safeEquippedId(profile.equippedEntryId),
               'vipTier': profile.vipTier.clamp(0, 8),
-              'avatarUrl': Phase2Service.safeAvatarUrl(profile.avatarUrl),
-              'createdAt': FieldValue.serverTimestamp(),
-            });
-      } catch (_) {}
-    }
+            })
+            .catchError((_) {}),
+      );
+    } catch (_) {}
+    try {
+      unawaited(
+        firestore
+            .collection('users')
+            .doc(profile.uid)
+            .update({
+              'currentRoomId': room.id,
+              'updatedAt': FieldValue.serverTimestamp(),
+            })
+            .catchError((_) {}),
+      );
+    } catch (_) {}
   }
 
   /// Track: find the room a user is currently sitting in.

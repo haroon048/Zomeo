@@ -174,44 +174,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             _plainRow('Upload sounds logs', onTap: () => _uploadLogs(context)),
             _plainRow('About us', divider: false, onTap: () => _about(context)),
           ]),
-          const SizedBox(height: 26),
-          Center(
-            child: TextButton(
-              onPressed: () => _confirm(
-                context,
-                'Log out?',
-                'You can log back in with your email.',
-                'Log out',
-                () async {
-                  final messenger = ScaffoldMessenger.of(context);
-                  final navigator = Navigator.of(context);
-                  try {
-                    await state.leaveRoom();
-                    await state.pushService.stop();
-                    await AuthService().signOut();
-                    state.logout();
-                    navigator.pushAndRemoveUntil(
-                      MaterialPageRoute(builder: (_) => const LoginScreen()),
-                      (_) => false,
-                    );
-                  } catch (error) {
-                    messenger.showSnackBar(
-                      SnackBar(content: Text(AuthService.messageFor(error))),
-                    );
-                  }
-                },
-              ),
-              child: Text(
-                'Log out',
-                style: AppTheme.body(
-                  15,
-                  weight: FontWeight.w700,
-                  color: AppTheme.err,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 18),
           _plainGroup([
             _plainRow(
               'Community guidelines',
@@ -238,6 +200,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ).push(MaterialPageRoute(builder: (_) => const HelpScreen())),
             ),
           ]),
+          const SizedBox(height: 26),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => _logoutDialog(context, state),
+                icon: const Icon(Icons.logout_rounded, size: 19),
+                label: Text(
+                  'Log out',
+                  style: AppTheme.body(
+                    15,
+                    weight: FontWeight.w800,
+                    color: AppTheme.err,
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppTheme.err,
+                  backgroundColor: Colors.white,
+                  side: const BorderSide(color: Color(0xFFFFD6D6)),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -795,6 +785,101 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 color: AppTheme.violet,
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _logoutDialog(BuildContext context, AppState state) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppTheme.card,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        contentPadding: const EdgeInsets.fromLTRB(24, 26, 24, 8),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 62,
+              height: 62,
+              decoration: const BoxDecoration(
+                color: Color(0xFFFFF0F0),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.logout_rounded,
+                size: 30,
+                color: AppTheme.err,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text('Log out of Zomeo?', style: AppTheme.display(19)),
+            const SizedBox(height: 8),
+            Text(
+              'You will need to log in again to join rooms and '
+              'use your account.',
+              textAlign: TextAlign.center,
+              style: AppTheme.body(13.5, color: AppTheme.muted),
+            ),
+          ],
+        ),
+        actions: [
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: const Text('Cancel'),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton(
+                  onPressed: () async {
+                    Navigator.of(dialogContext).pop();
+                    final messenger = ScaffoldMessenger.of(context);
+                    final navigator = Navigator.of(context);
+                    try {
+                      await state.leaveRoom();
+                      await state.pushService.stop();
+                      await AuthService().signOut();
+                      state.logout();
+                      navigator.pushAndRemoveUntil(
+                        MaterialPageRoute(builder: (_) => const LoginScreen()),
+                        (_) => false,
+                      );
+                    } catch (error) {
+                      messenger.showSnackBar(
+                        SnackBar(content: Text(AuthService.messageFor(error))),
+                      );
+                    }
+                  },
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppTheme.err,
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: const Text(
+                    'Log out',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),

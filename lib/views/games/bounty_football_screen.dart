@@ -140,11 +140,17 @@ class _BountyFootballScreenState extends State<BountyFootballScreen> {
                     SizedBox(height: 7 * s),
                     _chips(s),
                     const Spacer(),
-                    Text(
-                      'Test coins only — real wallet se paisa nahi katega',
-                      style: AppTheme.body(
-                        10,
-                        color: Colors.white.withValues(alpha: 0.85),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Text(
+                        'Test coins only — no real money is deducted',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: AppTheme.body(
+                          10,
+                          color: Colors.white.withValues(alpha: 0.85),
+                        ),
                       ),
                     ),
                     SizedBox(height: 6 * s),
@@ -504,7 +510,7 @@ class _BountyFootballScreenState extends State<BountyFootballScreen> {
                 Text(
                   _lastWin > 0
                       ? '+$_lastWin test coins'
-                      : 'Is round mein win nahi',
+                      : 'No win in this round',
                   style: AppTheme.body(size * 0.038, color: Colors.white),
                 ),
               ],
@@ -804,7 +810,7 @@ class _BountyFootballScreenState extends State<BountyFootballScreen> {
             child: _history.isEmpty
                 ? Center(
                     child: Text(
-                      'History yahan ayegi',
+                      'History will appear here',
                       style: AppTheme.body(12 * s, color: Colors.white70),
                     ),
                   )
@@ -1251,7 +1257,7 @@ class _BountyFootballScreenState extends State<BountyFootballScreen> {
                                 ),
                               ),
                             Text(
-                              'Ye sirf test coins hain.',
+                              'These are test coins only.',
                               style: AppTheme.body(
                                 12,
                                 color: const Color(0xFF0E7A28),

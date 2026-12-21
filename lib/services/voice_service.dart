@@ -366,7 +366,7 @@ class VoiceService {
         _setStatus(
           VoiceStatus.permissionDenied,
           permission.isPermanentlyDenied || permission.isRestricted
-              ? 'Microphone permission band hai. Phone Settings > Apps > Zomeo > Permissions mein Microphone allow karo.'
+              ? 'Microphone permission is turned off. Allow Microphone in Phone Settings > Apps > Zomeo > Permissions.'
               : 'Microphone permission denied. Allow microphone access to speak.',
         );
         return false;

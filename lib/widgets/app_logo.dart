@@ -20,16 +20,49 @@ class _LogoPainter extends CustomPainter {
   _LogoPainter(this.color);
   @override
   void paint(Canvas canvas, Size size) {
-    final arcPaint = Paint()..color = color..style = PaintingStyle.stroke..strokeWidth = size.width * 0.083..strokeCap = StrokeCap.round;
-    final barPaint = Paint()..color = color..style = PaintingStyle.stroke..strokeWidth = size.width * 0.062..strokeCap = StrokeCap.round;
-    final dotPaint = Paint()..color = color..style = PaintingStyle.fill;
+    final arcPaint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = size.width * 0.083
+      ..strokeCap = StrokeCap.round;
+    final barPaint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = size.width * 0.062
+      ..strokeCap = StrokeCap.round;
+    final dotPaint = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
     final center = Offset(size.width / 2, size.height / 2);
-    canvas.drawArc(Rect.fromCircle(center: center, radius: size.width * 0.35), -0.4, 4.6, false, arcPaint);
-    canvas.drawCircle(Offset(size.width * 0.79, size.height * 0.29), size.width * 0.066, dotPaint);
-    canvas.drawLine(Offset(size.width * 0.5, size.height * 0.35), Offset(size.width * 0.5, size.height * 0.65), barPaint);
-    canvas.drawLine(Offset(size.width * 0.4, size.height * 0.44), Offset(size.width * 0.4, size.height * 0.56), barPaint);
-    canvas.drawLine(Offset(size.width * 0.6, size.height * 0.42), Offset(size.width * 0.6, size.height * 0.58), barPaint);
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: size.width * 0.35),
+      -0.4,
+      4.6,
+      false,
+      arcPaint,
+    );
+    canvas.drawCircle(
+      Offset(size.width * 0.79, size.height * 0.29),
+      size.width * 0.066,
+      dotPaint,
+    );
+    canvas.drawLine(
+      Offset(size.width * 0.5, size.height * 0.35),
+      Offset(size.width * 0.5, size.height * 0.65),
+      barPaint,
+    );
+    canvas.drawLine(
+      Offset(size.width * 0.4, size.height * 0.44),
+      Offset(size.width * 0.4, size.height * 0.56),
+      barPaint,
+    );
+    canvas.drawLine(
+      Offset(size.width * 0.6, size.height * 0.42),
+      Offset(size.width * 0.6, size.height * 0.58),
+      barPaint,
+    );
   }
+
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
