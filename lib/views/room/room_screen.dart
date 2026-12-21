@@ -3324,11 +3324,12 @@ class _RoomScreenState extends State<RoomScreen> {
       ),
       (Icons.bar_chart, 'Host data', [Color(0xFFF8BBD0), Color(0xFFEC407A)]),
       (Icons.share, 'Share room', [Color(0xFFFF8A80), Color(0xFFD32F2F)]),
-      (
-        Icons.cleaning_services,
-        'Clear Chat',
-        [Color(0xFF81D4FA), Color(0xFF0288D1)],
-      ),
+      if (state.canClearRoomChat)
+        (
+          Icons.cleaning_services,
+          'Clear Chat',
+          [Color(0xFF81D4FA), Color(0xFF0288D1)],
+        ),
       (
         state.muted ? Icons.volume_off : Icons.volume_up,
         'Mute',
@@ -3474,6 +3475,43 @@ class _RoomScreenState extends State<RoomScreen> {
     );
   }
 
+  /// Host-and-above only (the option is hidden for everyone else and
+  /// rules enforce it). Clears the chat on every member's screen.
+  Future<void> _confirmClearChat(BuildContext context, AppState state) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Clear room chat?'),
+        content: const Text(
+          'All messages in this room chat will be cleared for everyone '
+          'in the room. This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Clear chat'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    final cleared = await state.clearRoomChat();
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          cleared
+              ? 'Chat cleared for everyone in the room'
+              : 'Only the host or a moderator can clear the chat',
+        ),
+      ),
+    );
+  }
+
   void _toolAction(BuildContext context, AppState state, String label) {
     Navigator.of(context).pop();
     switch (label) {
@@ -3496,10 +3534,7 @@ class _RoomScreenState extends State<RoomScreen> {
         if (state.currentRoom != null)
           _shareRoom(context, state.currentRoom!.id);
       case 'Clear Chat':
-        state.clearRoomChat();
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Chat cleared')));
+        _confirmClearChat(context, state);
       case 'Mute':
         if (state.micIndex < 0) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -5342,6 +5377,22 @@ class _RoomScreenState extends State<RoomScreen> {
                   _shareRoom(context, state.currentRoom!.id);
                 },
               ),
+              if (state.canClearRoomChat)
+                ListTile(
+                  leading: const Icon(
+                    Icons.cleaning_services,
+                    color: AppTheme.gold,
+                  ),
+                  title: Text('Clear chat', style: AppTheme.body(14)),
+                  subtitle: Text(
+                    'Clear the room chat for everyone',
+                    style: AppTheme.body(12),
+                  ),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    _confirmClearChat(context, state);
+                  },
+                ),
               ListTile(
                 leading: const Icon(Icons.flag, color: AppTheme.err),
                 title: Text(

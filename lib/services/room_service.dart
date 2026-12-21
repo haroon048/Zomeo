@@ -1358,12 +1358,14 @@ class RoomService {
     String hostUid = '',
   }) async {
     final name = Phase2Service.safeName(sender.nickname);
+    // Not a chat message: a chat-muted host must still be able to
+    // clear. Who may clear (host and above) is enforced by rules.
     await _writeMessageWithRepair(
       roomId: roomId,
       sender: sender,
       hostUid: hostUid,
       messageId: '',
-      chatMessage: true,
+      chatMessage: false,
       data: {
         'senderUid': sender.uid,
         'senderName': name,

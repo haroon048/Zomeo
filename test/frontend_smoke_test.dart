@@ -884,6 +884,37 @@ void main() {
     expect(visible.map((m) => m.text), ['salam', 'mera msg']);
   });
 
+  test('previous chat never shows, clear chat is host and above only', () {
+    final t = DateTime(2026, 12, 21, 15, 0);
+    ChatMessage at(String id, String text, int seconds) => ChatMessage(
+      id: id,
+      senderUid: 'u1',
+      sender: 'Haroon',
+      text: text,
+      createdAt: t.add(Duration(seconds: seconds)),
+    );
+    // Even a message one second before entering is previous chat.
+    final visible = AppState.visibleRoomChat(
+      [at('a', 'just before entry', -1), at('b', 'live now', 1)],
+      sessionStart: t,
+      baselineIds: {'a'},
+    );
+    expect(visible.map((m) => m.text), ['live now']);
+    // Clear chat gating exists in app, UI and rules.
+    final state = File('lib/providers/app_state.dart').readAsStringSync();
+    final screen = File(
+      'lib/views/room/room_screen.dart',
+    ).readAsStringSync();
+    final rules = File('firestore.rules').readAsStringSync();
+    expect(state, contains('bool get canClearRoomChat => myRoomRank >= 50'));
+    expect(screen, contains('if (state.canClearRoomChat)'));
+    expect(screen, contains('Clear room chat?'));
+    expect(rules, contains('actorRoomRank(roomId) >= 50'));
+    // Baselines come from the server snapshot, not cache, so history
+    // arriving late cannot look like new live chat.
+    expect(state, contains('snapshot.metadata.isFromCache'));
+  });
+
   test('room cover DP field is in model, service and rules', () {
     final model = File('lib/models/room_model.dart').readAsStringSync();
     final service = File('lib/services/room_service.dart').readAsStringSync();
@@ -1039,7 +1070,6 @@ void main() {
       'Gift record',
       'Host data',
       'Share room',
-      'Clear Chat',
       'Mute',
       'Play music',
       'Gift effect',
@@ -1048,6 +1078,9 @@ void main() {
     for (final label in toolOrder) {
       expect(find.text(label), findsOneWidget, reason: label);
     }
+    // A regular member cannot clear the room chat: the option is
+    // hidden in Tools (host and above only).
+    expect(find.text('Clear Chat'), findsNothing);
     expect(find.text('Share Video'), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());

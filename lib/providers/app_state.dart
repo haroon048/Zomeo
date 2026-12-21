@@ -1256,12 +1256,14 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Room chat visible to this user: only messages from when they
   /// entered the room onwards. Chat from before they joined (or from a
-  /// previous visit after leaving and re-entering) is not shown; members
-  /// who stayed in the room keep their own earlier session view. Within
-  /// the session, everything before the latest clear-chat line is hidden.
-  /// A small grace covers device/server clock skew so a message sent in
-  /// the first moments after entering is not lost.
-  static const Duration roomChatSessionGrace = Duration(seconds: 3);
+  /// previous visit after leaving and re-entering) is never shown;
+  /// members who stayed in the room keep their own earlier session
+  /// view. Within the session, everything before the latest clear-chat
+  /// line is hidden. There is no time grace: a message sent even a
+  /// moment before entering is previous chat. Clock skew is covered
+  /// by the baseline ids (first server snapshot after entering) and by
+  /// always showing messages this device just sent.
+  static const Duration roomChatSessionGrace = Duration.zero;
 
   static List<ChatMessage> visibleRoomChat(
     List<ChatMessage> messages, {
@@ -1675,7 +1677,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
               final entrances = messages.reversed
                   .where((m) => m.isEntrance)
                   .toList();
-              if (!_entranceBaselineDone) {
+              // Baselines must come from the first server snapshot, not
+              // a cache snapshot: a cache snapshot can be empty or
+              // partial, and history arriving after it would then look
+              // like new live chat (or replay old entrances).
+              final fromServer = !snapshot.metadata.isFromCache;
+              if (fromServer && !_entranceBaselineDone) {
                 _entranceBaselineDone = true;
                 _seenEntranceIds = entrances.map((m) => m.id).toSet();
                 final selfEntrance = entrances
@@ -1692,6 +1699,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
                 }
               }
               for (final entrance in entrances) {
+                if (!_entranceBaselineDone) break;
                 if (_seenEntranceIds.contains(entrance.id)) continue;
                 _seenEntranceIds.add(entrance.id);
                 // Parallel join writes can land twice within seconds;
@@ -1712,7 +1720,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
                 entranceQueue.add(entrance);
                 entranceCounter++;
               }
-              _roomChatBaselineIds ??= ordered.map((m) => m.id).toSet();
+              if (fromServer) {
+                _roomChatBaselineIds ??= ordered.map((m) => m.id).toSet();
+              }
               final visible = visibleRoomChat(
                 ordered,
                 sessionStart: _roomChatSessionStart,
@@ -2299,6 +2309,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
     return rank;
   }
+
+  /// Only the host and roles above the host (moderator, admin,
+  /// supervisor/global manager) may clear the room chat for everyone.
+  /// A regular member or co-host seated in the room cannot. Firestore
+  /// rules enforce the same rank on the clear-chat system message.
+  bool get canClearRoomChat => myRoomRank >= 50;
 
   bool canModerateMember(
     RoomMember? member, {
@@ -3418,25 +3434,39 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     enterRoom(room.id);
   }
 
-  void clearRoomChat() {
+  /// Clear the room chat for everyone in the room. Host and above
+  /// only; returns false (and changes nothing) for anyone else. The
+  /// clear-chat system message hides everything before it on every
+  /// member's screen, including members who join later in this
+  /// session view.
+  Future<bool> clearRoomChat() async {
+    if (!canClearRoomChat) return false;
     final room = currentRoom;
     if (room?.isReal == true && myProfile != null) {
-      roomChat = roomChat.where((message) => message.isSystem).toList();
+      final welcome = roomChat
+          .where((message) => message.isSystem && message.sender.isEmpty)
+          .take(1)
+          .toList();
+      roomChat = welcome;
+      _pendingRoomChat.clear();
       notifyListeners();
-      roomService
-          .clearChat(
-            roomId: room!.id,
-            sender: myProfile!,
-            hostUid: room.hostUid,
-          )
-          .catchError((Object error) {
-            backendError = friendlyErrorText('Chat could not clear', error);
-            notifyListeners();
-          });
-      return;
+      try {
+        await roomService.clearChat(
+          roomId: room!.id,
+          sender: myProfile!,
+          hostUid: room.hostUid,
+        );
+        return true;
+      } catch (error) {
+        backendError = friendlyErrorText('Chat could not clear', error);
+        notifyListeners();
+        return false;
+      }
     }
     roomChat.clear();
+    _pendingRoomChat.clear();
     notifyListeners();
+    return true;
   }
 
   bool claimLuckyBag() {

@@ -1036,7 +1036,7 @@ service cloud.firestore {
         allow read: if isRoomMember(roomId);
         allow create: if notSuspended()
           && notKickedFromRoom(roomId, request.auth.uid)
-          && !(request.resource.data.type in ['text', 'image', 'system']
+          && !(request.resource.data.type in ['text', 'image']
             && (senderChatMuted(roomId) || isGloballyMuted()))
           && (
             isRoomMember(roomId)
@@ -1085,7 +1085,12 @@ service cloud.firestore {
               && request.resource.data.imageUrl.size() >= 1
             )
             || (
+              // Clear chat for everyone: host and above only
+              // (host 50, moderator 60, admin 80, supervisor 100).
+              // A regular member or co-host cannot write this line,
+              // so they cannot clear or move the room chat.
               request.resource.data.type == 'system'
+              && actorRoomRank(roomId) >= 50
               && request.resource.data.text ==
                 request.resource.data.senderName + ' cleared the room chat'
             )
