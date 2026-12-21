@@ -91,6 +91,18 @@ class AvatarWidget extends StatelessWidget {
         : fallback;
     final effectiveFrameId = frameId ?? user.equippedFrameId;
     final effectiveSvip = svipTier > 0 ? svipTier : user.svipTier;
+    // One frame at a time, and the frame the user actually
+    // equipped wins: SVIP used to override the equipped frame
+    // everywhere, so equipping Owner/CS/etc. on an SVIP account
+    // still showed the SVIP frame on the seat and the equipped
+    // frame never looked set.
+    if ((framed || ring) && effectiveFrameId.isNotEmpty) {
+      return AnimatedDecorationFrame(
+        frameId: effectiveFrameId,
+        size: size,
+        child: circle,
+      );
+    }
     if ((framed || ring) && SvipDecor.isValid(effectiveSvip)) {
       return SvipFrameOverlay(
         tier: effectiveSvip,
@@ -101,18 +113,8 @@ class AvatarWidget extends StatelessWidget {
         child: circle,
       );
     }
-    if ((framed || ring) &&
-        effectiveFrameId.isEmpty &&
-        user.vipTier >= 1 &&
-        user.vipTier <= 8) {
+    if ((framed || ring) && user.vipTier >= 1 && user.vipTier <= 8) {
       return VipFrameOverlay(tier: user.vipTier, size: size, child: circle);
-    }
-    if ((framed || ring) && effectiveFrameId.isNotEmpty) {
-      return AnimatedDecorationFrame(
-        frameId: effectiveFrameId,
-        size: size,
-        child: circle,
-      );
     }
     if (!ring) return circle;
     return Container(

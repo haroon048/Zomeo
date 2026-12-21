@@ -5,6 +5,8 @@ import 'package:zomeo/models/global_gift_banner.dart';
 import 'package:zomeo/services/voice_service.dart';
 import 'package:zomeo/widgets/decoration_frame.dart';
 import 'package:zomeo/widgets/vip_decor.dart';
+import 'package:zomeo/models/app_user.dart';
+import 'package:zomeo/widgets/avatar_widget.dart';
 
 void main() {
   testWidgets('VIP badge/tag hidden for non-VIP, shown 1-8', (tester) async {
@@ -161,6 +163,43 @@ void main() {
     )) {
       expect(stack.clipBehavior, Clip.hardEdge);
     }
+  });
+
+  testWidgets('equipped frame wins over SVIP, DP centre on hole centre', (
+    tester,
+  ) async {
+    final user = AppUser(
+      id: 1,
+      name: 'Haroon',
+      level: 1,
+      country: 'PK',
+      bio: '',
+      equippedFrameId: 'owner-frame',
+      vipTier: 8,
+      svipTier: 5,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(child: AvatarWidget(user: user, size: 42, framed: true)),
+        ),
+      ),
+    );
+    // The equipped Owner frame shows, not the SVIP5 frame.
+    expect(find.byType(AnimatedDecorationFrame), findsOneWidget);
+    expect(find.byType(SvipFrameOverlay), findsNothing);
+    final artRect = tester.getRect(find.byType(Image));
+    final dpRect = tester.getRect(find.byType(FittedBox).first);
+    // Owner hole centre measured from the art: (0.499, 0.487).
+    expect(
+      dpRect.center.dx,
+      closeTo(artRect.left + artRect.width * 0.499, 1.5),
+    );
+    expect(
+      dpRect.center.dy,
+      closeTo(artRect.top + artRect.height * 0.487, 1.5),
+    );
+    expect(dpRect.width, greaterThan(40));
   });
 
   test('Ayome-style premium frames in store with geometry', () {

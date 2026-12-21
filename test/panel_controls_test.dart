@@ -175,10 +175,10 @@ void main() {
     );
     final vip = File('lib/widgets/vip_decor.dart').readAsStringSync();
     expect(vip, contains('_FrameGlowPainter'));
-    expect(vip, contains('alpha: 0.22 + 0.16 * t'));
+    expect(vip, contains('alpha: 0.16 + 0.12 * t'));
     final room = File('lib/views/room/room_screen.dart').readAsStringSync();
     expect(room, contains('speaking: speaking,\n        muted: user.muted,'));
-    expect(room, contains('size: seatBoxW,'));
+    expect(room, contains('size: hasFrame ? seatBoxW * 0.54 : seatBoxW,'));
   });
 
   test('car entry drives big, profile DP live-streamed', () {

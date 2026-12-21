@@ -526,8 +526,8 @@ class _AssetSparklePainter extends CustomPainter {
           colors: [
             Colors.transparent,
             Colors.transparent,
-            colors.first.withValues(alpha: 0.42 + 0.30 * pulse),
-            const Color(0xFFFFC107).withValues(alpha: 0.30 + 0.22 * pulse),
+            colors.first.withValues(alpha: 0.18 + 0.14 * pulse),
+            const Color(0xFFFFC107).withValues(alpha: 0.12 + 0.10 * pulse),
             Colors.transparent,
           ],
           stops: const [0, 0.52, 0.72, 0.88, 1],
@@ -538,7 +538,7 @@ class _AssetSparklePainter extends CustomPainter {
       ringR,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = size.width * (0.030 + 0.014 * pulse)
+        ..strokeWidth = size.width * (0.016 + 0.008 * pulse)
         ..maskFilter = MaskFilter.blur(BlurStyle.normal, size.width * 0.020)
         ..color = const Color(
           0xFFFFC107,

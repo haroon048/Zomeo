@@ -2335,10 +2335,19 @@ class _RoomScreenState extends State<RoomScreen> {
     final showSending = seatGift != null;
     final screenW = MediaQuery.sizeOf(context).width;
     final cellW = (screenW - 28) / 5;
-    final seatBoxW = cellW - 2 > 68 ? 68.0 : cellW - 2;
+    // Frame box uses the full cell width: shrinking it by 2 and
+    // capping at 68 made the frame art and the DP hole inside it
+    // smaller than the empty seat circles next to it.
+    final seatBoxW = cellW > 72 ? 72.0 : cellW;
     // Tall enough that a VIP/SVIP frame banner sits above the
     // name row instead of covering it.
     final seatBoxH = cellW < 62 ? 64.0 : 74.0;
+    final hasFrame =
+        user != null &&
+        (cpUids.contains(user.uid) ||
+            user.equippedFrameId.isNotEmpty ||
+            user.vipTier > 0 ||
+            user.svipTier > 0);
     Widget avatarCore;
     if (locked) {
       avatarCore = Container(
@@ -2414,7 +2423,8 @@ class _RoomScreenState extends State<RoomScreen> {
         // Frame overlays reserve a 1.62x box around the avatar;
         // size from that box so the whole frame stays inside the
         // seat cell and never spills over neighbours or the name.
-        size: (isCp ||
+        size:
+            (isCp ||
                 user.equippedSeatFrameId.isEmpty &&
                     (effectiveFrameId.isNotEmpty ||
                         user.vipTier > 0 ||
@@ -2478,13 +2488,21 @@ class _RoomScreenState extends State<RoomScreen> {
       ),
     );
     // Mic wave rings replace the generic speaking ring — not both.
-    if (isHostSeat) {
+    // A framed seat gets NO extra glow layers: host glow + a
+    // seat-wide speaking ring + the frame's own glow stacked into
+    // a solid golden disc that swallowed the frame wings/banner
+    // and left the DP looking offset inside a plain ring. The
+    // frame art itself is the seat decoration; speaking still
+    // shows on the mic badge and the equipped mic wave.
+    if (isHostSeat && !hasFrame) {
       decorated = _HostGlow(child: decorated);
     }
     if (speaking && !showWave) {
       decorated = _SpeakingRing(
         level: state.speakingLevels[user.uid] ?? 0,
-        size: seatBoxW,
+        // Framed seat: ring hugs the DP hole, never the whole
+        // seat, so it cannot cover the frame wings/banner.
+        size: hasFrame ? seatBoxW * 0.54 : seatBoxW,
         child: decorated,
       );
     }

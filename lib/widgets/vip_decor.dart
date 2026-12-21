@@ -156,7 +156,7 @@ class _VipFrameOverlayState extends State<VipFrameOverlay>
                   size: Size.square(box),
                   painter: _FrameGlowPainter(
                     center: Offset(centerX, centerY),
-                    radius: avatarD / 2 + widget.size * 0.10,
+                    radius: avatarD / 2 + 1.5,
                     color: style.main,
                     t: t,
                   ),
@@ -216,18 +216,9 @@ class _FrameGlowPainter extends CustomPainter {
       radius,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = radius * (0.16 + 0.05 * t)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, radius * 0.14)
-        ..color = color.withValues(alpha: 0.22 + 0.16 * t),
-    );
-    canvas.drawCircle(
-      center,
-      radius * 1.08,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = radius * 0.10
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, radius * 0.18)
-        ..color = const Color(0xFFFFC107).withValues(alpha: 0.12 + 0.10 * t),
+        ..strokeWidth = radius * (0.07 + 0.03 * t)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, radius * 0.08)
+        ..color = color.withValues(alpha: 0.16 + 0.12 * t),
     );
   }
 
@@ -304,7 +295,7 @@ class _VipMicEffectState extends State<VipMicEffect>
         animation: _anim,
         builder: (_, _) {
           final pulse = 0.5 + 0.5 * math.sin(_anim.value * math.pi * 2);
-          final scale = 1 + (0.04 + 0.10 * amp) * pulse;
+          final scale = 1 + 0.03 * amp * pulse;
           return Opacity(
             opacity: 0.55 + 0.45 * pulse,
             child: Transform.scale(
@@ -312,8 +303,11 @@ class _VipMicEffectState extends State<VipMicEffect>
               child: Image.asset(
                 VipStyle.speakingAsset(widget.tier),
                 filterQuality: FilterQuality.high,
-                width: widget.size * 1.9,
-                height: widget.size * 1.9,
+                // Asset hole is ~0.58 of the art; at 1.9x the arcs
+                // became a seat-wide golden disc over the frame.
+                // 1.15x aligns the arcs with the DP hole.
+                width: widget.size * 1.15,
+                height: widget.size * 1.15,
                 fit: BoxFit.contain,
                 errorBuilder: (_, _, _) => CustomPaint(
                   size: Size.square(widget.size * 1.7),
@@ -583,7 +577,7 @@ class _SvipFrameOverlayState extends State<SvipFrameOverlay>
                       size: Size.square(box),
                       painter: _FrameGlowPainter(
                         center: Offset(centerX, centerY),
-                        radius: avatarD / 2 + widget.size * 0.10,
+                        radius: avatarD / 2 + 1.5,
                         color: style.main,
                         t: (t + pulse).clamp(0.0, 1.0),
                       ),
