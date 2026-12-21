@@ -137,6 +137,34 @@ void main() {
     expect(find.text('Add Music'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
+    state.authUid = 'u1';
+    state.roomMusic = const RoomMusicState(
+      url: 'https://res.cloudinary.com/lvjjcyef/video/upload/song.mp3',
+      title: 'Dil Diyan Gallan',
+      ownerUid: 'u1',
+      ownerName: 'Haroon',
+      playing: true,
+      positionMs: 0,
+      startedAtEpochMs: 0,
+    );
+    state.notifyListeners();
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const ValueKey('room-music-close')), findsOneWidget);
+    expect(find.byIcon(Icons.close), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('room-music-play-pause')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(RoomMusicMiniPlayer),
+        matching: find.byIcon(Icons.pause_circle_filled),
+      ),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+
     await tester.runAsync(() async {
       final boundary =
           key.currentContext!.findRenderObject()! as RenderRepaintBoundary;

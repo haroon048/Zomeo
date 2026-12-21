@@ -1118,7 +1118,10 @@ class _RoomScreenState extends State<RoomScreen> {
                         ),
                       ],
                       if (_showMusicBar || state.roomMusic != null)
-                        const RoomMusicMiniPlayer(),
+                        RoomMusicMiniPlayer(
+                          onClose: () =>
+                              setState(() => _showMusicBar = false),
+                        ),
                       Expanded(
                         flex: 4,
                         child: _inlineChatPanel(state, chat, broadcastText),

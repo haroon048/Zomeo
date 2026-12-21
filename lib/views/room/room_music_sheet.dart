@@ -22,7 +22,9 @@ Future<void> showRoomMusicSheet(BuildContext context) {
 }
 
 class RoomMusicMiniPlayer extends StatelessWidget {
-  const RoomMusicMiniPlayer({super.key});
+  const RoomMusicMiniPlayer({super.key, this.onClose});
+
+  final VoidCallback? onClose;
 
   @override
   Widget build(BuildContext context) {
@@ -60,14 +62,18 @@ class RoomMusicMiniPlayer extends StatelessWidget {
             icon: const Icon(Icons.skip_previous, color: Colors.white),
           ),
           IconButton(
+            key: const ValueKey('room-music-play-pause'),
             visualDensity: VisualDensity.compact,
+            tooltip: music?.playing == true ? 'Pause music' : 'Play music',
             onPressed: music != null && state.canControlRoomMusic
                 ? () => state.toggleRoomMusicPlayback()
                 : () => showRoomMusicSheet(context),
             icon: Icon(
-              music?.playing == true ? Icons.pause_circle : Icons.play_circle,
+              music?.playing == true
+                  ? Icons.pause_circle_filled
+                  : Icons.play_circle_filled,
               color: const Color(0xFF20D8A5),
-              size: 30,
+              size: 34,
             ),
           ),
           IconButton(
@@ -79,9 +85,44 @@ class RoomMusicMiniPlayer extends StatelessWidget {
           ),
           IconButton(
             visualDensity: VisualDensity.compact,
+            tooltip: 'Music library',
             onPressed: () => showRoomMusicSheet(context),
             icon: const Icon(Icons.queue_music, color: Colors.white),
           ),
+          if (music != null && state.canControlRoomMusic)
+            IconButton(
+              key: const ValueKey('room-music-close'),
+              visualDensity: VisualDensity.compact,
+              tooltip: 'Close music for everyone',
+              onPressed: () async {
+                try {
+                  await state.stopRoomMusic();
+                  onClose?.call();
+                } catch (_) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Could not close the music. Please try again.',
+                        ),
+                      ),
+                    );
+                  }
+                }
+              },
+              icon: Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.16),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: const Icon(Icons.close, color: Colors.white, size: 18),
+              ),
+            ),
         ],
       ),
     );
