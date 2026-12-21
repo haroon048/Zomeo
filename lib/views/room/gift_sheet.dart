@@ -36,8 +36,8 @@ class GiftSheet extends StatefulWidget {
 
 class _GiftSheetState extends State<GiftSheet> {
   String _category = 'Popular';
-  String? _recipientUid;
-  bool _wholeRoom = false;
+  // Multi-select: exactly the ticked seated users get the gift.
+  final Set<String> _selectedUids = {};
   String? _error;
   bool _sending = false;
   int? _expPopup;
@@ -48,7 +48,7 @@ class _GiftSheetState extends State<GiftSheet> {
   @override
   void initState() {
     super.initState();
-    _recipientUid = widget.targetUid;
+    if (widget.targetUid.isNotEmpty) _selectedUids.add(widget.targetUid);
   }
 
   @override
@@ -68,22 +68,23 @@ class _GiftSheetState extends State<GiftSheet> {
                     .where((m) => m.online && m.seatIndex >= 0)
                     .toList()
           ..sort((a, b) => a.seatIndex.compareTo(b.seatIndex));
-    RoomMember? recipient;
-    for (final m in seated) {
-      if (m.uid == _recipientUid) recipient = m;
+    // Self-gifting is allowed: when nobody valid is ticked yet,
+    // default to yourself if seated (alone never blocks gifting),
+    // otherwise the first seated user.
+    final seatedUids = seated.map((m) => m.uid).toSet();
+    final selectedMembers = seated
+        .where((m) => _selectedUids.contains(m.uid))
+        .toList();
+    if (!widget.personal && selectedMembers.isEmpty && seated.isNotEmpty) {
+      RoomMember? self;
+      for (final m in seated) {
+        if (m.uid == state.authUid) self = m;
+      }
+      selectedMembers.add(self ?? seated.first);
     }
-    // Self-gifting is allowed: when the target is not seated, default
-    // to yourself if you are seated, so being alone in the room never
-    // blocks sending a gift (including Whole room).
-    RoomMember? self;
-    for (final m in seated) {
-      if (m.uid == state.authUid) self = m;
-    }
-    final fallback = self ?? seated.firstOrNull;
-    final recipientUid = recipient?.uid ?? fallback?.uid ?? widget.targetUid;
-    final recipientName =
-        recipient?.nickname ?? fallback?.nickname ?? widget.targetName;
-    final recipientCount = _wholeRoom ? seated.length : 1;
+    final recipientCount = widget.personal ? 1 : selectedMembers.length;
+    final allSelected =
+        seated.isNotEmpty && selectedMembers.length == seated.length;
     final total = selected == null
         ? 0
         : selected.price * state.giftQuantity * recipientCount;
@@ -162,7 +163,7 @@ class _GiftSheetState extends State<GiftSheet> {
                           _collapseButton(),
                           const SizedBox(width: 10),
                           if (seated.isNotEmpty) ...[
-                            _wholeRoomChip(),
+                            _wholeRoomChip(seated, allSelected),
                             const SizedBox(width: 10),
                           ],
                           if (seated.isEmpty)
@@ -175,14 +176,28 @@ class _GiftSheetState extends State<GiftSheet> {
                             ),
                           for (final m in seated) ...[
                             _recipientChip(
-                              name: m.nickname,
+                              name: m.uid == state.authUid
+                                  ? '${m.nickname} (You)'
+                                  : m.nickname,
                               seat: m.seatIndex + 1,
                               avatarUrl: m.avatarUrl,
                               vipTier: m.vipTier,
-                              selected: !_wholeRoom && m.uid == recipientUid,
+                              selected: selectedMembers.any(
+                                (e) => e.uid == m.uid,
+                              ),
                               onTap: () => setState(() {
-                                _wholeRoom = false;
-                                _recipientUid = m.uid;
+                                // Tick/untick: gift goes to exactly
+                                // the ticked people, no more.
+                                if (_selectedUids.contains(m.uid)) {
+                                  _selectedUids.remove(m.uid);
+                                } else {
+                                  _selectedUids
+                                    ..removeWhere(
+                                      (uid) => !seatedUids.contains(uid),
+                                    )
+                                    ..add(m.uid);
+                                }
+                                _error = null;
                               }),
                             ),
                             const SizedBox(width: 10),
@@ -190,6 +205,21 @@ class _GiftSheetState extends State<GiftSheet> {
                         ],
                       ),
                     ),
+                    if (!widget.personal && seated.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          recipientCount == 0
+                              ? 'Tick who should get the gift'
+                              : '$recipientCount selected'
+                                    '${selected == null ? '' : ' - total ${state.formatNumber(total)} coins'}',
+                          style: AppTheme.body(
+                            12,
+                            weight: FontWeight.w800,
+                            color: _teal,
+                          ),
+                        ),
+                      ),
                     const SizedBox(height: 8),
                     Row(
                       children: [
@@ -330,13 +360,7 @@ class _GiftSheetState extends State<GiftSheet> {
                     ),
                     const Spacer(),
                     _quantityPill(state),
-                    _sendButton(
-                      state,
-                      selected,
-                      total,
-                      recipientUid,
-                      recipientName,
-                    ),
+                    _sendButton(state, selected, total, selectedMembers),
                   ],
                 ),
               ),
@@ -419,10 +443,17 @@ class _GiftSheetState extends State<GiftSheet> {
     );
   }
 
-  Widget _wholeRoomChip() {
+  Widget _wholeRoomChip(List<RoomMember> seated, bool allSelected) {
     return GestureDetector(
       onTap: () => setState(() {
-        _wholeRoom = true;
+        // Whole room = tick everyone; tap again to untick all.
+        if (allSelected) {
+          _selectedUids.clear();
+        } else {
+          _selectedUids
+            ..clear()
+            ..addAll(seated.map((m) => m.uid));
+        }
         _error = null;
       }),
       child: SizedBox(
@@ -434,18 +465,18 @@ class _GiftSheetState extends State<GiftSheet> {
               height: 38,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: _wholeRoom
+                color: allSelected
                     ? const Color(0xFF123B3A)
                     : const Color(0xFF2A1458),
                 border: Border.all(
-                  color: _wholeRoom ? _teal : Colors.white24,
-                  width: _wholeRoom ? 2.2 : 1,
+                  color: allSelected ? _teal : Colors.white24,
+                  width: allSelected ? 2.2 : 1,
                 ),
               ),
               child: Icon(
                 Icons.groups,
                 size: 22,
-                color: _wholeRoom ? _teal : Colors.white70,
+                color: allSelected ? _teal : Colors.white70,
               ),
             ),
             Text(
@@ -455,7 +486,7 @@ class _GiftSheetState extends State<GiftSheet> {
               style: AppTheme.body(
                 8,
                 weight: FontWeight.w700,
-                color: _wholeRoom ? _teal : Colors.white54,
+                color: allSelected ? _teal : Colors.white54,
               ),
             ),
           ],
@@ -542,12 +573,29 @@ class _GiftSheetState extends State<GiftSheet> {
                     top: -2,
                     child: VipBadge(tier: vipTier, scale: 0.62),
                   ),
-                if (selected)
-                  const Positioned(
-                    left: 0,
-                    bottom: 4,
-                    child: Icon(Icons.check_circle, size: 15, color: _teal),
+                Positioned(
+                  right: -2,
+                  top: -2,
+                  child: Container(
+                    width: 17,
+                    height: 17,
+                    decoration: BoxDecoration(
+                      color: selected ? _teal : const Color(0xFF1B2340),
+                      borderRadius: BorderRadius.circular(5),
+                      border: Border.all(
+                        color: selected ? Colors.white : Colors.white54,
+                        width: 1.4,
+                      ),
+                    ),
+                    child: selected
+                        ? const Icon(
+                            Icons.check,
+                            size: 13,
+                            color: Color(0xFF04211C),
+                          )
+                        : null,
                   ),
+                ),
               ],
             ),
             const SizedBox(height: 3),
@@ -699,8 +747,7 @@ class _GiftSheetState extends State<GiftSheet> {
     AppState state,
     GiftModel? selected,
     int total,
-    String recipientUid,
-    String recipientName,
+    List<RoomMember> selectedMembers,
   ) {
     return GestureDetector(
       onTap: _sending
@@ -710,11 +757,8 @@ class _GiftSheetState extends State<GiftSheet> {
                 setState(() => _error = 'Choose a gift first.');
                 return;
               }
-              if (!_wholeRoom && recipientUid.isEmpty) {
-                setState(
-                  () => _error =
-                      'No one is seated in the room to send a gift to.',
-                );
+              if (!widget.personal && selectedMembers.isEmpty) {
+                setState(() => _error = 'Select at least one person.');
                 return;
               }
               if (total > state.coins) {
@@ -729,15 +773,19 @@ class _GiftSheetState extends State<GiftSheet> {
                 _error = null;
               });
               try {
-                final sentCount = _wholeRoom
-                    ? await state.sendGiftToWholeRoom()
-                    : 1;
-                if (!_wholeRoom) {
+                final int sentCount;
+                if (widget.personal) {
                   await state.sendGiftTo(
-                    recipientUid: recipientUid,
-                    recipientName: recipientName,
-                    personal: widget.personal,
+                    recipientUid: widget.targetUid,
+                    recipientName: widget.targetName,
+                    personal: true,
                   );
+                  sentCount = 1;
+                } else {
+                  sentCount = await state.sendGiftToMultiple([
+                    for (final m in selectedMembers)
+                      (uid: m.uid, name: m.nickname),
+                  ]);
                 }
                 if (!mounted) return;
                 setState(() => _expPopup = total);
@@ -747,11 +795,11 @@ class _GiftSheetState extends State<GiftSheet> {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text(
-                      _wholeRoom
+                      sentCount > 1
                           ? 'Sent ${selected.name} x${state.giftQuantity} '
-                                'to the whole room ($sentCount people)'
+                                'to $sentCount people'
                           : 'Sent ${selected.name} x${state.giftQuantity} '
-                                'to $recipientName',
+                                'to ${widget.personal ? widget.targetName : selectedMembers.first.nickname}',
                     ),
                   ),
                 );

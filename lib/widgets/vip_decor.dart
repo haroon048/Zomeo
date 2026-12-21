@@ -116,17 +116,19 @@ class _VipFrameOverlayState extends State<VipFrameOverlay>
   Widget build(BuildContext context) {
     final style = VipStyle.of(widget.tier);
     if (style == null) return widget.child;
-    final box = widget.size * 1.42;
+    final box = widget.size * 1.55;
     // Scale the art so its measured ring hole is as large as the
     // avatar itself (capped so wings only spill a little past the
     // reserved box). The DP then fills the hole big and clear at
     // seat size instead of shrinking behind crown/banner.
     final (cx, cy, ringD) = VipStyle.frameGeometry(widget.tier)!;
     var artW = widget.size / ringD;
-    // Cap the spill: at 1.32x the wings/banner covered the seat
-    // name below and neighbours, so the frame looked unset.
-    if (artW > widget.size * 1.62) artW = widget.size * 1.62;
+    // Cap the spill so wings/banner stay premium-big at seat size
+    // without covering neighbours; the hole centre is shifted up
+    // a little so the banner ends above the seat name.
+    if (artW > widget.size * 1.70) artW = widget.size * 1.70;
     final avatarD = artW * ringD * 1.04;
+    final centerY = box / 2 - widget.size * 0.10;
     return SizedBox(
       width: box,
       height: box,
@@ -134,50 +136,38 @@ class _VipFrameOverlayState extends State<VipFrameOverlay>
         clipBehavior: Clip.none,
         alignment: Alignment.center,
         children: [
-          Positioned(
-            left: (box - avatarD) / 2,
-            top: (box - avatarD) / 2,
-            width: avatarD,
-            height: avatarD,
-            child: FittedBox(fit: BoxFit.contain, child: widget.child),
-          ),
-          // Glow pulses BEHIND the art. The frame image itself is
-          // static and outside the animation: scaling the bitmap
-          // every frame (old Transform.scale pulse) resampled it
-          // into blur and moved the hole off the DP, so the frame
-          // never looked set or clear.
+          // Glow BEHIND the DP and ring-only: the old filled
+          // box-shadow circle sat OVER the avatar and washed the
+          // face pale/blurry, with a visible pale ring above the
+          // crown. A blurred ring stroke has a transparent centre,
+          // so the DP stays clear and the frame looks set.
           IgnorePointer(
             child: AnimatedBuilder(
               animation: _pulse,
               builder: (_, _) {
                 final t = Curves.easeInOut.transform(_pulse.value);
-                return Container(
-                  width: box,
-                  height: box,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: style.main.withValues(alpha: 0.45 + 0.35 * t),
-                        blurRadius: 18 + 16 * t,
-                        spreadRadius: 2 + 4 * t,
-                      ),
-                      BoxShadow(
-                        color: const Color(
-                          0xFFFFC107,
-                        ).withValues(alpha: 0.30 + 0.25 * t),
-                        blurRadius: 30 + 18 * t,
-                        spreadRadius: 1 + 3 * t,
-                      ),
-                    ],
+                return CustomPaint(
+                  size: Size.square(box),
+                  painter: _FrameGlowPainter(
+                    center: Offset(box / 2, centerY),
+                    radius: avatarD / 2 + widget.size * 0.10,
+                    color: style.main,
+                    t: t,
                   ),
                 );
               },
             ),
           ),
           Positioned(
+            left: (box - avatarD) / 2,
+            top: centerY - avatarD / 2,
+            width: avatarD,
+            height: avatarD,
+            child: FittedBox(fit: BoxFit.contain, child: widget.child),
+          ),
+          Positioned(
             left: box / 2 - cx * artW,
-            top: box / 2 - cy * artW,
+            top: centerY - cy * artW,
             width: artW,
             height: artW,
             child: IgnorePointer(
@@ -197,6 +187,50 @@ class _VipFrameOverlayState extends State<VipFrameOverlay>
       ),
     );
   }
+}
+
+/// Blurred ring glow with a fully transparent centre, so it can
+/// never wash over the DP inside the frame hole.
+class _FrameGlowPainter extends CustomPainter {
+  final Offset center;
+  final double radius;
+  final Color color;
+  final double t;
+  const _FrameGlowPainter({
+    required this.center,
+    required this.radius,
+    required this.color,
+    required this.t,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = radius * (0.34 + 0.10 * t)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, radius * 0.22)
+        ..color = color.withValues(alpha: 0.35 + 0.25 * t),
+    );
+    canvas.drawCircle(
+      center,
+      radius * 1.08,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = radius * 0.20
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, radius * 0.30)
+        ..color = const Color(0xFFFFC107).withValues(alpha: 0.20 + 0.15 * t),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_FrameGlowPainter old) =>
+      old.center != center ||
+      old.radius != radius ||
+      old.color != color ||
+      old.t != t;
 }
 
 /// Speaking mic effect for VIP seats: expanding rings + wave bars in
@@ -499,10 +533,12 @@ class _SvipFrameOverlayState extends State<SvipFrameOverlay>
     final amp = 0.45 + 0.55 * widget.level.clamp(0.0, 1.0);
     final (cx, cy, ringD) = SvipDecor.frameGeometry(widget.tier)!;
     var artW = widget.size / ringD;
-    // Cap the spill: at 1.32x the wings/banner covered the seat
-    // name below and neighbours, so the frame looked unset.
-    if (artW > widget.size * 1.62) artW = widget.size * 1.62;
+    // Cap the spill so wings/banner stay premium-big at seat size
+    // without covering neighbours; the hole centre is shifted up
+    // a little so the banner ends above the seat name.
+    if (artW > widget.size * 1.70) artW = widget.size * 1.70;
     final avatarD = artW * ringD * 1.04;
+    final centerY = box / 2 - widget.size * 0.10;
     return SizedBox(
       width: box,
       height: box,
@@ -512,7 +548,7 @@ class _SvipFrameOverlayState extends State<SvipFrameOverlay>
         children: [
           Positioned(
             left: (box - avatarD) / 2,
-            top: (box - avatarD) / 2,
+            top: centerY - avatarD / 2,
             width: avatarD,
             height: avatarD,
             child: FittedBox(fit: BoxFit.contain, child: widget.child),
@@ -528,20 +564,15 @@ class _SvipFrameOverlayState extends State<SvipFrameOverlay>
                 return Stack(
                   alignment: Alignment.center,
                   children: [
-                    Container(
-                      width: box * 0.82,
-                      height: box * 0.82,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: style.main.withValues(
-                              alpha: 0.45 + 0.30 * t + 0.25 * pulse,
-                            ),
-                            blurRadius: 20 + 16 * t + 18 * pulse,
-                            spreadRadius: 2 + 4 * t + 4 * pulse,
-                          ),
-                        ],
+                    // Ring-only glow, transparent centre: a filled
+                    // shadow circle washed the DP pale.
+                    CustomPaint(
+                      size: Size.square(box),
+                      painter: _FrameGlowPainter(
+                        center: Offset(box / 2, centerY),
+                        radius: avatarD / 2 + widget.size * 0.10,
+                        color: style.main,
+                        t: (t + pulse).clamp(0.0, 1.0),
                       ),
                     ),
                     if (_speaking)
@@ -564,7 +595,7 @@ class _SvipFrameOverlayState extends State<SvipFrameOverlay>
                         children: [
                           Positioned(
                             left: box / 2 - cx * artW,
-                            top: box / 2 - cy * artW,
+                            top: centerY - cy * artW,
                             width: artW,
                             height: artW,
                             child: RepaintBoundary(

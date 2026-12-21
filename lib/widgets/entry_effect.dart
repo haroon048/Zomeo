@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
+import '../services/cloudinary_service.dart';
 import '../theme/app_theme.dart';
 import 'vip_decor.dart';
 
@@ -530,7 +531,10 @@ class _VipEntryEffectState extends State<VipEntryEffect>
             child: ClipOval(
               child: widget.avatarUrl.startsWith('http')
                   ? Image.network(
-                      widget.avatarUrl,
+                      CloudinaryService.sharpAvatarUrl(widget.avatarUrl),
+                      cacheWidth: 720,
+                      cacheHeight: 720,
+                      filterQuality: FilterQuality.high,
                       fit: BoxFit.cover,
                       errorBuilder: (_, _, _) => fallback,
                     )

@@ -536,6 +536,10 @@ class EconomyService {
           'svipTier': sender.svipTier.clamp(0, 5),
           'avatarUrl': sender.avatarUrl,
           'equippedFrameId': sender.equippedFrameId,
+          'recipientUid': recipientUid,
+          'recipientName': safeRecipientName,
+          'giftName': gift.name,
+          'giftQuantity': quantity,
           'text': rebate > 0
               ? 'sent ${gift.name} x$quantity to $safeRecipientName (${total} coins) rebate $rebate'
               : 'sent ${gift.name} x$quantity to $safeRecipientName (${total} coins)',

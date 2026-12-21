@@ -2286,7 +2286,7 @@ class _RoomScreenState extends State<RoomScreen> {
     final seatBoxW = cellW - 2 > 68 ? 68.0 : cellW - 2;
     // Tall enough that a VIP/SVIP frame banner sits above the
     // name row instead of covering it.
-    final seatBoxH = cellW < 62 ? 64.0 : 72.0;
+    final seatBoxH = cellW < 62 ? 64.0 : 74.0;
     Widget avatarCore;
     if (locked) {
       avatarCore = Container(
@@ -2356,9 +2356,12 @@ class _RoomScreenState extends State<RoomScreen> {
       avatarCore = AvatarWidget(
         user: user,
         frameId: effectiveFrameId,
+        // Bigger seat avatar so the frame art and the DP inside
+        // its hole are premium-big and clear, not smaller than
+        // the empty seat circles next to it.
         size: effectiveFrameId.isEmpty
-            ? (seatBoxW - 16 > 48 ? 48 : seatBoxW - 16)
-            : seatBoxW / 1.62,
+            ? (seatBoxW - 14 > 50 ? 50 : seatBoxW - 14)
+            : seatBoxW / 1.45,
         framed: isCp || user.equippedSeatFrameId.isEmpty,
         speaking: speaking,
         muted: user.muted,
@@ -2510,6 +2513,27 @@ class _RoomScreenState extends State<RoomScreen> {
                         color: user.muted
                             ? const Color(0xFFE53935)
                             : Colors.white,
+                      ),
+                    ),
+                  ),
+                // Gift sending badge directly under the recipient's
+                // seat (overlay, so the grid never overflows):
+                // everyone sees who the gift is going to.
+                if (user != null &&
+                    state.recentGiftFor(user.uid, user.name) != null)
+                  Positioned(
+                    left: -14,
+                    right: -14,
+                    bottom: -40,
+                    child: IgnorePointer(
+                      child: Center(
+                        child: _GiftSeatBadge(
+                          key: ValueKey(
+                            'giftseat_${state.recentGiftFor(user.uid, user.name)!.id}',
+                          ),
+                          gift: state.recentGiftFor(user.uid, user.name)!,
+                          maxWidth: cellW + 26,
+                        ),
                       ),
                     ),
                   ),
@@ -6402,6 +6426,140 @@ class _SwipeToReplyState extends State<_SwipeToReply>
             ),
           Transform.translate(offset: Offset(_dx, 0), child: widget.child),
         ],
+      ),
+    );
+  }
+}
+
+/// Animated "gift sending" pill shown under the recipient's seat
+/// for a few seconds after a gift lands, visible to everyone in
+/// the room. Shows the gift art, gift name/quantity and sender, so
+/// it is clear exactly who the gift is going to.
+class _GiftSeatBadge extends StatefulWidget {
+  final ChatMessage gift;
+  final double maxWidth;
+  const _GiftSeatBadge({super.key, required this.gift, required this.maxWidth});
+
+  @override
+  State<_GiftSeatBadge> createState() => _GiftSeatBadgeState();
+}
+
+class _GiftSeatBadgeState extends State<_GiftSeatBadge>
+    with SingleTickerProviderStateMixin {
+  bool _visible = true;
+  Timer? _hide;
+  late final AnimationController _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 650),
+  )..repeat(reverse: true);
+
+  @override
+  void initState() {
+    super.initState();
+    _hide = Timer(const Duration(seconds: 5), () {
+      if (mounted) setState(() => _visible = false);
+    });
+  }
+
+  @override
+  void dispose() {
+    _hide?.cancel();
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_visible) return const SizedBox.shrink();
+    final gift = widget.gift;
+    var giftName = gift.giftName;
+    var quantity = gift.giftQuantity;
+    if (giftName.isEmpty) {
+      final match = RegExp(
+        r'^sent (.+) x(\d+) to ',
+      ).firstMatch(gift.text.trim());
+      giftName = match?.group(1) ?? 'Gift';
+      quantity = int.tryParse(match?.group(2) ?? '') ?? 1;
+    }
+    final item = EconomyCatalog.gifts
+        .where((g) => g.name.toLowerCase() == giftName.toLowerCase())
+        .firstOrNull;
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0.4, end: 1),
+        duration: const Duration(milliseconds: 450),
+        curve: Curves.elasticOut,
+        builder: (_, scale, child) =>
+            Transform.scale(scale: scale, child: child),
+        child: AnimatedBuilder(
+          animation: _pulse,
+          builder: (_, child) {
+            final t = Curves.easeInOut.transform(_pulse.value);
+            return Container(
+              constraints: BoxConstraints(maxWidth: widget.maxWidth),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFFDB2777), Color(0xFFF59E0B)],
+                ),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: Colors.white, width: 1.2),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(
+                      0xFFEC4899,
+                    ).withValues(alpha: 0.45 + 0.35 * t),
+                    blurRadius: 10 + 8 * t,
+                    spreadRadius: 1 + t,
+                  ),
+                ],
+              ),
+              child: child,
+            );
+          },
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (item != null)
+                  GiftArt(gift: item, size: 20)
+                else
+                  const Icon(
+                    Icons.card_giftcard,
+                    size: 16,
+                    color: Colors.white,
+                  ),
+                const SizedBox(width: 4),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      quantity > 1 ? '$giftName x$quantity' : giftName,
+                      maxLines: 1,
+                      style: AppTheme.body(
+                        9.5,
+                        weight: FontWeight.w900,
+                        color: Colors.white,
+                      ),
+                    ),
+                    Text(
+                      'from ${gift.sender}',
+                      maxLines: 1,
+                      style: AppTheme.body(
+                        8,
+                        weight: FontWeight.w700,
+                        color: Colors.white.withValues(alpha: 0.92),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

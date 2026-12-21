@@ -89,13 +89,13 @@ void main() {
       final dp = tester.getSize(find.byType(FittedBox).first);
       // DP must stay recognisable at seat size, not shrink to the
       // old ~28px visible hole behind the VIP8 crown/banner.
-      expect(dp.width, greaterThan(36));
+      expect(dp.width, greaterThan(39));
       // Frame art is capped so wings/banner do not cover the seat
       // name, static (no scale animation resampling it into blur
       // or shifting the hole off the DP) and full-res (no
       // cacheWidth pre-shrink softening the 720px art).
       final art = find.byType(Image);
-      expect(tester.getSize(art).width, lessThanOrEqualTo(48 * 1.62 + 0.5));
+      expect(tester.getSize(art).width, lessThanOrEqualTo(48 * 1.70 + 0.5));
       expect(
         find.ancestor(of: art, matching: find.byType(Transform)),
         findsNothing,

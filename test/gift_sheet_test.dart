@@ -177,7 +177,7 @@ void main() {
     await tester.pump();
     // Whole room is offered even when alone, and self is a recipient.
     expect(find.text('Whole room'), findsOneWidget);
-    expect(find.text('Haroon'), findsWidgets);
+    expect(find.text('Haroon (You)'), findsWidgets);
     await tester.tap(find.text('Lucky clover'));
     await tester.pump();
     await tester.tap(find.text('Send'));
@@ -266,5 +266,65 @@ void main() {
     expect(text, contains('try again'));
     expect(text, isNot(contains('App update')));
     expect(text, isNot(contains('login')));
+  });
+
+  testWidgets('multi-select: tick 2 of 3, total counts both', (tester) async {
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final state = AppState();
+    state.authUid = 'me';
+    state.wallet = const WalletModel(
+      uid: 'me',
+      nickname: 'Haroon',
+      country: 'PK',
+      level: 1,
+      coins: 100000,
+      beans: 0,
+      totalGiftSent: 0,
+      totalGiftReceived: 0,
+      lastDailyCheckInDate: '',
+    );
+    state.roomMembers = [
+      for (var i = 0; i < 3; i++)
+        RoomMember(
+          uid: 'u$i',
+          nickname: 'User$i',
+          country: 'PK',
+          level: 1,
+          role: 'member',
+          seatIndex: i,
+          muted: false,
+          online: true,
+        ),
+    ];
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>.value(
+        value: state,
+        child: MaterialApp(
+          theme: AppTheme.theme,
+          home: const Scaffold(
+            body: Align(
+              alignment: Alignment.bottomCenter,
+              child: GiftSheet(targetUid: 'u0', targetName: 'User0'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.textContaining('1 selected'), findsOneWidget);
+    await tester.tap(find.text('User1'));
+    await tester.pump();
+    expect(find.textContaining('2 selected'), findsOneWidget);
+    await tester.tap(find.text('Lucky clover'));
+    await tester.pump();
+    // 50 coins x1 x2 people = 100 total.
+    expect(find.textContaining('total 100 coins'), findsOneWidget);
+    await tester.tap(find.text('User0'));
+    await tester.pump();
+    expect(find.textContaining('1 selected'), findsOneWidget);
+    expect(find.textContaining('total 50 coins'), findsOneWidget);
   });
 }

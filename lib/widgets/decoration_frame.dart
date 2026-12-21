@@ -504,12 +504,16 @@ class _AssetSparklePainter extends CustomPainter {
       haloR,
       Paint()
         ..shader = RadialGradient(
+          // Transparent centre: the old filled halo sat over the
+          // DP and washed the face pale inside the frame.
           colors: [
+            Colors.transparent,
+            Colors.transparent,
             colors.first.withValues(alpha: 0.42 + 0.30 * pulse),
             const Color(0xFFFFC107).withValues(alpha: 0.30 + 0.22 * pulse),
             Colors.transparent,
           ],
-          stops: const [0.55, 0.8, 1],
+          stops: const [0, 0.52, 0.72, 0.88, 1],
         ).createShader(Rect.fromCircle(center: center, radius: haloR)),
     );
     canvas.drawCircle(
@@ -841,22 +845,20 @@ class _AnimatedCarPreview extends StatelessWidget {
                     ),
                   ),
                 ),
+                // Drive motion only, no zoom/shake: cutout car
+                // (no studio background) rolling side to side.
                 Transform.translate(
                   offset: Offset(drive * 16, bounce),
-                  child: Transform.scale(
-                    scale: 1 + 0.02 * math.sin(t * math.pi * 2),
-                    child: Image.asset(
-                      'assets/cars/${item.id}.webp',
-                      cacheWidth: 620,
-                      width: 252,
-                      height: 100,
-                      fit: BoxFit.cover,
-                      filterQuality: FilterQuality.high,
-                      errorBuilder: (_, _, _) => Icon(
-                        Icons.directions_car,
-                        size: 72,
-                        color: item.colors.first,
-                      ),
+                  child: Image.asset(
+                    'assets/cars/${item.id}-cut.png',
+                    width: 252,
+                    height: 100,
+                    fit: BoxFit.contain,
+                    filterQuality: FilterQuality.high,
+                    errorBuilder: (_, _, _) => Icon(
+                      Icons.directions_car,
+                      size: 72,
+                      color: item.colors.first,
                     ),
                   ),
                 ),

@@ -1057,7 +1057,8 @@ service cloud.firestore {
             'text', 'type', 'createdAt', 'equippedFrameId',
             'equippedMicWaveId', 'equippedVehicleId', 'equippedEntryId', 'vipTier',
             'svipTier', 'avatarUrl', 'imageUrl', 'goldenId', 'senderTags', 'senderZomeoId',
-            'replyToId', 'replyToSender', 'replyToText'
+            'replyToId', 'replyToSender', 'replyToText',
+            'recipientUid', 'recipientName', 'giftName', 'giftQuantity'
           ])
           && request.resource.data.senderUid == request.auth.uid
           && (!('senderTags' in request.resource.data) || request.resource.data.senderTags == profileData(request.auth.uid).get('tags', []))
@@ -1123,6 +1124,15 @@ service cloud.firestore {
               && newGift(messageId)
               && getAfter(giftPath(messageId)).data.senderUid == request.auth.uid
               && getAfter(giftPath(messageId)).data.roomId == roomId
+              && (!('recipientUid' in request.resource.data)
+                || request.resource.data.recipientUid
+                  == getAfter(giftPath(messageId)).data.recipientUid)
+              && (!('giftName' in request.resource.data)
+                || request.resource.data.giftName
+                  == getAfter(giftPath(messageId)).data.giftName)
+              && (!('giftQuantity' in request.resource.data)
+                || request.resource.data.giftQuantity
+                  == getAfter(giftPath(messageId)).data.quantity)
             )
           );
         allow update: if false;

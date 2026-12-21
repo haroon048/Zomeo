@@ -23,6 +23,10 @@ class ChatMessage {
   final String replyToSender;
   final String replyToText;
   final List<String> senderTags;
+  final String recipientUid;
+  final String recipientName;
+  final String giftName;
+  final int giftQuantity;
 
   ChatMessage({
     this.id = '',
@@ -49,6 +53,10 @@ class ChatMessage {
     this.replyToSender = '',
     this.replyToText = '',
     this.senderTags = const [],
+    this.recipientUid = '',
+    this.recipientName = '',
+    this.giftName = '',
+    this.giftQuantity = 0,
   });
 
   bool get hasReply => replyToSender.isNotEmpty && replyToText.isNotEmpty;

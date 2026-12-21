@@ -174,7 +174,8 @@ void main() {
       contains('_AssetSparklePainter(\n                            t: t,'),
     );
     final vip = File('lib/widgets/vip_decor.dart').readAsStringSync();
-    expect(vip, contains('alpha: 0.45 + 0.35 * t'));
+    expect(vip, contains('_FrameGlowPainter'));
+    expect(vip, contains('alpha: 0.35 + 0.25 * t'));
     final room = File('lib/views/room/room_screen.dart').readAsStringSync();
     expect(room, contains('speaking: speaking,\n        muted: user.muted,'));
     expect(room, contains('size: seatBoxW,'));
@@ -182,8 +183,9 @@ void main() {
 
   test('car entry drives big, profile DP live-streamed', () {
     final car = File('lib/widgets/car_entry_effect.dart').readAsStringSync();
-    expect(car, contains('width: width * 0.94'));
-    expect(car, contains('Drive in (0-0.35)'));
+    expect(car, contains('final carW = width * 0.96;'));
+    expect(car, contains('-cut.png'));
+    expect(car, contains('enter 0-0.34 braking'));
     final profile = File(
       'lib/views/profile/user_profile_screen.dart',
     ).readAsStringSync();

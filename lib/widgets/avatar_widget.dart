@@ -69,17 +69,14 @@ class AvatarWidget extends StatelessWidget {
     // DPs are small on screen but sit inside detailed frames, and a
     // small cached bitmap looked dhundla/blurry there. Old uploads
     // also benefit because Cloudinary re-renders from the original.
-    final decodePx = (size * (dpr < 4 ? 4 : dpr)).round().clamp(256, 720);
+    final decodePx = (size * (dpr < 6 ? 6 : dpr)).round().clamp(512, 1080);
     final circle = CloudinaryService.isValidAvatarUrl(user.avatarUrl)
         ? ClipOval(
             // Key by URL so a changed DP swaps the image at once
             // instead of reusing the old element/cache entry.
             child: Image.network(
               key: ValueKey(user.avatarUrl),
-              user.avatarUrl.replaceFirst(
-                '/upload/',
-                '/upload/w_$decodePx,h_$decodePx,c_fill,g_face,f_auto,q_auto:best/',
-              ),
+              CloudinaryService.sharpAvatarUrl(user.avatarUrl),
               width: size,
               height: size,
               cacheWidth: decodePx,

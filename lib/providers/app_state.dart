@@ -415,6 +415,26 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       roomChat.where((message) => message.isGift).toList();
   ChatMessage? get latestGiftMessage =>
       giftMessages.isEmpty ? null : giftMessages.last;
+
+  /// Latest fresh gift for one seated user, for the sending badge
+  /// under that user's seat. Matches by recipient uid, with a name
+  /// fallback for gift lines written before recipientUid existed.
+  /// Only gifts from the last few seconds count, so entering a room
+  /// never replays an old gift under a seat.
+  ChatMessage? recentGiftFor(String uid, String name) {
+    final now = DateTime.now();
+    for (final m in giftMessages.reversed) {
+      final mine = m.recipientUid.isNotEmpty
+          ? m.recipientUid == uid
+          : name.isNotEmpty && m.recipientName == name;
+      if (!mine) continue;
+      final at = m.createdAt;
+      if (at != null && now.difference(at).inSeconds > 8) return null;
+      return m;
+    }
+    return null;
+  }
+
   bool get pkActive =>
       pkStatus == 'active' &&
       pkEndsAt != null &&
@@ -1672,6 +1692,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
                       ? (data['senderTags'] as List).map((e) => '$e').toList()
                       : const [],
                   senderZomeoId: data['senderZomeoId']?.toString() ?? '',
+                  recipientUid: data['recipientUid'] as String? ?? '',
+                  recipientName: data['recipientName'] as String? ?? '',
+                  giftName: data['giftName'] as String? ?? '',
+                  giftQuantity: ((data['giftQuantity'] as num?)?.toInt() ?? 0)
+                      .clamp(0, 100000),
                   replyToId: data['replyToId'] as String? ?? '',
                   replyToSender: data['replyToSender'] as String? ?? '',
                   replyToText: data['replyToText'] as String? ?? '',
@@ -3350,6 +3375,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         vipTier: vipTier,
         svipTier: myProfile!.svipTier,
         level: myProfile!.level,
+        recipientUid: recipientUid,
+        recipientName: recipientName,
+        giftName: gift.name,
+        giftQuantity: giftQuantity,
+        createdAt: DateTime.now(),
       );
       _pendingRoomChat.removeWhere((m) => m.id == key);
       _pendingRoomChat.add(line);
@@ -3365,6 +3395,52 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       giftFlyText = null;
       notifyListeners();
     });
+  }
+
+  /// Multi-select gift: exactly the selected seated users get the
+  /// gift (self included when selected). Each recipient is a full
+  /// gift transaction, so beans, chat line and the seat sending
+  /// badge land per recipient. Balance for ALL recipients is
+  /// checked first so it never half-sends for lack of coins.
+  Future<int> sendGiftToMultiple(
+    List<({String uid, String name})> recipients,
+  ) async {
+    final seen = <String>{};
+    final targets = [
+      for (final r in recipients)
+        if (r.uid.isNotEmpty && seen.add(r.uid)) r,
+    ];
+    if (targets.isEmpty) {
+      throw const EconomyException('Select at least one person.');
+    }
+    if (selectedGiftIndex == null ||
+        selectedGiftIndex! < 0 ||
+        selectedGiftIndex! >= gifts.length) {
+      throw const EconomyException('Choose a gift first.');
+    }
+    final total =
+        gifts[selectedGiftIndex!].price * giftQuantity * targets.length;
+    if (total > coins) {
+      throw EconomyException(
+        'Not enough coins. You need ${formatNumber(total - coins)} more.',
+      );
+    }
+    var sent = 0;
+    try {
+      for (final r in targets) {
+        await sendGiftTo(recipientUid: r.uid, recipientName: r.name);
+        sent++;
+      }
+    } catch (error) {
+      if (sent > 0) {
+        throw EconomyException(
+          'The gift was sent to $sent of ${targets.length} people. '
+          '${friendlyErrorText('Gift could not be sent', error)}',
+        );
+      }
+      rethrow;
+    }
+    return sent;
   }
 
   /// Whole-room gift: every seated member gets the gift, including
