@@ -61,7 +61,7 @@ class VipBadge extends StatelessWidget {
       VipStyle.tagAsset(tier),
       // No cacheHeight: decoding the 720px tag art down to 32px
       // then upscaling it on a 3x phone made the badge blurry.
-      height: 16 * scale,
+      height: 13 * scale,
       fit: BoxFit.contain,
       filterQuality: FilterQuality.high,
       errorBuilder: (_, _, _) => const SizedBox.shrink(),
@@ -77,7 +77,7 @@ class VipTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (VipStyle.of(tier) == null) return const SizedBox.shrink();
-    return VipBadge(tier: tier, scale: 1.35);
+    return VipBadge(tier: tier, scale: 1.15);
   }
 }
 
@@ -454,7 +454,7 @@ class SvipBadge extends StatelessWidget {
     if (!SvipDecor.isValid(tier)) return const SizedBox.shrink();
     return Image.asset(
       SvipDecor.tagAsset(tier),
-      height: 18 * scale,
+      height: 15 * scale,
       fit: BoxFit.contain,
       filterQuality: FilterQuality.high,
       errorBuilder: (_, _, _) => const SizedBox.shrink(),
@@ -469,7 +469,7 @@ class SvipTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!SvipDecor.isValid(tier)) return const SizedBox.shrink();
-    return SvipBadge(tier: tier, scale: 1.3);
+    return SvipBadge(tier: tier, scale: 1.1);
   }
 }
 

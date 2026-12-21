@@ -221,6 +221,23 @@ void main() {
     expect(find.text('8'), findsNWidgets(6));
     expect(find.text('ID 12345678'), findsOneWidget);
     expect(tester.takeException(), isNull);
+    // Premium supplied-art chip, shown in the profile ID row for
+    // every user, never as a separate chip above the ID row.
+    expect(File(GoldenIdBadge.asset).lengthSync(), greaterThan(100000));
+    final profile = File(
+      'lib/views/profile/user_profile_screen.dart',
+    ).readAsStringSync();
+    expect(profile, contains('GoldenIdBadge('));
+    expect(profile, isNot(contains('if (user.goldenId)')));
+    expect(profile, isNot(contains('scale: 1.15')));
+    final me = File('lib/views/profile/me_screen.dart').readAsStringSync();
+    expect(me, contains('GoldenIdBadge('));
+    // Tags stay compact everywhere (profile/message/seat/chat).
+    final badges = File('lib/widgets/profile_badges.dart').readAsStringSync();
+    expect(badges, contains('this.height = 24'));
+    final decor = File('lib/widgets/vip_decor.dart').readAsStringSync();
+    expect(decor, contains('height: 13 * scale'));
+    expect(decor, contains('height: 15 * scale'));
   });
 
   test('exact VIP5/6, SVIP5 assets and golden panel wiring', () {

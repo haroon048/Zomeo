@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:zomeo/models/user_profile.dart';
 import 'package:zomeo/providers/app_state.dart';
 import 'package:zomeo/views/profile/user_profile_screen.dart';
+import 'package:zomeo/widgets/golden_id_badge.dart';
 import 'package:zomeo/widgets/vip_decor.dart';
 
 void main() {
@@ -40,7 +41,11 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.text('22153976'), findsOneWidget);
+    // Real ID on the golden chip in the ID row (rainbow digits).
+    expect(find.byType(GoldenIdBadge), findsOneWidget);
+    for (final digit in '22153976'.split('')) {
+      expect(find.text(digit), findsWidgets);
+    }
     expect(find.byType(SvipTag), findsOneWidget);
     expect(find.byType(VipTag), findsOneWidget);
     expect(find.text('Admin'), findsOneWidget);

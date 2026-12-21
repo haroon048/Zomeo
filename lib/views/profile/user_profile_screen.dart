@@ -302,39 +302,19 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                             FlagChip(country: user.country),
                           ],
                         ),
-                        if (user.goldenId) ...[
-                          const SizedBox(height: 4),
-                          Center(
-                            child: GoldenIdBadge(id: displayId, scale: 1.15),
-                          ),
-                        ],
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 10),
                         Row(
                           children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 7,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF8E87A0),
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                'ID',
-                                style: AppTheme.body(
-                                  10.5,
-                                  weight: FontWeight.w800,
-                                  color: Colors.white,
-                                ).copyWith(fontStyle: FontStyle.italic),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              displayId,
-                              style: AppTheme.display(
-                                17,
-                                color: const Color(0xFF3A3A44),
+                            // Golden ID chip in the ID row itself for
+                            // every user; no separate chip above.
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: GoldenIdBadge(
+                                  id: displayId,
+                                  scale: 0.92,
+                                ),
                               ),
                             ),
                             InkWell(

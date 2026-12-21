@@ -36,6 +36,7 @@ flutter:
     - assets/relationship/
     - assets/vip/
     - assets/svip/
+    - assets/id/
   fonts:
     - family: Baloo2
       fonts:

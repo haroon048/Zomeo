@@ -191,7 +191,7 @@ class BadgePill extends StatelessWidget {
     final light = Color.lerp(colors.first, Colors.white, 0.42)!;
     final deep = Color.lerp(colors.last, Colors.black, 0.35)!;
     return Container(
-      padding: const EdgeInsets.all(1.7),
+      padding: const EdgeInsets.all(1.3),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
@@ -220,7 +220,7 @@ class BadgePill extends StatelessWidget {
         ],
       ),
       child: Container(
-        padding: const EdgeInsets.fromLTRB(3, 2.5, 9, 2.5),
+        padding: const EdgeInsets.fromLTRB(2.5, 1.8, 7, 1.8),
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
@@ -239,8 +239,8 @@ class BadgePill extends StatelessWidget {
           children: [
             if (icon != null) ...[
               Container(
-                width: 17,
-                height: 17,
+                width: 13.5,
+                height: 13.5,
                 alignment: Alignment.center,
                 decoration: const BoxDecoration(
                   shape: BoxShape.circle,
@@ -251,9 +251,9 @@ class BadgePill extends StatelessWidget {
                     BoxShadow(color: Color(0x66000000), blurRadius: 3),
                   ],
                 ),
-                child: Icon(icon, size: 11, color: const Color(0xFF5C3A00)),
+                child: Icon(icon, size: 9, color: const Color(0xFF5C3A00)),
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: 3),
             ],
             Flexible(
               child: Text(
@@ -262,7 +262,7 @@ class BadgePill extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style:
                     AppTheme.body(
-                      11.5,
+                      10,
                       weight: FontWeight.w900,
                       color: Colors.white,
                     ).copyWith(
@@ -281,7 +281,7 @@ class BadgePill extends StatelessWidget {
             const SizedBox(width: 3),
             const Icon(
               Icons.diamond,
-              size: 8,
+              size: 6.5,
               color: Color(0xFFFFE082),
               shadows: [Shadow(color: Color(0x66000000), blurRadius: 2)],
             ),
@@ -351,7 +351,7 @@ class FamilyPill extends StatelessWidget {
 /// crown), as-it-is with only the black background removed.
 class GlobalManagerTag extends StatelessWidget {
   final double height;
-  const GlobalManagerTag({super.key, this.height = 34});
+  const GlobalManagerTag({super.key, this.height = 24});
   @override
   Widget build(BuildContext context) => Semantics(
     label: 'Global Manager',
@@ -480,8 +480,8 @@ class ProfileTags extends StatelessWidget {
       return (ai < 0 ? 99 : ai).compareTo(bi < 0 ? 99 : bi);
     });
     return Wrap(
-      spacing: 6,
-      runSpacing: 6,
+      spacing: 5,
+      runSpacing: 5,
       alignment: alignment,
       children: [
         // Screenshot order: SVIP/VIP tag first, then level and

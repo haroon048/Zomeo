@@ -13,6 +13,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../widgets/vip_decor.dart';
 import '../../widgets/gold_button.dart';
+import '../../widgets/golden_id_badge.dart';
 import '../../widgets/pro_widgets.dart';
 import '../../widgets/profile_badges.dart';
 import '../agency/agency_screen.dart';
@@ -515,34 +516,12 @@ class MeScreen extends StatelessWidget {
                       const SizedBox(height: 5),
                       Row(
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF8E87A0),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              'ID',
-                              style: AppTheme.body(
-                                10.5,
-                                weight: FontWeight.w800,
-                                color: Colors.white,
-                              ).copyWith(fontStyle: FontStyle.italic),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
+                          // Golden ID chip in the ID row itself.
                           Flexible(
-                            child: Text(
-                              '${me.id}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTheme.display(
-                                17,
-                                color: const Color(0xFF3A3A44),
-                              ),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: GoldenIdBadge(id: '${me.id}', scale: 0.8),
                             ),
                           ),
                           InkWell(
