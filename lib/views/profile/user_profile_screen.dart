@@ -150,6 +150,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
             avatarPreset: profile!.avatarPreset,
             equippedFrameId: profile!.equippedFrameId,
             vipTier: profile!.vipTier,
+            svipTier: profile!.svipTier,
           );
     final isOwn = profile != null && profile!.uid == state.authUid;
     final following = profile == null

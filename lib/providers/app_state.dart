@@ -323,6 +323,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   String lastEntranceEntryId = '';
   Set<String> _seenEntranceIds = {};
   bool _entranceBaselineDone = false;
+  final Map<String, DateTime> _lastEntranceQueuedAt = {};
   int entranceCounter = 0;
   final List<ChatMessage> entranceQueue = [];
   bool _membersBaselineDone = false;
@@ -1263,6 +1264,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _membersBaselineDone = false;
     _seenEntranceIds = {};
     _entranceBaselineDone = false;
+    _lastEntranceQueuedAt.clear();
     _lastRawMembers = [];
     _memberSeatSince = {};
     pkStatus = 'idle';
@@ -1515,7 +1517,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
                 );
               }).toList();
               final ordered = dedupeEntrances(messages.reversed.toList());
-              final entrances = ordered.where((m) => m.isEntrance).toList();
+              final entrances = messages.reversed.where((m) => m.isEntrance).toList();
               if (!_entranceBaselineDone) {
                 _entranceBaselineDone = true;
                 _seenEntranceIds = entrances.map((m) => m.id).toSet();
@@ -1535,6 +1537,15 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
               for (final entrance in entrances) {
                 if (_seenEntranceIds.contains(entrance.id)) continue;
                 _seenEntranceIds.add(entrance.id);
+                // Parallel join writes can land twice within seconds;
+                // play once for those, but every real re-entry (later)
+                // plays again.
+                final queuedAt = _lastEntranceQueuedAt[entrance.senderUid];
+                if (queuedAt != null &&
+                    DateTime.now().difference(queuedAt).inSeconds < 5) {
+                  continue;
+                }
+                _lastEntranceQueuedAt[entrance.senderUid] = DateTime.now();
                 lastEntranceName = entrance.sender;
                 lastEntranceVehicleId = entrance.equippedVehicleId;
                 lastEntranceMicWaveId = entrance.equippedMicWaveId;
@@ -3079,6 +3090,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       item: item,
       idempotencyKey: key,
     );
+    // Purchased frame/entry/etc. equips immediately, replacing the
+    // previous one in its category (one at a time, never stacked).
+    if (item.equipField.isNotEmpty) {
+      try {
+        await equipStoreItem(item);
+      } catch (_) {}
+    }
     notifyListeners();
   }
 
@@ -3127,6 +3145,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       equippedEntryId: myProfile!.equippedEntryId,
       avatarPreset: myProfile!.avatarPreset,
       avatarUrl: myProfile!.avatarUrl,
+      vipTier: me.vipTier,
+      svipTier: me.svipTier,
     );
     notifyListeners();
   }

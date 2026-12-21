@@ -4195,7 +4195,6 @@ class _RoomScreenState extends State<RoomScreen> {
       builder: (sheetContext) => StatefulBuilder(
         builder: (sheetContext, setSheetState) {
           final following = state.followingUids.contains(user.uid);
-          final screenW = MediaQuery.sizeOf(sheetContext).width;
           return SafeArea(
             top: false,
             child: Stack(
@@ -4627,14 +4626,13 @@ class _RoomScreenState extends State<RoomScreen> {
                 ),
                 Positioned(
                   top: 0,
-                  child: _WingsFrame(
-                    width: screenW - 24 > 360 ? 360 : screenW - 24,
-                    child: AvatarWidget(
-                      user: user,
-                      frameId: user.equippedFrameId,
-                      size: 76,
-                      framed: true,
-                    ),
+                  // One frame only around the DP (SVIP > equipped > VIP),
+                  // never stacked with extra decoration.
+                  child: AvatarWidget(
+                    user: user,
+                    frameId: user.equippedFrameId,
+                    size: 76,
+                    framed: true,
                   ),
                 ),
                 if (SvipDecor.isValid(user.svipTier) || user.vipTier > 0)
@@ -5880,151 +5878,15 @@ class _ReactionBubbleState extends State<_ReactionBubble>
   }
 }
 
-class _WingsFrame extends StatefulWidget {
-  final double width;
+
+class _GlowPulse extends StatefulWidget {
   final Widget child;
-  const _WingsFrame({required this.width, required this.child});
+  const _GlowPulse({required this.child});
   @override
-  State<_WingsFrame> createState() => _WingsFrameState();
+  State<_GlowPulse> createState() => _GlowPulseState();
 }
 
-class _WingsFrameState extends State<_WingsFrame>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1500),
-  )..repeat(reverse: true);
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: widget.width,
-      height: 150,
-      child: AnimatedBuilder(
-        animation: _ctrl,
-        builder: (_, child) {
-          final t = Curves.easeInOut.transform(_ctrl.value);
-          return Stack(
-            alignment: Alignment.center,
-            children: [
-              Transform.scale(
-                scale: 1 + t * 0.035,
-                child: CustomPaint(
-                  size: Size(widget.width, 150),
-                  painter: _WingsPainter(t),
-                ),
-              ),
-              Container(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(
-                        0xFFFFC107,
-                      ).withValues(alpha: 0.45 + t * 0.35),
-                      blurRadius: 18 + t * 14,
-                      spreadRadius: 2 + t * 3,
-                    ),
-                  ],
-                ),
-                child: child,
-              ),
-            ],
-          );
-        },
-        child: widget.child,
-      ),
-    );
-  }
-}
-
-class _WingsPainter extends CustomPainter {
-  final double t;
-  const _WingsPainter(this.t);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final cx = size.width / 2;
-    final cy = size.height * 0.56;
-    const shades = [
-      Color(0xFFFFF3C4),
-      Color(0xFFFFD54F),
-      Color(0xFFFFB300),
-      Color(0xFFFF8F00),
-      Color(0xFFD97706),
-    ];
-    for (final side in [-1.0, 1.0]) {
-      for (var row = 0; row < 3; row++) {
-        final feathers = 6 - row;
-        for (var i = 0; i < feathers; i++) {
-          final spread = i / (feathers - 1);
-          final len = size.width * (0.42 - row * 0.055) * (0.55 + spread * 0.5);
-          final lift = (spread - 0.25) * size.height * (0.62 - row * 0.1);
-          final baseX = cx + side * (26 + row * 7);
-          final baseY = cy + row * 13 - 6;
-          final tipX = baseX + side * len;
-          final tipY = baseY - lift - t * 4 * spread;
-          final path = Path()
-            ..moveTo(baseX, baseY)
-            ..quadraticBezierTo(
-              baseX + side * len * 0.55,
-              baseY - lift * 0.75 - 14,
-              tipX,
-              tipY,
-            )
-            ..quadraticBezierTo(
-              baseX + side * len * 0.6,
-              baseY - lift * 0.45 + 12,
-              baseX,
-              baseY + 9,
-            )
-            ..close();
-          final paint = Paint()
-            ..shader = LinearGradient(
-              colors: [
-                shades[(row + 1) % shades.length],
-                shades[(i + row) % shades.length],
-                shades.last,
-              ],
-            ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
-          canvas.drawPath(path, paint);
-          canvas.drawPath(
-            path,
-            Paint()
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 1
-              ..color = const Color(0xFFB8860B).withValues(alpha: 0.55),
-          );
-        }
-      }
-    }
-    final sparkle = Paint()
-      ..color = const Color(0xFFFFF8E1).withValues(alpha: 0.35 + t * 0.6);
-    for (var i = 0; i < 14; i++) {
-      final x = (i * 67 % 100) / 100 * size.width;
-      final y = 8 + (i * 37 % 60).toDouble();
-      canvas.drawCircle(Offset(x, y), 1.4 + (i % 3), sparkle);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_WingsPainter oldDelegate) => oldDelegate.t != t;
-}
-
-class _HostGlow extends StatefulWidget {
-  final Widget child;
-  const _HostGlow({required this.child});
-  @override
-  State<_HostGlow> createState() => _HostGlowState();
-}
-
-class _HostGlowState extends State<_HostGlow>
+class _GlowPulseState extends State<_GlowPulse>
     with SingleTickerProviderStateMixin {
   late final AnimationController _ctrl = AnimationController(
     vsync: this,
@@ -6041,77 +5903,33 @@ class _HostGlowState extends State<_HostGlow>
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: _ctrl,
-      builder: (_, child) {
-        final t = Curves.easeInOut.transform(_ctrl.value);
-        return Container(
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: const Color(0xFFFFD54F).withValues(alpha: 0.55 + t * 0.45),
-              width: 2 + t * 1.2,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(
-                  0xFFFFC107,
-                ).withValues(alpha: 0.35 + t * 0.4),
-                blurRadius: 12 + t * 12,
-                spreadRadius: 1 + t * 2.5,
-              ),
-            ],
-          ),
-          child: child,
-        );
-      },
+      builder: (_, child) => Opacity(
+        opacity: 0.82 + Curves.easeInOut.transform(_ctrl.value) * 0.18,
+        child: child,
+      ),
       child: widget.child,
     );
   }
 }
 
-class _GlowPulse extends StatefulWidget {
+class _HostGlow extends StatelessWidget {
   final Widget child;
-  const _GlowPulse({required this.child});
-  @override
-  State<_GlowPulse> createState() => _GlowPulseState();
-}
-
-class _GlowPulseState extends State<_GlowPulse>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1200),
-  )..repeat(reverse: true);
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
+  const _HostGlow({required this.child});
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _ctrl,
-      builder: (_, child) {
-        final t = Curves.easeInOut.transform(_ctrl.value);
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(999),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(
-                  0xFFFFC107,
-                ).withValues(alpha: 0.25 + t * 0.4),
-                blurRadius: 10 + t * 12,
-                spreadRadius: t * 2,
-              ),
-            ],
+    return Container(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFFFFC107).withValues(alpha: 0.55),
+            blurRadius: 16,
+            spreadRadius: 2,
           ),
-          child: child,
-        );
-      },
-      child: widget.child,
+        ],
+      ),
+      child: child,
     );
   }
 }

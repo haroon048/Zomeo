@@ -149,7 +149,7 @@ void main() {
     });
     await tester.pumpAndSettle();
     expect(find.text('62'), findsOneWidget);
-    expect(find.text('Days'), findsOneWidget);
+    expect(find.text('Days'), findsNWidgets(3));
     expect(find.text('Prince'), findsOneWidget);
     await tester.runAsync(() async {
       final boundary =

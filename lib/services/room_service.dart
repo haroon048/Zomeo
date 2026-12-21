@@ -603,10 +603,12 @@ class RoomService {
     } catch (_) {}
     if (!wasFresh) {
       try {
-        final window = DateTime.now().millisecondsSinceEpoch ~/ (5 * 60 * 1000);
+        // Unique id per join: re-entering must create a new entrance
+        // message so the entry effect plays again for everyone.
+        final stamp = DateTime.now().millisecondsSinceEpoch;
         await roomRef
             .collection('messages')
-            .doc('entrance_${profile.uid}_$window')
+            .doc('entrance_${profile.uid}_$stamp')
             .set({
               'senderUid': profile.uid,
               'senderName': Phase2Service.safeName(profile.nickname),
