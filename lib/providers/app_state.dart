@@ -1667,6 +1667,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
                   ),
                   avatarUrl: data['avatarUrl'] as String? ?? '',
                   goldenId: data['goldenId'] == true,
+                  senderTags: data['senderTags'] is List
+                      ? (data['senderTags'] as List).map((e) => '$e').toList()
+                      : const [],
                   senderZomeoId: data['senderZomeoId']?.toString() ?? '',
                   replyToId: data['replyToId'] as String? ?? '',
                   replyToSender: data['replyToSender'] as String? ?? '',
@@ -1818,6 +1821,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       seatSinceAt: member.seatSinceAt,
       reactionEmoji: member.reactionEmoji,
       reactionAt: member.reactionAt,
+      tags: member.tags,
     );
   }
 
@@ -1979,6 +1983,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           avatarPreset: member.avatarPreset,
           reactionEmoji: member.reactionEmoji,
           reactionAt: member.reactionAt,
+          tags: member.tags,
         );
       }
     }

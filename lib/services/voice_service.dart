@@ -75,7 +75,6 @@ class VoiceService {
   // audioLevel even when alone in the room (no remote peer exists in
   // a personal room, so peer stats alone never showed self speaking).
   RTCPeerConnection? _meterSender;
-  RTCPeerConnection? _meterReceiver;
   bool _meterStarting = false;
   bool _pollingSpeaking = false;
   int _meterGeneration = 0;
@@ -125,10 +124,14 @@ class VoiceService {
     required bool remotePublishing,
   }) => localPublishing || remotePublishing;
 
+  // Peer identity depends only on whether we hold a mic track to
+  // send. Remote seat/mute changes and our own seat/mute changes
+  // only toggle track.enabled; recreating peers for them raced
+  // offer/answer sessions on both phones and voice never connected.
   static String signatureFor({
     required bool localPublishing,
     required bool remotePublishing,
-  }) => '${localPublishing}_$remotePublishing';
+  }) => localPublishing ? 'track' : 'recv';
 
   static String statusLabel(VoiceStatus status) {
     switch (status) {
@@ -325,7 +328,7 @@ class VoiceService {
       _setLocalTrackEnabled(false);
     }
     if (!localSeated || streamOk) _permissionDenied = false;
-    final localSeatedWithTrack = localSeated && streamOk;
+    final localSeatedWithTrack = streamOk && _localStream != null;
     final desired = <String, RoomMember>{};
     for (final member in members) {
       if (!member.online || member.uid == myUid) continue;
@@ -492,6 +495,14 @@ class VoiceService {
       _peerSignatures[otherUid] = signature;
       _pendingCandidates[otherUid] = [];
       pc.onTrack = (event) {
+        // Never play our own mic track back, whatever path it took.
+        final localIds =
+            _localStream?.getAudioTracks().map((t) => t.id).toSet() ?? {};
+        if (localIds.contains(event.track.id)) {
+          event.track.enabled = false;
+          Helper.setVolume(0, event.track).catchError((Object _) {});
+          return;
+        }
         if (_peers[otherUid] != pc) {
           // Stale peer from an earlier negotiation: never play it,
           // or the same voice arrives twice with a delay.
@@ -679,7 +690,7 @@ class VoiceService {
         await _createPeer(
           otherUid,
           signature,
-          localPublishing: signature.startsWith('true'),
+          localPublishing: signature == 'track',
         );
         // Re-read through the queue: handling the same offer directly
         // here raced the new subscription's snapshot and applied the
@@ -825,7 +836,7 @@ class VoiceService {
         await _createPeer(
           otherUid,
           signature,
-          localPublishing: signature.startsWith('true'),
+          localPublishing: signature == 'track',
         );
         _refreshStatus();
       });
@@ -882,7 +893,6 @@ class VoiceService {
     _meterStarting = true;
     final generation = ++_meterGeneration;
     RTCPeerConnection? sender;
-    RTCPeerConnection? receiver;
     try {
       const config = {
         'iceServers': <dynamic>[],
@@ -890,34 +900,14 @@ class VoiceService {
         'bundlePolicy': 'max-bundle',
         'rtcpMuxPolicy': 'require',
       };
+      // Sender-only meter: NO receiver peer at all. The old
+      // loopback receiver played our own mic back through the
+      // speaker (track.enabled/volume did not silence it on
+      // Android), so we heard ourselves doubled and delayed.
+      // With no receiving peer there is no playback path for our
+      // own voice; self level comes from sender stats only.
       sender = await createPeerConnection(config);
-      receiver = await createPeerConnection(config);
-      final pendingForReceiver = <RTCIceCandidate>[];
-      final pendingForSender = <RTCIceCandidate>[];
-      var receiverReady = false;
-      var senderReady = false;
-      sender.onIceCandidate = (candidate) {
-        if (receiverReady) {
-          unawaited(_addCandidateQuiet(receiver, candidate));
-        } else {
-          pendingForReceiver.add(candidate);
-        }
-      };
-      receiver.onIceCandidate = (candidate) {
-        if (senderReady) {
-          unawaited(_addCandidateQuiet(sender, candidate));
-        } else {
-          pendingForSender.add(candidate);
-        }
-      };
-      receiver.onTrack = (event) {
-        // Never play our own mic back. The loopback track stays
-        // disabled and at zero volume; self speaking level comes
-        // from the sender side stats, so nothing is lost and our
-        // own voice can never return as a delayed double.
-        event.track.enabled = false;
-        Helper.setVolume(0, event.track).catchError((Object _) {});
-      };
+      sender.onIceCandidate = (_) {};
       for (final track in stream.getAudioTracks()) {
         await sender.addTrack(track, stream);
       }
@@ -926,42 +916,18 @@ class VoiceService {
         'offerToReceiveVideo': false,
       });
       await sender.setLocalDescription(offer);
-      await receiver.setRemoteDescription(offer);
-      receiverReady = true;
-      for (final candidate in pendingForReceiver) {
-        await _addCandidateQuiet(receiver, candidate);
-      }
-      final answer = await receiver.createAnswer({
-        'offerToReceiveAudio': false,
-        'offerToReceiveVideo': false,
-      });
-      await receiver.setLocalDescription(answer);
-      await sender.setRemoteDescription(answer);
-      senderReady = true;
-      for (final candidate in pendingForSender) {
-        await _addCandidateQuiet(sender, candidate);
-      }
       if (generation != _meterGeneration || !_wantsMeter) {
         await sender.close().catchError((Object _) {});
-        await receiver.close().catchError((Object _) {});
         await sender.dispose().catchError((Object _) {});
-        await receiver.dispose().catchError((Object _) {});
         return;
       }
       _meterSender = sender;
-      _meterReceiver = receiver;
     } catch (_) {
       try {
         await sender?.close();
       } catch (_) {}
       try {
-        await receiver?.close();
-      } catch (_) {}
-      try {
         await sender?.dispose();
-      } catch (_) {}
-      try {
-        await receiver?.dispose();
       } catch (_) {}
     } finally {
       _meterStarting = false;
@@ -974,32 +940,15 @@ class VoiceService {
     }
   }
 
-  Future<void> _addCandidateQuiet(
-    RTCPeerConnection? pc,
-    RTCIceCandidate candidate,
-  ) async {
-    try {
-      await pc?.addCandidate(candidate);
-    } catch (_) {}
-  }
-
   Future<void> _stopMeter() async {
     _meterGeneration++;
     final sender = _meterSender;
-    final receiver = _meterReceiver;
     _meterSender = null;
-    _meterReceiver = null;
     try {
       await sender?.close();
     } catch (_) {}
     try {
-      await receiver?.close();
-    } catch (_) {}
-    try {
       await sender?.dispose();
-    } catch (_) {}
-    try {
-      await receiver?.dispose();
     } catch (_) {}
   }
 
@@ -1041,12 +990,6 @@ class VoiceService {
             selfLevel = audioLevelFromReports(await sender.getStats(), {
               'media-source',
               'outbound-rtp',
-            });
-          }
-          final receiver = _meterReceiver;
-          if (selfLevel <= 0 && receiver != null) {
-            selfLevel = audioLevelFromReports(await receiver.getStats(), {
-              'inbound-rtp',
             });
           }
         } catch (_) {}

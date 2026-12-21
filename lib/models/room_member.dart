@@ -27,6 +27,7 @@ class RoomMember {
   final int svipTier;
   final String reactionEmoji;
   final DateTime? reactionAt;
+  final List<String> tags;
 
   /// A member whose heartbeat is older than this is treated as gone
   /// (app killed / crashed) even if their doc still says online.
@@ -57,6 +58,7 @@ class RoomMember {
     this.svipTier = 0,
     this.reactionEmoji = '',
     this.reactionAt,
+    this.tags = const [],
   });
 
   String activeReaction([DateTime? now]) => EmojiReactions.activeEmoji(
@@ -104,6 +106,9 @@ class RoomMember {
       svipTier: ((data['svipTier'] as num?)?.toInt() ?? 0).clamp(0, 5),
       reactionEmoji: data['reactionEmoji'] as String? ?? '',
       reactionAt: _date(data['reactionAt']),
+      tags: data['tags'] is List
+          ? (data['tags'] as List).map((e) => '$e').toList()
+          : const [],
     );
   }
 }

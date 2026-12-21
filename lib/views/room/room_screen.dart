@@ -1471,6 +1471,10 @@ class _RoomScreenState extends State<RoomScreen> {
         ? member!.equippedFrameId
         : m.equippedFrameId;
     final roleTags = <String>[
+      ...m.senderTags,
+      ...(member?.tags ?? const <String>[]),
+      if (isSelfMsg) ...(state.myProfile?.tags ?? const <String>[]),
+      if (isSelfMsg && state.isGlobalManager) 'Global Manager',
       if (isHostMsg) 'Host',
       if (!isHostMsg && member?.role == 'cohost') 'Co-Host',
       if (m.isGift) 'Gift',
@@ -2596,6 +2600,9 @@ class _RoomScreenState extends State<RoomScreen> {
                   ),
                 ),
               ),
+            if (user != null &&
+                user.tags.any((t) => t.toLowerCase() == 'global manager'))
+              const GlobalManagerTag(height: 20),
             if (user != null && user.goldenId)
               FittedBox(
                 fit: BoxFit.scaleDown,

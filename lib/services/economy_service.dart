@@ -531,6 +531,7 @@ class EconomyService {
           'senderLevel': safeSenderLevel,
           'vipTier': sender.vipTier.clamp(0, 8),
           'goldenId': sender.goldenId,
+          'senderTags': sender.tags.take(3).toList(),
           'senderZomeoId': sender.zomeoId,
           'svipTier': sender.svipTier.clamp(0, 5),
           'avatarUrl': sender.avatarUrl,

@@ -312,12 +312,37 @@ class FamilyPill extends StatelessWidget {
   );
 }
 
+/// Exact supplied GLOBAL MANAGER VIP artwork (red/gold wings +
+/// crown), as-it-is with only the black background removed.
+class GlobalManagerTag extends StatelessWidget {
+  final double height;
+  const GlobalManagerTag({super.key, this.height = 34});
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'Global Manager',
+    child: Image.asset(
+      'assets/frames/global-manager-frame.png',
+      height: height,
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.high,
+      errorBuilder: (_, _, _) => const BadgePill(
+        icon: Icons.admin_panel_settings,
+        label: 'Global Manager',
+        colors: [Color(0xFFB91C1C), Color(0xFF7A4D00)],
+      ),
+    ),
+  );
+}
+
 class RoleTagPill extends StatelessWidget {
   final String label;
   const RoleTagPill({super.key, required this.label});
   @override
   Widget build(BuildContext context) {
     final key = label.trim().toLowerCase();
+    if (key == 'global manager' || key == 'globalmanager') {
+      return const GlobalManagerTag();
+    }
     final (icon, colors) = switch (key) {
       'owner' => (
         Icons.workspace_premium,

@@ -117,6 +117,9 @@ class ManagerService {
     bool equip = false,
   }) async {
     _scope(manager, target);
+    if (item.id == 'global-manager-frame' && !manager.isGlobalManager) {
+      throw Exception('Only global manager can grant the Global Manager frame.');
+    }
     if ((item.category == 'VIP' || item.category == 'SVIP') &&
         !manager.isGlobalManager) {
       throw Exception('Only global manager can grant VIP/SVIP.');
@@ -165,6 +168,9 @@ class ManagerService {
     required StoreItem item,
   }) async {
     _scope(manager, target);
+    if (item.id == 'global-manager-frame' && !manager.isGlobalManager) {
+      throw Exception('Only global manager can remove the Global Manager frame.');
+    }
     if ((item.category == 'VIP' || item.category == 'SVIP') &&
         !manager.isGlobalManager) {
       throw Exception('Only global manager can remove VIP/SVIP.');
@@ -292,6 +298,13 @@ class ManagerService {
     String bdId = '',
   }) async {
     _scope(manager, target);
+    final hasGm = tags.any((t) => t.trim().toLowerCase() == 'global manager');
+    final hadGm = target.tags.any(
+      (t) => t.trim().toLowerCase() == 'global manager',
+    );
+    if ((hasGm || hadGm) && !manager.isGlobalManager) {
+      throw Exception('Only global manager can grant or remove the Global Manager tag.');
+    }
     await _db.collection('users').doc(target.uid).update({
       'tags': tags.take(3).toList(),
       'agencyId': agencyId.trim(),
@@ -615,6 +628,14 @@ class ManagerService {
       'grantedBy': manager.uid,
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
+    if (cleanRole == 'globalmanager' &&
+        !target.tags.any((t) => t.toLowerCase() == 'global manager')) {
+      final tags = [...target.tags, 'Global Manager'].take(3).toList();
+      batch.update(_db.collection('users').doc(target.uid), {
+        'tags': tags,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    }
     batch.set(_db.collection('adminAuditLog').doc(), {
       'action': 'grant_role',
       'actorUid': manager.uid,

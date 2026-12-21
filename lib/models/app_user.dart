@@ -19,6 +19,7 @@ class AppUser {
   final String zomeoId;
   final String reactionEmoji;
   final DateTime? reactionAt;
+  final List<String> tags;
 
   AppUser({
     required this.id,
@@ -41,6 +42,7 @@ class AppUser {
     this.zomeoId = '',
     this.reactionEmoji = '',
     this.reactionAt,
+    this.tags = const [],
   });
 
   AppUser copy() => AppUser(
@@ -64,6 +66,7 @@ class AppUser {
     zomeoId: zomeoId,
     reactionEmoji: reactionEmoji,
     reactionAt: reactionAt,
+    tags: tags,
   );
 
   AppUser copyWith({
@@ -93,6 +96,7 @@ class AppUser {
     avatarUrl: avatarUrl ?? this.avatarUrl,
     reactionEmoji: reactionEmoji ?? this.reactionEmoji,
     reactionAt: reactionAt ?? this.reactionAt,
+    tags: tags,
   );
 
   String get initials => name.length >= 2

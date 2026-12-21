@@ -584,7 +584,10 @@ class MeScreen extends StatelessWidget {
                         vipTier: state.vipTier,
                         svipTier: state.svipTier,
                         familyName: familyName,
-                        tags: state.myProfile?.tags ?? const [],
+                        tags: [
+                          ...(state.myProfile?.tags ?? const <String>[]),
+                          if (state.isGlobalManager) 'Global Manager',
+                        ],
                         agencyId: state.myProfile?.agencyId ?? '',
                         bdId: state.myProfile?.bdId ?? '',
                         hostAgencyId: state.myProfile?.hostAgencyId ?? '',

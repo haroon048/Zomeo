@@ -273,9 +273,21 @@ void main() {
       VoiceService.wantsPeer(localPublishing: false, remotePublishing: false),
       isFalse,
     );
+    // Peer identity is stable across seat/mute changes: only
+    // holding a mic track matters, so peers are not torn down and
+    // renegotiated (which raced offer/answer and killed voice).
     expect(
       VoiceService.signatureFor(localPublishing: true, remotePublishing: false),
-      'true_false',
+      VoiceService.signatureFor(localPublishing: true, remotePublishing: true),
+    );
+    expect(
+      VoiceService.signatureFor(localPublishing: false, remotePublishing: true),
+      isNot(
+        VoiceService.signatureFor(
+          localPublishing: true,
+          remotePublishing: true,
+        ),
+      ),
     );
   });
 
@@ -1256,7 +1268,7 @@ void main() {
     final items = EconomyCatalog.storeItems
         .where((item) => ['Frame', 'Mic Wave'].contains(item.category))
         .toList();
-    expect(items.length, 21);
+    expect(items.length, 22);
     expect(
       items.map((item) => DecorationStyle.forItem(item).motif).toSet().length,
       greaterThanOrEqualTo(17),

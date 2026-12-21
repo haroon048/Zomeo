@@ -37,4 +37,16 @@ void main() {
     }
     expect(find.byType(SvipBadge), findsOneWidget);
   });
+
+  testWidgets('global manager tag shows exact artwork', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: ProfileTags(level: 1, tags: ['Global Manager', 'Host']),
+        ),
+      ),
+    );
+    expect(find.byType(GlobalManagerTag), findsOneWidget);
+    expect(find.text('Host'), findsOneWidget);
+  });
 }

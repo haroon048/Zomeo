@@ -22,6 +22,7 @@ class ChatMessage {
   final String replyToId;
   final String replyToSender;
   final String replyToText;
+  final List<String> senderTags;
 
   ChatMessage({
     this.id = '',
@@ -47,6 +48,7 @@ class ChatMessage {
     this.replyToId = '',
     this.replyToSender = '',
     this.replyToText = '',
+    this.senderTags = const [],
   });
 
   bool get hasReply => replyToSender.isNotEmpty && replyToText.isNotEmpty;

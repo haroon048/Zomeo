@@ -78,6 +78,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
   String _role = 'agency';
   String _roleCountry = 'PK';
   static const _allTags = [
+    'Global Manager',
     'Host',
     'Co-Host',
     'Agency',
