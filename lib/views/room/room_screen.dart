@@ -1588,36 +1588,52 @@ class _RoomScreenState extends State<RoomScreen> {
                       children: [
                         GestureDetector(
                           onTap: m.senderUid.isEmpty ? null : openProfile,
-                          child: Text(
-                            displayName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style:
-                                AppTheme.body(
-                                  13.5,
-                                  weight: FontWeight.w800,
-                                  color: const Color(0xFFFFE082),
-                                ).copyWith(
-                                  shadows: const [
-                                    Shadow(
-                                      color: Color(0x80000000),
-                                      offset: Offset(0, 1),
-                                      blurRadius: 3,
-                                    ),
-                                  ],
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  displayName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style:
+                                      AppTheme.body(
+                                        13.5,
+                                        weight: FontWeight.w800,
+                                        color: const Color(0xFFFFE082),
+                                      ).copyWith(
+                                        shadows: const [
+                                          Shadow(
+                                            color: Color(0x80000000),
+                                            offset: Offset(0, 1),
+                                            blurRadius: 3,
+                                          ),
+                                        ],
+                                      ),
                                 ),
+                              ),
+                              // Plain small ID only in chat: the big
+                              // golden wings chip next to the DP
+                              // frame looked like a second frame.
+                              // The golden chip stays on profile.
+                              if ((m.senderZomeoId.isNotEmpty
+                                      ? m.senderZomeoId
+                                      : (member?.zomeoId ?? ''))
+                                  .isNotEmpty) ...[
+                                const SizedBox(width: 6),
+                                Text(
+                                  'ID ${m.senderZomeoId.isNotEmpty ? m.senderZomeoId : member!.zomeoId}',
+                                  maxLines: 1,
+                                  style: AppTheme.body(
+                                    10.5,
+                                    weight: FontWeight.w700,
+                                    color: const Color(0xFFFFD54F),
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
                         ),
-                        if (m.goldenId)
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: GoldenIdBadge(
-                              id: m.senderZomeoId.isNotEmpty
-                                  ? m.senderZomeoId
-                                  : (member?.zomeoId ?? ''),
-                              scale: 0.62,
-                            ),
-                          ),
                         const SizedBox(height: 4),
                         // Screenshot style: name, then SVIP/VIP
                         // tag + level badges, role tags, message
@@ -1628,6 +1644,7 @@ class _RoomScreenState extends State<RoomScreen> {
                           svipTier: svipTier,
                           tags: roleTags,
                           showTierTag: true,
+                          compact: true,
                           alignment: WrapAlignment.start,
                         ),
                         const SizedBox(height: 5),

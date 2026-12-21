@@ -89,6 +89,55 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('compact chat tags are one small uniform height', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 260,
+            child: ProfileTags(
+              level: 9,
+              vipTier: 8,
+              compact: true,
+              alignment: WrapAlignment.start,
+              tags: [
+                'Super Admin',
+                'Global Manager',
+                'Admin',
+                'CS Leader',
+                'CS',
+                'BD',
+                'Agency',
+                'Host',
+                'Co-Host',
+                'Manager',
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    for (final tag in ['Super Admin', 'Admin', 'Host', 'Manager']) {
+      expect(
+        tester.getSize(find.bySemanticsLabel(tag)).height,
+        16,
+        reason: tag,
+      );
+    }
+    expect(tester.getSize(find.byType(GlobalManagerTag)).height, 16);
+  });
+
+  test('chat card has one frame, no golden wings chip', () {
+    final room = File('lib/views/room/room_screen.dart').readAsStringSync();
+    final start = room.indexOf('Widget _chatCard');
+    final end = room.indexOf('void _emojiSheet', start);
+    final card = room.substring(start, end);
+    expect(card, isNot(contains('GoldenIdBadge')));
+    expect(card, contains('compact: true'));
+    expect(card, contains('framed: true'));
+  });
+
   test('no tag limit in panel, services or rules', () {
     expect(
       ManagerService.cleanTags([

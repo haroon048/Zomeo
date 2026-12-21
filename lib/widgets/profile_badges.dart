@@ -176,11 +176,13 @@ class BadgePill extends StatelessWidget {
   final IconData? icon;
   final String label;
   final List<Color> colors;
+  final bool compact;
   const BadgePill({
     super.key,
     this.icon,
     required this.label,
     required this.colors,
+    this.compact = false,
   });
 
   @override
@@ -191,7 +193,7 @@ class BadgePill extends StatelessWidget {
     final light = Color.lerp(colors.first, Colors.white, 0.42)!;
     final deep = Color.lerp(colors.last, Colors.black, 0.35)!;
     return Container(
-      padding: const EdgeInsets.all(1.3),
+      padding: EdgeInsets.all(compact ? 1 : 1.3),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
@@ -220,7 +222,12 @@ class BadgePill extends StatelessWidget {
         ],
       ),
       child: Container(
-        padding: const EdgeInsets.fromLTRB(2.5, 1.8, 7, 1.8),
+        padding: EdgeInsets.fromLTRB(
+          2,
+          compact ? 1 : 1.8,
+          compact ? 5 : 7,
+          compact ? 1 : 1.8,
+        ),
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
@@ -239,8 +246,8 @@ class BadgePill extends StatelessWidget {
           children: [
             if (icon != null) ...[
               Container(
-                width: 13.5,
-                height: 13.5,
+                width: compact ? 10.5 : 13.5,
+                height: compact ? 10.5 : 13.5,
                 alignment: Alignment.center,
                 decoration: const BoxDecoration(
                   shape: BoxShape.circle,
@@ -251,7 +258,11 @@ class BadgePill extends StatelessWidget {
                     BoxShadow(color: Color(0x66000000), blurRadius: 3),
                   ],
                 ),
-                child: Icon(icon, size: 9, color: const Color(0xFF5C3A00)),
+                child: Icon(
+                  icon,
+                  size: compact ? 7 : 9,
+                  color: const Color(0xFF5C3A00),
+                ),
               ),
               const SizedBox(width: 3),
             ],
@@ -262,7 +273,7 @@ class BadgePill extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style:
                     AppTheme.body(
-                      10,
+                      compact ? 8.5 : 10,
                       weight: FontWeight.w900,
                       color: Colors.white,
                     ).copyWith(
@@ -294,24 +305,28 @@ class BadgePill extends StatelessWidget {
 
 class LevelPill extends StatelessWidget {
   final int level;
-  const LevelPill({super.key, required this.level});
+  final bool compact;
+  const LevelPill({super.key, required this.level, this.compact = false});
 
   @override
   Widget build(BuildContext context) => BadgePill(
     icon: Icons.star,
     label: '$level',
+    compact: compact,
     colors: const [Color(0xFF18C8A8), Color(0xFF067A6B)],
   );
 }
 
 class CharmPill extends StatelessWidget {
   final int value;
-  const CharmPill({super.key, required this.value});
+  final bool compact;
+  const CharmPill({super.key, required this.value, this.compact = false});
 
   @override
   Widget build(BuildContext context) => BadgePill(
     icon: Icons.favorite,
     label: '$value',
+    compact: compact,
     colors: const [Color(0xFFFF9E57), Color(0xFFD95D0F)],
   );
 }
@@ -337,12 +352,14 @@ class SvipPill extends StatelessWidget {
 
 class FamilyPill extends StatelessWidget {
   final String name;
-  const FamilyPill({super.key, required this.name});
+  final bool compact;
+  const FamilyPill({super.key, required this.name, this.compact = false});
 
   @override
   Widget build(BuildContext context) => BadgePill(
     icon: Icons.shield,
     label: name,
+    compact: compact,
     colors: const [Color(0xFF12B981), Color(0xFF0B6E99)],
   );
 }
@@ -417,16 +434,27 @@ class ExactRoleTag extends StatelessWidget {
 
 class RoleTagPill extends StatelessWidget {
   final String label;
-  const RoleTagPill({super.key, required this.label});
+  final double height;
+  final bool compact;
+  const RoleTagPill({
+    super.key,
+    required this.label,
+    this.height = 24,
+    this.compact = false,
+  });
   @override
   Widget build(BuildContext context) {
     final key = label.trim().toLowerCase();
     if (key == 'global manager' || key == 'globalmanager') {
-      return const GlobalManagerTag();
+      return GlobalManagerTag(height: height);
     }
     final exactAsset = ExactRoleTag.assets[key];
     if (exactAsset != null) {
-      return ExactRoleTag(label: label.trim(), asset: exactAsset);
+      return ExactRoleTag(
+        label: label.trim(),
+        asset: exactAsset,
+        height: height,
+      );
     }
     final (icon, colors) = switch (key) {
       'owner' => (
@@ -470,7 +498,12 @@ class RoleTagPill extends StatelessWidget {
       'host' => (Icons.mic, const [Color(0xFF34D399), Color(0xFF065F46)]),
       _ => (Icons.verified, const [Color(0xFF78909C), Color(0xFF37474F)]),
     };
-    return BadgePill(icon: icon, label: label, colors: colors);
+    return BadgePill(
+      icon: icon,
+      label: label,
+      colors: colors,
+      compact: compact,
+    );
   }
 }
 
@@ -486,6 +519,7 @@ class ProfileTags extends StatelessWidget {
   final String hostAgencyId;
   final Widget? vipTag;
   final bool showTierTag;
+  final bool compact;
   final WrapAlignment alignment;
   const ProfileTags({
     super.key,
@@ -500,6 +534,7 @@ class ProfileTags extends StatelessWidget {
     this.hostAgencyId = '',
     this.vipTag,
     this.showTierTag = true,
+    this.compact = false,
     this.alignment = WrapAlignment.center,
   });
   @override
@@ -537,8 +572,9 @@ class ProfileTags extends StatelessWidget {
       return (ai < 0 ? 99 : ai).compareTo(bi < 0 ? 99 : bi);
     });
     return Wrap(
-      spacing: 5,
-      runSpacing: 5,
+      spacing: compact ? 4 : 5,
+      runSpacing: compact ? 4 : 5,
+      crossAxisAlignment: WrapCrossAlignment.center,
       alignment: alignment,
       children: [
         // Screenshot order: SVIP/VIP tag first, then level and
@@ -546,11 +582,12 @@ class ProfileTags extends StatelessWidget {
         if (showTierTag && SvipDecor.isValid(svipTier)) SvipTag(tier: svipTier),
         if (showTierTag && vipTier >= 1 && vipTier <= 8)
           vipTag ?? VipTag(tier: vipTier),
-        LevelPill(level: level),
-        if (charm > 0) CharmPill(value: charm),
+        LevelPill(level: level, compact: compact),
+        if (charm > 0) CharmPill(value: charm, compact: compact),
         if (familyName.isNotEmpty && familyName != 'No family')
-          FamilyPill(name: familyName),
-        for (final r in roles) RoleTagPill(label: r),
+          FamilyPill(name: familyName, compact: compact),
+        for (final r in roles)
+          RoleTagPill(label: r, height: compact ? 16 : 24, compact: compact),
       ],
     );
   }
