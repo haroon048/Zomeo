@@ -22,8 +22,16 @@ param(
   [switch]$SkipBump,
   [switch]$NoBump
 )
-$ErrorActionPreference = "Stop"
-Set-Location (Split-Path $PSScriptRoot -Parent)
+# Native commands (firebase/flutter/python) write progress/spinners to
+# stderr. With "Stop", Windows PowerShell 5.1 turns that stderr into a
+# terminating NativeCommandError even when the command succeeds, so keep
+# "Continue" here and check $LASTEXITCODE after every native command via
+# Assert-LastExit. Cmdlets below use -ErrorAction Stop explicitly.
+$ErrorActionPreference = "Continue"
+if (Get-Variable PSNativeCommandUseErrorActionPreference -ErrorAction SilentlyContinue) {
+  $PSNativeCommandUseErrorActionPreference = $false
+}
+Set-Location (Split-Path $PSScriptRoot -Parent) -ErrorAction Stop
 $projectId = "zomeo-523c2"
 $appId = "1:320081231472:android:2fb394d81f535d68ba3eb5"
 
@@ -38,7 +46,10 @@ function Assert-LastExit([string]$Step) {
 # so stop BEFORE bumping the version or building the APK.
 if (-not $Testers -and $Groups) {
   $groupList = firebase appdistribution:groups:list --project $projectId 2>&1 | Out-String
-  Assert-LastExit "firebase appdistribution:groups:list"
+  if ($LASTEXITCODE -ne 0) {
+    Write-Host $groupList
+    throw "firebase appdistribution:groups:list failed (exit code $LASTEXITCODE). Nothing was distributed."
+  }
   foreach ($alias in ($Groups -split ",")) {
     $alias = $alias.Trim()
     if ($alias -and $groupList -notmatch "(?m)(^|[\s|])$([regex]::Escape($alias))([\s|]|$)") {
@@ -52,14 +63,14 @@ if (-not $Testers -and $Groups) {
 if ($SkipBump -or $NoBump) {
   # Keep the current version (e.g. first upload of 1.0.1+2); only refresh
   # the release notes file that is sent with this upload.
-  $pubspec = Get-Content "pubspec.yaml" -Raw
+  $pubspec = Get-Content "pubspec.yaml" -Raw -ErrorAction Stop
   if ($pubspec -match "(?m)^version:\s*(\d+\.\d+\.\d+)\+(\d+)\s*$") {
     $current = "$($Matches[1]) ($($Matches[2]))"
   } else {
     throw "Could not read 'version: x.y.z+build' from pubspec.yaml."
   }
-  New-Item -ItemType Directory -Force "distribution" | Out-Null
-  Set-Content "distribution/release-notes.txt" "Mini Voice Party $current`n`n$Notes`n" -Encoding UTF8
+  New-Item -ItemType Directory -Force "distribution" -ErrorAction Stop | Out-Null
+  Set-Content "distribution/release-notes.txt" "Mini Voice Party $current`n`n$Notes`n" -Encoding UTF8 -ErrorAction Stop
   Write-Host "Version kept at $current (no bump)."
 } else {
   $version = python tools/bump_version.py --notes $Notes
