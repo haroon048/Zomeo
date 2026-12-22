@@ -6864,44 +6864,52 @@ class _ReactionBubbleState extends State<_ReactionBubble>
   @override
   Widget build(BuildContext context) {
     if (_hidden) return const SizedBox.shrink();
+    // OverflowBox: the seat Stack is only circleD+6 wide, so it
+    // clamped this bubble's box and the emoji sat small inside
+    // the 1.46x frame window (Haroon video 22 Dec). Ayome emoji
+    // fills the whole DP place inside the frame, poora bara.
     return IgnorePointer(
-      child: AnimatedBuilder(
-        animation: _controller,
-        builder: (context, child) {
-          final popT =
-              (DateTime.now().difference(_shownAt).inMilliseconds / 520).clamp(
-                0.0,
-                1.0,
-              );
-          final pop = Curves.elasticOut.transform(popT);
-          final wave = sin(_controller.value * pi * 2);
-          return Transform.translate(
-            offset: Offset(0, wave * 2.5),
-            child: Transform.rotate(
-              angle: wave * 0.07,
-              child: Transform.scale(
-                scale: (0.3 + 0.7 * pop) * (1 + wave * 0.05),
-                child: child,
+      child: OverflowBox(
+        maxWidth: widget.size * 1.7,
+        maxHeight: widget.size * 1.7,
+        child: AnimatedBuilder(
+          animation: _controller,
+          builder: (context, child) {
+            final popT =
+                (DateTime.now().difference(_shownAt).inMilliseconds / 520)
+                    .clamp(0.0, 1.0);
+            final pop = Curves.elasticOut.transform(popT);
+            final wave = sin(_controller.value * pi * 2);
+            return Transform.translate(
+              offset: Offset(0, wave * 2.5),
+              child: Transform.rotate(
+                angle: wave * 0.07,
+                child: Transform.scale(
+                  scale: (0.3 + 0.7 * pop) * (1 + wave * 0.05),
+                  child: child,
+                ),
               ),
-            ),
-          );
-        },
-        child: SizedBox(
-          width: widget.size * 1.3,
-          height: widget.size * 1.3,
-          child: Center(
-            child: Text(
-              widget.emoji,
-              style: TextStyle(
-                fontSize: widget.size * 1.22,
-                height: 1.1,
-                shadows: const [
-                  Shadow(
-                    color: Color(0x80000000),
-                    offset: Offset(0, 3),
-                    blurRadius: 8,
-                  ),
-                ],
+            );
+          },
+          child: SizedBox(
+            width: widget.size * 1.46,
+            height: widget.size * 1.46,
+            child: Center(
+              child: Text(
+                widget.emoji,
+                style: TextStyle(
+                  // Glyph ink is ~0.85em, so 1.5x font makes the
+                  // face itself fill the DP hole/frame window.
+                  fontSize: widget.size * 1.5,
+                  height: 1.0,
+                  shadows: const [
+                    Shadow(
+                      color: Color(0x80000000),
+                      offset: Offset(0, 3),
+                      blurRadius: 8,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

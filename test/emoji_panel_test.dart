@@ -47,7 +47,8 @@ void main() {
 
     // Seat: emoji fills the frame DP, no white circle behind it.
     expect(room, contains('size: circleD'));
-    expect(room, contains('fontSize: widget.size * 1.22'));
+    expect(room, contains('fontSize: widget.size * 1.5'));
+    expect(room, contains('maxWidth: widget.size * 1.7'));
 
     // Chat card: emoji-only message renders big.
     expect(room, contains('EmojiReactions.isEmojiOnly(m.text)'));
