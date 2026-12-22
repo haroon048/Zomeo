@@ -2369,12 +2369,15 @@ class _RoomScreenState extends State<RoomScreen> {
     // under the name the seat box gives up its height so the badge
     // fits inside the cell instead of overflowing it.
     final seatBoxH = circleD + 2 - (showSending ? 14.0 : 0.0);
-    // Seat frame only: VIP/SVIP frames show on the ID/profile,
-    // never on the mic seat (Haroon, 22 Dec). Showing the big
-    // VIP frame on the seat is why it never looked set.
+    // Client confirm (22 Dec): whichever frame is selected in
+    // the store shows on the mic seat, VIP/SVIP included. Seat
+    // crop keeps DP full-circle and frame inside the cell.
     final hasFrame =
         user != null &&
-        (cpUids.contains(user.uid) || user.equippedFrameId.isNotEmpty);
+        (cpUids.contains(user.uid) ||
+            user.equippedFrameId.isNotEmpty ||
+            user.svipTier >= 1 ||
+            user.vipTier >= 1);
     Widget avatarCore;
     if (locked) {
       avatarCore = Container(
@@ -2435,9 +2438,8 @@ class _RoomScreenState extends State<RoomScreen> {
         ),
       );
     } else {
-      // One frame at a time on a seat, and only the equipped
-      // seat frame: VIP/SVIP frames belong on the ID/profile
-      // and must never render on the mic seat.
+      // One frame at a time on a seat: equipped frame first,
+      // else SVIP, else VIP -- all in seat-crop mode.
       final isCp = cpUids.contains(user.uid);
       final effectiveFrameId = isCp
           ? 'cp-matching-frame'
@@ -2450,7 +2452,7 @@ class _RoomScreenState extends State<RoomScreen> {
         // The old 1.18x made the frame far too big on the seat.
         size: circleD,
         framed: true,
-        showTierFrame: false,
+        seatMode: true,
         speaking: speaking,
         muted: user.muted,
         level:
@@ -2458,10 +2460,12 @@ class _RoomScreenState extends State<RoomScreen> {
             ? (state.speakingLevels[user.uid] ?? 0)
             : (member?.speakingLevel ?? 0),
       );
-      if (!speaking && !isCp && effectiveFrameId.isEmpty) {
-        // Ayome golden seat ring: double gold border + glow only
-        // when no equipped seat frame is active (VIP/SVIP tier
-        // alone never puts a frame on the seat).
+      if (!speaking &&
+          !isCp &&
+          effectiveFrameId.isEmpty &&
+          user.svipTier < 1 &&
+          user.vipTier < 1) {
+        // Ayome golden seat ring only when no frame at all.
         avatarCore = Container(
           width: seatBoxW - 4,
           height: seatBoxW - 4,
@@ -2491,9 +2495,7 @@ class _RoomScreenState extends State<RoomScreen> {
         );
       }
     }
-    final framedSeat =
-        user != null &&
-        (cpUids.contains(user.uid) || user.equippedFrameId.isNotEmpty);
+    final framedSeat = hasFrame;
     Widget decorated = SizedBox(
       width: seatBoxW,
       height: seatBoxH,
@@ -2530,7 +2532,7 @@ class _RoomScreenState extends State<RoomScreen> {
         level: state.speakingLevels[user.uid] ?? 0,
         // Framed seat: ring hugs the DP hole, never the whole
         // seat, so it cannot cover the frame wings/banner.
-        size: hasFrame ? circleD * 1.16 : seatBoxW,
+        size: hasFrame ? circleD * 1.52 : seatBoxW,
         child: decorated,
       );
     }

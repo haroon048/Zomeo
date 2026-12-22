@@ -177,15 +177,18 @@ void main() {
     expect(art.width, greaterThan(circleD * 2.2));
   });
 
-  testWidgets('seat shows equipped frame only, VIP frame on ID only', (
+  testWidgets('seat shows selected frame incl VIP, seat-crop sized', (
     tester,
   ) async {
-    // Haroon, 22 Dec: VIP/SVIP frames belong on the ID/profile,
-    // never on the mic seat. The seat shows only the equipped
-    // seat frame; that is why the seat never looked set.
+    // Client confirm (22 Dec): whichever frame is selected in
+    // the store shows on the mic seat, VIP/SVIP included.
+    // Audit: VIP8 hole is 0.485 of the art, so hole = mic
+    // circle made art 2.06x the circle (giant, overlapping).
+    // Seat crop: DP = full circle, visible frame window
+    // 1.42x x 1.34x circle, inside the 1.59x cell pitch.
     final source = File('lib/views/room/room_screen.dart').readAsStringSync();
-    expect(source, contains('showTierFrame: false'));
-    expect(source, isNot(contains('VipMicEffect(')));
+    expect(source, contains('seatMode: true'));
+    expect(source, isNot(contains('showTierFrame: false')));
     final user = AppUser(
       id: 1,
       name: 'Zomeo user',
@@ -195,7 +198,6 @@ void main() {
       vipTier: 8,
       svipTier: 5,
     );
-    // Seat: no VIP/SVIP frame at all, plain clear DP.
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -204,16 +206,20 @@ void main() {
               user: user,
               size: 48,
               framed: true,
-              showTierFrame: false,
+              seatMode: true,
             ),
           ),
         ),
       ),
     );
-    expect(find.byType(VipFrameOverlay), findsNothing);
-    expect(find.byType(SvipFrameOverlay), findsNothing);
-    expect(find.byType(AnimatedDecorationFrame), findsNothing);
-    // Seat with an equipped seat frame: that frame shows.
+    expect(find.byType(SvipFrameOverlay), findsOneWidget);
+    final seatBox = tester.getSize(find.byType(SvipFrameOverlay));
+    expect(seatBox.width, closeTo(48 * 1.42, 0.1));
+    expect(seatBox.height, closeTo(48 * 1.34, 0.1));
+    expect(seatBox.width, lessThan(48 * 1.59));
+    final dp = tester.getSize(find.byType(FittedBox).first);
+    expect(dp.width, closeTo(48, 0.1));
+    // Equipped store frame wins on the seat, same crop window.
     final seated = AppUser(
       id: 1,
       name: 'Zomeo user',
@@ -232,16 +238,17 @@ void main() {
               user: seated,
               size: 48,
               framed: true,
-              showTierFrame: false,
+              seatMode: true,
             ),
           ),
         ),
       ),
     );
     expect(find.byType(AnimatedDecorationFrame), findsOneWidget);
-    expect(find.byType(VipFrameOverlay), findsNothing);
     expect(find.byType(SvipFrameOverlay), findsNothing);
-    // ID/profile: VIP/SVIP frame still shows there.
+    final frameBox = tester.getSize(find.byType(AnimatedDecorationFrame));
+    expect(frameBox.width, closeTo(48 * 1.42, 0.1));
+    // ID/profile keeps the full uncropped frame.
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -250,6 +257,10 @@ void main() {
       ),
     );
     expect(find.byType(SvipFrameOverlay), findsOneWidget);
+    expect(
+      tester.getSize(find.byType(SvipFrameOverlay)).width,
+      closeTo(92 * 1.62, 0.1),
+    );
   });
 
   testWidgets('client frame whole inside box, DP centre below top', (

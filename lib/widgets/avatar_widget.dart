@@ -12,6 +12,7 @@ class AvatarWidget extends StatelessWidget {
   final bool ring;
   final bool framed;
   final bool showTierFrame;
+  final bool seatMode;
   final String? frameId;
   final int svipTier;
   final bool speaking;
@@ -24,6 +25,7 @@ class AvatarWidget extends StatelessWidget {
     this.ring = false,
     this.framed = false,
     this.showTierFrame = true,
+    this.seatMode = false,
     this.frameId,
     this.svipTier = 0,
     this.speaking = false,
@@ -113,6 +115,7 @@ class AvatarWidget extends StatelessWidget {
       return AnimatedDecorationFrame(
         frameId: effectiveFrameId,
         size: size,
+        seatMode: seatMode,
         child: circle,
       );
     }
@@ -123,6 +126,7 @@ class AvatarWidget extends StatelessWidget {
         speaking: speaking,
         muted: muted,
         level: level,
+        seatMode: seatMode,
         child: circle,
       );
     }
@@ -130,7 +134,12 @@ class AvatarWidget extends StatelessWidget {
         (framed || ring) &&
         user.vipTier >= 1 &&
         user.vipTier <= 8) {
-      return VipFrameOverlay(tier: user.vipTier, size: size, child: circle);
+      return VipFrameOverlay(
+        tier: user.vipTier,
+        size: size,
+        seatMode: seatMode,
+        child: circle,
+      );
     }
     if (!ring) return circle;
     return Container(

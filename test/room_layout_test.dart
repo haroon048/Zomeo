@@ -43,8 +43,8 @@ void main() {
     final vip = File('lib/widgets/vip_decor.dart').readAsStringSync();
     // Tight parents shrink the whole frame instead of shifting
     // the DP down/right out of the hole.
-    expect(decor, contains('constraints.maxWidth / 1.62'));
-    expect(vip, contains('constraints.maxWidth / 1.62'));
+    expect(decor, contains('constraints.maxWidth / divW'));
+    expect(vip, contains('constraints.maxWidth / divW'));
     // Global Manager art has no hole: DP in a gold ring with the
     // banner across the bottom, never hidden behind the art.
     expect(decor, contains("frameId == 'global-manager-frame'"));

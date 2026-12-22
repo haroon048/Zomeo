@@ -88,11 +88,15 @@ class VipFrameOverlay extends StatefulWidget {
   final int tier;
   final double size;
   final Widget child;
+  // Mic-seat mode: DP is the full mic circle, frame ring on its
+  // border, art cropped to 1.42x circle (see _buildFrame).
+  final bool seatMode;
   const VipFrameOverlay({
     super.key,
     required this.tier,
     required this.size,
     required this.child,
+    this.seatMode = false,
   });
 
   @override
@@ -122,11 +126,13 @@ class _VipFrameOverlayState extends State<VipFrameOverlay>
     return LayoutBuilder(
       builder: (context, constraints) {
         var eff = widget.size;
+        final divW = widget.seatMode ? 1.42 : 1.62;
+        final divH = widget.seatMode ? 1.34 : 1.62;
         if (constraints.maxWidth.isFinite) {
-          eff = math.min(eff, constraints.maxWidth / 1.62);
+          eff = math.min(eff, constraints.maxWidth / divW);
         }
         if (constraints.maxHeight.isFinite) {
-          eff = math.min(eff, constraints.maxHeight / 1.62);
+          eff = math.min(eff, constraints.maxHeight / divH);
         }
         return _buildFrame(context, eff);
       },
@@ -135,7 +141,9 @@ class _VipFrameOverlayState extends State<VipFrameOverlay>
 
   Widget _buildFrame(BuildContext context, double size) {
     final style = VipStyle.of(widget.tier)!;
-    final box = size * 1.62;
+    final boxW = size * (widget.seatMode ? 1.42 : 1.62);
+    final boxH = size * (widget.seatMode ? 1.34 : 1.62);
+    final box = boxW;
     // Scale the art so its measured ring hole is as large as the
     // avatar itself, but keep the WHOLE artwork inside the
     // reserved box: the old spill + upward shift stuck the DP to
@@ -147,19 +155,32 @@ class _VipFrameOverlayState extends State<VipFrameOverlay>
     // the frame ring sits on its border, crown/wings spilling
     // outside. Capping the art inside the box shrank the hole
     // (and the face) far below the empty-seat circle.
+    // Audit (22 Dec): VIP8 hole is only 0.485 of the art, so
+    // hole = mic circle makes the whole art 2.06x the circle --
+    // wider than the seat cell, overlapping neighbours. Ayome's
+    // framed seat outer is only ~1.2x the empty circle. Seat
+    // mode therefore keeps hole = circle (DP full and clear,
+    // ring on the border) and CROPS the art to a rounded
+    // 1.42x x 1.34x window around the hole: crown/banner/wings
+    // show as a small spill, never a giant frame, and the DP
+    // never shrinks inside the mic. Profile keeps full art.
     final artW = size / ringD;
-    final avatarD = artW * ringD * 1.22;
-    final centerX = (box / 2).clamp(
-      math.min<double>(cx * artW, box - (1 - cx) * artW),
-      math.max<double>(cx * artW, box - (1 - cx) * artW),
-    );
-    final centerY = (box / 2 + size * 0.04).clamp(
-      math.min<double>(cy * artW, box - (1 - cy) * artW),
-      math.max<double>(cy * artW, box - (1 - cy) * artW),
-    );
+    final avatarD = widget.seatMode ? size : artW * ringD * 1.22;
+    final centerX = widget.seatMode
+        ? boxW / 2
+        : (box / 2).clamp(
+            math.min<double>(cx * artW, box - (1 - cx) * artW),
+            math.max<double>(cx * artW, box - (1 - cx) * artW),
+          );
+    final centerY = widget.seatMode
+        ? boxH / 2
+        : (box / 2 + size * 0.04).clamp(
+            math.min<double>(cy * artW, box - (1 - cy) * artW),
+            math.max<double>(cy * artW, box - (1 - cy) * artW),
+          );
     return SizedBox(
-      width: box,
-      height: box,
+      width: boxW,
+      height: boxH,
       child: Stack(
         clipBehavior: Clip.none,
         alignment: Alignment.center,
@@ -175,7 +196,7 @@ class _VipFrameOverlayState extends State<VipFrameOverlay>
               builder: (_, _) {
                 final t = Curves.easeInOut.transform(_pulse.value);
                 return CustomPaint(
-                  size: Size.square(box),
+                  size: Size(boxW, boxH),
                   painter: _FrameGlowPainter(
                     center: Offset(centerX, centerY),
                     radius: avatarD / 2 + 1.5,
@@ -200,13 +221,23 @@ class _VipFrameOverlayState extends State<VipFrameOverlay>
             height: artW,
             child: IgnorePointer(
               child: RepaintBoundary(
-                child: Image.asset(
-                  VipStyle.frameAsset(widget.tier),
-                  // Full-res 720px art, single GPU downscale:
-                  // cacheWidth pre-shrink + rescale softened it.
-                  fit: BoxFit.fill,
-                  filterQuality: FilterQuality.high,
-                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                child: _seatClip(
+                  widget.seatMode,
+                  size,
+                  centerX,
+                  centerY,
+                  cx * artW,
+                  cy * artW,
+                  artW,
+                  artW,
+                  Image.asset(
+                    VipStyle.frameAsset(widget.tier),
+                    // Full-res 720px art, single GPU downscale:
+                    // cacheWidth pre-shrink + rescale softened it.
+                    fit: BoxFit.fill,
+                    filterQuality: FilterQuality.high,
+                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  ),
                 ),
               ),
             ),
@@ -215,7 +246,7 @@ class _VipFrameOverlayState extends State<VipFrameOverlay>
             child: AnimatedBuilder(
               animation: _pulse,
               builder: (_, _) => CustomPaint(
-                size: Size.square(box),
+                size: Size(boxW, boxH),
                 painter: _SvipSparklePainter(
                   style,
                   _pulse.value,
@@ -228,6 +259,52 @@ class _VipFrameOverlayState extends State<VipFrameOverlay>
       ),
     );
   }
+}
+
+/// Seat-mode art crop: rounded window 1.42x x 1.34x the mic
+/// circle centred on the hole, so big-crown/wings art reads as a
+/// ring on the mic border with a small spill (Ayome seat look)
+/// instead of a frame twice the seat width.
+Widget _seatClip(
+  bool seatMode,
+  double size,
+  double centerX,
+  double centerY,
+  double holeXInArt,
+  double holeYInArt,
+  double artW,
+  double artH,
+  Widget art,
+) {
+  if (!seatMode) return art;
+  final clipW = size * 1.42;
+  final clipH = size * 1.34;
+  return Stack(
+    clipBehavior: Clip.none,
+    children: [
+      Positioned(
+        left: holeXInArt - clipW / 2,
+        top: holeYInArt - clipH / 2,
+        width: clipW,
+        height: clipH,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(size * 0.48),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned(
+                left: clipW / 2 - holeXInArt,
+                top: clipH / 2 - holeYInArt,
+                width: artW,
+                height: artH,
+                child: art,
+              ),
+            ],
+          ),
+        ),
+      ),
+    ],
+  );
 }
 
 /// Blurred ring glow with a fully transparent centre, so it can
@@ -464,6 +541,7 @@ class SvipDecor {
     bool speaking = false,
     bool muted = false,
     double level = 0,
+    bool seatMode = false,
   }) {
     if (isValid(svipTier)) {
       return SvipFrameOverlay(
@@ -472,11 +550,17 @@ class SvipDecor {
         speaking: speaking,
         muted: muted,
         level: level,
+        seatMode: seatMode,
         child: child,
       );
     }
     if (VipStyle.of(vipTier) != null) {
-      return VipFrameOverlay(tier: vipTier, size: size, child: child);
+      return VipFrameOverlay(
+        tier: vipTier,
+        size: size,
+        seatMode: seatMode,
+        child: child,
+      );
     }
     return child;
   }
@@ -518,6 +602,7 @@ class SvipFrameOverlay extends StatefulWidget {
   final bool speaking;
   final bool muted;
   final double level;
+  final bool seatMode;
   const SvipFrameOverlay({
     super.key,
     required this.tier,
@@ -526,6 +611,7 @@ class SvipFrameOverlay extends StatefulWidget {
     this.speaking = false,
     this.muted = false,
     this.level = 0,
+    this.seatMode = false,
   });
 
   @override
@@ -576,11 +662,13 @@ class _SvipFrameOverlayState extends State<SvipFrameOverlay>
     return LayoutBuilder(
       builder: (context, constraints) {
         var eff = widget.size;
+        final divW = widget.seatMode ? 1.42 : 1.62;
+        final divH = widget.seatMode ? 1.34 : 1.62;
         if (constraints.maxWidth.isFinite) {
-          eff = math.min(eff, constraints.maxWidth / 1.62);
+          eff = math.min(eff, constraints.maxWidth / divW);
         }
         if (constraints.maxHeight.isFinite) {
-          eff = math.min(eff, constraints.maxHeight / 1.62);
+          eff = math.min(eff, constraints.maxHeight / divH);
         }
         return _buildFrame(context, eff);
       },
@@ -589,24 +677,31 @@ class _SvipFrameOverlayState extends State<SvipFrameOverlay>
 
   Widget _buildFrame(BuildContext context, double size) {
     final style = SvipDecor.styleOf(widget.tier)!;
-    final box = size * 1.62;
+    final boxW = size * (widget.seatMode ? 1.42 : 1.62);
+    final boxH = size * (widget.seatMode ? 1.34 : 1.62);
+    final box = boxW;
     final amp = 0.45 + 0.55 * widget.level.clamp(0.0, 1.0);
     final (cx, cy, ringD) = SvipDecor.frameGeometry(widget.tier)!;
     // Ayome seat look (see VipFrameOverlay): DP hole full mic
     // size, frame ring on the border, wings spill outside.
+    // Seat crop logic: see VipFrameOverlay audit note.
     final artW = size / ringD;
-    final avatarD = artW * ringD * 1.22;
-    final centerX = (box / 2).clamp(
-      math.min<double>(cx * artW, box - (1 - cx) * artW),
-      math.max<double>(cx * artW, box - (1 - cx) * artW),
-    );
-    final centerY = (box / 2 + size * 0.04).clamp(
-      math.min<double>(cy * artW, box - (1 - cy) * artW),
-      math.max<double>(cy * artW, box - (1 - cy) * artW),
-    );
+    final avatarD = widget.seatMode ? size : artW * ringD * 1.22;
+    final centerX = widget.seatMode
+        ? boxW / 2
+        : (box / 2).clamp(
+            math.min<double>(cx * artW, box - (1 - cx) * artW),
+            math.max<double>(cx * artW, box - (1 - cx) * artW),
+          );
+    final centerY = widget.seatMode
+        ? boxH / 2
+        : (box / 2 + size * 0.04).clamp(
+            math.min<double>(cy * artW, box - (1 - cy) * artW),
+            math.max<double>(cy * artW, box - (1 - cy) * artW),
+          );
     return SizedBox(
-      width: box,
-      height: box,
+      width: boxW,
+      height: boxH,
       child: Stack(
         clipBehavior: Clip.none,
         alignment: Alignment.center,
@@ -632,7 +727,7 @@ class _SvipFrameOverlayState extends State<SvipFrameOverlay>
                     // Ring-only glow, transparent centre: a filled
                     // shadow circle washed the DP pale.
                     CustomPaint(
-                      size: Size.square(box),
+                      size: Size(boxW, boxH),
                       painter: _FrameGlowPainter(
                         center: Offset(centerX, centerY),
                         radius: avatarD / 2 + 1.5,
@@ -642,7 +737,7 @@ class _SvipFrameOverlayState extends State<SvipFrameOverlay>
                     ),
                     if (_speaking)
                       CustomPaint(
-                        size: Size.square(box),
+                        size: Size(boxW, boxH),
                         painter: _SvipRingPainter(
                           style,
                           _voice.value,
@@ -653,8 +748,8 @@ class _SvipFrameOverlayState extends State<SvipFrameOverlay>
                     // Static art (see VipFrameOverlay): scaling
                     // the bitmap blurred it and shifted the hole.
                     SizedBox(
-                      width: box,
-                      height: box,
+                      width: boxW,
+                      height: boxH,
                       child: Stack(
                         clipBehavior: Clip.none,
                         children: [
@@ -664,15 +759,25 @@ class _SvipFrameOverlayState extends State<SvipFrameOverlay>
                             width: artW,
                             height: artW,
                             child: RepaintBoundary(
-                              child: Image.asset(
-                                SvipDecor.frameAsset(widget.tier),
-                                // Full-res 720px art, single GPU
-                                // downscale: cacheWidth pre-shrink
-                                // + rescale softened the frame.
-                                fit: BoxFit.fill,
-                                filterQuality: FilterQuality.high,
-                                errorBuilder: (_, _, _) =>
-                                    const SizedBox.shrink(),
+                              child: _seatClip(
+                                widget.seatMode,
+                                size,
+                                centerX,
+                                centerY,
+                                cx * artW,
+                                cy * artW,
+                                artW,
+                                artW,
+                                Image.asset(
+                                  SvipDecor.frameAsset(widget.tier),
+                                  // Full-res 720px art, single GPU
+                                  // downscale: cacheWidth pre-shrink
+                                  // + rescale softened the frame.
+                                  fit: BoxFit.fill,
+                                  filterQuality: FilterQuality.high,
+                                  errorBuilder: (_, _, _) =>
+                                      const SizedBox.shrink(),
+                                ),
                               ),
                             ),
                           ),
@@ -680,7 +785,7 @@ class _SvipFrameOverlayState extends State<SvipFrameOverlay>
                       ),
                     ),
                     CustomPaint(
-                      size: Size.square(box),
+                      size: Size(boxW, boxH),
                       painter: _SvipSparklePainter(
                         style,
                         _glow.value,

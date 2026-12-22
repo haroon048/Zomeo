@@ -354,6 +354,9 @@ class AnimatedDecorationFrame extends StatelessWidget {
   final double size;
   final Widget child;
   final bool animate;
+  // Mic-seat mode: DP full mic circle, ring on border, art
+  // cropped to 1.42x x 1.34x window (vip_decor audit note).
+  final bool seatMode;
 
   const AnimatedDecorationFrame({
     super.key,
@@ -361,6 +364,7 @@ class AnimatedDecorationFrame extends StatelessWidget {
     required this.size,
     required this.child,
     this.animate = true,
+    this.seatMode = false,
   });
 
   // frameId: (holeCx, holeCy, holeRadius, aspect) as fractions of
@@ -409,11 +413,13 @@ class AnimatedDecorationFrame extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         var eff = size;
+        final divW = seatMode ? 1.42 : 1.62;
+        final divH = seatMode ? 1.34 : 1.62;
         if (constraints.maxWidth.isFinite) {
-          eff = math.min(eff, constraints.maxWidth / 1.62);
+          eff = math.min(eff, constraints.maxWidth / divW);
         }
         if (constraints.maxHeight.isFinite) {
-          eff = math.min(eff, constraints.maxHeight / 1.62);
+          eff = math.min(eff, constraints.maxHeight / divH);
         }
         return _buildFrame(context, eff);
       },
@@ -427,11 +433,11 @@ class AnimatedDecorationFrame extends StatelessWidget {
       // hid the face completely (only the bottom of the DP
       // peeked out). Show the DP large in a gold ring with the
       // exact banner art across the bottom of the ring instead.
-      final outer = size * 1.62;
-      final dpD = size * 1.08;
+      final outer = size * (seatMode ? 1.42 : 1.62);
+      final dpD = seatMode ? size : size * 1.08;
       return SizedBox(
         width: outer,
-        height: outer,
+        height: seatMode ? size * 1.34 : outer,
         child: Stack(
           clipBehavior: Clip.none,
           alignment: Alignment.center,
@@ -486,7 +492,9 @@ class AnimatedDecorationFrame extends StatelessWidget {
     final style = DecorationStyle.forId(frameId);
     // Reserve real layout space for the art so store cards, seats
     // and profile headers do not clip it or overlap neighbours.
-    final outer = size * 1.62;
+    final outerW = size * (seatMode ? 1.42 : 1.62);
+    final outerH = size * (seatMode ? 1.34 : 1.62);
+    final outer = outerW;
     // Scale the art so its hole matches the avatar, but keep the
     // WHOLE artwork inside the reserved box: the old 1.12x spill
     // cut the wings/banner off on profile/seat/chat and stuck the
@@ -498,21 +506,27 @@ class AnimatedDecorationFrame extends StatelessWidget {
     // ring on its border, crown/wings/banner spill outside the
     // reserved box. Capping the art inside the box shrank the
     // hole and the face below the empty-seat circle.
-    final frameW = math.min(size * 1.02 / (2 * radius), outer * 1.45);
+    final frameW = seatMode
+        ? size / (2 * radius)
+        : math.min(size * 1.02 / (2 * radius), outer * 1.45);
     final frameH = frameW / aspect;
     final holeD = frameW * 2 * radius;
-    final avatarD = holeD * 1.22;
-    final centerX = (outer / 2).clamp(
-      math.min<double>(cx * frameW, outer - (1 - cx) * frameW),
-      math.max<double>(cx * frameW, outer - (1 - cx) * frameW),
-    );
-    final centerY = (outer / 2 + size * 0.05).clamp(
-      math.min<double>(cy * frameH, outer - (1 - cy) * frameH),
-      math.max<double>(cy * frameH, outer - (1 - cy) * frameH),
-    );
+    final avatarD = seatMode ? size : holeD * 1.22;
+    final centerX = seatMode
+        ? outerW / 2
+        : (outer / 2).clamp(
+            math.min<double>(cx * frameW, outer - (1 - cx) * frameW),
+            math.max<double>(cx * frameW, outer - (1 - cx) * frameW),
+          );
+    final centerY = seatMode
+        ? outerH / 2
+        : (outer / 2 + size * 0.05).clamp(
+            math.min<double>(cy * frameH, outer - (1 - cy) * frameH),
+            math.max<double>(cy * frameH, outer - (1 - cy) * frameH),
+          );
     return SizedBox(
-      width: outer,
-      height: outer,
+      width: outerW,
+      height: outerH,
       child: _AnimatedDecoration(
         duration: const Duration(milliseconds: 3200),
         animate: animate,
@@ -535,26 +549,35 @@ class AnimatedDecorationFrame extends StatelessWidget {
                 // Static art: the old breathing Transform.scale
                 // resampled the bitmap every frame (blur) and
                 // moved the hole off the DP. Glow/sparkles move.
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    RepaintBoundary(
-                      child: Image.asset(
-                        'assets/frames/$frameId.png',
-                        fit: BoxFit.fill,
-                        filterQuality: FilterQuality.high,
-                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                // Seat mode crops to the rounded ring window.
+                child: _seatWindow(
+                  seatMode: seatMode,
+                  size: size,
+                  holeX: cx * frameW,
+                  holeY: cy * frameH,
+                  artW: frameW,
+                  artH: frameH,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      RepaintBoundary(
+                        child: Image.asset(
+                          'assets/frames/$frameId.png',
+                          fit: BoxFit.fill,
+                          filterQuality: FilterQuality.high,
+                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                        ),
                       ),
-                    ),
-                    CustomPaint(
-                      painter: _AssetSparklePainter(
-                        t: t,
-                        colors: style.colors,
-                        holeCenter: Offset(cx, cy),
-                        holeRadius: radius,
+                      CustomPaint(
+                        painter: _AssetSparklePainter(
+                          t: t,
+                          colors: style.colors,
+                          holeCenter: Offset(cx, cy),
+                          holeRadius: radius,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -563,6 +586,46 @@ class AnimatedDecorationFrame extends StatelessWidget {
       ),
     );
   }
+}
+
+Widget _seatWindow({
+  required bool seatMode,
+  required double size,
+  required double holeX,
+  required double holeY,
+  required double artW,
+  required double artH,
+  required Widget child,
+}) {
+  if (!seatMode) return child;
+  final clipW = size * 1.42;
+  final clipH = size * 1.34;
+  return Stack(
+    clipBehavior: Clip.none,
+    children: [
+      Positioned(
+        left: holeX - clipW / 2,
+        top: holeY - clipH / 2,
+        width: clipW,
+        height: clipH,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(size * 0.48),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned(
+                left: clipW / 2 - holeX,
+                top: clipH / 2 - holeY,
+                width: artW,
+                height: artH,
+                child: child,
+              ),
+            ],
+          ),
+        ),
+      ),
+    ],
+  );
 }
 
 /// Animated shine + sparkles over an asset frame, so the supplied
