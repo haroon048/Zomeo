@@ -192,10 +192,19 @@ void main() {
     expect(state.seatGiftTotalFor('u1', 'One'), 600);
   });
 
-  test('centre popup shows real gift art, sender and amount', () {
+  test('centre popup shows only gift art, no card/chip/background', () {
     final screen = File('lib/views/room/room_screen.dart').readAsStringSync();
     expect(screen, contains('_GiftCentrePopup'));
-    expect(screen, contains('GiftArt(gift: item, size: 148)'));
+    expect(screen, contains('GiftArt(gift: item, size: 190)'));
+    // No centre card, gift-name heading or coin chip behind gift.
+    final popup = screen.substring(screen.indexOf('class _GiftCentrePopup'));
+    final popupBody = popup.substring(
+      0,
+      popup.indexOf('class _GlobalGiftMarquee'),
+    );
+    expect(popupBody, isNot(contains('BoxDecoration')));
+    expect(popupBody, isNot(contains('RadialGradient')));
+    expect(popupBody, isNot(contains('BorderRadius.circular(999)')));
     expect(screen, contains('sent to'));
     expect(screen, contains('coins'));
     // Top WIN banner slides in, holds, slides away, collapses.

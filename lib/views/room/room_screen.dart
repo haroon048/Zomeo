@@ -1278,31 +1278,31 @@ class _RoomScreenState extends State<RoomScreen> {
                     )
                   else if (state.giftFlyText != null)
                     Center(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 20,
-                          vertical: 14,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          border: Border.all(color: AppTheme.gold),
-                          borderRadius: BorderRadius.circular(18),
-                          boxShadow: AppTheme.cardShadow,
-                        ),
+                      child: IgnorePointer(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             const Icon(
                               Icons.card_giftcard,
-                              size: 48,
-                              color: AppTheme.gold,
+                              size: 110,
+                              color: Color(0xFFFFD54F),
                             ),
-                            const SizedBox(height: 6),
+                            const SizedBox(height: 4),
                             Text(
                               state.giftFlyText!,
-                              style: AppTheme.display(
-                                16,
-                              ).copyWith(color: AppTheme.darkGold),
+                              style:
+                                  AppTheme.body(
+                                    14,
+                                    weight: FontWeight.w800,
+                                    color: Colors.white,
+                                  ).copyWith(
+                                    shadows: const [
+                                      Shadow(
+                                        color: Colors.black87,
+                                        blurRadius: 6,
+                                      ),
+                                    ],
+                                  ),
                             ),
                           ],
                         ),
@@ -5044,6 +5044,9 @@ class _RoomScreenState extends State<RoomScreen> {
                                             builder: (_) => GiftSheet(
                                               targetUid: user.uid,
                                               targetName: user.name,
+                                              targetAvatarUrl: user.avatarUrl,
+                                              targetAvatarPreset:
+                                                  user.avatarPreset,
                                               personal: true,
                                             ),
                                           );
@@ -5473,7 +5476,12 @@ class _RoomScreenState extends State<RoomScreen> {
                       isScrollControlled: true,
                       backgroundColor: Colors.transparent,
                       builder: (_) =>
-                          GiftSheet(targetUid: user.uid, targetName: user.name),
+                          GiftSheet(
+                            targetUid: user.uid,
+                            targetName: user.name,
+                            targetAvatarUrl: user.avatarUrl,
+                            targetAvatarPreset: user.avatarPreset,
+                          ),
                     );
                   },
                 ),
@@ -6990,10 +6998,11 @@ class _GiftSeatBadgeState extends State<_GiftSeatBadge>
   }
 }
 
-/// Centre popup when a gift is sent: the actual gift artwork big
-/// (Lion gift shows the Lion), sender DP + name, who got it and
-/// the coin amount. Pops in, stays a few seconds, hides itself
-/// (AppState timer clears it).
+/// Centre popup when a gift is sent: only the gift itself
+/// (Lion gift shows the Lion, flower shows flower, heart shows
+/// heart) with no card, chip or background behind it. Sender and
+/// amount stay as one small clean line under the gift. A new gift
+/// replaces the old popup (counter key), never stacks chips.
 class _GiftCentrePopup extends StatefulWidget {
   final ChatMessage gift;
   const _GiftCentrePopup({super.key, required this.gift});
@@ -7004,8 +7013,6 @@ class _GiftCentrePopup extends StatefulWidget {
 
 class _GiftCentrePopupState extends State<_GiftCentrePopup>
     with SingleTickerProviderStateMixin {
-  // Gentle premium pulse on the big gift artwork while the
-  // popup is on screen (flower/heart/Lion breathing glow).
   late final AnimationController _pulse = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 850),
@@ -7034,6 +7041,14 @@ class _GiftCentrePopupState extends State<_GiftCentrePopup>
         .where((g) => g.name.toLowerCase() == giftName.toLowerCase())
         .firstOrNull;
     final coins = AppState.giftCoinsOf(gift);
+    final who = gift.recipientName.isEmpty
+        ? gift.sender
+        : '${gift.sender} sent to ${gift.recipientName}';
+    final detail = [
+      who,
+      if (quantity > 1) 'x$quantity',
+      if (coins > 0) '${AppState.formatGiftAmount(coins)} coins',
+    ].join('  \u2022  ');
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0.6, end: 1),
       duration: const Duration(milliseconds: 260),
@@ -7042,195 +7057,47 @@ class _GiftCentrePopupState extends State<_GiftCentrePopup>
         scale: scale,
         child: Opacity(opacity: scale.clamp(0.0, 1.0), child: child),
       ),
-      child: Container(
-        width: min(300.0, MediaQuery.sizeOf(context).width * 0.84),
-        padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xF24A145F), Color(0xF21B0633)],
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AnimatedBuilder(
+            animation: _pulse,
+            builder: (_, _) {
+              final t = Curves.easeInOut.transform(_pulse.value);
+              return Transform.scale(
+                scale: 1 + 0.045 * t,
+                child: item != null
+                    ? GiftArt(gift: item, size: 190)
+                    : const Icon(
+                        Icons.card_giftcard,
+                        size: 150,
+                        color: Color(0xFFFFD54F),
+                      ),
+              );
+            },
           ),
-          borderRadius: BorderRadius.circular(26),
-          border: Border.all(color: const Color(0xFFFFC107), width: 2.2),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFFFFC107).withValues(alpha: 0.45),
-              blurRadius: 26,
-              spreadRadius: 2,
-            ),
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.45),
-              blurRadius: 18,
-              offset: const Offset(0, 8),
-            ),
-          ],
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // The gift itself, big and premium: real artwork
-            // (flower/heart/Lion) over a breathing golden glow
-            // with sparkles, gently pulsing.
-            AnimatedBuilder(
-              animation: _pulse,
-              builder: (_, _) {
-                final t = Curves.easeInOut.transform(_pulse.value);
-                return Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Container(
-                      width: 168,
-                      height: 168,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: RadialGradient(
-                          colors: [
-                            const Color(
-                              0xFFFFE082,
-                            ).withValues(alpha: 0.38 + 0.22 * t),
-                            const Color(0xFFFF8F00).withValues(alpha: 0.10),
-                            Colors.transparent,
-                          ],
-                        ),
-                      ),
-                    ),
-                    for (final (dx, dy, s) in const [
-                      (-72.0, -52.0, 18.0),
-                      (70.0, -62.0, 14.0),
-                      (-78.0, 34.0, 13.0),
-                      (76.0, 42.0, 17.0),
-                      (0.0, -82.0, 15.0),
-                    ])
-                      Transform.translate(
-                        offset: Offset(dx, dy - 4 * t),
-                        child: Icon(
-                          Icons.auto_awesome,
-                          size: s,
-                          color: const Color(
-                            0xFFFFE082,
-                          ).withValues(alpha: 0.45 + 0.5 * t),
-                        ),
-                      ),
-                    Transform.scale(
-                      scale: 1 + 0.045 * t,
-                      child: item != null
-                          ? GiftArt(gift: item, size: 148)
-                          : const Icon(
-                              Icons.card_giftcard,
-                              size: 116,
-                              color: Color(0xFFFFD54F),
-                            ),
-                    ),
-                  ],
-                );
-              },
-            ),
-            const SizedBox(height: 4),
-            Text(
-              quantity > 1 ? '$giftName x$quantity' : giftName,
+          const SizedBox(height: 2),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Text(
+              detail,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
-              style: AppTheme.body(
-                22,
-                weight: FontWeight.w900,
-                color: const Color(0xFFFFE082),
-              ),
+              style:
+                  AppTheme.body(
+                    13,
+                    weight: FontWeight.w800,
+                    color: Colors.white,
+                  ).copyWith(
+                    shadows: const [
+                      Shadow(color: Colors.black87, blurRadius: 6),
+                      Shadow(color: Colors.black54, blurRadius: 12),
+                    ],
+                  ),
             ),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  width: 28,
-                  height: 28,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: const Color(0xFFFFD54F),
-                      width: 1.4,
-                    ),
-                    gradient: LinearGradient(
-                      colors:
-                          AppTheme.roomGradients[gift.sender.hashCode.abs() %
-                              AppTheme.roomGradients.length],
-                    ),
-                    image: CloudinaryService.isValidAvatarUrl(gift.avatarUrl)
-                        ? DecorationImage(
-                            image: NetworkImage(gift.avatarUrl),
-                            fit: BoxFit.cover,
-                          )
-                        : null,
-                  ),
-                  child: CloudinaryService.isValidAvatarUrl(gift.avatarUrl)
-                      ? null
-                      : Text(
-                          gift.sender.isEmpty
-                              ? '?'
-                              : gift.sender.characters.first.toUpperCase(),
-                          style: AppTheme.body(
-                            12,
-                            weight: FontWeight.w800,
-                            color: Colors.white,
-                          ),
-                        ),
-                ),
-                const SizedBox(width: 7),
-                Flexible(
-                  child: Text(
-                    gift.recipientName.isEmpty
-                        ? gift.sender
-                        : '${gift.sender} sent to ${gift.recipientName}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: AppTheme.body(
-                      13,
-                      weight: FontWeight.w800,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            if (coins > 0) ...[
-              const SizedBox(height: 7),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFFFFE082), Color(0xFFFF8F00)],
-                  ),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.monetization_on,
-                      size: 16,
-                      color: Color(0xFF6D3B00),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      '${AppState.formatGiftAmount(coins)} coins',
-                      style: AppTheme.body(
-                        13,
-                        weight: FontWeight.w900,
-                        color: const Color(0xFF6D3B00),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
