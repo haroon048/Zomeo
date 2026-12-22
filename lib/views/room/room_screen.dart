@@ -1111,6 +1111,12 @@ class _RoomScreenState extends State<RoomScreen> {
                               padding: const EdgeInsets.fromLTRB(6, 2, 6, 0),
                               child: GridView.builder(
                                 shrinkWrap: true,
+                                // Framed-seat crowns paint above
+                                // their seat (seat crop window
+                                // reaches 1.0x circle up); the
+                                // default hard-edge viewport clip
+                                // cut the first row's crown flat.
+                                clipBehavior: Clip.none,
                                 physics: const NeverScrollableScrollPhysics(),
                                 gridDelegate:
                                     const SliverGridDelegateWithFixedCrossAxisCount(

@@ -263,6 +263,57 @@ void main() {
     );
   });
 
+  testWidgets('seat crop window reaches up so crown shows whole', (
+    tester,
+  ) async {
+    // Haroon photo 22 Dec: seat size sahi ho gaya but frame upar
+    // se kata hua tha. The centred 1.34x crop window reached
+    // only 0.67x circle above the hole, cutting the VIP8 crown
+    // (top ~1.00x above hole centre) flat. Window now reaches
+    // 1.00x up, stays 0.67x down (name safe), and neither the
+    // layout box nor the DP grows.
+    for (final frame in [
+      const VipFrameOverlay(
+        tier: 8,
+        size: 48,
+        seatMode: true,
+        child: SizedBox(width: 48, height: 48),
+      ),
+      const SvipFrameOverlay(
+        tier: 5,
+        size: 48,
+        seatMode: true,
+        child: SizedBox(width: 48, height: 48),
+      ),
+      const AnimatedDecorationFrame(
+        frameId: 'owner-frame',
+        size: 48,
+        seatMode: true,
+        child: SizedBox(width: 48, height: 48),
+      ),
+    ]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: Center(child: frame)),
+        ),
+      );
+      final box = tester.getSize(find.byType(frame.runtimeType));
+      expect(box.width, closeTo(48 * 1.42, 0.1));
+      expect(box.height, closeTo(48 * 1.34, 0.1));
+      final dpRect = tester.getRect(find.byType(FittedBox).first);
+      expect(dpRect.width, closeTo(48, 0.1));
+      final clipRect = tester.getRect(find.byType(ClipRRect).first);
+      expect(clipRect.width, closeTo(48 * 1.42, 0.1));
+      // Crown room above the hole centre, banner room below it.
+      expect(dpRect.center.dy - clipRect.top, closeTo(48 * 1.00, 0.1));
+      expect(clipRect.bottom - dpRect.center.dy, closeTo(48 * 0.67, 0.1));
+    }
+    // First-row crowns paint above the grid instead of being
+    // cut by the GridView viewport clip.
+    final source = File('lib/views/room/room_screen.dart').readAsStringSync();
+    expect(source, contains('clipBehavior: Clip.none'));
+  });
+
   testWidgets('client frame whole inside box, DP centre below top', (
     tester,
   ) async {

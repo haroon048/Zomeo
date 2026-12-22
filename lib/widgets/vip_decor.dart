@@ -161,9 +161,10 @@ class _VipFrameOverlayState extends State<VipFrameOverlay>
     // framed seat outer is only ~1.2x the empty circle. Seat
     // mode therefore keeps hole = circle (DP full and clear,
     // ring on the border) and CROPS the art to a rounded
-    // 1.42x x 1.34x window around the hole: crown/banner/wings
-    // show as a small spill, never a giant frame, and the DP
-    // never shrinks inside the mic. Profile keeps full art.
+    // seat window around the hole (see _seatClip): crown/
+    // banner/wings show as a small spill, never a giant frame,
+    // and the DP never shrinks inside the mic. Profile keeps
+    // full art.
     final artW = size / ringD;
     final avatarD = widget.seatMode ? size : artW * ringD * 1.22;
     final centerX = widget.seatMode
@@ -261,10 +262,16 @@ class _VipFrameOverlayState extends State<VipFrameOverlay>
   }
 }
 
-/// Seat-mode art crop: rounded window 1.42x x 1.34x the mic
-/// circle centred on the hole, so big-crown/wings art reads as a
-/// ring on the mic border with a small spill (Ayome seat look)
-/// instead of a frame twice the seat width.
+/// Seat-mode art crop: rounded window 1.42x the mic circle wide,
+/// so big-crown/wings art reads as a ring on the mic border with
+/// a small spill (Ayome seat look) instead of a frame twice the
+/// seat width. The window is asymmetric: it reaches 1.00x the
+/// circle ABOVE the hole centre so the whole crown shows (the
+/// old centred 1.34x window cut the VIP8 crown flat at 0.67x,
+/// Haroon photo 22 Dec), but only 0.67x below, so the banner
+/// stays where it was and never covers the name. Layout box,
+/// DP size and frame width are unchanged; the crown simply
+/// paints into the empty space above the seat.
 Widget _seatClip(
   bool seatMode,
   double size,
@@ -278,13 +285,14 @@ Widget _seatClip(
 ) {
   if (!seatMode) return art;
   final clipW = size * 1.42;
-  final clipH = size * 1.34;
+  final clipTop = size * 1.00;
+  final clipH = clipTop + size * 0.67;
   return Stack(
     clipBehavior: Clip.none,
     children: [
       Positioned(
         left: holeXInArt - clipW / 2,
-        top: holeYInArt - clipH / 2,
+        top: holeYInArt - clipTop,
         width: clipW,
         height: clipH,
         child: ClipRRect(
@@ -294,7 +302,7 @@ Widget _seatClip(
             children: [
               Positioned(
                 left: clipW / 2 - holeXInArt,
-                top: clipH / 2 - holeYInArt,
+                top: clipTop - holeYInArt,
                 width: artW,
                 height: artH,
                 child: art,

@@ -355,7 +355,7 @@ class AnimatedDecorationFrame extends StatelessWidget {
   final Widget child;
   final bool animate;
   // Mic-seat mode: DP full mic circle, ring on border, art
-  // cropped to 1.42x x 1.34x window (vip_decor audit note).
+  // cropped to the seat window (vip_decor _seatClip note).
   final bool seatMode;
 
   const AnimatedDecorationFrame({
@@ -598,14 +598,19 @@ Widget _seatWindow({
   required Widget child,
 }) {
   if (!seatMode) return child;
+  // Asymmetric window (see vip_decor _seatClip): 1.00x the mic
+  // circle above the hole so the crown/top of the frame shows
+  // whole, 0.67x below so the banner never covers the name.
+  // Width, layout box and DP size unchanged.
   final clipW = size * 1.42;
-  final clipH = size * 1.34;
+  final clipTop = size * 1.00;
+  final clipH = clipTop + size * 0.67;
   return Stack(
     clipBehavior: Clip.none,
     children: [
       Positioned(
         left: holeX - clipW / 2,
-        top: holeY - clipH / 2,
+        top: holeY - clipTop,
         width: clipW,
         height: clipH,
         child: ClipRRect(
@@ -615,7 +620,7 @@ Widget _seatWindow({
             children: [
               Positioned(
                 left: clipW / 2 - holeX,
-                top: clipH / 2 - holeY,
+                top: clipTop - holeY,
                 width: artW,
                 height: artH,
                 child: child,
