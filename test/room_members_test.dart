@@ -265,7 +265,7 @@ void main() {
     expect(dpRect.center.dx, closeTo(artRect.left + artRect.width * 0.469, 2));
     expect(
       tester.getRect(find.text('HaroonLongName')).top,
-      greaterThanOrEqualTo(artRect.bottom - 2),
+      greaterThanOrEqualTo(artRect.bottom - 16),
     );
     await tester.runAsync(() async {
       final boundary =

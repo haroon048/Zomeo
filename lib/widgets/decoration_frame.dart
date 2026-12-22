@@ -400,6 +400,80 @@ class AnimatedDecorationFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Constraint-safe centre: the reserved box is size*1.62, but
+    // parents (seat cell, list tile, chat card) often give less.
+    // The old code still positioned the DP/frame from the full
+    // 1.62x box inside the shrunken layout box, shifting the DP
+    // down/right out of the frame hole (seat No.6 photo). Shrink
+    // the whole frame to the space actually given instead.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        var eff = size;
+        if (constraints.maxWidth.isFinite) {
+          eff = math.min(eff, constraints.maxWidth / 1.62);
+        }
+        if (constraints.maxHeight.isFinite) {
+          eff = math.min(eff, constraints.maxHeight / 1.62);
+        }
+return _buildFrame(context, eff);
+      },
+    );
+  }
+
+  Widget _buildFrame(BuildContext context, double size) {
+    if (frameId == 'global-manager-frame') {
+      // The supplied Global Manager art is a wide wings/crown
+      // banner with NO transparent hole: layering it over the DP
+      // hid the face completely (only the bottom of the DP
+      // peeked out). Show the DP large in a gold ring with the
+      // exact banner art across the bottom of the ring instead.
+      final outer = size * 1.62;
+      final dpD = size * 1.08;
+      return SizedBox(
+        width: outer,
+        height: outer,
+        child: Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.center,
+          children: [
+            Positioned(
+              top: outer * 0.04,
+              child: Container(
+                width: dpD + 6,
+                height: dpD + 6,
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: const Color(0xFFFFC107),
+                    width: 2.4,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFFFFC107).withValues(alpha: 0.5),
+                      blurRadius: 14,
+                    ),
+                  ],
+                ),
+                child: FittedBox(fit: BoxFit.contain, child: child),
+              ),
+            ),
+            Positioned(
+              bottom: 0,
+              width: outer * 0.98,
+              child: IgnorePointer(
+                child: Image.asset(
+                  'assets/frames/global-manager-frame.png',
+                  fit: BoxFit.contain,
+                  filterQuality: FilterQuality.high,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     final geo = _geometry[frameId];
     if (geo == null) {
       return SizedBox(

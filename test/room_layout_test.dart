@@ -5,12 +5,12 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('room seats keep Ayome spacing with chat below', () {
     final room = File('lib/views/room/room_screen.dart').readAsStringSync();
-    // 5x3 mic seats with clear space between the circles and a
-    // compact row pitch, so the chat panel below gets the room.
+    // 5x3 mic seats at the measured Ayome proportions: column
+    // pitch 19.4% of width, row pitch 21.5%, circle 12.2%.
     expect(room, contains('crossAxisCount: 5'));
-    expect(room, contains('mainAxisSpacing: 10'));
-    expect(room, contains('crossAxisSpacing: 6'));
-    expect(room, contains('childAspectRatio: 0.62'));
+    expect(room, contains('mainAxisSpacing: 0'));
+    expect(room, contains('crossAxisSpacing: 0'));
+    expect(room, contains('childAspectRatio: 0.90'));
     expect(room, contains('itemCount: 15'));
     // Locked and empty seats are big pale circles with No.x below.
     expect(room, contains('Icons.lock'));
@@ -36,5 +36,17 @@ void main() {
     // full bottom row, and the mic tap takes a free seat.
     expect(room, isNot(contains('if (state.micIndex >= 0)\n                                _bottomAction(')));
     expect(room, contains('width: isGift ? 52 : 47'));
+  });
+
+  test('framed DP stays centred in the hole under tight parents', () {
+    final decor = File('lib/widgets/decoration_frame.dart').readAsStringSync();
+    final vip = File('lib/widgets/vip_decor.dart').readAsStringSync();
+    // Tight parents shrink the whole frame instead of shifting
+    // the DP down/right out of the hole.
+    expect(decor, contains('constraints.maxWidth / 1.62'));
+    expect(vip, contains('constraints.maxWidth / 1.62'));
+    // Global Manager art has no hole: DP in a gold ring with the
+    // banner across the bottom, never hidden behind the art.
+    expect(decor, contains("frameId == 'global-manager-frame'"));
   });
 }

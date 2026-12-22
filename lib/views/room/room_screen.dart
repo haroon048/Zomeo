@@ -1108,16 +1108,26 @@ class _RoomScreenState extends State<RoomScreen> {
                           builder: (context, cpSnapshot) {
                             final cpUids = cpSnapshot.data ?? const <String>{};
                             final grid = Padding(
-                              padding: const EdgeInsets.fromLTRB(12, 2, 12, 0),
+                              padding: const EdgeInsets.fromLTRB(6, 2, 6, 0),
                               child: GridView.builder(
                                 shrinkWrap: true,
                                 physics: const NeverScrollableScrollPhysics(),
                                 gridDelegate:
                                     const SliverGridDelegateWithFixedCrossAxisCount(
                                       crossAxisCount: 5,
-                                      mainAxisSpacing: 10,
-                                      crossAxisSpacing: 6,
-                                      childAspectRatio: 0.62,
+                                      // Measured from the Ayome
+                                      // screenshot (739px wide):
+                                      // column pitch 143px = 19.4%
+                                      // of width, row pitch 159px =
+                                      // 21.5%, seat circle 90px =
+                                      // 12.2%, side edge 38px. With
+                                      // 6px side padding and no
+                                      // grid spacing the cell pitch
+                                      // is 19.4% and aspect 0.90
+                                      // gives the 21.5% row pitch.
+                                      mainAxisSpacing: 0,
+                                      crossAxisSpacing: 0,
+                                      childAspectRatio: 0.90,
                                     ),
                                 itemCount: 15,
                                 itemBuilder: (_, i) =>
@@ -1129,9 +1139,9 @@ class _RoomScreenState extends State<RoomScreen> {
                             // appearing can never rescale or move
                             // the seats (mic layout jump).
                             final gridW = MediaQuery.sizeOf(context).width;
-                            final cellW = (gridW - 24 - 24) / 5;
+                            final cellW = (gridW - 12) / 5;
                             return SizedBox(
-                              height: cellW / 0.62 * 3 + 22,
+                              height: cellW / 0.90 * 3,
                               child: grid,
                             );
                           },
@@ -2329,20 +2339,23 @@ class _RoomScreenState extends State<RoomScreen> {
         : state.recentGiftFor(user.uid, user.name);
     final showSending = seatGift != null;
     final screenW = MediaQuery.sizeOf(context).width;
-    final cellW = (screenW - 48) / 5;
+    final cellW = (screenW - 12) / 5;
     // Frame box uses the full cell width: shrinking it by 2 and
     // capping at 68 made the frame art and the DP hole inside it
     // smaller than the empty seat circles next to it.
-    final seatBoxW = cellW > 72 ? 72.0 : cellW;
+    // Ayome seat circle is 12.2% of screen width (90/739px in
+    // the screenshot), leaving a 7.2%-of-width gap between
+    // neighbouring circles. The old 62px circle on a 74px pitch
+    // left only a 12px gap and rows 120px apart.
+    final circleD = (screenW * 0.122).clamp(36.0, 54.0);
+    final seatBoxW = circleD + 6;
     // Tall enough for the premium-big frame (below) so its
     // banner sits above the name row instead of covering it.
     // Compact Ayome row pitch: seat circle + name inside the cell,
     // with clear space between rows. While the Sending box shows
     // under the name the seat box gives up its height so the badge
     // fits inside the cell instead of overflowing it.
-    final seatBoxH =
-        min(80.0, cellW * (cellW >= 60 ? 1.18 : 1.09)) -
-        (showSending ? 24.0 : 0.0);
+    final seatBoxH = circleD + 2 - (showSending ? 14.0 : 0.0);
     final hasFrame =
         user != null &&
         (cpUids.contains(user.uid) ||
@@ -2432,8 +2445,8 @@ class _RoomScreenState extends State<RoomScreen> {
                     (effectiveFrameId.isNotEmpty ||
                         user.vipTier > 0 ||
                         user.svipTier > 0))
-            ? seatBoxW * 0.78
-            : (seatBoxW - 10 > 58 ? 58 : seatBoxW - 10),
+            ? seatBoxW * 1.05
+            : circleD,
         framed: isCp || user.equippedSeatFrameId.isEmpty,
         speaking: speaking,
         muted: user.muted,
@@ -2504,10 +2517,10 @@ class _RoomScreenState extends State<RoomScreen> {
             // shift inward a little so the outer wing is not
             // cut by the screen edge.
             ? Transform.translate(
-                offset: Offset(i % 5 == 0 ? 5 : (i % 5 == 4 ? -5 : 0), 0),
+                offset: Offset(i % 5 == 0 ? 7 : (i % 5 == 4 ? -7 : 0), 0),
                 child: OverflowBox(
-                  maxWidth: seatBoxW * 1.32,
-                  maxHeight: seatBoxH + 6,
+                  maxWidth: seatBoxW * 1.95,
+                  maxHeight: seatBoxH + 48,
                   child: avatarCore,
                 ),
               )

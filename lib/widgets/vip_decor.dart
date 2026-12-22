@@ -116,7 +116,26 @@ class _VipFrameOverlayState extends State<VipFrameOverlay>
   Widget build(BuildContext context) {
     final style = VipStyle.of(widget.tier);
     if (style == null) return widget.child;
-    final box = widget.size * 1.62;
+    // Constraint-safe centre (see AnimatedDecorationFrame): a
+    // parent tighter than size*1.62 shifted the DP out of the
+    // hole. Shrink the whole frame to the given space instead.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        var eff = widget.size;
+        if (constraints.maxWidth.isFinite) {
+          eff = math.min(eff, constraints.maxWidth / 1.62);
+        }
+        if (constraints.maxHeight.isFinite) {
+          eff = math.min(eff, constraints.maxHeight / 1.62);
+        }
+return _buildFrame(context, eff);
+      },
+    );
+  }
+
+  Widget _buildFrame(BuildContext context, double size) {
+    final style = VipStyle.of(widget.tier)!;
+    final box = size * 1.62;
     // Scale the art so its measured ring hole is as large as the
     // avatar itself, but keep the WHOLE artwork inside the
     // reserved box: the old spill + upward shift stuck the DP to
@@ -124,14 +143,14 @@ class _VipFrameOverlayState extends State<VipFrameOverlay>
     // The hole centre sits a little below box centre, clamped so
     // the full frame (top crown to bottom banner) always shows.
     final (cx, cy, ringD) = VipStyle.frameGeometry(widget.tier)!;
-    var artW = widget.size / ringD;
+    var artW = size / ringD;
     if (artW > box) artW = box;
     final avatarD = artW * ringD * 1.04;
     final centerX = (box / 2).clamp(
       math.min<double>(cx * artW, box - (1 - cx) * artW),
       math.max<double>(cx * artW, box - (1 - cx) * artW),
     );
-    final centerY = (box / 2 + widget.size * 0.04).clamp(
+    final centerY = (box / 2 + size * 0.04).clamp(
       math.min<double>(cy * artW, box - (1 - cy) * artW),
       math.max<double>(cy * artW, box - (1 - cy) * artW),
     );
@@ -551,10 +570,26 @@ class _SvipFrameOverlayState extends State<SvipFrameOverlay>
   Widget build(BuildContext context) {
     final style = SvipDecor.styleOf(widget.tier);
     if (style == null) return widget.child;
-    final box = widget.size * 1.62;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        var eff = widget.size;
+        if (constraints.maxWidth.isFinite) {
+          eff = math.min(eff, constraints.maxWidth / 1.62);
+        }
+        if (constraints.maxHeight.isFinite) {
+          eff = math.min(eff, constraints.maxHeight / 1.62);
+        }
+return _buildFrame(context, eff);
+      },
+    );
+  }
+
+  Widget _buildFrame(BuildContext context, double size) {
+    final style = SvipDecor.styleOf(widget.tier)!;
+    final box = size * 1.62;
     final amp = 0.45 + 0.55 * widget.level.clamp(0.0, 1.0);
     final (cx, cy, ringD) = SvipDecor.frameGeometry(widget.tier)!;
-    var artW = widget.size / ringD;
+    var artW = size / ringD;
     // Whole artwork inside the reserved box, hole centre a little
     // below box centre (see VipFrameOverlay): no cut crown/wings,
     // DP not stuck to the top.
@@ -564,7 +599,7 @@ class _SvipFrameOverlayState extends State<SvipFrameOverlay>
       math.min<double>(cx * artW, box - (1 - cx) * artW),
       math.max<double>(cx * artW, box - (1 - cx) * artW),
     );
-    final centerY = (box / 2 + widget.size * 0.04).clamp(
+    final centerY = (box / 2 + size * 0.04).clamp(
       math.min<double>(cy * artW, box - (1 - cy) * artW),
       math.max<double>(cy * artW, box - (1 - cy) * artW),
     );
