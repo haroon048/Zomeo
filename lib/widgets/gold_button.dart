@@ -28,7 +28,7 @@ class GoldButton extends StatelessWidget {
     final labelStyle = AppTheme.display(
       small ? 13 : 15,
       color: ghost
-          ? (enabled ? AppTheme.deepPurple : AppTheme.muted)
+          ? (enabled ? AppTheme.gold2 : AppTheme.muted)
           : AppTheme.darkText,
     );
     final padding = EdgeInsets.symmetric(
@@ -49,9 +49,9 @@ class GoldButton extends StatelessWidget {
       return OutlinedButton(
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
-          backgroundColor: Colors.white.withValues(alpha: 0.94),
-          disabledBackgroundColor: Colors.white.withValues(alpha: 0.55),
-          foregroundColor: AppTheme.deepPurple,
+          backgroundColor: AppTheme.card.withValues(alpha: 0.92),
+          disabledBackgroundColor: AppTheme.card.withValues(alpha: 0.55),
+          foregroundColor: AppTheme.gold2,
           disabledForegroundColor: AppTheme.muted,
           side: BorderSide(
             color: enabled ? AppTheme.gold : AppTheme.line,

@@ -4789,7 +4789,7 @@ class _RoomScreenState extends State<RoomScreen> {
                                     liveDisplayId,
                                     style: AppTheme.display(
                                       18,
-                                      color: const Color(0xFF3A3A44),
+                                      color: const Color(0xFFFFE9A8),
                                     ),
                                   ),
                                 ],

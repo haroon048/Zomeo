@@ -14,7 +14,7 @@ class DecoratedName extends StatelessWidget {
     super.key,
     required this.name,
     this.size = 21,
-    this.color = const Color(0xFF5C2E00),
+    this.color = const Color(0xFFFFE9A8),
   });
 
   @override
@@ -702,22 +702,17 @@ class GlowingGoldCard extends StatelessWidget {
         gradient: const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [
-            Color(0xFFFF9E3D),
-            Color(0xFFFFC46B),
-            Color(0xFFFFF0BE),
-            Color(0xFFFFFDE7),
-          ],
-          stops: [0, 0.38, 0.72, 1],
+          colors: [Color(0xFF4A0E16), Color(0xFF2B0B10), Color(0xFF1E0509)],
+          stops: [0, 0.55, 1],
         ),
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(topRadius),
           bottom: Radius.circular(bottomRadius),
         ),
-        border: Border.all(color: const Color(0xFFD4AF37), width: 2),
+        border: Border.all(color: const Color(0xFFD9A514), width: 1.6),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFFFF9800).withValues(alpha: 0.5),
+            color: const Color(0xFFB4001E).withValues(alpha: 0.45),
             blurRadius: 26,
             offset: const Offset(0, -4),
           ),

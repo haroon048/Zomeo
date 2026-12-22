@@ -20,6 +20,7 @@ import '../../widgets/avatar_widget.dart';
 import '../../widgets/golden_id_badge.dart';
 import '../../widgets/vip_decor.dart';
 import '../../widgets/gold_button.dart';
+import '../../widgets/pro_widgets.dart';
 import '../../widgets/profile_badges.dart';
 import '../../widgets/relationship_banner.dart';
 import '../messages/chat_screen.dart';
@@ -251,239 +252,254 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         : (user.id > 0 ? '${user.id}' : '—');
 
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _cover(context, state, user, isOwn, topInset),
-            Padding(
-              // Name chip sits lower so the whole frame behind the
-              // DP (crown, wings and bottom banner) stays clear
-              // above it instead of being covered by the chip.
-              padding: const EdgeInsets.fromLTRB(16, 26, 16, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  GlowingGoldCard(
-                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-                    topRadius: 20,
-                    bottomRadius: 20,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Flexible(
-                              child: DecoratedName(name: user.name, size: 23),
-                            ),
-                            const SizedBox(width: 7),
-                            if (profile != null && profile!.gender.isNotEmpty)
-                              Container(
-                                width: 22,
-                                height: 22,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color:
-                                      profile!.gender.toLowerCase() == 'female'
-                                      ? AppTheme.pink
-                                      : AppTheme.linkBlue,
-                                  shape: BoxShape.circle,
+      backgroundColor: AppTheme.bg,
+      body: ProBackground(
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _cover(context, state, user, isOwn, topInset),
+              Padding(
+                // Name chip sits lower so the whole frame behind the
+                // DP (crown, wings and bottom banner) stays clear
+                // above it instead of being covered by the chip.
+                padding: const EdgeInsets.fromLTRB(16, 26, 16, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    GlowingGoldCard(
+                      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+                      topRadius: 20,
+                      bottomRadius: 20,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(
+                                child: DecoratedName(name: user.name, size: 23),
+                              ),
+                              const SizedBox(width: 7),
+                              if (profile != null && profile!.gender.isNotEmpty)
+                                Container(
+                                  width: 22,
+                                  height: 22,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color:
+                                        profile!.gender.toLowerCase() ==
+                                            'female'
+                                        ? AppTheme.pink
+                                        : AppTheme.linkBlue,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    profile!.gender.toLowerCase() == 'female'
+                                        ? Icons.female
+                                        : Icons.male,
+                                    size: 14,
+                                    color: Colors.white,
+                                  ),
                                 ),
-                                child: Icon(
-                                  profile!.gender.toLowerCase() == 'female'
-                                      ? Icons.female
-                                      : Icons.male,
-                                  size: 14,
-                                  color: Colors.white,
+                              const SizedBox(width: 6),
+                              FlagChip(country: user.country),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              // Golden ID chip in the ID row itself for
+                              // every user; no separate chip above.
+                              Flexible(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: RoyalIdBadge(
+                                    id: displayId,
+                                    width: 196,
+                                  ),
                                 ),
                               ),
-                            const SizedBox(width: 6),
-                            FlagChip(country: user.country),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            // Golden ID chip in the ID row itself for
-                            // every user; no separate chip above.
-                            Flexible(
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.centerLeft,
-                                child: RoyalIdBadge(id: displayId, width: 196),
-                              ),
-                            ),
-                            InkWell(
-                              onTap: () async {
-                                await Clipboard.setData(
-                                  ClipboardData(text: displayId),
-                                );
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('ID copied')),
+                              InkWell(
+                                onTap: () async {
+                                  await Clipboard.setData(
+                                    ClipboardData(text: displayId),
                                   );
-                                }
-                              },
-                              customBorder: const CircleBorder(),
-                              child: const Padding(
-                                padding: EdgeInsets.all(5),
-                                child: Icon(
-                                  Icons.copy,
-                                  size: 16,
-                                  color: Color(0xFF6B6B78),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            if ((isOwn
-                                    ? state.svipTier
-                                    : (profile?.svipTier ?? 0)) >=
-                                1)
-                              SvipTag(
-                                tier: isOwn
-                                    ? state.svipTier
-                                    : (profile?.svipTier ?? 0),
-                              ),
-                            if ((isOwn ? state.vipTier : user.vipTier) >= 1)
-                              VipTag(
-                                tier: isOwn ? state.vipTier : user.vipTier,
-                              ),
-                            const Spacer(),
-                            const Icon(
-                              Icons.cake_outlined,
-                              size: 18,
-                              color: Color(0xFFFF7A2F),
-                            ),
-                            const SizedBox(width: 4),
-                            Flexible(
-                              child: Text(
-                                'Birthday not set',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTheme.body(
-                                  13,
-                                  weight: FontWeight.w700,
-                                  color: const Color(0xFFFF7A2F),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        if (user.bio.trim().isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            user.bio,
-                            style: AppTheme.body(
-                              14,
-                              weight: FontWeight.w500,
-                              color: const Color(0xFF8A8A96),
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 10),
-                        ProfileTags(
-                          level: user.level,
-                          charm: isOwn ? state.fansCount : 0,
-                          vipTier: isOwn ? state.vipTier : user.vipTier,
-                          svipTier: isOwn
-                              ? state.svipTier
-                              : (profile?.svipTier ?? 0),
-                          familyName: profile?.familyId == 'sweet-family'
-                              ? 'Sweet Family'
-                              : '',
-                          tags: profile?.tags ?? const [],
-                          agencyId: profile?.agencyId ?? '',
-                          bdId: profile?.bdId ?? '',
-                          hostAgencyId: profile?.hostAgencyId ?? '',
-                          vipTag: VipTag(
-                            tier: isOwn ? state.vipTier : user.vipTier,
-                          ),
-                          showTierTag: false,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  _statsCard(state, user, isOwn),
-                  if (profile != null) _cpBanner(),
-                  if (profile != null) ...[
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        if (!isOwn)
-                          Expanded(
-                            child: GoldButton(
-                              label: following ? 'Following' : 'Follow',
-                              ghost: following,
-                              onPressed: () async {
-                                try {
-                                  await state.toggleFollowUid(profile!.uid);
-                                  if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          following
-                                              ? 'Unfollowed'
-                                              : 'Following ${user.name}',
-                                        ),
-                                      ),
-                                    );
-                                  }
-                                } catch (_) {
                                   if (context.mounted) {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       const SnackBar(
-                                        content: Text('Follow update failed.'),
+                                        content: Text('ID copied'),
                                       ),
                                     );
                                   }
-                                }
-                              },
-                            ),
+                                },
+                                customBorder: const CircleBorder(),
+                                child: const Padding(
+                                  padding: EdgeInsets.all(5),
+                                  child: Icon(
+                                    Icons.copy,
+                                    size: 16,
+                                    color: AppTheme.muted,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              if ((isOwn
+                                      ? state.svipTier
+                                      : (profile?.svipTier ?? 0)) >=
+                                  1)
+                                SvipTag(
+                                  tier: isOwn
+                                      ? state.svipTier
+                                      : (profile?.svipTier ?? 0),
+                                ),
+                              if ((isOwn ? state.vipTier : user.vipTier) >= 1)
+                                VipTag(
+                                  tier: isOwn ? state.vipTier : user.vipTier,
+                                ),
+                              const Spacer(),
+                              const Icon(
+                                Icons.cake_outlined,
+                                size: 18,
+                                color: AppTheme.gold2,
+                              ),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  'Birthday not set',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTheme.body(
+                                    13,
+                                    weight: FontWeight.w700,
+                                    color: AppTheme.gold2,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                        if (!isOwn) ...[
-                          const SizedBox(width: 10),
+                          if (user.bio.trim().isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              user.bio,
+                              style: AppTheme.body(
+                                14,
+                                weight: FontWeight.w500,
+                                color: AppTheme.muted,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 10),
+                          ProfileTags(
+                            level: user.level,
+                            charm: isOwn ? state.fansCount : 0,
+                            vipTier: isOwn ? state.vipTier : user.vipTier,
+                            svipTier: isOwn
+                                ? state.svipTier
+                                : (profile?.svipTier ?? 0),
+                            familyName: profile?.familyId == 'sweet-family'
+                                ? 'Sweet Family'
+                                : '',
+                            tags: profile?.tags ?? const [],
+                            agencyId: profile?.agencyId ?? '',
+                            bdId: profile?.bdId ?? '',
+                            hostAgencyId: profile?.hostAgencyId ?? '',
+                            vipTag: VipTag(
+                              tier: isOwn ? state.vipTier : user.vipTier,
+                            ),
+                            showTierTag: false,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    _statsCard(state, user, isOwn),
+                    if (profile != null) _cpBanner(),
+                    if (profile != null) ...[
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          if (!isOwn)
+                            Expanded(
+                              child: GoldButton(
+                                label: following ? 'Following' : 'Follow',
+                                ghost: following,
+                                onPressed: () async {
+                                  try {
+                                    await state.toggleFollowUid(profile!.uid);
+                                    if (context.mounted) {
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            following
+                                                ? 'Unfollowed'
+                                                : 'Following ${user.name}',
+                                          ),
+                                        ),
+                                      );
+                                    }
+                                  } catch (_) {
+                                    if (context.mounted) {
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                            'Follow update failed.',
+                                          ),
+                                        ),
+                                      );
+                                    }
+                                  }
+                                },
+                              ),
+                            ),
+                          if (!isOwn) ...[
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: GoldButton(
+                                label: 'Message',
+                                ghost: true,
+                                onPressed: () => Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        ChatScreen(profile: profile!),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                          if (!isOwn) const SizedBox(width: 10),
                           Expanded(
                             child: GoldButton(
-                              label: 'Message',
+                              label: 'Gift',
                               ghost: true,
-                              onPressed: () => Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => ChatScreen(profile: profile!),
+                              onPressed: () => showModalBottomSheet<void>(
+                                context: context,
+                                isScrollControlled: true,
+                                backgroundColor: Colors.transparent,
+                                builder: (_) => GiftSheet(
+                                  targetUid: profile!.uid,
+                                  targetName: profile!.nickname,
+                                  targetAvatarUrl: profile!.avatarUrl,
+                                  targetAvatarPreset: profile!.avatarPreset,
+                                  personal: true,
                                 ),
                               ),
                             ),
                           ),
                         ],
-                        if (!isOwn) const SizedBox(width: 10),
-                        Expanded(
-                          child: GoldButton(
-                            label: 'Gift',
-                            ghost: true,
-                            onPressed: () => showModalBottomSheet<void>(
-                              context: context,
-                              isScrollControlled: true,
-                              backgroundColor: Colors.transparent,
-                              builder: (_) => GiftSheet(
-                                targetUid: profile!.uid,
-                                targetName: profile!.nickname,
-                                targetAvatarUrl: profile!.avatarUrl,
-                                targetAvatarPreset: profile!.avatarPreset,
-                                personal: true,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
-            const SizedBox(height: 18),
-            _tabs(state, user, isOwn),
-          ],
+              const SizedBox(height: 18),
+              _tabs(state, user, isOwn),
+            ],
+          ),
         ),
       ),
     );
@@ -555,7 +571,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     Colors.black.withValues(alpha: 0.18),
                     Colors.transparent,
                     Colors.transparent,
-                    Colors.white,
+                    AppTheme.bg,
                   ],
                   stops: const [0, 0.3, 0.72, 1],
                 ),
@@ -598,7 +614,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                   padding: const EdgeInsets.fromLTRB(12, 9, 16, 9),
                   decoration: const BoxDecoration(
                     gradient: LinearGradient(
-                      colors: [Color(0xFFFFB03A), Color(0xFFFF8A1F)],
+                      colors: [Color(0xFFB4001E), Color(0xFFE8B923)],
                     ),
                     borderRadius: BorderRadius.horizontal(
                       left: Radius.circular(999),
@@ -738,7 +754,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                 style: AppTheme.body(
                   13,
                   weight: FontWeight.w600,
-                  color: const Color(0xFF9A9AA5),
+                  color: AppTheme.muted,
                 ),
               ),
             ],
@@ -802,10 +818,13 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         gradient: const LinearGradient(
           begin: Alignment.centerLeft,
           end: Alignment.centerRight,
-          colors: [Color(0xFFE3FAF5), Color(0xFFFFF6DE)],
+          colors: [Color(0xFF3D1016), Color(0xFF2B0B10)],
         ),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE3C878), width: 1.4),
+        border: Border.all(
+          color: AppTheme.gold.withValues(alpha: 0.55),
+          width: 1.2,
+        ),
       ),
       child: Row(
         children: [followCell, fansCell, walletCells[0], walletCells[1]],
@@ -854,8 +873,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                                     ? FontWeight.w900
                                     : FontWeight.w600,
                                 color: _tab == i
-                                    ? const Color(0xFF2B2B36)
-                                    : const Color(0xFF9A9AA5),
+                                    ? AppTheme.gold2
+                                    : AppTheme.muted,
                               ),
                             ),
                             const SizedBox(height: 6),
@@ -864,7 +883,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                               height: 4,
                               decoration: BoxDecoration(
                                 color: _tab == i
-                                    ? const Color(0xFF14D8C4)
+                                    ? AppTheme.gold2
                                     : Colors.transparent,
                                 borderRadius: BorderRadius.circular(999),
                               ),
@@ -876,9 +895,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                 ],
               ),
             ),
-            const Divider(height: 1, color: Color(0xFFF0F0F4)),
+            Divider(height: 1, color: AppTheme.gold.withValues(alpha: 0.35)),
             Container(
-              color: const Color(0xFFF7F7FA),
+              color: Colors.transparent,
               constraints: const BoxConstraints(minHeight: 220),
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
               child: switch (_tab) {
@@ -910,7 +929,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         style: AppTheme.body(
           14,
           weight: FontWeight.w600,
-          color: const Color(0xFF9A9AA5),
+          color: AppTheme.muted,
         ),
       ),
     );
@@ -939,8 +958,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
             margin: const EdgeInsets.only(bottom: 12),
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: AppTheme.card.withValues(alpha: 0.92),
               borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppTheme.gold.withValues(alpha: 0.45)),
               boxShadow: AppTheme.cardShadow,
             ),
             child: Column(
@@ -985,8 +1005,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
             margin: const EdgeInsets.only(bottom: 10),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: AppTheme.card.withValues(alpha: 0.92),
               borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppTheme.gold.withValues(alpha: 0.45)),
               boxShadow: AppTheme.cardShadow,
             ),
             child: Row(
@@ -1011,7 +1032,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     style: AppTheme.body(
                       13.5,
                       weight: FontWeight.w600,
-                      color: const Color(0xFF9A9AA5),
+                      color: AppTheme.muted,
                     ),
                   ),
                 ),
@@ -1036,8 +1057,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppTheme.card.withValues(alpha: 0.92),
             borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppTheme.gold.withValues(alpha: 0.45)),
             boxShadow: AppTheme.cardShadow,
           ),
           child: Row(
@@ -1195,7 +1217,7 @@ class _EnteringRoomOverlayState extends State<_EnteringRoomOverlay>
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFF160B4D), Color(0xFF5B21B6), Color(0xFF0B0633)],
+            colors: [Color(0xFF2B0B10), Color(0xFF7A0E18), Color(0xFF180307)],
           ),
         ),
         child: Center(
@@ -1212,7 +1234,7 @@ class _EnteringRoomOverlayState extends State<_EnteringRoomOverlay>
                       shape: BoxShape.circle,
                       border: Border.all(
                         color: Color.lerp(
-                          const Color(0xFF7DD3FC),
+                          const Color(0xFFE8B923),
                           const Color(0xFFFFD54F),
                           t,
                         )!,
@@ -1221,7 +1243,7 @@ class _EnteringRoomOverlayState extends State<_EnteringRoomOverlay>
                       boxShadow: [
                         BoxShadow(
                           color: const Color(
-                            0xFF7B5CFF,
+                            0xFFB4001E,
                           ).withValues(alpha: 0.45 + t * 0.35),
                           blurRadius: 24 + t * 16,
                           spreadRadius: 2 + t * 3,
@@ -1255,7 +1277,7 @@ class _EnteringRoomOverlayState extends State<_EnteringRoomOverlay>
                 height: 26,
                 child: CircularProgressIndicator(
                   strokeWidth: 2.6,
-                  color: Color(0xFF7DD3FC),
+                  color: Color(0xFFE8B923),
                 ),
               ),
             ],

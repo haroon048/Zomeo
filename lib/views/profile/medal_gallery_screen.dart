@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/pro_widgets.dart';
 
 class _Medal {
   final String name;
@@ -147,114 +148,116 @@ class MedalGalleryScreen extends StatelessWidget {
     final earned = medals.where((m) => m.earned).length;
     return Scaffold(
       appBar: AppBar(title: const Text('Medal gallery')),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Text(
-              '$earned of ${medals.length} medals earned',
-              style: AppTheme.body(
-                14,
-                weight: FontWeight.w700,
-                color: AppTheme.darkGold,
-              ),
-            ),
-          ),
-          if (state.wallet == null && state.myProfile == null)
+      body: ProBackground(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
               child: Text(
-                'Sign in to see medals from your real activity.',
-                style: AppTheme.body(12, color: AppTheme.muted),
+                '$earned of ${medals.length} medals earned',
+                style: AppTheme.body(
+                  14,
+                  weight: FontWeight.w700,
+                  color: AppTheme.gold2,
+                ),
               ),
             ),
-          const SizedBox(height: 8),
-          Expanded(
-            child: GridView.builder(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 3,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 14,
-                childAspectRatio: 0.82,
+            if (state.wallet == null && state.myProfile == null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                child: Text(
+                  'Sign in to see medals from your real activity.',
+                  style: AppTheme.body(12, color: AppTheme.muted),
+                ),
               ),
-              itemCount: medals.length,
-              itemBuilder: (_, i) {
-                final m = medals[i];
-                final locked = !m.earned;
-                return InkWell(
-                  onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        locked
-                            ? '${m.name}: ${m.description}. ${m.progress}.'
-                            : '${m.name} earned: ${m.description}. ${m.progress}.',
+            const SizedBox(height: 8),
+            Expanded(
+              child: GridView.builder(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 14,
+                  childAspectRatio: 0.82,
+                ),
+                itemCount: medals.length,
+                itemBuilder: (_, i) {
+                  final m = medals[i];
+                  final locked = !m.earned;
+                  return InkWell(
+                    onTap: () => ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          locked
+                              ? '${m.name}: ${m.description}. ${m.progress}.'
+                              : '${m.name} earned: ${m.description}. ${m.progress}.',
+                        ),
                       ),
                     ),
-                  ),
-                  borderRadius: BorderRadius.circular(16),
-                  child: Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: AppTheme.card,
-                      border: Border.all(
-                        color: locked ? AppTheme.line : AppTheme.gold,
+                    borderRadius: BorderRadius.circular(16),
+                    child: Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppTheme.card,
+                        border: Border.all(
+                          color: locked ? AppTheme.line : AppTheme.gold,
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: AppTheme.cardShadow,
                       ),
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: AppTheme.cardShadow,
-                    ),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            width: 56,
-                            height: 56,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              gradient: locked
-                                  ? const LinearGradient(
-                                      colors: [
-                                        Color(0xFFB0B0B0),
-                                        Color(0xFF8A8A93),
-                                      ],
-                                    )
-                                  : AppTheme.goldGradient,
-                              shape: BoxShape.circle,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Container(
+                              width: 56,
+                              height: 56,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                gradient: locked
+                                    ? const LinearGradient(
+                                        colors: [
+                                          Color(0xFFB0B0B0),
+                                          Color(0xFF8A8A93),
+                                        ],
+                                      )
+                                    : AppTheme.goldGradient,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                locked ? Icons.lock : m.icon,
+                                size: 26,
+                                color: Colors.white,
+                              ),
                             ),
-                            child: Icon(
-                              locked ? Icons.lock : m.icon,
-                              size: 26,
-                              color: Colors.white,
+                            const SizedBox(height: 8),
+                            Text(
+                              m.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTheme.body(12, weight: FontWeight.w700),
                             ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            m.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTheme.body(12, weight: FontWeight.w700),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            locked ? 'Locked' : 'Earned',
-                            style: AppTheme.body(
-                              11,
-                              weight: FontWeight.w600,
-                              color: locked ? AppTheme.muted : AppTheme.ok,
+                            const SizedBox(height: 2),
+                            Text(
+                              locked ? 'Locked' : 'Earned',
+                              style: AppTheme.body(
+                                11,
+                                weight: FontWeight.w600,
+                                color: locked ? AppTheme.muted : AppTheme.ok,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

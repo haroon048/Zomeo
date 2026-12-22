@@ -8,6 +8,7 @@ import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../widgets/gold_button.dart';
+import '../../widgets/pro_widgets.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
@@ -49,117 +50,119 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         ),
         title: const Text('Edit profile'),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Column(
-                children: [
-                  InkWell(
-                    onTap: state.avatarUploading
-                        ? null
-                        : () => _pickPhoto(state),
-                    customBorder: const CircleBorder(),
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        AvatarWidget(
-                          user: me,
-                          size: 104,
-                          ring: true,
-                          framed: true,
-                          profileMode: true,
-                        ),
-                        Positioned(
-                          right: -2,
-                          bottom: -2,
-                          child: Container(
-                            width: 34,
-                            height: 34,
-                            decoration: const BoxDecoration(
-                              color: AppTheme.gold,
-                              shape: BoxShape.circle,
-                            ),
-                            child: state.avatarUploading
-                                ? const Padding(
-                                    padding: EdgeInsets.all(8),
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
+      body: ProBackground(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Column(
+                  children: [
+                    InkWell(
+                      onTap: state.avatarUploading
+                          ? null
+                          : () => _pickPhoto(state),
+                      customBorder: const CircleBorder(),
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          AvatarWidget(
+                            user: me,
+                            size: 104,
+                            ring: true,
+                            framed: true,
+                            profileMode: true,
+                          ),
+                          Positioned(
+                            right: -2,
+                            bottom: -2,
+                            child: Container(
+                              width: 34,
+                              height: 34,
+                              decoration: const BoxDecoration(
+                                color: AppTheme.gold,
+                                shape: BoxShape.circle,
+                              ),
+                              child: state.avatarUploading
+                                  ? const Padding(
+                                      padding: EdgeInsets.all(8),
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : const Icon(
+                                      Icons.camera_alt,
+                                      size: 18,
                                       color: Colors.white,
                                     ),
-                                  )
-                                : const Icon(
-                                    Icons.camera_alt,
-                                    size: 18,
-                                    color: Colors.white,
-                                  ),
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 10,
-                    runSpacing: 8,
-                    children: [
-                      OutlinedButton.icon(
-                        onPressed: state.avatarUploading
-                            ? null
-                            : () => _pickPhoto(state),
-                        icon: const Icon(Icons.photo_library_outlined),
-                        label: Text(
-                          me.avatarUrl.isEmpty
-                              ? 'Upload profile photo'
-                              : 'Change profile photo',
-                        ),
+                        ],
                       ),
-                      if (me.avatarUrl.isNotEmpty)
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 10,
+                      runSpacing: 8,
+                      children: [
                         OutlinedButton.icon(
                           onPressed: state.avatarUploading
                               ? null
-                              : () => _removePhoto(state),
-                          icon: const Icon(Icons.delete_outline),
-                          label: const Text('Remove photo'),
+                              : () => _pickPhoto(state),
+                          icon: const Icon(Icons.photo_library_outlined),
+                          label: Text(
+                            me.avatarUrl.isEmpty
+                                ? 'Upload profile photo'
+                                : 'Change profile photo',
+                          ),
                         ),
-                    ],
-                  ),
-                ],
+                        if (me.avatarUrl.isNotEmpty)
+                          OutlinedButton.icon(
+                            onPressed: state.avatarUploading
+                                ? null
+                                : () => _removePhoto(state),
+                            icon: const Icon(Icons.delete_outline),
+                            label: const Text('Remove photo'),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: 24),
-            Text('Nickname', style: AppTheme.body(12, color: AppTheme.muted)),
-            const SizedBox(height: 6),
-            TextField(
-              controller: _nameCtrl,
-              maxLength: 40,
-              decoration: InputDecoration(
-                counterText: '',
-                errorText: _nameError,
-                hintText: 'Your nickname',
+              const SizedBox(height: 24),
+              Text('Nickname', style: AppTheme.body(12, color: AppTheme.muted)),
+              const SizedBox(height: 6),
+              TextField(
+                controller: _nameCtrl,
+                maxLength: 40,
+                decoration: InputDecoration(
+                  counterText: '',
+                  errorText: _nameError,
+                  hintText: 'Your nickname',
+                ),
               ),
-            ),
-            const SizedBox(height: 16),
-            Text('Bio', style: AppTheme.body(12, color: AppTheme.muted)),
-            const SizedBox(height: 6),
-            TextField(
-              controller: _bioCtrl,
-              maxLength: 80,
-              maxLines: 3,
-              decoration: const InputDecoration(hintText: 'About you'),
-            ),
-            const SizedBox(height: 20),
-            SizedBox(
-              width: double.infinity,
-              child: GoldButton(
-                label: _saving ? 'Saving...' : 'Save profile',
-                onPressed: _saving ? () {} : () => _save(state),
+              const SizedBox(height: 16),
+              Text('Bio', style: AppTheme.body(12, color: AppTheme.muted)),
+              const SizedBox(height: 6),
+              TextField(
+                controller: _bioCtrl,
+                maxLength: 80,
+                maxLines: 3,
+                decoration: const InputDecoration(hintText: 'About you'),
               ),
-            ),
-          ],
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                child: GoldButton(
+                  label: _saving ? 'Saving...' : 'Save profile',
+                  onPressed: _saving ? () {} : () => _save(state),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

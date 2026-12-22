@@ -10,6 +10,7 @@ import '../../services/social_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../widgets/golden_id_badge.dart';
+import '../../widgets/pro_widgets.dart';
 import '../../widgets/profile_badges.dart';
 import 'user_profile_screen.dart';
 
@@ -98,86 +99,88 @@ class _ProfileStatsScreenState extends State<ProfileStatsScreen> {
     final stats = ProfileStatsService();
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.bg,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppTheme.bg,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.black87),
+          icon: const Icon(Icons.arrow_back, color: AppTheme.text),
           onPressed: () => Navigator.of(context).pop(),
         ),
-        title: Text(_tab, style: AppTheme.display(19, color: Colors.black87)),
+        title: Text(_tab, style: AppTheme.display(19)),
         centerTitle: true,
       ),
-      body: Column(
-        children: [
-          _searchBar(),
-          _tabBar(),
-          const Divider(height: 1),
-          Expanded(
-            child: !firebaseReady
-                ? _empty(_tab, signedOut: true)
-                : StreamBuilder<Set<String>>(
-                    stream: social.followingIdsStream(targetUid),
-                    builder: (context, followingSnap) {
-                      return StreamBuilder<Set<String>>(
-                        stream: social.followerIdsStream(targetUid),
-                        builder: (context, followerSnap) {
-                          return StreamBuilder<List<VisitorRecord>>(
-                            stream: stats.visitorsStream(targetUid),
-                            builder: (context, visitorSnap) {
-                              if (!isOwn &&
-                                  (_tab == 'Sent' || _tab == 'Received')) {
-                                return _empty(_tab, privateGifts: true);
-                              }
-                              return StreamBuilder<List<GiftUserAggregate>>(
-                                stream: isOwn
-                                    ? stats.giftUsersStream(
-                                        targetUid,
-                                        sent: _tab != 'Received',
-                                      )
-                                    : const Stream.empty(),
-                                builder: (context, giftSnap) {
-                                  final loading =
-                                      followingSnap.connectionState ==
-                                          ConnectionState.waiting &&
-                                      followerSnap.connectionState ==
-                                          ConnectionState.waiting;
-                                  if (loading) {
-                                    return const Center(
-                                      child: CircularProgressIndicator(),
+      body: ProBackground(
+        child: Column(
+          children: [
+            _searchBar(),
+            _tabBar(),
+            const Divider(height: 1),
+            Expanded(
+              child: !firebaseReady
+                  ? _empty(_tab, signedOut: true)
+                  : StreamBuilder<Set<String>>(
+                      stream: social.followingIdsStream(targetUid),
+                      builder: (context, followingSnap) {
+                        return StreamBuilder<Set<String>>(
+                          stream: social.followerIdsStream(targetUid),
+                          builder: (context, followerSnap) {
+                            return StreamBuilder<List<VisitorRecord>>(
+                              stream: stats.visitorsStream(targetUid),
+                              builder: (context, visitorSnap) {
+                                if (!isOwn &&
+                                    (_tab == 'Sent' || _tab == 'Received')) {
+                                  return _empty(_tab, privateGifts: true);
+                                }
+                                return StreamBuilder<List<GiftUserAggregate>>(
+                                  stream: isOwn
+                                      ? stats.giftUsersStream(
+                                          targetUid,
+                                          sent: _tab != 'Received',
+                                        )
+                                      : const Stream.empty(),
+                                  builder: (context, giftSnap) {
+                                    final loading =
+                                        followingSnap.connectionState ==
+                                            ConnectionState.waiting &&
+                                        followerSnap.connectionState ==
+                                            ConnectionState.waiting;
+                                    if (loading) {
+                                      return const Center(
+                                        child: CircularProgressIndicator(),
+                                      );
+                                    }
+                                    if (followingSnap.hasError &&
+                                        followerSnap.hasError) {
+                                      return _empty(_tab, error: true);
+                                    }
+                                    final following =
+                                        followingSnap.data ?? const <String>{};
+                                    final followers =
+                                        followerSnap.data ?? const <String>{};
+                                    final rows = _rowsFor(
+                                      following: following,
+                                      followers: followers,
+                                      visitors:
+                                          visitorSnap.data ??
+                                          const <VisitorRecord>[],
+                                      gifts:
+                                          giftSnap.data ??
+                                          const <GiftUserAggregate>[],
                                     );
-                                  }
-                                  if (followingSnap.hasError &&
-                                      followerSnap.hasError) {
-                                    return _empty(_tab, error: true);
-                                  }
-                                  final following =
-                                      followingSnap.data ?? const <String>{};
-                                  final followers =
-                                      followerSnap.data ?? const <String>{};
-                                  final rows = _rowsFor(
-                                    following: following,
-                                    followers: followers,
-                                    visitors:
-                                        visitorSnap.data ??
-                                        const <VisitorRecord>[],
-                                    gifts:
-                                        giftSnap.data ??
-                                        const <GiftUserAggregate>[],
-                                  );
-                                  if (rows.isEmpty) return _empty(_tab);
-                                  return _list(state, rows);
-                                },
-                              );
-                            },
-                          );
-                        },
-                      );
-                    },
-                  ),
-          ),
-        ],
+                                    if (rows.isEmpty) return _empty(_tab);
+                                    return _list(state, rows);
+                                  },
+                                );
+                              },
+                            );
+                          },
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -227,7 +230,7 @@ class _ProfileStatsScreenState extends State<ProfileStatsScreen> {
                   },
                 ),
           filled: true,
-          fillColor: const Color(0xFFF3F3F6),
+          fillColor: AppTheme.card2,
           contentPadding: const EdgeInsets.symmetric(vertical: 0),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(999),
@@ -258,10 +261,10 @@ class _ProfileStatsScreenState extends State<ProfileStatsScreen> {
                   decoration: BoxDecoration(
                     gradient: _tab == tab
                         ? const LinearGradient(
-                            colors: [Color(0xFF2ED3B7), Color(0xFF12B5C9)],
+                            colors: [Color(0xFFB4001E), Color(0xFFE8B923)],
                           )
                         : null,
-                    color: _tab == tab ? null : const Color(0xFFF3F3F6),
+                    color: _tab == tab ? null : AppTheme.card,
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
@@ -357,11 +360,7 @@ class _ProfileStatsScreenState extends State<ProfileStatsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  DecoratedName(
-                    name: name,
-                    size: 16,
-                    color: const Color(0xFFD98A00),
-                  ),
+                  DecoratedName(name: name, size: 16, color: AppTheme.gold2),
                   const SizedBox(height: 4),
                   Wrap(
                     spacing: 5,
@@ -476,7 +475,7 @@ class _ProfileStatsScreenState extends State<ProfileStatsScreen> {
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF3F3F6),
+                      color: AppTheme.card,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
@@ -527,12 +526,12 @@ class _ProfileStatsScreenState extends State<ProfileStatsScreen> {
           gradient: isFollowing
               ? null
               : const LinearGradient(
-                  colors: [Color(0xFF2ED3B7), Color(0xFF12B5C9)],
+                  colors: [Color(0xFFB4001E), Color(0xFFE8B923)],
                 ),
-          color: isFollowing ? Colors.white : null,
+          color: isFollowing ? AppTheme.card : null,
           borderRadius: BorderRadius.circular(8),
           border: isFollowing
-              ? Border.all(color: const Color(0xFF2ED3B7))
+              ? Border.all(color: AppTheme.gold.withValues(alpha: 0.6))
               : null,
         ),
         child: busy
@@ -547,7 +546,7 @@ class _ProfileStatsScreenState extends State<ProfileStatsScreen> {
                 style: AppTheme.body(
                   13.5,
                   weight: FontWeight.w800,
-                  color: isFollowing ? const Color(0xFF12A594) : Colors.white,
+                  color: isFollowing ? AppTheme.gold2 : Colors.white,
                 ),
               ),
       ),

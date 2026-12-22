@@ -41,11 +41,9 @@ void main() {
       ),
     );
     await tester.pump();
-    // Real ID on the golden chip in the ID row (rainbow digits).
-    expect(find.byType(GoldenIdBadge), findsOneWidget);
-    for (final digit in '22153976'.split('')) {
-      expect(find.text(digit), findsWidgets);
-    }
+    // Real ID on the royal chip in the ID row.
+    expect(find.byType(RoyalIdBadge), findsOneWidget);
+    expect(find.text('22153976'), findsOneWidget);
     expect(find.byType(SvipTag), findsOneWidget);
     expect(find.byType(VipTag), findsOneWidget);
     expect(find.bySemanticsLabel('Admin'), findsOneWidget);
