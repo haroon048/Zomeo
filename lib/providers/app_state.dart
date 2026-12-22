@@ -417,6 +417,20 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   // session. Keyed by recipient uid, or 'name:<name>' for gift lines
   // written before recipientUid existed.
   final Map<String, ChatMessage> _sessionSeatGifts = {};
+  // Ayome seat gift total: every gift to a seated user in this
+  // room session adds up under their seat (600 + 1000 = 1.6k).
+  // Confirmed gifts are counted once by message id; the sender's
+  // own in-flight gift adds optimistically, then moves to the
+  // confirmed total when its chat line lands, never double.
+  final Map<String, int> _sessionSeatGiftTotals = {};
+  final Set<String> _countedSeatGiftIds = {};
+  final Map<String, int> _optimisticSeatGiftAmounts = {};
+  // Centre gift popup: the gift just sent (its real artwork, e.g.
+  // Lion), who sent it, to whom and for how much. Shows briefly
+  // for everyone in the room, then hides itself.
+  ChatMessage? giftPopupMessage;
+  int giftPopupCounter = 0;
+  Timer? _giftPopupTimer;
   DateTime? _giftPresenceAt;
   String _giftPresenceRoomId = '';
   int _giftPresenceSeat = -2;
@@ -477,18 +491,65 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       }
       final at = m.createdAt;
       if (from != null && at != null && at.isBefore(from)) continue;
-      _sessionSeatGifts[uid] = m;
+      rememberSessionSeatGifts([m], showPopup: false);
       return m;
     }
     return null;
   }
 
+  /// Coins in one gift line: "(600 coins)" in the text, else the
+  /// catalog price times quantity for lines without the amount.
+  static int giftCoinsOf(ChatMessage m) {
+    final match = RegExp(r'\((\d+) coins\)').firstMatch(m.text.trim());
+    final parsed = int.tryParse(match?.group(1) ?? '');
+    if (parsed != null && parsed > 0) return parsed;
+    final item = EconomyCatalog.gifts
+        .where((g) => g.name.toLowerCase() == m.giftName.toLowerCase())
+        .firstOrNull;
+    if (item == null) return 0;
+    return item.price * (m.giftQuantity > 0 ? m.giftQuantity : 1);
+  }
+
+  /// Ayome amount label under a seat: 600, 1k, 1.6k, 10k, 105.5k.
+  static String formatGiftAmount(int coins) {
+    if (coins < 1000) return '$coins';
+    final k = coins / 1000;
+    final label = k == k.roundToDouble()
+        ? k.toStringAsFixed(0)
+        : k.toStringAsFixed(1);
+    return '${label}k';
+  }
+
+  /// Running gift total for one seated user in this room session,
+  /// confirmed gifts plus this sender's in-flight gift.
+  int seatGiftTotalFor(String uid, String name) {
+    var total = _sessionSeatGiftTotals[uid] ?? 0;
+    if (total == 0 && name.isNotEmpty) {
+      total = _sessionSeatGiftTotals['name:$name'] ?? 0;
+    }
+    return total + (_optimisticSeatGiftAmounts[uid] ?? 0);
+  }
+
+  void _showGiftPopup(ChatMessage m) {
+    giftPopupMessage = m;
+    giftPopupCounter++;
+    _giftPopupTimer?.cancel();
+    _giftPopupTimer = Timer(const Duration(milliseconds: 2600), () {
+      giftPopupMessage = null;
+      notifyListeners();
+    });
+  }
+
   /// Remember confirmed gift lines from this room session so their
-  /// sending badge stays under the recipient's seat even after the
+  /// gift total stays under the recipient's seat even after the
   /// lines scroll out of the loaded chat window. Callers pass only
   /// gifts that arrived during this session (never the entry
-  /// baseline), so a previous visit's sending cannot come back.
-  void rememberSessionSeatGifts(Iterable<ChatMessage> messages) {
+  /// baseline), so a previous visit's total cannot come back. Each
+  /// gift adds to the seat total once and pops up in the centre.
+  void rememberSessionSeatGifts(
+    Iterable<ChatMessage> messages, {
+    bool showPopup = true,
+  }) {
     for (final m in messages) {
       if (!m.isGift) continue;
       final key = m.recipientUid.isNotEmpty
@@ -497,6 +558,25 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           ? 'name:${m.recipientName}'
           : '';
       if (key.isEmpty) continue;
+      final coins = giftCoinsOf(m);
+      final isNew = m.id.isEmpty || _countedSeatGiftIds.add(m.id);
+      if (isNew && coins > 0) {
+        _sessionSeatGiftTotals[key] =
+            (_sessionSeatGiftTotals[key] ?? 0) + coins;
+        // Own gift confirmed: its optimistic amount moves into the
+        // confirmed total above instead of counting twice.
+        if (m.recipientUid.isNotEmpty && (m.senderUid == authUid || m.isMe)) {
+          final pending = _optimisticSeatGiftAmounts[m.recipientUid] ?? 0;
+          final left = pending - coins;
+          if (left > 0) {
+            _optimisticSeatGiftAmounts[m.recipientUid] = left;
+          } else {
+            _optimisticSeatGiftAmounts.remove(m.recipientUid);
+            _optimisticSeatGifts.remove(m.recipientUid);
+          }
+        }
+        if (showPopup) _showGiftPopup(m);
+      }
       final existing = _sessionSeatGifts[key];
       final at = m.createdAt;
       final existingAt = existing?.createdAt;
@@ -507,26 +587,26 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         continue;
       }
       _sessionSeatGifts[key] = m;
-      // The confirmed line replaces the optimistic box for the same
-      // seat, including when a newer gift from someone else lands.
-      if (m.recipientUid.isNotEmpty) {
-        _optimisticSeatGifts.remove(m.recipientUid);
-      }
     }
   }
 
-  /// Drop every seat sending badge. Called when leaving a room and
-  /// when entering one, so each room visit starts with no sending
-  /// under any seat.
+  /// Drop every seat gift total. Called when leaving a room and
+  /// when entering one, so each room visit starts with no gift
+  /// total under any seat.
   void clearSeatSendingSession() {
     _optimisticSeatGifts.clear();
     _sessionSeatGifts.clear();
+    _sessionSeatGiftTotals.clear();
+    _countedSeatGiftIds.clear();
+    _optimisticSeatGiftAmounts.clear();
+    _giftPopupTimer?.cancel();
+    giftPopupMessage = null;
   }
 
-  /// Show the sending box under every selected seat right now.
-  /// A box for the same gift is kept as-is so the sequential
-  /// per-recipient transactions never restart its animation. The box
-  /// then stays for the rest of this room session.
+  /// Add this gift to every selected seat's total right now and
+  /// pop it up in the centre, before any network await. The same
+  /// gift shown again for the same seat (multi-send pre-show, then
+  /// the per-recipient send) never adds twice.
   void showSeatSendingNow(
     List<({String uid, String name})> recipients, {
     required GiftModel gift,
@@ -543,31 +623,42 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         continue;
       }
       final total = gift.price * quantity;
-      _optimisticSeatGifts[r.uid] = ChatMessage(
+      final message = ChatMessage(
         id: 'sending_${r.uid}_${now.microsecondsSinceEpoch}',
         senderUid: authUid ?? '',
         sender: myProfile?.nickname ?? me.name,
         text: 'sent ${gift.name} x$quantity to ${r.name} ($total coins)',
         isGift: true,
         isMe: true,
+        avatarUrl: myProfile?.avatarUrl ?? '',
         recipientUid: r.uid,
         recipientName: r.name,
         giftName: gift.name,
         giftQuantity: quantity,
         createdAt: now,
       );
+      _optimisticSeatGifts[r.uid] = message;
+      _optimisticSeatGiftAmounts[r.uid] =
+          (_optimisticSeatGiftAmounts[r.uid] ?? 0) + total;
+      _showGiftPopup(message);
       changed = true;
     }
     if (changed) notifyListeners();
   }
 
-  /// Remove only the optimistic box (a gift that failed to send).
-  /// An earlier confirmed sending from this session, if any, shows
-  /// again underneath instead of the seat losing its badge.
+  /// Remove only the optimistic amount (a gift that failed to
+  /// send). The confirmed session total stays under the seat.
   void clearSeatSending(Iterable<String> uids) {
     var changed = false;
     for (final uid in uids) {
-      changed = _optimisticSeatGifts.remove(uid) != null || changed;
+      final optimistic = _optimisticSeatGifts.remove(uid);
+      changed = optimistic != null || changed;
+      changed = _optimisticSeatGiftAmounts.remove(uid) != null || changed;
+      if (optimistic != null && giftPopupMessage?.id == optimistic.id) {
+        _giftPopupTimer?.cancel();
+        giftPopupMessage = null;
+        changed = true;
+      }
     }
     if (changed) notifyListeners();
   }
@@ -1391,8 +1482,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       walletError = null;
       notifyListeners();
     } catch (error) {
-      _walletEnsureError =
-          friendlyErrorText('Testing coins could not be added', error);
+      _walletEnsureError = friendlyErrorText(
+        'Testing coins could not be added',
+        error,
+      );
       walletError = _walletEnsureError;
       notifyListeners();
       rethrow;
@@ -2238,6 +2331,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         (key, _) => !key.startsWith('name:') && !currentUids.contains(key),
       );
       _optimisticSeatGifts.removeWhere((uid, _) => !currentUids.contains(uid));
+      _optimisticSeatGiftAmounts.removeWhere(
+        (uid, _) => !currentUids.contains(uid),
+      );
+      _sessionSeatGiftTotals.removeWhere(
+        (key, _) => !key.startsWith('name:') && !currentUids.contains(key),
+      );
     }
     final bySeat = <int, List<RoomMember>>{};
     for (final member in rawMembers) {

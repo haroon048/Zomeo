@@ -1236,7 +1236,20 @@ class _RoomScreenState extends State<RoomScreen> {
                     ],
                   ),
                   if (_showInput) _chatInputBar(state),
-                  if (state.giftFlyText != null)
+                  // Gift just sent: centre popup for a few seconds
+                  // with the real gift artwork (Lion shows Lion),
+                  // the sender and the amount. Everyone in the
+                  // room sees it; it hides itself.
+                  if (state.giftPopupMessage != null)
+                    Center(
+                      child: IgnorePointer(
+                        child: _GiftCentrePopup(
+                          key: ValueKey('giftpopup_${state.giftPopupCounter}'),
+                          gift: state.giftPopupMessage!,
+                        ),
+                      ),
+                    )
+                  else if (state.giftFlyText != null)
                     Center(
                       child: Container(
                         padding: const EdgeInsets.symmetric(
@@ -2355,13 +2368,14 @@ class _RoomScreenState extends State<RoomScreen> {
         user.uid == state.currentRoom!.hostUid;
     final showWave =
         user != null && user.equippedMicWaveId.isNotEmpty && speaking;
-    // Latest gift to this seat in this room session: "Sending..."
-    // stays under the seat until this user leaves the room. No ID
-    // number under a seat: name, tag and sending only.
-    final seatGift = user == null
-        ? null
-        : state.recentGiftFor(user.uid, user.name);
-    final showSending = seatGift != null;
+    // Running gift total for this seat in this room session:
+    // gift box + total (600 + 1000 = 1.6k) stays under the seat
+    // until this user leaves the room. No ID number, no tag and
+    // no "Sending" word under a seat.
+    final seatGiftTotal = user == null
+        ? 0
+        : state.seatGiftTotalFor(user.uid, user.name);
+    final showSending = seatGiftTotal > 0;
     final screenW = MediaQuery.sizeOf(context).width;
     final cellW = (screenW - 12) / 5;
     // Frame box uses the full cell width: shrinking it by 2 and
@@ -2376,7 +2390,7 @@ class _RoomScreenState extends State<RoomScreen> {
     // Tall enough for the premium-big frame (below) so its
     // banner sits above the name row instead of covering it.
     // Compact Ayome row pitch: seat circle + name inside the cell,
-    // with clear space between rows. While the Sending box shows
+    // with clear space between rows. While the gift total shows
     // under the name the seat box gives up its height so the badge
     // fits inside the cell instead of overflowing it.
     final seatBoxH = circleD + 2 - (showSending ? 14.0 : 0.0);
@@ -2712,12 +2726,12 @@ class _RoomScreenState extends State<RoomScreen> {
                   ),
                 ),
               ),
-            // No tag under a mic seat: name and Sending only. Tags
+            // No tag under a mic seat: name and gift total only. Tags
             // show on the profile (and in chat), not under the seat.
             if (user != null && showSending)
               _GiftSeatBadge(
-                key: ValueKey('giftseat_${seatGift.id}'),
-                gift: seatGift,
+                key: ValueKey('giftseat_${user.uid}_$seatGiftTotal'),
+                totalCoins: seatGiftTotal,
                 maxWidth: cellW + 24,
               ),
           ],
@@ -6684,15 +6698,19 @@ class _SwipeToReplyState extends State<_SwipeToReply>
   }
 }
 
-/// "Gift sending" box under the recipient's seat, visible to
-/// everyone in the room. It stays there for the rest of this room
-/// session (leaving and re-entering starts with no sending until a
-/// new gift); only the glow pulse settles after a few seconds so
-/// seats are not animating forever.
+/// Ayome gift total under the recipient's seat: a gift box icon
+/// and the running total for this room session (600, then 1.6k
+/// after another 1000). No "Sending" word. It stays while the
+/// recipient stays in the room; leaving and re-entering starts
+/// again from the next gift.
 class _GiftSeatBadge extends StatefulWidget {
-  final ChatMessage gift;
+  final int totalCoins;
   final double maxWidth;
-  const _GiftSeatBadge({super.key, required this.gift, required this.maxWidth});
+  const _GiftSeatBadge({
+    super.key,
+    required this.totalCoins,
+    required this.maxWidth,
+  });
 
   @override
   State<_GiftSeatBadge> createState() => _GiftSeatBadgeState();
@@ -6725,24 +6743,6 @@ class _GiftSeatBadgeState extends State<_GiftSeatBadge>
 
   @override
   Widget build(BuildContext context) {
-    final gift = widget.gift;
-    var giftName = gift.giftName;
-    var quantity = gift.giftQuantity;
-    if (giftName.isEmpty) {
-      final match = RegExp(
-        r'^sent (.+) x(\d+) to ',
-      ).firstMatch(gift.text.trim());
-      giftName = match?.group(1) ?? 'Gift';
-      quantity = int.tryParse(match?.group(2) ?? '') ?? 1;
-    }
-    final item = EconomyCatalog.gifts
-        .where((g) => g.name.toLowerCase() == giftName.toLowerCase())
-        .firstOrNull;
-    final coinsMatch = RegExp(r'\((\d+) coins\)').firstMatch(gift.text.trim());
-    final coins = int.tryParse(coinsMatch?.group(1) ?? '') ?? 0;
-    final coinsLabel = coins >= 1000
-        ? '${(coins / 1000).toStringAsFixed(coins >= 10000 ? 1 : 2)}K'
-        : '$coins';
     return Padding(
       padding: const EdgeInsets.only(top: 2),
       child: TweenAnimationBuilder<double>(
@@ -6758,7 +6758,7 @@ class _GiftSeatBadgeState extends State<_GiftSeatBadge>
             return Container(
               constraints: BoxConstraints(maxWidth: widget.maxWidth),
               height: 21,
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
                   colors: [Color(0xE63B1030), Color(0xE65C2A08)],
@@ -6783,24 +6783,17 @@ class _GiftSeatBadgeState extends State<_GiftSeatBadge>
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (item != null)
-                  GiftArt(gift: item, size: 16)
-                else
-                  const Icon(
-                    Icons.card_giftcard,
-                    size: 16,
-                    color: Colors.white,
-                  ),
-                const SizedBox(width: 4),
+                const Icon(
+                  Icons.card_giftcard,
+                  size: 15,
+                  color: Color(0xFFFFD54F),
+                ),
+                const SizedBox(width: 3),
                 Text(
-                  coins > 0
-                      ? 'Sending... $coinsLabel'
-                      : quantity > 1
-                      ? 'Sending... $giftName x$quantity'
-                      : 'Sending... $giftName',
+                  AppState.formatGiftAmount(widget.totalCoins),
                   maxLines: 1,
                   style: AppTheme.body(
-                    10,
+                    11,
                     weight: FontWeight.w900,
                     color: Colors.white,
                   ),
@@ -6808,6 +6801,183 @@ class _GiftSeatBadgeState extends State<_GiftSeatBadge>
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Centre popup when a gift is sent: the actual gift artwork big
+/// (Lion gift shows the Lion), sender DP + name, who got it and
+/// the coin amount. Pops in, stays a few seconds, hides itself
+/// (AppState timer clears it).
+class _GiftCentrePopup extends StatelessWidget {
+  final ChatMessage gift;
+  const _GiftCentrePopup({super.key, required this.gift});
+
+  @override
+  Widget build(BuildContext context) {
+    var giftName = gift.giftName;
+    var quantity = gift.giftQuantity;
+    if (giftName.isEmpty) {
+      final match = RegExp(
+        r'^sent (.+) x(\d+) to ',
+      ).firstMatch(gift.text.trim());
+      giftName = match?.group(1) ?? 'Gift';
+      quantity = int.tryParse(match?.group(2) ?? '') ?? 1;
+    }
+    if (quantity < 1) quantity = 1;
+    final item = EconomyCatalog.gifts
+        .where((g) => g.name.toLowerCase() == giftName.toLowerCase())
+        .firstOrNull;
+    final coins = AppState.giftCoinsOf(gift);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.6, end: 1),
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutBack,
+      builder: (_, scale, child) => Transform.scale(
+        scale: scale,
+        child: Opacity(opacity: scale.clamp(0.0, 1.0), child: child),
+      ),
+      child: Container(
+        width: 230,
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xF23A1052), Color(0xF21B0633)],
+          ),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: const Color(0xFFFFC107), width: 1.8),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFFFFC107).withValues(alpha: 0.45),
+              blurRadius: 26,
+              spreadRadius: 2,
+            ),
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.45),
+              blurRadius: 18,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (item != null)
+              GiftArt(gift: item, size: 104)
+            else
+              const Icon(
+                Icons.card_giftcard,
+                size: 84,
+                color: Color(0xFFFFD54F),
+              ),
+            const SizedBox(height: 6),
+            Text(
+              quantity > 1 ? '$giftName x$quantity' : giftName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: AppTheme.body(
+                19,
+                weight: FontWeight.w900,
+                color: const Color(0xFFFFE082),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  width: 28,
+                  height: 28,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: const Color(0xFFFFD54F),
+                      width: 1.4,
+                    ),
+                    gradient: LinearGradient(
+                      colors:
+                          AppTheme.roomGradients[gift.sender.hashCode.abs() %
+                              AppTheme.roomGradients.length],
+                    ),
+                    image: CloudinaryService.isValidAvatarUrl(gift.avatarUrl)
+                        ? DecorationImage(
+                            image: NetworkImage(gift.avatarUrl),
+                            fit: BoxFit.cover,
+                          )
+                        : null,
+                  ),
+                  child: CloudinaryService.isValidAvatarUrl(gift.avatarUrl)
+                      ? null
+                      : Text(
+                          gift.sender.isEmpty
+                              ? '?'
+                              : gift.sender.characters.first.toUpperCase(),
+                          style: AppTheme.body(
+                            12,
+                            weight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
+                ),
+                const SizedBox(width: 7),
+                Flexible(
+                  child: Text(
+                    gift.recipientName.isEmpty
+                        ? gift.sender
+                        : '${gift.sender} sent to ${gift.recipientName}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: AppTheme.body(
+                      13,
+                      weight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (coins > 0) ...[
+              const SizedBox(height: 7),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFFFE082), Color(0xFFFF8F00)],
+                  ),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.monetization_on,
+                      size: 16,
+                      color: Color(0xFF6D3B00),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      '${AppState.formatGiftAmount(coins)} coins',
+                      style: AppTheme.body(
+                        13,
+                        weight: FontWeight.w900,
+                        color: const Color(0xFF6D3B00),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );

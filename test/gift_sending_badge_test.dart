@@ -91,7 +91,7 @@ void main() {
     expect(state.recentGiftFor('u1', 'One')?.id, 'gift-first');
   });
 
-  test('sending badge is a fast box, not a slow pill', () {
+  test('seat badge is gift box plus total, no Sending word', () {
     final screen = File('lib/views/room/room_screen.dart').readAsStringSync();
     final badge = screen.substring(
       screen.indexOf('class _GiftSeatBadge'),
@@ -100,7 +100,9 @@ void main() {
     expect(badge, contains('Duration(milliseconds: 180)'));
     expect(badge, contains('Curves.easeOutBack'));
     expect(badge, contains('borderRadius: BorderRadius.circular(6)'));
-    expect(badge, contains("'Sending... \$coinsLabel'"));
+    expect(badge, isNot(contains('Sending')));
+    expect(badge, contains('Icons.card_giftcard'));
+    expect(badge, contains('AppState.formatGiftAmount(widget.totalCoins)'));
     // The box itself never hides on a timer; it stays under the
     // seat for the whole room session.
     expect(badge, isNot(contains('_visible = false')));
@@ -108,5 +110,92 @@ void main() {
     final sheet = File('lib/views/room/gift_sheet.dart').readAsStringSync();
     expect(sheet, contains('Duration(milliseconds: 300)'));
     expect(sheet, isNot(contains('Duration(milliseconds: 1100)')));
+  });
+
+  test('seat total adds up: Lion 600 then Kiss U 1000 makes 1.6k', () {
+    final state = AppState();
+    ChatMessage giftLine(String id, String name, int coins) => ChatMessage(
+      id: id,
+      senderUid: 'sender1',
+      sender: 'Haroon',
+      text: 'sent $name x1 to One ($coins coins)',
+      isGift: true,
+      recipientUid: 'u1',
+      recipientName: 'One',
+      giftName: name,
+      giftQuantity: 1,
+      createdAt: DateTime.now(),
+    );
+    state.rememberSessionSeatGifts([giftLine('g1', 'Lion', 600)]);
+    expect(state.seatGiftTotalFor('u1', 'One'), 600);
+    expect(AppState.formatGiftAmount(600), '600');
+    // Centre popup shows the gift that was sent, sender, amount.
+    expect(state.giftPopupMessage?.giftName, 'Lion');
+    expect(state.giftPopupMessage?.sender, 'Haroon');
+    expect(AppState.giftCoinsOf(state.giftPopupMessage!), 600);
+
+    state.rememberSessionSeatGifts([giftLine('g2', 'Kiss U', 1000)]);
+    expect(state.seatGiftTotalFor('u1', 'One'), 1600);
+    expect(AppState.formatGiftAmount(1600), '1.6k');
+    expect(AppState.formatGiftAmount(1000), '1k');
+    expect(state.giftPopupMessage?.giftName, 'Kiss U');
+
+    // Stream replay of the same lines never adds twice.
+    state.rememberSessionSeatGifts([
+      giftLine('g1', 'Lion', 600),
+      giftLine('g2', 'Kiss U', 1000),
+    ]);
+    expect(state.seatGiftTotalFor('u1', 'One'), 1600);
+
+    // Re-entry starts again from zero.
+    state.clearSeatSendingSession();
+    expect(state.seatGiftTotalFor('u1', 'One'), 0);
+    expect(state.giftPopupMessage, isNull);
+  });
+
+  test('own gift total is instant, then confirmed without doubling', () {
+    final state = AppState();
+    final lion = EconomyCatalog.gifts.firstWhere((g) => g.name == 'Lion');
+    state.showSeatSendingNow(
+      [(uid: 'u1', name: 'One')],
+      gift: lion,
+      quantity: 1,
+    );
+    expect(state.seatGiftTotalFor('u1', 'One'), 600);
+    expect(state.giftPopupMessage?.giftName, 'Lion');
+    // Multi-send pre-show repeats the same call: still 600.
+    state.showSeatSendingNow(
+      [(uid: 'u1', name: 'One')],
+      gift: lion,
+      quantity: 1,
+    );
+    expect(state.seatGiftTotalFor('u1', 'One'), 600);
+    // Confirmed chat line lands: total stays 600, not 1200.
+    state.rememberSessionSeatGifts([
+      ChatMessage(
+        id: 'confirmed1',
+        sender: 'Me',
+        text: 'sent Lion x1 to One (600 coins)',
+        isGift: true,
+        isMe: true,
+        recipientUid: 'u1',
+        recipientName: 'One',
+        giftName: 'Lion',
+        giftQuantity: 1,
+        createdAt: DateTime.now(),
+      ),
+    ]);
+    expect(state.seatGiftTotalFor('u1', 'One'), 600);
+  });
+
+  test('centre popup shows real gift art, sender and amount', () {
+    final screen = File('lib/views/room/room_screen.dart').readAsStringSync();
+    expect(screen, contains('_GiftCentrePopup'));
+    expect(screen, contains('GiftArt(gift: item, size: 104)'));
+    expect(screen, contains('sent to'));
+    expect(screen, contains('coins'));
+    final state = File('lib/providers/app_state.dart').readAsStringSync();
+    expect(state, contains('giftPopupMessage'));
+    expect(state, contains('Duration(milliseconds: 2600)'));
   });
 }
