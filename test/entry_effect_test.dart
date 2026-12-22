@@ -41,6 +41,41 @@ void main() {
     expect(rules, contains("'equippedEntryId'"));
   });
 
+  test('VIP 1 entry is the supplied video, old image replaced', () {
+    expect(VipEntryEffect.hasVideoEntry(1), isTrue);
+    expect(VipEntryEffect.hasVideoEntry(2), isFalse);
+    expect(EntryEffectOverlay.isVideoEntry('vip-entry-1'), isTrue);
+    expect(File('assets/entries/vip-entry-1.mp4').existsSync(), isTrue);
+    expect(File('assets/entries/vip-entry-1.jpg').existsSync(), isTrue);
+    expect(File('assets/entries/vip-entry-1.png').existsSync(), isFalse);
+    expect(VipEntryEffect.assetFor(1), 'assets/entries/vip-entry-1.jpg');
+    expect(
+      VipEntryEffect.durationFor(1),
+      greaterThan(const Duration(seconds: 6)),
+    );
+  });
+
+  testWidgets('VIP 1 entry shows username and skips on tap', (tester) async {
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    var done = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: VipEntryEffect(
+          level: 1,
+          name: 'Haroon',
+          onDone: () => done = true,
+        ),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('Haroon entered the room'), findsOneWidget);
+    await tester.tap(find.text('Skip'));
+    await tester.pump();
+    expect(done, isTrue);
+  });
+
   testWidgets('entry overlay shows name and skips on tap', (tester) async {
     tester.view.physicalSize = const Size(412, 915);
     tester.view.devicePixelRatio = 1;

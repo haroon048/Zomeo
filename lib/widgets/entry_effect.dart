@@ -30,6 +30,7 @@ class EntryEffectOverlay extends StatefulWidget {
     'entry-dancing-cat-princess':
         'assets/entries/entry-dancing-cat-princess.mp4',
     'entry-rose-cat': 'assets/entries/entry-rose-cat.mp4',
+    'vip-entry-1': 'assets/entries/vip-entry-1.mp4',
   };
 
   static bool isVideoEntry(String effectId) =>
@@ -259,11 +260,19 @@ class VipEntryEffect extends StatefulWidget {
 
   static bool hasSvipEffect(int level) => level >= 1 && level <= 5;
 
-  static String assetFor(int level) => 'assets/entries/vip-entry-$level.png';
+  static String assetFor(int level) => level == 1
+      ? 'assets/entries/vip-entry-1.jpg'
+      : 'assets/entries/vip-entry-$level.png';
 
-  static Duration durationFor(int level) => hasEffect(level)
-      ? Duration(milliseconds: 3000 + (level - 1) * 140)
-      : Duration.zero;
+  /// VIP 1 entry is the supplied full-screen video (played as-is with
+  /// its own audio); it closes when the video ends, this is the cap.
+  static bool hasVideoEntry(int level) => level == 1;
+
+  static Duration durationFor(int level) => !hasEffect(level)
+      ? Duration.zero
+      : hasVideoEntry(level)
+      ? const Duration(milliseconds: 8000)
+      : Duration(milliseconds: 3000 + (level - 1) * 140);
 
   static Duration svipDurationFor(int level) => hasSvipEffect(level)
       ? Duration(milliseconds: 3400 + (level - 1) * 160)
@@ -318,6 +327,14 @@ class _VipEntryEffectState extends State<VipEntryEffect>
 
   @override
   Widget build(BuildContext context) {
+    if (!_isSvip && VipEntryEffect.hasVideoEntry(widget.level)) {
+      return EntryEffectOverlay(
+        effectId: 'vip-entry-1',
+        name: widget.name,
+        avatarUrl: widget.avatarUrl,
+        onDone: _finish,
+      );
+    }
     final style = _isSvip
         ? SvipDecor.styleOf(widget.svipLevel)
         : VipStyle.of(widget.level);
