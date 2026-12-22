@@ -1361,7 +1361,7 @@ void main() {
     state.leaveRoom();
   });
 
-  testWidgets('inline chat input sends then closes, seated-only bar', (
+  testWidgets('inline chat input sends then closes, full bottom bar', (
     tester,
   ) async {
     final state = AppState();
@@ -1396,9 +1396,9 @@ void main() {
     );
     expect(find.text('WIN'), findsOneWidget);
     expect(find.text('Got'), findsOneWidget);
-    // Unseated: no mute, no emoji in bottom bar.
-    expect(find.byIcon(Icons.emoji_emotions), findsNothing);
-    expect(find.text('Mute'), findsNothing);
+    // Ayome bottom row: mic and emoji show even when unseated.
+    expect(find.byIcon(Icons.emoji_emotions), findsOneWidget);
+    expect(find.byIcon(Icons.mic_off), findsWidgets);
     await tester.tap(find.byIcon(Icons.chat_bubble));
     await tester.pump();
     expect(find.text('Say hi~'), findsOneWidget);

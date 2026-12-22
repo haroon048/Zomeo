@@ -1108,15 +1108,15 @@ class _RoomScreenState extends State<RoomScreen> {
                           builder: (context, cpSnapshot) {
                             final cpUids = cpSnapshot.data ?? const <String>{};
                             final grid = Padding(
-                              padding: const EdgeInsets.fromLTRB(10, 0, 10, 0),
+                              padding: const EdgeInsets.fromLTRB(12, 2, 12, 0),
                               child: GridView.builder(
                                 shrinkWrap: true,
                                 physics: const NeverScrollableScrollPhysics(),
                                 gridDelegate:
                                     const SliverGridDelegateWithFixedCrossAxisCount(
                                       crossAxisCount: 5,
-                                      mainAxisSpacing: 2,
-                                      crossAxisSpacing: 2,
+                                      mainAxisSpacing: 10,
+                                      crossAxisSpacing: 6,
                                       childAspectRatio: 0.62,
                                     ),
                                 itemCount: 15,
@@ -1129,9 +1129,9 @@ class _RoomScreenState extends State<RoomScreen> {
                             // appearing can never rescale or move
                             // the seats (mic layout jump).
                             final gridW = MediaQuery.sizeOf(context).width;
-                            final cellW = (gridW - 20 - 8) / 5;
+                            final cellW = (gridW - 24 - 24) / 5;
                             return SizedBox(
-                              height: cellW / 0.62 * 3 + 4,
+                              height: cellW / 0.62 * 3 + 22,
                               child: grid,
                             );
                           },
@@ -1168,23 +1168,23 @@ class _RoomScreenState extends State<RoomScreen> {
                                 0,
                                 () => _toolsSheet(context, state),
                               ),
-                              if (state.micIndex >= 0)
-                                _bottomAction(
-                                  state.micIndex >= 0 && !state.muted
-                                      ? Icons.mic
-                                      : Icons.mic_off,
-                                  state.muted ? 'Unmute' : 'Mute',
-                                  0,
-                                  () => state.toggleMic(),
-                                  active: !state.muted,
-                                ),
-                              if (state.micIndex >= 0)
-                                _bottomAction(
-                                  Icons.emoji_emotions,
-                                  'Emoji',
-                                  0,
-                                  () => _emojiSheet(context),
-                                ),
+                              _bottomAction(
+                                state.micIndex >= 0 && !state.muted
+                                    ? Icons.mic
+                                    : Icons.mic_off,
+                                state.micIndex >= 0 && state.muted
+                                    ? 'Unmute'
+                                    : 'Mute',
+                                0,
+                                () => state.toggleMic(),
+                                active: state.micIndex >= 0 && !state.muted,
+                              ),
+                              _bottomAction(
+                                Icons.emoji_emotions,
+                                'Emoji',
+                                0,
+                                () => _emojiSheet(context),
+                              ),
                               _bottomAction(
                                 Icons.sports_esports,
                                 'Games',
@@ -2127,7 +2127,7 @@ class _RoomScreenState extends State<RoomScreen> {
           Text(
             label,
             style: AppTheme.body(
-              14,
+              15,
               weight: selected ? FontWeight.w800 : FontWeight.w600,
               color: selected
                   ? const Color(0xFF2EE6C8)
@@ -2137,7 +2137,7 @@ class _RoomScreenState extends State<RoomScreen> {
           const SizedBox(height: 3),
           Container(
             width: 24,
-            height: 3,
+            height: 2,
             decoration: BoxDecoration(
               color: selected ? const Color(0xFF2EE6C8) : Colors.transparent,
               borderRadius: BorderRadius.circular(2),
@@ -2188,15 +2188,15 @@ class _RoomScreenState extends State<RoomScreen> {
                 // Fixed 48px slot: the larger Gift circle and the badge
                 // never push neighbouring actions out of alignment.
                 SizedBox(
-                  width: 46,
-                  height: 46,
+                  width: 54,
+                  height: 54,
                   child: Stack(
                     clipBehavior: Clip.none,
                     alignment: Alignment.center,
                     children: [
                       Container(
-                        width: isGift ? 46 : 41,
-                        height: isGift ? 46 : 41,
+                        width: isGift ? 52 : 47,
+                        height: isGift ? 52 : 47,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
@@ -2227,7 +2227,7 @@ class _RoomScreenState extends State<RoomScreen> {
                         ),
                         child: Icon(
                           icon,
-                          size: 22,
+                          size: 24,
                           color: Colors.white.withValues(
                             alpha: enabled ? 1 : 0.45,
                           ),
@@ -2329,14 +2329,20 @@ class _RoomScreenState extends State<RoomScreen> {
         : state.recentGiftFor(user.uid, user.name);
     final showSending = seatGift != null;
     final screenW = MediaQuery.sizeOf(context).width;
-    final cellW = (screenW - 28) / 5;
+    final cellW = (screenW - 48) / 5;
     // Frame box uses the full cell width: shrinking it by 2 and
     // capping at 68 made the frame art and the DP hole inside it
     // smaller than the empty seat circles next to it.
     final seatBoxW = cellW > 72 ? 72.0 : cellW;
     // Tall enough for the premium-big frame (below) so its
     // banner sits above the name row instead of covering it.
-    final seatBoxH = min(86.0, cellW * 1.21);
+    // Compact Ayome row pitch: seat circle + name inside the cell,
+    // with clear space between rows. While the Sending box shows
+    // under the name the seat box gives up its height so the badge
+    // fits inside the cell instead of overflowing it.
+    final seatBoxH =
+        min(80.0, cellW * (cellW >= 60 ? 1.18 : 1.09)) -
+        (showSending ? 24.0 : 0.0);
     final hasFrame =
         user != null &&
         (cpUids.contains(user.uid) ||
@@ -2346,8 +2352,8 @@ class _RoomScreenState extends State<RoomScreen> {
     Widget avatarCore;
     if (locked) {
       avatarCore = Container(
-        width: seatBoxW - 12,
-        height: seatBoxW - 12,
+        width: seatBoxW - 6,
+        height: seatBoxW - 6,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
@@ -2355,11 +2361,11 @@ class _RoomScreenState extends State<RoomScreen> {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              Colors.white.withValues(alpha: 0.42),
-              Colors.white.withValues(alpha: 0.24),
+              Colors.white.withValues(alpha: 0.40),
+              Colors.white.withValues(alpha: 0.22),
             ],
           ),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.38)),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.34)),
           boxShadow: [
             BoxShadow(
               color: const Color(0xFF7B5CFF).withValues(alpha: 0.28),
@@ -2367,12 +2373,12 @@ class _RoomScreenState extends State<RoomScreen> {
             ),
           ],
         ),
-        child: const Icon(Icons.lock, size: 22, color: Colors.white),
+        child: const Icon(Icons.lock, size: 21, color: Colors.white),
       );
     } else if (user == null) {
       avatarCore = Container(
-        width: seatBoxW - 12,
-        height: seatBoxW - 12,
+        width: seatBoxW - 6,
+        height: seatBoxW - 6,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
@@ -2380,8 +2386,8 @@ class _RoomScreenState extends State<RoomScreen> {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              Colors.white.withValues(alpha: 0.34),
-              Colors.white.withValues(alpha: 0.18),
+              Colors.white.withValues(alpha: 0.32),
+              Colors.white.withValues(alpha: 0.17),
             ],
           ),
           border: Border.all(
@@ -2398,7 +2404,7 @@ class _RoomScreenState extends State<RoomScreen> {
         ),
         child: Icon(
           Icons.mic,
-          size: 24,
+          size: 23,
           color: Colors.white.withValues(alpha: 0.92),
         ),
       );
@@ -2426,8 +2432,8 @@ class _RoomScreenState extends State<RoomScreen> {
                     (effectiveFrameId.isNotEmpty ||
                         user.vipTier > 0 ||
                         user.svipTier > 0))
-            ? seatBoxW * 0.75
-            : (seatBoxW - 14 > 56 ? 56 : seatBoxW - 14),
+            ? seatBoxW * 0.78
+            : (seatBoxW - 10 > 58 ? 58 : seatBoxW - 10),
         framed: isCp || user.equippedSeatFrameId.isEmpty,
         speaking: speaking,
         muted: user.muted,
@@ -2440,8 +2446,8 @@ class _RoomScreenState extends State<RoomScreen> {
         // Ayome golden seat ring: double gold border + glow even
         // when no frame is equipped.
         avatarCore = Container(
-          width: seatBoxW - 8,
-          height: seatBoxW - 8,
+          width: seatBoxW - 4,
+          height: seatBoxW - 4,
           padding: const EdgeInsets.all(2.5),
           alignment: Alignment.center,
           decoration: BoxDecoration(
@@ -2626,15 +2632,15 @@ class _RoomScreenState extends State<RoomScreen> {
                   ),
               ],
             ),
-            const SizedBox(height: 1),
+            const SizedBox(height: 3),
             if (user == null)
               Text(
                 'No.${i + 1}',
                 maxLines: 1,
                 style: AppTheme.body(
-                  12,
+                  12.5,
                   weight: FontWeight.w600,
-                  color: Colors.white.withValues(alpha: 0.85),
+                  color: Colors.white.withValues(alpha: 0.9),
                 ),
               )
             else
