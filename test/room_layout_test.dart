@@ -10,7 +10,7 @@ void main() {
     expect(room, contains('crossAxisCount: 5'));
     expect(room, contains('mainAxisSpacing: 0'));
     expect(room, contains('crossAxisSpacing: 0'));
-    expect(room, contains('childAspectRatio: 0.90'));
+    expect(room, contains('childAspectRatio: 0.87'));
     expect(room, contains('itemCount: 15'));
     // Locked and empty seats are big pale circles with No.x below.
     expect(room, contains('Icons.lock'));

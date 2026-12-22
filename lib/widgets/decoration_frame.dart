@@ -413,7 +413,7 @@ class AnimatedDecorationFrame extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         var eff = size;
-        final divW = seatMode ? 1.42 : 1.62;
+        final divW = seatMode ? 1.32 : 1.62;
         final divH = seatMode ? 1.34 : 1.62;
         if (constraints.maxWidth.isFinite) {
           eff = math.min(eff, constraints.maxWidth / divW);
@@ -433,7 +433,7 @@ class AnimatedDecorationFrame extends StatelessWidget {
       // hid the face completely (only the bottom of the DP
       // peeked out). Show the DP large in a gold ring with the
       // exact banner art across the bottom of the ring instead.
-      final outer = size * (seatMode ? 1.42 : 1.62);
+      final outer = size * (seatMode ? 1.32 : 1.62);
       final dpD = seatMode ? size : size * 1.08;
       return SizedBox(
         width: outer,
@@ -492,7 +492,7 @@ class AnimatedDecorationFrame extends StatelessWidget {
     final style = DecorationStyle.forId(frameId);
     // Reserve real layout space for the art so store cards, seats
     // and profile headers do not clip it or overlap neighbours.
-    final outerW = size * (seatMode ? 1.42 : 1.62);
+    final outerW = size * (seatMode ? 1.32 : 1.62);
     final outerH = size * (seatMode ? 1.34 : 1.62);
     final outer = outerW;
     // Scale the art so its hole matches the avatar, but keep the
@@ -602,7 +602,7 @@ Widget _seatWindow({
   // circle above the hole so the crown/top of the frame shows
   // whole, 0.67x below so the banner never covers the name.
   // Width, layout box and DP size unchanged.
-  final clipW = size * 1.42;
+  final clipW = size * 1.32;
   final clipTop = size * 1.00;
   final clipH = clipTop + size * 0.67;
   return Stack(

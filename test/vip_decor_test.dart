@@ -142,7 +142,7 @@ void main() {
             alignment: Alignment.topLeft,
             child: SizedBox(
               width: (screenW - 12) / 5,
-              height: (screenW - 12) / 5 / 0.90,
+              height: (screenW - 12) / 5 / 0.87,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -185,7 +185,7 @@ void main() {
     // Audit: VIP8 hole is 0.485 of the art, so hole = mic
     // circle made art 2.06x the circle (giant, overlapping).
     // Seat crop: DP = full circle, visible frame window
-    // 1.42x x 1.34x circle, inside the 1.59x cell pitch.
+    // 1.32x x 1.34x circle, inside the 1.59x cell pitch.
     final source = File('lib/views/room/room_screen.dart').readAsStringSync();
     expect(source, contains('seatMode: true'));
     expect(source, isNot(contains('showTierFrame: false')));
@@ -214,9 +214,14 @@ void main() {
     );
     expect(find.byType(SvipFrameOverlay), findsOneWidget);
     final seatBox = tester.getSize(find.byType(SvipFrameOverlay));
-    expect(seatBox.width, closeTo(48 * 1.42, 0.1));
+    expect(seatBox.width, closeTo(48 * 1.32, 0.1));
     expect(seatBox.height, closeTo(48 * 1.34, 0.1));
     expect(seatBox.width, lessThan(48 * 1.59));
+    // All seats framed: clear gap between neighbours on a
+    // 390px phone (cell pitch 75.6, frame 62.8, gap ~13px),
+    // and no inward edge-seat shift pushing seat 11 into 12.
+    expect(seatBox.width, lessThan((390 - 12) / 5 - 12));
+    expect(source, isNot(contains('i % 5 == 0 ? 7')));
     final dp = tester.getSize(find.byType(FittedBox).first);
     expect(dp.width, closeTo(48, 0.1));
     // Equipped store frame wins on the seat, same crop window.
@@ -247,7 +252,7 @@ void main() {
     expect(find.byType(AnimatedDecorationFrame), findsOneWidget);
     expect(find.byType(SvipFrameOverlay), findsNothing);
     final frameBox = tester.getSize(find.byType(AnimatedDecorationFrame));
-    expect(frameBox.width, closeTo(48 * 1.42, 0.1));
+    expect(frameBox.width, closeTo(48 * 1.32, 0.1));
     // ID/profile keeps the full uncropped frame.
     await tester.pumpWidget(
       MaterialApp(
@@ -298,12 +303,12 @@ void main() {
         ),
       );
       final box = tester.getSize(find.byType(frame.runtimeType));
-      expect(box.width, closeTo(48 * 1.42, 0.1));
+      expect(box.width, closeTo(48 * 1.32, 0.1));
       expect(box.height, closeTo(48 * 1.34, 0.1));
       final dpRect = tester.getRect(find.byType(FittedBox).first);
       expect(dpRect.width, closeTo(48, 0.1));
       final clipRect = tester.getRect(find.byType(ClipRRect).first);
-      expect(clipRect.width, closeTo(48 * 1.42, 0.1));
+      expect(clipRect.width, closeTo(48 * 1.32, 0.1));
       // Crown room above the hole centre, banner room below it.
       expect(dpRect.center.dy - clipRect.top, closeTo(48 * 1.00, 0.1));
       expect(clipRect.bottom - dpRect.center.dy, closeTo(48 * 0.67, 0.1));

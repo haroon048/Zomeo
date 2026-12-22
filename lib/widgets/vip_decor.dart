@@ -89,7 +89,7 @@ class VipFrameOverlay extends StatefulWidget {
   final double size;
   final Widget child;
   // Mic-seat mode: DP is the full mic circle, frame ring on its
-  // border, art cropped to 1.42x circle (see _buildFrame).
+  // border, art cropped to 1.32x circle (see _buildFrame).
   final bool seatMode;
   const VipFrameOverlay({
     super.key,
@@ -126,7 +126,7 @@ class _VipFrameOverlayState extends State<VipFrameOverlay>
     return LayoutBuilder(
       builder: (context, constraints) {
         var eff = widget.size;
-        final divW = widget.seatMode ? 1.42 : 1.62;
+        final divW = widget.seatMode ? 1.32 : 1.62;
         final divH = widget.seatMode ? 1.34 : 1.62;
         if (constraints.maxWidth.isFinite) {
           eff = math.min(eff, constraints.maxWidth / divW);
@@ -141,7 +141,7 @@ class _VipFrameOverlayState extends State<VipFrameOverlay>
 
   Widget _buildFrame(BuildContext context, double size) {
     final style = VipStyle.of(widget.tier)!;
-    final boxW = size * (widget.seatMode ? 1.42 : 1.62);
+    final boxW = size * (widget.seatMode ? 1.32 : 1.62);
     final boxH = size * (widget.seatMode ? 1.34 : 1.62);
     final box = boxW;
     // Scale the art so its measured ring hole is as large as the
@@ -262,16 +262,20 @@ class _VipFrameOverlayState extends State<VipFrameOverlay>
   }
 }
 
-/// Seat-mode art crop: rounded window 1.42x the mic circle wide,
+/// Seat-mode art crop: rounded window 1.32x the mic circle wide,
 /// so big-crown/wings art reads as a ring on the mic border with
 /// a small spill (Ayome seat look) instead of a frame twice the
 /// seat width. The window is asymmetric: it reaches 1.00x the
 /// circle ABOVE the hole centre so the whole crown shows (the
 /// old centred 1.34x window cut the VIP8 crown flat at 0.67x,
 /// Haroon photo 22 Dec), but only 0.67x below, so the banner
-/// stays where it was and never covers the name. Layout box,
-/// DP size and frame width are unchanged; the crown simply
-/// paints into the empty space above the seat.
+/// stays where it was and never covers the name. Width 1.32x
+/// (was 1.42x): with every seat framed the old window left only
+/// ~8px between neighbours on a 390px phone and edge seats
+/// touched; 1.32x leaves a clear ~13px gap while the DP stays
+/// the full mic circle, so the frame still reads premium and
+/// the face never shrinks. The crown simply paints into the
+/// empty space above the seat.
 Widget _seatClip(
   bool seatMode,
   double size,
@@ -284,7 +288,7 @@ Widget _seatClip(
   Widget art,
 ) {
   if (!seatMode) return art;
-  final clipW = size * 1.42;
+  final clipW = size * 1.32;
   final clipTop = size * 1.00;
   final clipH = clipTop + size * 0.67;
   return Stack(
@@ -670,7 +674,7 @@ class _SvipFrameOverlayState extends State<SvipFrameOverlay>
     return LayoutBuilder(
       builder: (context, constraints) {
         var eff = widget.size;
-        final divW = widget.seatMode ? 1.42 : 1.62;
+        final divW = widget.seatMode ? 1.32 : 1.62;
         final divH = widget.seatMode ? 1.34 : 1.62;
         if (constraints.maxWidth.isFinite) {
           eff = math.min(eff, constraints.maxWidth / divW);
@@ -685,7 +689,7 @@ class _SvipFrameOverlayState extends State<SvipFrameOverlay>
 
   Widget _buildFrame(BuildContext context, double size) {
     final style = SvipDecor.styleOf(widget.tier)!;
-    final boxW = size * (widget.seatMode ? 1.42 : 1.62);
+    final boxW = size * (widget.seatMode ? 1.32 : 1.62);
     final boxH = size * (widget.seatMode ? 1.34 : 1.62);
     final box = boxW;
     final amp = 0.45 + 0.55 * widget.level.clamp(0.0, 1.0);

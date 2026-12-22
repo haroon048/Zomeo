@@ -1131,9 +1131,14 @@ class _RoomScreenState extends State<RoomScreen> {
                                       // grid spacing the cell pitch
                                       // is 19.4% and aspect 0.90
                                       // gives the 21.5% row pitch.
+                                      // Aspect 0.87 adds ~3px row
+                                      // pitch so a framed seat's
+                                      // crown clears the name row
+                                      // above when all seats wear
+                                      // VIP frames (22 Dec photo).
                                       mainAxisSpacing: 0,
                                       crossAxisSpacing: 0,
-                                      childAspectRatio: 0.90,
+                                      childAspectRatio: 0.87,
                                     ),
                                 itemCount: 15,
                                 itemBuilder: (_, i) =>
@@ -1147,7 +1152,7 @@ class _RoomScreenState extends State<RoomScreen> {
                             final gridW = MediaQuery.sizeOf(context).width;
                             final cellW = (gridW - 12) / 5;
                             return SizedBox(
-                              height: cellW / 0.90 * 3,
+                              height: cellW / 0.87 * 3,
                               child: grid,
                             );
                           },
@@ -2509,16 +2514,15 @@ class _RoomScreenState extends State<RoomScreen> {
         child: framedSeat
             // The premium frame is wider than the seat cell;
             // without the OverflowBox the cell constraints
-            // squeezed/clipped the wings and banner. Edge seats
-            // shift inward a little so the outer wing is not
-            // cut by the screen edge.
-            ? Transform.translate(
-                offset: Offset(i % 5 == 0 ? 7 : (i % 5 == 4 ? -7 : 0), 0),
-                child: OverflowBox(
-                  maxWidth: seatBoxW * 2.25,
-                  maxHeight: seatBoxH + 76,
-                  child: avatarCore,
-                ),
+            // squeezed/clipped the wings and banner. No inward
+            // shift on edge seats: the 1.32x crop window already
+            // clears the screen edge, and the old 7px shift
+            // pushed seat 11 into seat 12 (1px gap, frames
+            // overlapped when both wore VIP frames).
+            ? OverflowBox(
+                maxWidth: seatBoxW * 2.25,
+                maxHeight: seatBoxH + 76,
+                child: avatarCore,
               )
             : avatarCore,
       ),
