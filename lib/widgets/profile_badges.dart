@@ -528,6 +528,7 @@ class ProfileTags extends StatelessWidget {
   final Widget? vipTag;
   final bool showTierTag;
   final bool compact;
+  final bool showLevelCharm;
   final WrapAlignment alignment;
   const ProfileTags({
     super.key,
@@ -543,6 +544,7 @@ class ProfileTags extends StatelessWidget {
     this.vipTag,
     this.showTierTag = true,
     this.compact = false,
+    this.showLevelCharm = true,
     this.alignment = WrapAlignment.center,
   });
   @override
@@ -572,6 +574,13 @@ class ProfileTags extends StatelessWidget {
       'agency',
       'host',
       'co-host',
+      'co host',
+      'manager',
+      'official',
+      'official live voice',
+      'coin seller',
+      'coin seller vip',
+      'assistant',
       'supervisor',
     ];
     roles.sort((a, b) {
@@ -590,8 +599,9 @@ class ProfileTags extends StatelessWidget {
         if (showTierTag && SvipDecor.isValid(svipTier)) SvipTag(tier: svipTier),
         if (showTierTag && vipTier >= 1 && vipTier <= 8)
           vipTag ?? VipTag(tier: vipTier),
-        LevelPill(level: level, compact: compact),
-        if (charm > 0) CharmPill(value: charm, compact: compact),
+        if (showLevelCharm) LevelPill(level: level, compact: compact),
+        if (showLevelCharm && charm > 0)
+          CharmPill(value: charm, compact: compact),
         if (familyName.isNotEmpty && familyName != 'No family')
           FamilyPill(name: familyName, compact: compact),
         for (final r in roles)

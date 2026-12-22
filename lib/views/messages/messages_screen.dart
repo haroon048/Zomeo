@@ -7,6 +7,7 @@ import '../../models/user_profile.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
+import '../../widgets/pro_widgets.dart';
 import 'chat_screen.dart';
 import 'notifications_screen.dart';
 import 'team_contacts_screen.dart';
@@ -41,76 +42,85 @@ class _MessagesScreenState extends State<MessagesScreen> {
     final state = context.watch<AppState>();
     final profile = state.myProfile;
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F7FA),
-      body: Column(
-        children: [
-          _header(context, state),
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final horizontal = constraints.maxWidth > 672
-                    ? (constraints.maxWidth - 640) / 2
-                    : 0.0;
-                return ListView(
-                  padding: EdgeInsets.fromLTRB(horizontal, 0, horizontal, 96),
-                  children: [
-                    _officialRow(context, state),
-                    if (profile == null)
-                      _empty('Sign in to see private chats.')
-                    else
-                      StreamBuilder<List<PrivateChat>>(
-                        stream: _streamFor(state, profile.uid),
-                        builder: (context, snapshot) {
-                          if (snapshot.hasError) {
-                            return _empty(
-                              'Chats could not load. Check internet and Firestore rules.',
-                            );
-                          }
-                          if (!snapshot.hasData) {
-                            return const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 36),
-                              child: Center(
-                                child: CircularProgressIndicator(
-                                  color: AppTheme.orange,
+      backgroundColor: AppTheme.bg,
+      body: ProBackground(
+        child: Column(
+          children: [
+            _header(context, state),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final horizontal = constraints.maxWidth > 672
+                      ? (constraints.maxWidth - 640) / 2
+                      : 0.0;
+                  return ListView(
+                    padding: EdgeInsets.fromLTRB(horizontal, 0, horizontal, 96),
+                    children: [
+                      _officialRow(context, state),
+                      if (profile == null)
+                        _empty('Sign in to see private chats.')
+                      else
+                        StreamBuilder<List<PrivateChat>>(
+                          stream: _streamFor(state, profile.uid),
+                          builder: (context, snapshot) {
+                            if (snapshot.hasError) {
+                              return _empty(
+                                'Chats could not load. Check internet and Firestore rules.',
+                              );
+                            }
+                            if (!snapshot.hasData) {
+                              return const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 36),
+                                child: Center(
+                                  child: CircularProgressIndicator(
+                                    color: AppTheme.orange,
+                                  ),
                                 ),
-                              ),
+                              );
+                            }
+                            final chats = snapshot.data!
+                                .where(
+                                  (chat) => !state.blockedUids.contains(
+                                    chat.otherUid,
+                                  ),
+                                )
+                                .toList();
+                            if (chats.isEmpty) {
+                              return _empty(
+                                'No private chats yet. Open a real user profile and tap Message.',
+                              );
+                            }
+                            return Column(
+                              children: chats
+                                  .map((chat) => _chatRow(context, chat))
+                                  .toList(),
                             );
-                          }
-                          final chats = snapshot.data!
-                              .where(
-                                (chat) =>
-                                    !state.blockedUids.contains(chat.otherUid),
-                              )
-                              .toList();
-                          if (chats.isEmpty) {
-                            return _empty(
-                              'No private chats yet. Open a real user profile and tap Message.',
-                            );
-                          }
-                          return Column(
-                            children: chats
-                                .map((chat) => _chatRow(context, chat))
-                                .toList(),
-                          );
-                        },
-                      ),
-                  ],
-                );
-              },
+                          },
+                        ),
+                    ],
+                  );
+                },
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
   Widget _header(BuildContext context, AppState state) {
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFFFFC46B), Color(0xFFFF8A3D), Color(0xFFFF5E3A)],
+          colors: [
+            const Color(0xFF7A0E18).withValues(alpha: 0.72),
+            const Color(0xFF3D0A10).withValues(alpha: 0.55),
+          ],
+        ),
+        border: Border(
+          bottom: BorderSide(color: AppTheme.gold.withValues(alpha: 0.45)),
         ),
       ),
       child: SafeArea(
@@ -128,7 +138,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                     maxLines: 1,
                     style: AppTheme.display(
                       30,
-                    ).copyWith(color: const Color(0xFF1A1A1A)),
+                    ).copyWith(color: AppTheme.champagne),
                   ),
                 ),
               ),
@@ -222,7 +232,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
 
   Widget _officialRow(BuildContext context, AppState state) {
     return Material(
-      color: const Color(0xFFFFF6DC),
+      color: const Color(0xFF2B0B10).withValues(alpha: 0.72),
       child: InkWell(
         onTap: () => Navigator.of(
           context,
@@ -269,7 +279,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF6D9A8),
+                            color: AppTheme.gold.withValues(alpha: 0.22),
                             borderRadius: BorderRadius.circular(5),
                           ),
                           child: Row(
@@ -286,7 +296,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                                 style: AppTheme.body(
                                   11,
                                   weight: FontWeight.w700,
-                                  color: const Color(0xFFB97A0A),
+                                  color: AppTheme.gold2,
                                 ),
                               ),
                             ],
@@ -301,7 +311,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                           : 'Notifications and account updates',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTheme.body(14, color: const Color(0xFF9A958C)),
+                      style: AppTheme.body(14, color: AppTheme.muted),
                     ),
                   ],
                 ),
@@ -326,7 +336,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
       avatarUrl: chat.otherAvatarUrl,
     );
     return Material(
-      color: const Color(0xFFF7F7FA),
+      color: const Color(0xFF180307).withValues(alpha: 0.45),
       child: InkWell(
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute(
@@ -370,7 +380,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                         14,
                         color: chat.unreadCount > 0
                             ? AppTheme.text
-                            : const Color(0xFF9A958C),
+                            : AppTheme.muted,
                         weight: chat.unreadCount > 0
                             ? FontWeight.w700
                             : FontWeight.w500,
@@ -386,7 +396,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                   Text(
                     dateLabel(chat.lastMessageAt),
                     maxLines: 1,
-                    style: AppTheme.body(13, color: const Color(0xFFB8B2A6)),
+                    style: AppTheme.body(13, color: AppTheme.muted),
                   ),
                   if (chat.unreadCount > 0) ...[
                     const SizedBox(height: 6),

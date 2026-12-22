@@ -11,6 +11,7 @@ import '../../services/cloudinary_service.dart';
 import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
+import '../../widgets/pro_widgets.dart';
 import '../profile/user_profile_screen.dart';
 import '../room/gift_sheet.dart';
 import '../room/room_screen.dart';
@@ -163,9 +164,9 @@ class _ChatScreenState extends State<ChatScreen> {
     final me = state.myProfile;
     final blocked = state.blockedUids.contains(widget.profile.uid);
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F7FA),
+      backgroundColor: AppTheme.bg,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: const Color(0xFF2B0B10),
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
@@ -177,12 +178,12 @@ class _ChatScreenState extends State<ChatScreen> {
           widget.profile.nickname,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: AppTheme.display(20).copyWith(color: const Color(0xFFFF9E2C)),
+          style: AppTheme.display(20).copyWith(color: AppTheme.gold2),
         ),
         actions: [
           PopupMenuButton<String>(
             icon: const Icon(Icons.more_vert, color: AppTheme.text),
-            color: Colors.white,
+            color: AppTheme.card2,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
             ),
@@ -198,36 +199,38 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
         ],
       ),
-      body: me == null
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(
-                  'Sign in to use private chat.',
-                  textAlign: TextAlign.center,
-                  style: AppTheme.body(14, color: AppTheme.muted),
+      body: ProBackground(
+        child: me == null
+            ? Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(
+                    'Sign in to use private chat.',
+                    textAlign: TextAlign.center,
+                    style: AppTheme.body(14, color: AppTheme.muted),
+                  ),
                 ),
+              )
+            : Column(
+                children: [
+                  _profileCard(context, state),
+                  Expanded(child: _messageList(state, me)),
+                  if (blocked)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      color: AppTheme.card.withValues(alpha: 0.85),
+                      child: Text(
+                        'You blocked this user. Unblock them from Settings to message again.',
+                        textAlign: TextAlign.center,
+                        style: AppTheme.body(13, color: AppTheme.muted),
+                      ),
+                    )
+                  else
+                    _bottomBar(state, me),
+                ],
               ),
-            )
-          : Column(
-              children: [
-                _profileCard(context, state),
-                Expanded(child: _messageList(state, me)),
-                if (blocked)
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(14),
-                    color: Colors.white,
-                    child: Text(
-                      'You blocked this user. Unblock them from Settings to message again.',
-                      textAlign: TextAlign.center,
-                      style: AppTheme.body(13, color: AppTheme.muted),
-                    ),
-                  )
-                else
-                  _bottomBar(state, me),
-              ],
-            ),
+      ),
     );
   }
 
@@ -239,11 +242,12 @@ class _ChatScreenState extends State<ChatScreen> {
       margin: const EdgeInsets.fromLTRB(12, 10, 12, 4),
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppTheme.card.withValues(alpha: 0.82),
         borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppTheme.gold.withValues(alpha: 0.45)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
+            color: Colors.black.withValues(alpha: 0.35),
             blurRadius: 10,
             offset: const Offset(0, 3),
           ),
@@ -290,7 +294,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   'Mini Voice Party ID:$shortId',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTheme.body(14, color: const Color(0xFF8A8578)),
+                  style: AppTheme.body(14, color: AppTheme.muted),
                 ),
               ],
             ),
@@ -314,11 +318,11 @@ class _ChatScreenState extends State<ChatScreen> {
               style: AppTheme.body(
                 15,
                 weight: FontWeight.w700,
-                color: const Color(0xFF8A8578),
+                color: AppTheme.champagne,
               ),
             ),
             style: OutlinedButton.styleFrom(
-              side: const BorderSide(color: Color(0xFFE8E2D8)),
+              side: BorderSide(color: AppTheme.gold.withValues(alpha: 0.6)),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(999),
               ),
@@ -478,7 +482,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     child: Text(
                       _dateStamp(message.createdAt!),
-                      style: AppTheme.body(13, color: const Color(0xFFB8B2A6)),
+                      style: AppTheme.body(13, color: AppTheme.muted),
                     ),
                   ),
                 _bubble(state, me, message),
@@ -522,11 +526,16 @@ class _ChatScreenState extends State<ChatScreen> {
           ? EdgeInsets.zero
           : const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: mine
+            ? AppTheme.deepRed.withValues(alpha: 0.92)
+            : AppTheme.card.withValues(alpha: 0.88),
         borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: AppTheme.gold.withValues(alpha: mine ? 0.65 : 0.4),
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
+            color: Colors.black.withValues(alpha: 0.35),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -566,7 +575,12 @@ class _ChatScreenState extends State<ChatScreen> {
   Widget _bottomBar(AppState state, UserProfile me) {
     final hasText = _ctrl.text.trim().isNotEmpty;
     return Container(
-      color: Colors.white,
+      decoration: BoxDecoration(
+        color: const Color(0xFF180307).withValues(alpha: 0.88),
+        border: Border(
+          top: BorderSide(color: AppTheme.gold.withValues(alpha: 0.45)),
+        ),
+      ),
       child: SafeArea(
         top: false,
         child: Column(
@@ -585,7 +599,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   Expanded(
                     child: Container(
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF2F2F7),
+                        color: AppTheme.card2.withValues(alpha: 0.9),
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Row(
@@ -593,6 +607,7 @@ class _ChatScreenState extends State<ChatScreen> {
                           Expanded(
                             child: TextField(
                               controller: _ctrl,
+                              style: AppTheme.body(16, color: AppTheme.text),
                               focusNode: _focus,
                               maxLength: 500,
                               onChanged: (_) => setState(() {}),
@@ -605,7 +620,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                 hintText: 'Say hi~',
                                 hintStyle: AppTheme.body(
                                   16,
-                                  color: const Color(0xFFB8B2A6),
+                                  color: AppTheme.muted,
                                 ),
                                 counterText: '',
                                 border: InputBorder.none,
@@ -641,14 +656,14 @@ class _ChatScreenState extends State<ChatScreen> {
                   ),
                   const SizedBox(width: 8),
                   Material(
-                    color: hasText ? AppTheme.orange : const Color(0xFFF2F2F7),
+                    color: hasText ? AppTheme.festiveRed : AppTheme.card2,
                     shape: const CircleBorder(),
                     child: IconButton(
                       tooltip: 'Send',
                       icon: Icon(
                         Icons.send,
                         size: 22,
-                        color: hasText ? Colors.white : const Color(0xFFD8D2C4),
+                        color: hasText ? Colors.white : AppTheme.muted,
                       ),
                       onPressed: hasText ? () => _send(state, me) : null,
                     ),
@@ -718,7 +733,7 @@ class _ChatScreenState extends State<ChatScreen> {
     const perPage = 24;
     final pages = (_emojis.length / perPage).ceil();
     return Container(
-      color: Colors.white,
+      color: Colors.transparent,
       padding: const EdgeInsets.only(top: 6, bottom: 10),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -783,7 +798,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   shape: BoxShape.circle,
                   color: index == _emojiPage
                       ? const Color(0xFF6B6B6B)
-                      : const Color(0xFFD8D2C4),
+                      : AppTheme.muted,
                 ),
               ),
             ),

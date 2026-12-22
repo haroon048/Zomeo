@@ -11,7 +11,6 @@ import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../widgets/vip_decor.dart';
 import '../../widgets/gold_button.dart';
-import '../../widgets/golden_id_badge.dart';
 import '../../widgets/pro_widgets.dart';
 import '../../widgets/profile_badges.dart';
 import '../agency/agency_screen.dart';
@@ -435,176 +434,236 @@ class MeScreen extends StatelessWidget {
     final familyName = state.myProfile?.familyId == 'sweet-family'
         ? 'Sweet Family'
         : 'No family';
-    // One frame only: when the user has their own VIP/SVIP/equipped
-    // frame, the golden wings backdrop behind it stuck out past
-    // the frame and the header edge (double frame). It only shows
-    // for users with no frame of their own.
     final hasOwnFrame =
         me.equippedFrameId.isNotEmpty ||
         (me.vipTier >= 1 && me.vipTier <= 8) ||
         SvipDecor.isValid(state.svipTier);
-    return InkWell(
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) =>
-              UserProfileScreen(userId: me.id, profile: state.myProfile),
-        ),
-      ),
-      child: Stack(
+    return Padding(
+      padding: EdgeInsets.fromLTRB(14, topInset + 18, 14, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Backdrop only with no own frame, and kept inside the
-          // avatar's reserved box (92 * 1.62) at the same origin,
-          // so its wings never stick out past the header edge.
-          if (!hasOwnFrame)
-            Positioned(
-              left: 16,
-              top: topInset + 26,
-              width: 84 * 1.62,
-              child: const GoldenWingsBackdrop(height: 110),
-            ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(16, topInset + 26, 10, 30),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    // No white ring over the frame art (see profile).
-                    AvatarWidget(
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  if (!hasOwnFrame)
+                    const Positioned(
+                      left: 0,
+                      top: 8,
+                      width: 84 * 1.62,
+                      child: GoldenWingsBackdrop(height: 110),
+                    ),
+                  GestureDetector(
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => UserProfileScreen(
+                          userId: me.id,
+                          profile: state.myProfile,
+                        ),
+                      ),
+                    ),
+                    child: AvatarWidget(
                       user: me,
-                      size: 92,
+                      size: 84,
                       ring: true,
                       framed: true,
                       profileMode: true,
                       svipTier: state.svipTier,
                     ),
-                    Positioned(
-                      right: 12,
-                      bottom: 10,
-                      child: InkWell(
-                        onTap: state.avatarUploading
-                            ? null
-                            : () => _photoSheet(context, state),
-                        customBorder: const CircleBorder(),
-                        child: Padding(
-                          padding: const EdgeInsets.all(4),
-                          child: Container(
-                            width: 26,
-                            height: 26,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: AppTheme.gold2,
-                                width: 1.4,
+                  ),
+                  Positioned(
+                    right: 8,
+                    bottom: 12,
+                    child: InkWell(
+                      onTap: state.avatarUploading
+                          ? null
+                          : () => _photoSheet(context, state),
+                      customBorder: const CircleBorder(),
+                      child: Container(
+                        width: 28,
+                        height: 28,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          gradient: AppTheme.goldGradient,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 1.4),
+                          boxShadow: AppTheme.cardShadow,
+                        ),
+                        child: state.avatarUploading
+                            ? const Padding(
+                                padding: EdgeInsets.all(6),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: AppTheme.darkText,
+                                ),
+                              )
+                            : const Icon(
+                                Icons.camera_alt,
+                                size: 15,
+                                color: AppTheme.darkText,
                               ),
-                              boxShadow: AppTheme.cardShadow,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: GestureDetector(
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => UserProfileScreen(
+                                  userId: me.id,
+                                  profile: state.myProfile,
+                                ),
+                              ),
                             ),
-                            child: state.avatarUploading
-                                ? const Padding(
-                                    padding: EdgeInsets.all(5),
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: AppTheme.violet,
-                                    ),
-                                  )
-                                : const Icon(
-                                    Icons.camera_alt,
-                                    size: 14,
-                                    color: AppTheme.darkGold,
-                                  ),
+                            child: DecoratedName(
+                              name: me.name,
+                              size: 23,
+                              color: AppTheme.gold2,
+                            ),
                           ),
                         ),
-                      ),
+                        const SizedBox(width: 6),
+                        FlagChip(country: me.country),
+                        InkWell(
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => UserProfileScreen(
+                                userId: me.id,
+                                profile: state.myProfile,
+                              ),
+                            ),
+                          ),
+                          customBorder: const CircleBorder(),
+                          child: const Padding(
+                            padding: EdgeInsets.all(2),
+                            child: Icon(
+                              Icons.chevron_right,
+                              size: 26,
+                              color: AppTheme.champagne,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 7),
+                    _idBadge(context, me.id),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        LevelPill(level: me.level),
+                        const SizedBox(width: 6),
+                        CharmPill(value: state.fansCount),
+                      ],
                     ),
                   ],
                 ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: DecoratedName(name: me.name, size: 22),
-                          ),
-                          const SizedBox(width: 6),
-                          FlagChip(country: me.country),
-                        ],
-                      ),
-                      const SizedBox(height: 5),
-                      Row(
-                        children: [
-                          // Golden ID chip in the ID row itself.
-                          Flexible(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerLeft,
-                              child: GoldenIdBadge(id: '${me.id}', scale: 0.8),
-                            ),
-                          ),
-                          InkWell(
-                            onTap: () async {
-                              await Clipboard.setData(
-                                ClipboardData(text: '${me.id}'),
-                              );
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('ID copied')),
-                                );
-                              }
-                            },
-                            customBorder: const CircleBorder(),
-                            child: const Padding(
-                              padding: EdgeInsets.all(5),
-                              child: Icon(
-                                Icons.copy,
-                                size: 16,
-                                color: AppTheme.muted,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          if (state.svipTier >= 1)
-                            SvipTag(tier: state.svipTier),
-                          if (state.vipTier >= 1) VipTag(tier: state.vipTier),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      ProfileTags(
-                        level: me.level,
-                        charm: state.fansCount,
-                        vipTier: state.vipTier,
-                        svipTier: state.svipTier,
-                        familyName: familyName,
-                        tags: [
-                          ...(state.myProfile?.tags ?? const <String>[]),
-                          if (state.isGlobalManager) 'Global Manager',
-                        ],
-                        agencyId: state.myProfile?.agencyId ?? '',
-                        bdId: state.myProfile?.bdId ?? '',
-                        hostAgencyId: state.myProfile?.hostAgencyId ?? '',
-                        vipTag: VipTag(tier: state.vipTier),
-                        showTierTag: false,
-                      ),
-                    ],
-                  ),
-                ),
-                const Padding(
-                  padding: EdgeInsets.all(8),
-                  child: Icon(
-                    Icons.chevron_right,
-                    size: 30,
-                    color: AppTheme.text,
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          // Tags full width below DP + name/ID, wrapping like the
+          // reference (SVIP/VIP first, then every role tag).
+          ProfileTags(
+            level: me.level,
+            charm: state.fansCount,
+            vipTier: state.vipTier,
+            svipTier: state.svipTier,
+            familyName: familyName,
+            tags: [
+              ...(state.myProfile?.tags ?? const <String>[]),
+              if (state.isGlobalManager) 'Global Manager',
+            ],
+            agencyId: state.myProfile?.agencyId ?? '',
+            bdId: state.myProfile?.bdId ?? '',
+            hostAgencyId: state.myProfile?.hostAgencyId ?? '',
+            vipTag: VipTag(tier: state.vipTier),
+            showLevelCharm: false,
           ),
         ],
+      ),
+    );
+  }
+
+  /// Red/gold ID badge from the reference: ID crest with red wings
+  /// on the left, the real dynamic ID number in gold, white copy
+  /// icon on the right. Tap copies the ID.
+  Widget _idBadge(BuildContext context, int id) {
+    return Semantics(
+      button: true,
+      label: 'ID $id, tap to copy',
+      child: InkWell(
+        onTap: () async {
+          await Clipboard.setData(ClipboardData(text: '$id'));
+          if (context.mounted) {
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(const SnackBar(content: Text('ID copied')));
+          }
+        },
+        borderRadius: BorderRadius.circular(999),
+        child: Container(
+          height: 42,
+          padding: const EdgeInsets.fromLTRB(4, 3, 12, 3),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFFA31621), Color(0xFF6E0A12), Color(0xFF8E1220)],
+            ),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: AppTheme.gold2, width: 1.6),
+            boxShadow: [
+              BoxShadow(
+                color: AppTheme.festiveRed.withValues(alpha: 0.45),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Stack(
+                clipBehavior: Clip.none,
+                alignment: Alignment.center,
+                children: [
+                  const Icon(Icons.shield, size: 36, color: Color(0xFFD92323)),
+                  const Icon(
+                    Icons.shield_outlined,
+                    size: 36,
+                    color: AppTheme.gold2,
+                  ),
+                  Text(
+                    'ID',
+                    style: AppTheme.display(15, color: AppTheme.gold2),
+                  ),
+                ],
+              ),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '$id',
+                    maxLines: 1,
+                    style: AppTheme.display(22, color: AppTheme.gold2),
+                  ),
+                ),
+              ),
+              const Icon(Icons.copy, size: 20, color: Colors.white),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -5,7 +5,7 @@ import 'package:provider/provider.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/bottom_nav.dart';
-import '../rankings/rankings_screen.dart';
+import '../games/game_center_screen.dart';
 import '../home/home_screen.dart';
 import '../messages/messages_screen.dart';
 import '../messages/notifications_screen.dart';
@@ -61,9 +61,9 @@ class _AppShellState extends State<AppShell> {
       if (!_visitedTabs.contains(i)) return const SizedBox.shrink();
       return switch (i) {
         0 => const HomeScreen(),
-        // Live is an action (create room), never a page.
-        1 => const SizedBox.shrink(),
-        2 => const RankingsScreen(),
+        1 => const GameCenterScreen(),
+        // Create is an action (create room), never a page.
+        2 => const SizedBox.shrink(),
         3 => const MessagesScreen(),
         _ => const MeScreen(),
       };
