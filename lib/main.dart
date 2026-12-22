@@ -19,9 +19,10 @@ Future<void> main() async {
   }
   FirebaseFirestore.instance.settings = const Settings(
     persistenceEnabled: true,
-    cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
+    cacheSizeBytes: 100 << 20,
   );
-  PaintingBinding.instance.imageCache.maximumSizeBytes = 64 << 20;
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 128 << 20;
+  PaintingBinding.instance.imageCache.maximumSize = 400;
   FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
   runApp(const ZomeoApp());
 }

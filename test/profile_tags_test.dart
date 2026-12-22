@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:zomeo/services/manager_service.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:zomeo/data/economy_catalog.dart';
 import 'package:zomeo/widgets/profile_badges.dart';
 import 'package:zomeo/widgets/vip_decor.dart';
 
@@ -173,5 +174,38 @@ void main() {
     }
     final pubspec = File('pubspec.yaml').readAsStringSync();
     expect(pubspec, contains('assets/tags/'));
+  });
+
+  test('coin seller and official live voice tags in panel', () {
+    expect(
+      ExactRoleTag.assets['coin seller'],
+      'assets/tags/coin-seller-tag.png',
+    );
+    expect(
+      ExactRoleTag.assets['official live voice'],
+      'assets/tags/official-live-voice-tag.png',
+    );
+    expect(ExactRoleTag.assets['assistant'], 'assets/tags/assistant-tag.png');
+    final panel = File(
+      'lib/views/admin/manager_panel_screen.dart',
+    ).readAsStringSync();
+    expect(panel, contains("'Coin Seller'"));
+    expect(panel, contains("'Official Live Voice'"));
+    expect(panel, contains("'Assistant'"));
+  });
+
+  test('coin seller and assistant frames are panel grant only', () {
+    final storeFrames = EconomyCatalog.storeItemsFor('Frame').map((e) => e.id);
+    expect(storeFrames, isNot(contains('coin-seller-frame')));
+    expect(storeFrames, isNot(contains('assistant-frame')));
+    expect(
+      EconomyCatalog.storeItemById('coin-seller-frame')?.name,
+      'COIN SELLER',
+    );
+    expect(File('assets/frames/coin-seller-frame.png').existsSync(), isTrue);
+    expect(File('assets/frames/assistant-frame.png').existsSync(), isTrue);
+    final rules = File('firestore.rules').readAsStringSync();
+    expect(rules, contains("'coin-seller-frame': 0"));
+    expect(rules, contains("'coin-seller-frame': 'COIN SELLER'"));
   });
 }

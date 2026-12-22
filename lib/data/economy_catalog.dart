@@ -971,6 +971,15 @@ class EconomyCatalog {
       perDay: false,
     ),
     StoreItem(
+      id: 'coin-seller-frame',
+      name: 'COIN SELLER',
+      price: 0,
+      category: 'Frame',
+      icon: Icons.monetization_on,
+      colors: [Color(0xFFB91C1C), Color(0xFFD4AF37)],
+      perDay: false,
+    ),
+    StoreItem(
       id: 'fire-wave',
       name: 'Phoenix Wave',
       price: 1600,
@@ -1097,6 +1106,7 @@ class EconomyCatalog {
             item.id != 'cs-host-frame' &&
             item.id != 'owner-frame' &&
             item.id != 'assistant-frame' &&
+            item.id != 'coin-seller-frame' &&
             !item.id.startsWith('official-'),
       )
       .toList();

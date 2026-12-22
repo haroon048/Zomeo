@@ -18,6 +18,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/vip_decor.dart';
 import '../../widgets/decoration_frame.dart';
 import '../../widgets/entry_effect.dart';
+import '../../widgets/profile_badges.dart';
 
 class ManagerPanelScreen extends StatefulWidget {
   const ManagerPanelScreen({super.key});
@@ -81,17 +82,19 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
   static const _allTags = [
     'Owner',
     'Global Manager',
+    'Super Admin',
+    'Admin',
     'Manager',
-    'Host',
-    'Co-Host',
+    'Official Live Voice',
+    'Coin Seller',
+    'Assistant',
+    'CS Leader',
+    'CS',
+    'CS Host',
     'Agency',
     'BD',
-    'Admin',
-    'Super Admin',
-    'CS',
-    'CS Leader',
-    'CS Host',
-    'Assistant',
+    'Host',
+    'Co-Host',
   ];
 
   @override
@@ -185,7 +188,9 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(friendlyErrorText('Action could not complete', e))),
+          SnackBar(
+            content: Text(friendlyErrorText('Action could not complete', e)),
+          ),
         );
       }
     } finally {
@@ -206,7 +211,9 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(friendlyErrorText('Action could not complete', e))),
+          SnackBar(
+            content: Text(friendlyErrorText('Action could not complete', e)),
+          ),
         );
       }
     } finally {
@@ -220,7 +227,15 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
     final extras = await _service.userExtras(_target!.uid);
     if (mounted) {
       setState(() {
-        if (refreshed != null) _target = refreshed;
+        if (refreshed != null) {
+          _target = refreshed;
+          // Tick state always mirrors what is actually saved.
+          _tags
+            ..clear()
+            ..addAll(refreshed.tags);
+          _agencyCtrl.text = refreshed.agencyId;
+          _bdCtrl.text = refreshed.bdId;
+        }
         _extras = extras;
       });
     }
@@ -247,6 +262,72 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
     _extras = await _service.userExtras(user.uid);
     if (mounted) setState(() {});
   }, 'User loaded.');
+
+  Widget _tagTile(String tag) {
+    final selected = _tags.contains(tag);
+    return GestureDetector(
+      onTap: () => setState(() {
+        if (selected) {
+          _tags.remove(tag);
+        } else {
+          _tags.add(tag);
+        }
+      }),
+      child: Container(
+        width: 108,
+        height: 86,
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFF3A2A05) : const Color(0xFF241806),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: selected ? const Color(0xFFFFC400) : Colors.white24,
+            width: 2,
+          ),
+        ),
+        child: Stack(
+          children: [
+            Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                SizedBox(
+                  height: 44,
+                  child: Center(
+                    child: RoleTagPill(
+                      label: tag,
+                      height: tag == 'Coin Seller' ? 23 : 26,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  tag,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: selected ? const Color(0xFFFFD76A) : Colors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            if (selected)
+              const Positioned(
+                top: 0,
+                right: 0,
+                child: Icon(
+                  Icons.check_circle,
+                  size: 16,
+                  color: Color(0xFFFFC400),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -310,23 +391,35 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
             _userActionsCard(manager),
             if (manager.isGlobalManager) _panelAccessCard(manager),
             _card('Tag & Frame Powers (All Tags + Frames)', [
+              // Exact supplied tag artwork tiles (Assistant, Coin
+              // Seller, Official Live Voice and every role tag),
+              // same professional set as the frame grid below:
+              // tap to tick, gold border + check when selected.
               Wrap(
-                spacing: 8,
-                runSpacing: 8,
+                spacing: 10,
+                runSpacing: 10,
                 children: [
-                  for (final tag in _allTags)
-                    ChoiceChip(
-                      label: Text(tag),
-                      selected: _tags.contains(tag),
-                      selectedColor: const Color(0xFFFFC400),
-                      onSelected: (v) => setState(() {
-                        if (v) _tags.add(tag);
-                        if (!v) _tags.remove(tag);
-                      }),
+                  for (final tag in _allTags) _tagTile(tag),
+                  GestureDetector(
+                    onTap: () => setState(_tags.clear),
+                    child: Container(
+                      width: 108,
+                      height: 86,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF241806),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: Colors.white24, width: 2),
+                      ),
+                      child: const Text(
+                        'Clear Tags',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
-                  ActionChip(
-                    label: const Text('Clear Tags'),
-                    onPressed: () => setState(_tags.clear),
                   ),
                 ],
               ),
@@ -339,16 +432,16 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                 'Apply Tags',
                 _target == null || _busy
                     ? null
-                    : () => _run(
-                        () => _service.setTags(
+                    : () => _run(() async {
+                        await _service.setTags(
                           manager: manager,
                           target: _target!,
                           tags: _tags.toList(),
                           agencyId: _agencyCtrl.text,
                           bdId: _bdCtrl.text,
-                        ),
-                        'Tags applied.',
-                      ),
+                        );
+                        await _refreshTarget();
+                      }, 'Tags applied.'),
               ),
             ]),
             _card('Frame / Tag Control — Send Frame / Entry to ID', [

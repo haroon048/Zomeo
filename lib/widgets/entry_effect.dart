@@ -31,6 +31,13 @@ class EntryEffectOverlay extends StatefulWidget {
         'assets/entries/entry-dancing-cat-princess.mp4',
     'entry-rose-cat': 'assets/entries/entry-rose-cat.mp4',
     'vip-entry-1': 'assets/entries/vip-entry-1.mp4',
+    'vip-entry-2': 'assets/entries/vip-entry-2.mp4',
+    'vip-entry-3': 'assets/entries/vip-entry-3.mp4',
+    'vip-entry-4': 'assets/entries/vip-entry-4.mp4',
+    'vip-entry-5': 'assets/entries/vip-entry-5.mp4',
+    'vip-entry-6': 'assets/entries/vip-entry-6.mp4',
+    'vip-entry-7': 'assets/entries/vip-entry-7.mp4',
+    'vip-entry-8': 'assets/entries/vip-entry-8.mp4',
   };
 
   static bool isVideoEntry(String effectId) =>
@@ -260,18 +267,19 @@ class VipEntryEffect extends StatefulWidget {
 
   static bool hasSvipEffect(int level) => level >= 1 && level <= 5;
 
-  static String assetFor(int level) => level == 1
-      ? 'assets/entries/vip-entry-1.jpg'
+  static String assetFor(int level) => hasVideoEntry(level)
+      ? 'assets/entries/vip-entry-$level.jpg'
       : 'assets/entries/vip-entry-$level.png';
 
-  /// VIP 1 entry is the supplied full-screen video (played as-is with
-  /// its own audio); it closes when the video ends, this is the cap.
-  static bool hasVideoEntry(int level) => level == 1;
+  /// VIP 1-8 entries are the supplied full-screen videos (played
+  /// as-is with their own audio); they close when the video ends,
+  /// this duration is only the safety cap (longest clip ~12s).
+  static bool hasVideoEntry(int level) => level >= 1 && level <= 8;
 
   static Duration durationFor(int level) => !hasEffect(level)
       ? Duration.zero
       : hasVideoEntry(level)
-      ? const Duration(milliseconds: 8000)
+      ? const Duration(milliseconds: 15000)
       : Duration(milliseconds: 3000 + (level - 1) * 140);
 
   static Duration svipDurationFor(int level) => hasSvipEffect(level)
@@ -290,12 +298,12 @@ class _VipEntryEffectState extends State<VipEntryEffect>
 
   bool get _isSvip => VipEntryEffect.hasSvipEffect(widget.svipLevel);
 
-  // VIP 1's supplied entry is a full-screen video, not a card: it
-  // wins even when the same account also holds an SVIP tier (the
-  // SVIP card used to swallow it, so only a card showed on entry).
-  bool get _isVip1Video => VipEntryEffect.hasVideoEntry(widget.level);
+  // VIP supplied entries are full-screen videos, not cards:
+  // they win even when the same account also holds an SVIP tier
+  // (the SVIP card used to swallow them, so only a card showed).
+  bool get _isVipVideo => VipEntryEffect.hasVideoEntry(widget.level);
 
-  Duration get _duration => _isVip1Video
+  Duration get _duration => _isVipVideo
       ? VipEntryEffect.durationFor(widget.level)
       : _isSvip
       ? VipEntryEffect.svipDurationFor(widget.svipLevel)
@@ -334,9 +342,9 @@ class _VipEntryEffectState extends State<VipEntryEffect>
 
   @override
   Widget build(BuildContext context) {
-    if (_isVip1Video) {
+    if (_isVipVideo) {
       return EntryEffectOverlay(
-        effectId: 'vip-entry-1',
+        effectId: 'vip-entry-${widget.level}',
         name: widget.name,
         avatarUrl: widget.avatarUrl,
         onDone: _finish,

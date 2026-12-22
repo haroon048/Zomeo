@@ -417,6 +417,10 @@ class ExactRoleTag extends StatelessWidget {
     'co host': 'assets/tags/co-host-tag.png',
     'cohost': 'assets/tags/co-host-tag.png',
     'assistant': 'assets/tags/assistant-tag.png',
+    'coin seller': 'assets/tags/coin-seller-tag.png',
+    'coin seller vip': 'assets/tags/coin-seller-tag.png',
+    'coinseller': 'assets/tags/coin-seller-tag.png',
+    'official live voice': 'assets/tags/official-live-voice-tag.png',
   };
 
   @override
@@ -457,7 +461,7 @@ class RoleTagPill extends StatelessWidget {
       return ExactRoleTag(
         label: label.trim(),
         asset: exactAsset,
-        height: height,
+        height: key.startsWith('coin seller') ? height * 1.9 : height,
       );
     }
     final (icon, colors) = switch (key) {

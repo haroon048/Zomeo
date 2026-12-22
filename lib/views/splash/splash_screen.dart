@@ -20,6 +20,7 @@ class _SplashScreenState extends State<SplashScreen>
   late final AnimationController _c;
   Timer? _timer;
   bool _routing = false;
+  late final Future<dynamic> _profileFuture;
   @override
   void initState() {
     super.initState();
@@ -27,9 +28,11 @@ class _SplashScreenState extends State<SplashScreen>
       vsync: this,
       duration: const Duration(milliseconds: 1200),
     )..repeat();
-    // Start loading right away; the splash only stays for a short
-    // minimum so the app opens fast instead of waiting, then loading.
-    _timer = Timer(const Duration(milliseconds: 700), _route);
+    // Start loading right away, in parallel with the short splash
+    // minimum: routing waits for whichever finishes last, not for
+    // splash time PLUS profile load one after the other.
+    _profileFuture = AuthService().loadCurrentProfile();
+    _timer = Timer(const Duration(milliseconds: 450), _route);
   }
 
   @override
@@ -50,7 +53,7 @@ class _SplashScreenState extends State<SplashScreen>
     Widget next = const LoginScreen();
     final authService = AuthService();
     try {
-      final profile = await authService.loadCurrentProfile();
+      final profile = await _profileFuture;
       if (profile != null && mounted) {
         context.read<AppState>().setAuthenticatedProfile(profile);
         next = profile.needsSetup

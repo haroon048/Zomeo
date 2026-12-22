@@ -122,7 +122,7 @@ void main() {
     final splash = File(
       'lib/views/splash/splash_screen.dart',
     ).readAsStringSync();
-    expect(splash, contains('Duration(milliseconds: 700)'));
+    expect(splash, contains('Duration(milliseconds: 450)'));
     expect(splash, isNot(contains('milliseconds: 2200')));
     final shell = File('lib/views/shell/app_shell.dart').readAsStringSync();
     expect(shell, contains('_visitedTabs'));
@@ -178,7 +178,7 @@ void main() {
     expect(vip, contains('alpha: 0.30 + 0.24 * t'));
     final room = File('lib/views/room/room_screen.dart').readAsStringSync();
     expect(room, contains('speaking: speaking,\n        muted: user.muted,'));
-    expect(room, contains('size: hasFrame ? circleD * 1.30 : seatBoxW,'));
+    expect(room, contains('size: hasFrame ? circleD * 1.52 : seatBoxW,'));
     expect(room, contains('isSpeakingBroadcastAt'));
     final voice = File('lib/services/voice_service.dart').readAsStringSync();
     expect(voice, contains("'speakingLevel': quantized"));
@@ -197,7 +197,7 @@ void main() {
     expect(profile, contains('profileStream(uid)'));
     expect(
       profile,
-      contains('AvatarWidget(user: user, size: 92, framed: true)'),
+      contains('AvatarWidget(user: widget.user, size: 92, framed: true)'),
     );
     final room = File('lib/views/room/room_screen.dart').readAsStringSync();
     expect(

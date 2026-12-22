@@ -509,12 +509,16 @@ class RoomService {
     Map<String, dynamic> existing = const {};
 
     try {
-      final roomSnapshot = await roomRef.get();
-      final memberSnapshot = await memberRef.get();
-      final kickedSnapshot = await roomRef
-          .collection('kickedUsers')
-          .doc(profile.uid)
-          .get();
+      // Room/member/kicked reads in parallel: room opens faster
+      // and it is the same 3 reads, just not one after another.
+      final snapshots = await Future.wait([
+        roomRef.get(),
+        memberRef.get(),
+        roomRef.collection('kickedUsers').doc(profile.uid).get(),
+      ]);
+      final roomSnapshot = snapshots[0];
+      final memberSnapshot = snapshots[1];
+      final kickedSnapshot = snapshots[2];
       final kickedUntilRaw = kickedSnapshot.data()?['kickedUntil'];
       final kickedUntil = kickedUntilRaw is Timestamp
           ? kickedUntilRaw.toDate()

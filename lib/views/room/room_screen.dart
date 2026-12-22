@@ -91,18 +91,18 @@ class _RoomScreenState extends State<RoomScreen> {
     // OFF in the panel shows no VIP/SVIP entry effect (the normal
     // "entered the room" banner still shows).
     final config = context.read<AppState>().appConfig;
-    // VIP 1 entry is the supplied full-screen video: it must show
-    // as video for everyone, never as the SVIP/VIP card, even when
-    // the account also holds SVIP or an equipped car/entry.
-    final showVip1Video =
+    // VIP entries are supplied full-screen videos: they must
+    // show as video for everyone, never as the SVIP/VIP card, even
+    // when the account also holds SVIP or an equipped car/entry.
+    final showVipVideo =
         VipEntryEffect.hasVideoEntry(vipTier) &&
         config.entryEnabled(svip: false, tier: vipTier);
     final showSvip =
-        !showVip1Video &&
+        !showVipVideo &&
         svipTier > 0 &&
         config.entryEnabled(svip: true, tier: svipTier);
     final showVip =
-        showVip1Video ||
+        showVipVideo ||
         (!showSvip &&
             vipTier > 0 &&
             config.entryEnabled(svip: false, tier: vipTier));
@@ -118,7 +118,7 @@ class _RoomScreenState extends State<RoomScreen> {
       _entranceSvipTier = showSvip ? svipTier : 0;
     });
     _entranceTimer = Timer(
-      showVip1Video
+      showVipVideo
           ? VipEntryEffect.durationFor(vipTier)
           : CarEntryEffect.hasVehicle(vehicleId)
           ? CarEntryEffect.duration
@@ -1027,7 +1027,7 @@ class _RoomScreenState extends State<RoomScreen> {
                               ),
                             ),
                           ),
-                        // Full-screen entry effects (VIP 1 video,
+                        // Full-screen entry effects (VIP video,
                         // car, video entry, VIP/SVIP card) carry
                         // their own name pill; the generic banner
                         // card must not show behind/after them.
@@ -1308,7 +1308,7 @@ class _RoomScreenState extends State<RoomScreen> {
                         ),
                       ),
                     ),
-                  // VIP 1 supplied entry video first: full screen
+                  // VIP supplied entry video first: full screen
                   // for everyone, never the card/car/entry behind
                   // it. Then equipped car entry (moving, full
                   // screen) — a stale/video entry id or VIP tier
@@ -1317,8 +1317,10 @@ class _RoomScreenState extends State<RoomScreen> {
                       _entranceName != null)
                     Positioned.fill(
                       child: EntryEffectOverlay(
-                        key: ValueKey('vip1-video-entry-$_entranceName'),
-                        effectId: 'vip-entry-1',
+                        key: ValueKey(
+                          'vip-video-entry-$_entranceVipTier-$_entranceName',
+                        ),
+                        effectId: 'vip-entry-$_entranceVipTier',
                         name: _entranceName!,
                         avatarUrl: _entranceAvatarUrl ?? '',
                         onDone: _hideEntrance,

@@ -41,14 +41,40 @@ void main() {
     expect(rules, contains("'equippedEntryId'"));
   });
 
-  test('VIP 1 entry is the supplied video, old image replaced', () {
+  test('VIP 1-8 entries are supplied videos, old images replaced', () {
     expect(VipEntryEffect.hasVideoEntry(1), isTrue);
-    expect(VipEntryEffect.hasVideoEntry(2), isFalse);
+    expect(VipEntryEffect.hasVideoEntry(2), isTrue);
+    for (var level = 3; level <= 8; level++) {
+      expect(VipEntryEffect.hasVideoEntry(level), isTrue);
+      expect(EntryEffectOverlay.isVideoEntry('vip-entry-$level'), isTrue);
+      expect(File('assets/entries/vip-entry-$level.mp4').existsSync(), isTrue);
+      expect(File('assets/entries/vip-entry-$level.jpg').existsSync(), isTrue);
+      expect(File('assets/entries/vip-entry-$level.png').existsSync(), isFalse);
+      expect(
+        VipEntryEffect.assetFor(level),
+        'assets/entries/vip-entry-$level.jpg',
+      );
+      // Phone-friendly encode even for the ~12s clips.
+      expect(
+        File('assets/entries/vip-entry-$level.mp4').lengthSync(),
+        lessThan(6 * 1024 * 1024),
+      );
+    }
+    expect(VipEntryEffect.hasVideoEntry(9), isFalse);
     expect(EntryEffectOverlay.isVideoEntry('vip-entry-1'), isTrue);
     expect(File('assets/entries/vip-entry-1.mp4').existsSync(), isTrue);
     expect(File('assets/entries/vip-entry-1.jpg').existsSync(), isTrue);
     expect(File('assets/entries/vip-entry-1.png').existsSync(), isFalse);
     expect(VipEntryEffect.assetFor(1), 'assets/entries/vip-entry-1.jpg');
+    expect(EntryEffectOverlay.isVideoEntry('vip-entry-2'), isTrue);
+    expect(File('assets/entries/vip-entry-2.mp4').existsSync(), isTrue);
+    expect(File('assets/entries/vip-entry-2.jpg').existsSync(), isTrue);
+    expect(File('assets/entries/vip-entry-2.png').existsSync(), isFalse);
+    expect(VipEntryEffect.assetFor(2), 'assets/entries/vip-entry-2.jpg');
+    expect(
+      VipEntryEffect.durationFor(2),
+      greaterThan(const Duration(seconds: 6)),
+    );
     expect(
       VipEntryEffect.durationFor(1),
       greaterThan(const Duration(seconds: 6)),
@@ -76,9 +102,7 @@ void main() {
     expect(done, isTrue);
   });
 
-  testWidgets('VIP 1 video wins over SVIP card, no card shown', (
-    tester,
-  ) async {
+  testWidgets('VIP 1 video wins over SVIP card, no card shown', (tester) async {
     tester.view.physicalSize = const Size(412, 915);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -101,6 +125,55 @@ void main() {
       File('assets/entries/vip-entry-1.mp4').lengthSync(),
       lessThan(3 * 1024 * 1024),
     );
+  });
+
+  testWidgets('VIP 2 video wins over SVIP card, no card shown', (tester) async {
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    var done = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: VipEntryEffect(
+          level: 2,
+          svipLevel: 5,
+          name: 'Haroon',
+          onDone: () => done = true,
+        ),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(EntryEffectOverlay), findsOneWidget);
+    expect(find.text('SVIP 5'), findsNothing);
+    expect(find.text('Haroon entered the room'), findsOneWidget);
+    // Phone-friendly encode, same budget as the VIP 1 video.
+    expect(
+      File('assets/entries/vip-entry-2.mp4').lengthSync(),
+      lessThan(3 * 1024 * 1024),
+    );
+    await tester.tap(find.text('Skip'));
+    await tester.pump();
+    expect(done, isTrue);
+  });
+
+  testWidgets('VIP 8 video wins over SVIP card, no card shown', (tester) async {
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: VipEntryEffect(
+          level: 8,
+          svipLevel: 5,
+          name: 'Haroon',
+          onDone: () {},
+        ),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(EntryEffectOverlay), findsOneWidget);
+    expect(find.text('SVIP 5'), findsNothing);
+    expect(find.text('Haroon entered the room'), findsOneWidget);
   });
 
   testWidgets('entry overlay shows name and skips on tap', (tester) async {
