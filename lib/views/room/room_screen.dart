@@ -665,112 +665,176 @@ class _RoomScreenState extends State<RoomScreen> {
                                 onTap: () => _members(context, state),
                                 onLongPress: () =>
                                     _roomMenu(context, state, isHost),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                child: Stack(
+                                  clipBehavior: Clip.none,
+                                  alignment: Alignment.topCenter,
                                   children: [
-                                    Row(
-                                      children: [
-                                        Flexible(
-                                          child: Text(
-                                            room.title,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: AppTheme.display(
-                                              17,
-                                            ).copyWith(color: Colors.white),
-                                          ),
+                                    Container(
+                                      margin: const EdgeInsets.only(top: 7),
+                                      padding: const EdgeInsets.fromLTRB(
+                                        10,
+                                        7,
+                                        10,
+                                        6,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        gradient: const LinearGradient(
+                                          begin: Alignment.topCenter,
+                                          end: Alignment.bottomCenter,
+                                          colors: [
+                                            Color(0xFF7A0E18),
+                                            Color(0xFF2B0508),
+                                            Color(0xFF5C0E18),
+                                          ],
                                         ),
-                                        const SizedBox(width: 2),
-                                        InkWell(
-                                          onTap:
-                                              room.hostUid.isEmpty ||
-                                                  room.hostUid == state.authUid
-                                              ? null
-                                              : () => state.toggleFollowUid(
-                                                  room.hostUid,
-                                                ),
-                                          borderRadius: BorderRadius.circular(
-                                            999,
+                                        borderRadius: BorderRadius.circular(18),
+                                        border: Border.all(
+                                          color: const Color(0xFFFFC107),
+                                          width: 1.6,
+                                        ),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: const Color(
+                                              0xFFFF8F00,
+                                            ).withValues(alpha: 0.45),
+                                            blurRadius: 14,
                                           ),
-                                          child: Padding(
-                                            padding: const EdgeInsets.all(3),
-                                            child: Stack(
-                                              clipBehavior: Clip.none,
-                                              children: [
-                                                Icon(
-                                                  Icons.favorite,
-                                                  size: 22,
-                                                  color:
-                                                      state.followingUids
+                                        ],
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.center,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Row(
+                                            children: [
+                                              Flexible(
+                                                child: Text(
+                                                  room.title,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  textAlign: TextAlign.center,
+                                                  style: AppTheme.display(17)
+                                                      .copyWith(
+                                                        color: const Color(
+                                                          0xFFFFD54F,
+                                                        ),
+                                                      ),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 2),
+                                              InkWell(
+                                                onTap:
+                                                    room.hostUid.isEmpty ||
+                                                        room.hostUid ==
+                                                            state.authUid
+                                                    ? null
+                                                    : () =>
+                                                          state.toggleFollowUid(
+                                                            room.hostUid,
+                                                          ),
+                                                borderRadius:
+                                                    BorderRadius.circular(999),
+                                                child: Padding(
+                                                  padding: const EdgeInsets.all(
+                                                    3,
+                                                  ),
+                                                  child: Stack(
+                                                    clipBehavior: Clip.none,
+                                                    children: [
+                                                      Icon(
+                                                        Icons.favorite,
+                                                        size: 22,
+                                                        color:
+                                                            state.followingUids
+                                                                .contains(
+                                                                  room.hostUid,
+                                                                )
+                                                            ? const Color(
+                                                                0xFFFF2E88,
+                                                              )
+                                                            : const Color(
+                                                                0xFFFF5CA8,
+                                                              ),
+                                                      ),
+                                                      if (!state.followingUids
                                                           .contains(
                                                             room.hostUid,
-                                                          )
-                                                      ? const Color(0xFFFF2E88)
-                                                      : const Color(0xFFFF5CA8),
-                                                ),
-                                                if (!state.followingUids
-                                                    .contains(room.hostUid))
-                                                  const Positioned(
-                                                    right: -3,
-                                                    top: -3,
-                                                    child: Icon(
-                                                      Icons.add_circle,
-                                                      size: 11,
-                                                      color: Colors.white,
-                                                    ),
+                                                          ))
+                                                        const Positioned(
+                                                          right: -3,
+                                                          top: -3,
+                                                          child: Icon(
+                                                            Icons.add_circle,
+                                                            size: 11,
+                                                            color: Colors.white,
+                                                          ),
+                                                        ),
+                                                    ],
                                                   ),
-                                              ],
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 2),
-                                    FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      alignment: Alignment.centerLeft,
-                                      child: Row(
-                                        children: [
-                                          Text(
-                                            'Room:${room.displayRoomId}',
-                                            style: AppTheme.body(
-                                              12,
-                                              weight: FontWeight.w600,
-                                              color: Colors.white.withValues(
-                                                alpha: 0.75,
-                                              ),
-                                            ),
-                                          ),
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 7,
-                                              vertical: 2,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              gradient: const LinearGradient(
-                                                colors: [
-                                                  Color(0xFFFFB300),
-                                                  Color(0xFFFF6F00),
-                                                ],
-                                              ),
-                                              borderRadius:
-                                                  BorderRadius.circular(999),
-                                            ),
-                                            child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                const Icon(
-                                                  Icons.star,
-                                                  size: 11,
-                                                  color: Colors.white,
                                                 ),
-                                                const SizedBox(width: 2),
+                                              ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 2),
+                                          FittedBox(
+                                            fit: BoxFit.scaleDown,
+                                            alignment: Alignment.center,
+                                            child: Row(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.center,
+                                              children: [
                                                 Text(
-                                                  '${host.level}',
+                                                  'Room:${room.displayRoomId}',
                                                   style: AppTheme.body(
-                                                    11,
-                                                    weight: FontWeight.w800,
-                                                    color: Colors.white,
+                                                    12,
+                                                    weight: FontWeight.w600,
+                                                    color: Colors.white
+                                                        .withValues(
+                                                          alpha: 0.75,
+                                                        ),
+                                                  ),
+                                                ),
+                                                Container(
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: 7,
+                                                        vertical: 2,
+                                                      ),
+                                                  decoration: BoxDecoration(
+                                                    gradient:
+                                                        const LinearGradient(
+                                                          colors: [
+                                                            Color(0xFFFFB300),
+                                                            Color(0xFFFF6F00),
+                                                          ],
+                                                        ),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          999,
+                                                        ),
+                                                  ),
+                                                  child: Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      const Icon(
+                                                        Icons.star,
+                                                        size: 11,
+                                                        color: Colors.white,
+                                                      ),
+                                                      const SizedBox(width: 2),
+                                                      Text(
+                                                        '${host.level}',
+                                                        style: AppTheme.body(
+                                                          11,
+                                                          weight:
+                                                              FontWeight.w800,
+                                                          color: Colors.white,
+                                                        ),
+                                                      ),
+                                                    ],
                                                   ),
                                                 ),
                                               ],
@@ -778,6 +842,10 @@ class _RoomScreenState extends State<RoomScreen> {
                                           ),
                                         ],
                                       ),
+                                    ),
+                                    const Positioned(
+                                      top: -4,
+                                      child: _RoyalCrown(width: 34, height: 18),
                                     ),
                                   ],
                                 ),
@@ -788,7 +856,7 @@ class _RoomScreenState extends State<RoomScreen> {
                               visualDensity: VisualDensity.compact,
                               icon: const Icon(
                                 Icons.share,
-                                color: Colors.white,
+                                color: Color(0xFFFFD54F),
                                 size: 26,
                               ),
                               onPressed: () => _shareRoom(context, room.id),
@@ -798,7 +866,7 @@ class _RoomScreenState extends State<RoomScreen> {
                               visualDensity: VisualDensity.compact,
                               icon: const Icon(
                                 Icons.power_settings_new,
-                                color: Colors.white,
+                                color: Color(0xFFFFD54F),
                                 size: 28,
                               ),
                               onPressed: () =>
@@ -817,12 +885,16 @@ class _RoomScreenState extends State<RoomScreen> {
                                 vertical: 4,
                               ),
                               decoration: BoxDecoration(
-                                color: Colors.black.withValues(alpha: 0.35),
+                                gradient: const LinearGradient(
+                                  colors: [
+                                    Color(0xFF7A0E18),
+                                    Color(0xFF2B0508),
+                                  ],
+                                ),
                                 borderRadius: BorderRadius.circular(999),
                                 border: Border.all(
-                                  color: const Color(
-                                    0xFFFFD54F,
-                                  ).withValues(alpha: 0.55),
+                                  color: const Color(0xFFFFC107),
+                                  width: 1.4,
                                 ),
                               ),
                               child: Row(
@@ -857,8 +929,8 @@ class _RoomScreenState extends State<RoomScreen> {
                                 size: 19,
                                 color:
                                     state.voiceStatus == VoiceStatus.connected
-                                    ? const Color(0xFF2EE6C8)
-                                    : Colors.white.withValues(alpha: 0.75),
+                                    ? const Color(0xFFFFD54F)
+                                    : const Color(0xFFFFD54F),
                               ),
                             ),
                             IconButton(
@@ -876,7 +948,7 @@ class _RoomScreenState extends State<RoomScreen> {
                                     ? Icons.volume_up
                                     : Icons.headphones,
                                 size: 18,
-                                color: Colors.white,
+                                color: const Color(0xFFFFD54F),
                               ),
                               onPressed: () => state.toggleSpeaker(),
                             ),
@@ -1430,7 +1502,10 @@ class _RoomScreenState extends State<RoomScreen> {
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white, width: 1.4),
+                            border: Border.all(
+                              color: const Color(0xFFFFC107),
+                              width: 1.4,
+                            ),
                             gradient: LinearGradient(
                               colors:
                                   AppTheme.roomGradients[shown[k]
@@ -1474,9 +1549,11 @@ class _RoomScreenState extends State<RoomScreen> {
               height: 34,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.28),
+                gradient: const LinearGradient(
+                  colors: [Color(0xFFB4001E), Color(0xFF5C0E18)],
+                ),
                 shape: BoxShape.circle,
-                border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
+                border: Border.all(color: const Color(0xFFFFC107), width: 1.3),
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -2125,8 +2202,8 @@ class _RoomScreenState extends State<RoomScreen> {
               15,
               weight: selected ? FontWeight.w800 : FontWeight.w600,
               color: selected
-                  ? const Color(0xFF2EE6C8)
-                  : Colors.white.withValues(alpha: 0.65),
+                  ? const Color(0xFFFFD54F)
+                  : const Color(0xFFD98A8A),
             ),
           ),
           const SizedBox(height: 3),
@@ -2134,7 +2211,7 @@ class _RoomScreenState extends State<RoomScreen> {
             width: 24,
             height: 2,
             decoration: BoxDecoration(
-              color: selected ? const Color(0xFF2EE6C8) : Colors.transparent,
+              color: selected ? const Color(0xFFFFC107) : Colors.transparent,
               borderRadius: BorderRadius.circular(2),
             ),
           ),
@@ -2157,14 +2234,9 @@ class _RoomScreenState extends State<RoomScreen> {
     // Ayome-style premium bottom icons: each action its own jewel
     // gradient circle, gift pink/purple and biggest, Games blue.
     final gradientColors = switch (label) {
-      'Chat' => const [Color(0xFF3B2A6B), Color(0xFF1E1445)],
-      'Inbox' => const [Color(0xFF3B2A6B), Color(0xFF1E1445)],
-      'Tools' => const [Color(0xFF3B2A6B), Color(0xFF1E1445)],
-      'Mute' || 'Unmute' => const [Color(0xFF3B2A6B), Color(0xFF1E1445)],
-      'Emoji' => const [Color(0xFF3B2A6B), Color(0xFF1E1445)],
-      'Games' => const [Color(0xFF38BDF8), Color(0xFF6D28D9)],
-      'Gift' => const [Color(0xFFFF8FC7), Color(0xFF7B5CFF)],
-      _ => const [Color(0xFF7B5CFF), Color(0xFF312E81)],
+      'Games' => const [Color(0xFFD92323), Color(0xFF7A0E18)],
+      'Gift' => const [Color(0xFFE51B23), Color(0xFF8E1220)],
+      _ => const [Color(0xFF8E1220), Color(0xFF3D050A)],
     };
     // Every action gets an equal Expanded slot, so spacing and centring
     // stay identical at 320/360/412 widths.
@@ -2191,29 +2263,27 @@ class _RoomScreenState extends State<RoomScreen> {
                     children: [
                       Container(
                         width: isGift ? 52 : 47,
-                        height: isGift ? 52 : 47,
+                        height: isGift ? 46 : 42,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                             colors: active
-                                ? const [Color(0xFF22C55E), Color(0xFF15803D)]
+                                ? const [Color(0xFFFFD54F), Color(0xFFB8860B)]
                                 : gradientColors,
                           ),
-                          shape: BoxShape.circle,
+                          borderRadius: BorderRadius.circular(999),
                           border: Border.all(
-                            color: const Color(
-                              0xFFFFD54F,
-                            ).withValues(alpha: isGift ? 0.9 : 0.45),
-                            width: isGift ? 1.6 : 1.1,
+                            color: const Color(0xFFFFC107),
+                            width: isGift ? 2 : 1.4,
                           ),
                           boxShadow: [
                             BoxShadow(
                               color:
                                   (isGift
-                                          ? const Color(0xFF7B5CFF)
-                                          : Colors.black)
+                                          ? const Color(0xFFFF8F00)
+                                          : const Color(0xFF7A0E18))
                                       .withValues(alpha: isGift ? 0.55 : 0.30),
                               blurRadius: isGift ? 14 : 8,
                               offset: const Offset(0, 3),
@@ -2228,17 +2298,21 @@ class _RoomScreenState extends State<RoomScreen> {
                                 size: const Size(30, 30),
                                 painter: _ThickMicPainter(
                                   muted: icon == Icons.mic_off,
-                                  color: Colors.white.withValues(
-                                    alpha: enabled ? 1 : 0.45,
-                                  ),
+                                  color:
+                                      (active
+                                              ? const Color(0xFF5C0E18)
+                                              : const Color(0xFFFFF3DC))
+                                          .withValues(
+                                            alpha: enabled ? 1 : 0.45,
+                                          ),
                                 ),
                               )
                             : Icon(
                                 icon,
                                 size: 24,
-                                color: Colors.white.withValues(
-                                  alpha: enabled ? 1 : 0.45,
-                                ),
+                                color: const Color(
+                                  0xFFFFF3DC,
+                                ).withValues(alpha: enabled ? 1 : 0.45),
                               ),
                       ),
                       if (badge > 0)
@@ -2365,63 +2439,13 @@ class _RoomScreenState extends State<RoomScreen> {
             user.svipTier >= 1 ||
             user.vipTier >= 1);
     Widget avatarCore;
-    if (locked) {
-      avatarCore = Container(
-        width: seatBoxW - 6,
-        height: seatBoxW - 6,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Colors.white.withValues(alpha: 0.40),
-              Colors.white.withValues(alpha: 0.22),
-            ],
-          ),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.34)),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF7B5CFF).withValues(alpha: 0.28),
-              blurRadius: 12,
-            ),
-          ],
-        ),
-        child: const Icon(Icons.lock, size: 21, color: Colors.white),
-      );
-    } else if (user == null) {
-      avatarCore = Container(
-        width: seatBoxW - 6,
-        height: seatBoxW - 6,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Colors.white.withValues(alpha: 0.32),
-              Colors.white.withValues(alpha: 0.17),
-            ],
-          ),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: 0.30),
-            width: 1.2,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.18),
-              blurRadius: 8,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        child: Icon(
-          Icons.mic,
-          size: 23,
-          color: Colors.white.withValues(alpha: 0.92),
-        ),
+    if (locked || user == null) {
+      // Photo seat: golden hexagonal mic seat with a crown on top;
+      // locked seat shows a golden lock instead of the mic.
+      avatarCore = _RoyalHexSeat(
+        locked: locked,
+        width: seatBoxW + 4,
+        height: seatBoxH + 8,
       );
     } else {
       // One frame at a time on a seat: equipped frame first,
@@ -3153,17 +3177,21 @@ class _RoomScreenState extends State<RoomScreen> {
                   ),
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [Color(0xFF38BDF8), Color(0xFF2DD4BF)],
+                      colors: [Color(0xFFB4001E), Color(0xFF5C0E18)],
                     ),
                     borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: const Color(0xFFFFC107),
+                      width: 1.4,
+                    ),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       const Icon(
-                        Icons.celebration,
+                        Icons.campaign,
                         size: 16,
-                        color: Colors.white,
+                        color: Color(0xFFFFD54F),
                       ),
                       const SizedBox(width: 6),
                       Flexible(
@@ -3205,17 +3233,13 @@ class _RoomScreenState extends State<RoomScreen> {
           gradient: const LinearGradient(
             begin: Alignment.centerLeft,
             end: Alignment.centerRight,
-            colors: [Color(0xFF2196F3), Color(0xFF26C6DA)],
+            colors: [Color(0xFF8E1220), Color(0xFF4A060D)],
           ),
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(16),
-            topRight: Radius.circular(16),
-            bottomLeft: Radius.circular(4),
-            bottomRight: Radius.circular(16),
-          ),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: const Color(0xFFFFC107), width: 1.3),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF2196F3).withValues(alpha: 0.35),
+              color: const Color(0xFFFF8F00).withValues(alpha: 0.30),
               blurRadius: 10,
               offset: const Offset(0, 3),
             ),
@@ -3261,7 +3285,7 @@ class _RoomScreenState extends State<RoomScreen> {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               gradient: const LinearGradient(
-                colors: [Color(0xFFFF5CA8), Color(0xFF7B5CFF)],
+                colors: [Color(0xFFD92323), Color(0xFF7A0E18)],
               ),
               shape: BoxShape.circle,
             ),
@@ -6174,6 +6198,168 @@ class _SeatMicBadgeState extends State<_SeatMicBadge>
   }
 }
 
+class _RoyalCrown extends StatelessWidget {
+  final double width;
+  final double height;
+  const _RoyalCrown({required this.width, required this.height});
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(size: Size(width, height), painter: _CrownPainter());
+  }
+}
+
+class _CrownPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final path = Path()
+      ..moveTo(w * 0.04, h * 0.92)
+      ..lineTo(w * 0.10, h * 0.30)
+      ..lineTo(w * 0.30, h * 0.62)
+      ..lineTo(w * 0.50, h * 0.08)
+      ..lineTo(w * 0.70, h * 0.62)
+      ..lineTo(w * 0.90, h * 0.30)
+      ..lineTo(w * 0.96, h * 0.92)
+      ..close();
+    canvas.drawPath(
+      path,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFFFF59D), Color(0xFFFFC107), Color(0xFFB8860B)],
+        ).createShader(Offset.zero & size),
+    );
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.1
+        ..color = const Color(0xFFFFE082),
+    );
+    for (final x in [0.10, 0.50, 0.90]) {
+      canvas.drawCircle(
+        Offset(w * x, h * (x == 0.50 ? 0.08 : 0.28)),
+        w * 0.045,
+        Paint()..color = const Color(0xFFFFD54F),
+      );
+    }
+    canvas.drawCircle(
+      Offset(w * 0.5, h * 0.72),
+      w * 0.055,
+      Paint()..color = const Color(0xFFD92323),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _RoyalHexSeat extends StatelessWidget {
+  final bool locked;
+  final double width;
+  final double height;
+  const _RoyalHexSeat({
+    required this.locked,
+    required this.width,
+    required this.height,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: width,
+      height: height,
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.center,
+        children: [
+          Positioned.fill(
+            top: 7,
+            child: CustomPaint(painter: _HexSeatPainter()),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Icon(
+              locked ? Icons.lock : Icons.mic,
+              size: 27,
+              color: const Color(0xFFFFC107),
+              shadows: const [Shadow(color: Color(0xFFFF8F00), blurRadius: 9)],
+            ),
+          ),
+          const Positioned(top: -3, child: _RoyalCrown(width: 30, height: 16)),
+        ],
+      ),
+    );
+  }
+}
+
+class _HexSeatPainter extends CustomPainter {
+  Path _hex(Size size, double inset) {
+    final w = size.width - inset * 2;
+    final h = size.height - inset * 2;
+    final x = inset;
+    final y = inset;
+    return Path()
+      ..moveTo(x + w * 0.50, y)
+      ..lineTo(x + w * 0.96, y + h * 0.24)
+      ..lineTo(x + w * 0.96, y + h * 0.76)
+      ..lineTo(x + w * 0.50, y + h)
+      ..lineTo(x + w * 0.04, y + h * 0.76)
+      ..lineTo(x + w * 0.04, y + h * 0.24)
+      ..close();
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final outer = _hex(size, 1);
+    canvas.drawPath(
+      outer,
+      Paint()
+        ..shader = const RadialGradient(
+          center: Alignment(0, -0.25),
+          colors: [Color(0xFF8E1220), Color(0xFF2B0508)],
+        ).createShader(Offset.zero & size),
+    );
+    canvas.drawPath(
+      outer,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color(0xFFFFF59D),
+            Color(0xFFFF8F00),
+            Color(0xFFFFD54F),
+            Color(0xFFB8860B),
+          ],
+        ).createShader(Offset.zero & size),
+    );
+    canvas.drawPath(
+      _hex(size, 5),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.1
+        ..color = const Color(0xFFFFE082).withValues(alpha: 0.85),
+    );
+    // Corner sparkles like the reference seat art.
+    for (final point in [
+      Offset(size.width * 0.08, size.height * 0.28),
+      Offset(size.width * 0.92, size.height * 0.28),
+      Offset(size.width * 0.50, size.height * 0.96),
+    ]) {
+      canvas.drawCircle(point, 1.8, Paint()..color = const Color(0xFFFFF59D));
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
 class _StageBackdrop extends StatelessWidget {
   const _StageBackdrop();
 
@@ -6205,7 +6391,7 @@ class _StagePainter extends CustomPainter {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              const Color(0xFF38BDF8).withValues(alpha: 0.24 + 0.14 * t),
+              const Color(0xFFFF8F00).withValues(alpha: 0.16 + 0.10 * t),
               Colors.transparent,
             ],
           ).createShader(Rect.fromLTWH(0, 70, w, h * 0.5)),
@@ -6219,7 +6405,7 @@ class _StagePainter extends CustomPainter {
         ..shader =
             RadialGradient(
               colors: [
-                const Color(0xFF9D6BFF).withValues(alpha: 0.24),
+                const Color(0xFFE51B23).withValues(alpha: 0.26),
                 Colors.transparent,
               ],
             ).createShader(
@@ -6237,7 +6423,7 @@ class _StagePainter extends CustomPainter {
         ..shader =
             RadialGradient(
               colors: [
-                const Color(0xFF7B5CFF).withValues(alpha: 0.32),
+                const Color(0xFFFF8F00).withValues(alpha: 0.22),
                 Colors.transparent,
               ],
             ).createShader(
@@ -6250,9 +6436,9 @@ class _StagePainter extends CustomPainter {
     );
     // geometric floor lines
     final line = Paint()
-      ..color = const Color(0xFFA78BFA).withValues(alpha: 0.20)
+      ..color = const Color(0xFFFF6F00).withValues(alpha: 0.38)
       ..strokeWidth = 1.2;
-    final horizon = h * 0.46;
+    final horizon = h * 0.54;
     for (var i = -4; i <= 4; i++) {
       canvas.drawLine(
         Offset(w / 2 + i * w * 0.05, horizon),

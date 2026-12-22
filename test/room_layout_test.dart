@@ -12,8 +12,11 @@ void main() {
     expect(room, contains('crossAxisSpacing: 0'));
     expect(room, contains('childAspectRatio: 0.87'));
     expect(room, contains('itemCount: 15'));
-    // Locked and empty seats are big pale circles with No.x below.
+    // Locked and empty seats are golden hexagonal crown seats with No.x below.
     expect(room, contains('Icons.lock'));
+    expect(room, contains('_RoyalHexSeat'));
+    expect(room, contains('_RoyalCrown'));
+    expect(room, contains('_HexSeatPainter'));
     expect(room, contains("'No.\${i + 1}'"));
     // Chat tabs sit under the seats.
     expect(room, contains("_chatTabBtn('All')"));
@@ -34,7 +37,14 @@ void main() {
     }
     // Mic and emoji are not hidden until seated: Ayome shows the
     // full bottom row, and the mic tap takes a free seat.
-    expect(room, isNot(contains('if (state.micIndex >= 0)\n                                _bottomAction(')));
+    expect(
+      room,
+      isNot(
+        contains(
+          'if (state.micIndex >= 0)\n                                _bottomAction(',
+        ),
+      ),
+    );
     expect(room, contains('width: isGift ? 52 : 47'));
   });
 
