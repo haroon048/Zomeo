@@ -178,7 +178,7 @@ void main() {
     expect(vip, contains('alpha: 0.30 + 0.24 * t'));
     final room = File('lib/views/room/room_screen.dart').readAsStringSync();
     expect(room, contains('speaking: speaking,\n        muted: user.muted,'));
-    expect(room, contains('size: hasFrame ? seatBoxW * 0.66 : seatBoxW,'));
+    expect(room, contains('size: hasFrame ? circleD * 1.30 : seatBoxW,'));
     expect(room, contains('isSpeakingBroadcastAt'));
     final voice = File('lib/services/voice_service.dart').readAsStringSync();
     expect(voice, contains("'speakingLevel': quantized"));

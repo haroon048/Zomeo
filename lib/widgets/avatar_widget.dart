@@ -74,18 +74,24 @@ class AvatarWidget extends StatelessWidget {
         ? ClipOval(
             // Key by URL so a changed DP swaps the image at once
             // instead of reusing the old element/cache entry.
-            child: Image.network(
-              key: ValueKey(user.avatarUrl),
-              CloudinaryService.sharpAvatarUrl(user.avatarUrl),
-              width: size,
-              height: size,
-              cacheWidth: decodePx,
-              cacheHeight: decodePx,
-              filterQuality: FilterQuality.high,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => fallback,
-              loadingBuilder: (_, child, progress) =>
-                  progress == null ? child : fallback,
+            // Framed DPs zoom in so the face fills the frame hole
+            // big and clear instead of sitting small in the middle
+            // of the photo background (seat No.15 photo).
+            child: Transform.scale(
+              scale: (framed || ring) ? 1.22 : 1.0,
+              child: Image.network(
+                key: ValueKey(user.avatarUrl),
+                CloudinaryService.sharpAvatarUrl(user.avatarUrl),
+                width: size,
+                height: size,
+                cacheWidth: decodePx,
+                cacheHeight: decodePx,
+                filterQuality: FilterQuality.high,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => fallback,
+                loadingBuilder: (_, child, progress) =>
+                    progress == null ? child : fallback,
+              ),
             ),
           )
         : fallback;

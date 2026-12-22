@@ -128,7 +128,7 @@ class _VipFrameOverlayState extends State<VipFrameOverlay>
         if (constraints.maxHeight.isFinite) {
           eff = math.min(eff, constraints.maxHeight / 1.62);
         }
-return _buildFrame(context, eff);
+        return _buildFrame(context, eff);
       },
     );
   }
@@ -143,9 +143,12 @@ return _buildFrame(context, eff);
     // The hole centre sits a little below box centre, clamped so
     // the full frame (top crown to bottom banner) always shows.
     final (cx, cy, ringD) = VipStyle.frameGeometry(widget.tier)!;
-    var artW = size / ringD;
-    if (artW > box) artW = box;
-    final avatarD = artW * ringD * 1.04;
+    // Ayome seat look: the DP hole is the full mic circle and
+    // the frame ring sits on its border, crown/wings spilling
+    // outside. Capping the art inside the box shrank the hole
+    // (and the face) far below the empty-seat circle.
+    final artW = size / ringD;
+    final avatarD = artW * ringD * 1.22;
     final centerX = (box / 2).clamp(
       math.min<double>(cx * artW, box - (1 - cx) * artW),
       math.max<double>(cx * artW, box - (1 - cx) * artW),
@@ -158,7 +161,7 @@ return _buildFrame(context, eff);
       width: box,
       height: box,
       child: Stack(
-        clipBehavior: Clip.hardEdge,
+        clipBehavior: Clip.none,
         alignment: Alignment.center,
         children: [
           // Glow BEHIND the DP and ring-only: the old filled
@@ -579,7 +582,7 @@ class _SvipFrameOverlayState extends State<SvipFrameOverlay>
         if (constraints.maxHeight.isFinite) {
           eff = math.min(eff, constraints.maxHeight / 1.62);
         }
-return _buildFrame(context, eff);
+        return _buildFrame(context, eff);
       },
     );
   }
@@ -589,12 +592,10 @@ return _buildFrame(context, eff);
     final box = size * 1.62;
     final amp = 0.45 + 0.55 * widget.level.clamp(0.0, 1.0);
     final (cx, cy, ringD) = SvipDecor.frameGeometry(widget.tier)!;
-    var artW = size / ringD;
-    // Whole artwork inside the reserved box, hole centre a little
-    // below box centre (see VipFrameOverlay): no cut crown/wings,
-    // DP not stuck to the top.
-    if (artW > box) artW = box;
-    final avatarD = artW * ringD * 1.04;
+    // Ayome seat look (see VipFrameOverlay): DP hole full mic
+    // size, frame ring on the border, wings spill outside.
+    final artW = size / ringD;
+    final avatarD = artW * ringD * 1.22;
     final centerX = (box / 2).clamp(
       math.min<double>(cx * artW, box - (1 - cx) * artW),
       math.max<double>(cx * artW, box - (1 - cx) * artW),
@@ -607,7 +608,7 @@ return _buildFrame(context, eff);
       width: box,
       height: box,
       child: Stack(
-        clipBehavior: Clip.hardEdge,
+        clipBehavior: Clip.none,
         alignment: Alignment.center,
         children: [
           Positioned(
@@ -655,7 +656,7 @@ return _buildFrame(context, eff);
                       width: box,
                       height: box,
                       child: Stack(
-                        clipBehavior: Clip.hardEdge,
+                        clipBehavior: Clip.none,
                         children: [
                           Positioned(
                             left: centerX - cx * artW,

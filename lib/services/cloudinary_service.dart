@@ -38,13 +38,13 @@ class CloudinaryService {
   /// keeps the whole photo, so a person standing at one side
   /// stayed small and off-centre inside the frame hole. The
   /// face thumbnail crop centres the largest face and zooms out
-  /// enough (z_0.65) to keep head and shoulders, at maximum
+  /// enough (z_0.85) to keep head and shoulders, at maximum
   /// quality and without upscaling past 720px into blur.
   static String sharpAvatarUrl(String url, {int px = 720}) {
     if (!isValidAvatarUrl(url) || !url.contains('/upload/')) return url;
     return url.replaceFirst(
       '/upload/',
-      '/upload/w_$px,h_$px,c_thumb,g_face,z_0.65,f_auto,q_100/',
+      '/upload/w_$px,h_$px,c_thumb,g_face,z_0.85,f_auto,q_100/',
     );
   }
 

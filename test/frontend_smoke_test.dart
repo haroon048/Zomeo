@@ -1398,7 +1398,7 @@ void main() {
     expect(find.text('Got'), findsOneWidget);
     // Ayome bottom row: mic and emoji show even when unseated.
     expect(find.byIcon(Icons.emoji_emotions), findsOneWidget);
-    expect(find.byIcon(Icons.mic_off), findsWidgets);
+    expect(find.bySemanticsLabel('Mute'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.chat_bubble));
     await tester.pump();
     expect(find.text('Say hi~'), findsOneWidget);

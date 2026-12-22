@@ -415,7 +415,7 @@ class AnimatedDecorationFrame extends StatelessWidget {
         if (constraints.maxHeight.isFinite) {
           eff = math.min(eff, constraints.maxHeight / 1.62);
         }
-return _buildFrame(context, eff);
+        return _buildFrame(context, eff);
       },
     );
   }
@@ -494,12 +494,14 @@ return _buildFrame(context, eff);
     // clamped so the full frame always shows uncut; wide
     // asymmetric art (Warrior Queen / Pagoda Girl / Malik Sab)
     // shifts sideways instead of cropping.
-    var frameW = size * 1.02 / (2 * radius);
-    if (frameW > outer) frameW = outer;
-    if (frameW / aspect > outer) frameW = outer * aspect;
+    // Ayome seat look: DP hole is the full mic circle, frame
+    // ring on its border, crown/wings/banner spill outside the
+    // reserved box. Capping the art inside the box shrank the
+    // hole and the face below the empty-seat circle.
+    final frameW = math.min(size * 1.02 / (2 * radius), outer * 1.45);
     final frameH = frameW / aspect;
     final holeD = frameW * 2 * radius;
-    final avatarD = holeD * 1.05;
+    final avatarD = holeD * 1.22;
     final centerX = (outer / 2).clamp(
       math.min<double>(cx * frameW, outer - (1 - cx) * frameW),
       math.max<double>(cx * frameW, outer - (1 - cx) * frameW),
@@ -515,9 +517,7 @@ return _buildFrame(context, eff);
         duration: const Duration(milliseconds: 3200),
         animate: animate,
         builder: (_, t) => Stack(
-          // Glow/sparkles stay inside the reserved box: nothing
-          // paints past the frame on seat/chat/profile.
-          clipBehavior: Clip.hardEdge,
+          clipBehavior: Clip.none,
           children: [
             Positioned(
               left: centerX - avatarD / 2,

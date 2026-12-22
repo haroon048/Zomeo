@@ -2235,13 +2235,26 @@ class _RoomScreenState extends State<RoomScreen> {
                             ),
                           ],
                         ),
-                        child: Icon(
-                          icon,
-                          size: 24,
-                          color: Colors.white.withValues(
-                            alpha: enabled ? 1 : 0.45,
-                          ),
-                        ),
+                        child: (label == 'Mute' || label == 'Unmute')
+                            // Ayome mic is short and thick, not the
+                            // long thin Material mic: wide capsule
+                            // head, thick arc and base.
+                            ? CustomPaint(
+                                size: const Size(30, 30),
+                                painter: _ThickMicPainter(
+                                  muted: icon == Icons.mic_off,
+                                  color: Colors.white.withValues(
+                                    alpha: enabled ? 1 : 0.45,
+                                  ),
+                                ),
+                              )
+                            : Icon(
+                                icon,
+                                size: 24,
+                                color: Colors.white.withValues(
+                                  alpha: enabled ? 1 : 0.45,
+                                ),
+                              ),
                       ),
                       if (badge > 0)
                         Positioned(
@@ -2445,7 +2458,7 @@ class _RoomScreenState extends State<RoomScreen> {
                     (effectiveFrameId.isNotEmpty ||
                         user.vipTier > 0 ||
                         user.svipTier > 0))
-            ? seatBoxW * 1.05
+            ? circleD * 1.08
             : circleD,
         framed: isCp || user.equippedSeatFrameId.isEmpty,
         speaking: speaking,
@@ -2519,8 +2532,8 @@ class _RoomScreenState extends State<RoomScreen> {
             ? Transform.translate(
                 offset: Offset(i % 5 == 0 ? 7 : (i % 5 == 4 ? -7 : 0), 0),
                 child: OverflowBox(
-                  maxWidth: seatBoxW * 1.95,
-                  maxHeight: seatBoxH + 48,
+                  maxWidth: seatBoxW * 2.25,
+                  maxHeight: seatBoxH + 76,
                   child: avatarCore,
                 ),
               )
@@ -2542,7 +2555,7 @@ class _RoomScreenState extends State<RoomScreen> {
         level: state.speakingLevels[user.uid] ?? 0,
         // Framed seat: ring hugs the DP hole, never the whole
         // seat, so it cannot cover the frame wings/banner.
-        size: hasFrame ? seatBoxW * 0.66 : seatBoxW,
+        size: hasFrame ? circleD * 1.30 : seatBoxW,
         child: decorated,
       );
     }
@@ -6321,6 +6334,70 @@ class _WinBannerShineState extends State<_WinBannerShine>
   }
 }
 
+/// Short, thick premium mic for the bottom bar (Ayome-style):
+/// wide capsule head, thick U arc, thick stem and base.
+class _ThickMicPainter extends CustomPainter {
+  final bool muted;
+  final Color color;
+  const _ThickMicPainter({required this.muted, required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = color;
+    final w = size.width;
+    final h = size.height;
+    // Wide capsule head.
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(w * 0.30, h * 0.04, w * 0.40, h * 0.52),
+        Radius.circular(w * 0.20),
+      ),
+      paint,
+    );
+    // Thick U arc around the head.
+    canvas.drawArc(
+      Rect.fromLTWH(w * 0.14, h * 0.16, w * 0.72, h * 0.62),
+      0,
+      3.14159,
+      false,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = w * 0.13
+        ..strokeCap = StrokeCap.round,
+    );
+    // Thick stem + base.
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(w * 0.435, h * 0.72, w * 0.13, h * 0.16),
+        Radius.circular(w * 0.06),
+      ),
+      paint,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(w * 0.26, h * 0.88, w * 0.48, h * 0.10),
+        Radius.circular(w * 0.05),
+      ),
+      paint,
+    );
+    if (muted) {
+      canvas.drawLine(
+        Offset(w * 0.16, h * 0.10),
+        Offset(w * 0.84, h * 0.90),
+        Paint()
+          ..color = color
+          ..strokeWidth = w * 0.14
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ThickMicPainter old) =>
+      old.muted != muted || old.color != color;
+}
+
 class _SpeakingRing extends StatefulWidget {
   final Widget child;
   final double level;
@@ -6351,7 +6428,9 @@ class _SpeakingRingState extends State<_SpeakingRing>
     // This widget only exists while real voice is detected.
     return Stack(
       alignment: Alignment.center,
-      clipBehavior: Clip.hardEdge,
+      // Glow ring sits OUTSIDE the frame border, Ayome-style,
+      // so it must paint past the seat box while speaking.
+      clipBehavior: Clip.none,
       children: [
         AnimatedBuilder(
           animation: _ctrl,

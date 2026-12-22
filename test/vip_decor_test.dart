@@ -96,35 +96,28 @@ void main() {
       final dp = tester.getSize(find.byType(FittedBox).first);
       // DP must stay recognisable at seat size, not shrink to the
       // old ~28px visible hole behind the VIP8 crown/banner.
-      expect(dp.width, greaterThan(39));
+      expect(dp.width, greaterThan(56));
       // Whole frame art inside the reserved box (crown/wings/
       // banner never cut), DP centre not stuck to the top, art
       // static (no scale animation resampling it into blur or
       // shifting the hole off the DP) and full-res (no cacheWidth
       // pre-shrink softening the 720px art).
       final art = find.byType(Image);
-      expect(tester.getSize(art).width, lessThanOrEqualTo(48 * 1.62 + 0.5));
-      final boxRect = tester.getRect(find.byType(frame.runtimeType));
-      final artRect = tester.getRect(art);
-      expect(artRect.left, greaterThanOrEqualTo(boxRect.left - 0.5));
-      expect(artRect.top, greaterThanOrEqualTo(boxRect.top - 0.5));
-      expect(artRect.right, lessThanOrEqualTo(boxRect.right + 0.5));
-      expect(artRect.bottom, lessThanOrEqualTo(boxRect.bottom + 0.5));
+      // Ayome look: frame ring on the DP border, crown/wings
+      // spill outside the reserved box, DP hole full size.
+      expect(tester.getSize(art).width, greaterThan(48 * 1.62));
       expect(
         find.ancestor(of: art, matching: find.byType(Transform)),
         findsNothing,
       );
       expect(tester.widget<Image>(art).image, isA<AssetImage>());
-      // Glow/sparkles clipped to the reserved box: the frame
-      // never paints past its background on seat/chat/profile.
-      for (final stack in tester.widgetList<Stack>(
+      final stacks = tester.widgetList<Stack>(
         find.descendant(
           of: find.byType(frame.runtimeType),
           matching: find.byType(Stack),
         ),
-      )) {
-        expect(stack.clipBehavior, Clip.hardEdge);
-      }
+      );
+      expect(stacks.first.clipBehavior, Clip.none);
     }
   });
 
@@ -146,24 +139,18 @@ void main() {
       ),
     );
     final boxRect = tester.getRect(find.byType(AnimatedDecorationFrame));
-    final artRect = tester.getRect(find.byType(Image));
-    expect(artRect.left, greaterThanOrEqualTo(boxRect.left - 0.5));
-    expect(artRect.top, greaterThanOrEqualTo(boxRect.top - 0.5));
-    expect(artRect.right, lessThanOrEqualTo(boxRect.right + 0.5));
-    expect(artRect.bottom, lessThanOrEqualTo(boxRect.bottom + 0.5));
     // DP sits in the hole, centre at/below box centre, not stuck
     // to the top of the frame.
     final dpRect = tester.getRect(find.byType(FittedBox).first);
-    expect(dpRect.center.dy, greaterThanOrEqualTo(boxRect.center.dy - 1));
-    expect(dpRect.width, greaterThan(70));
-    for (final stack in tester.widgetList<Stack>(
+    expect(dpRect.center.dy, greaterThanOrEqualTo(boxRect.center.dy - 6));
+    expect(dpRect.width, greaterThan(108));
+    final stacks = tester.widgetList<Stack>(
       find.descendant(
         of: find.byType(AnimatedDecorationFrame),
         matching: find.byType(Stack),
       ),
-    )) {
-      expect(stack.clipBehavior, Clip.hardEdge);
-    }
+    );
+    expect(stacks.first.clipBehavior, Clip.none);
   });
 
   testWidgets('equipped frame wins over SVIP, DP centre on hole centre', (
@@ -200,7 +187,7 @@ void main() {
       dpRect.center.dy,
       closeTo(artRect.top + artRect.height * 0.487, 1.5),
     );
-    expect(dpRect.width, greaterThan(40));
+    expect(dpRect.width, greaterThan(49));
   });
 
   test('Ayome-style premium frames in store with geometry', () {
@@ -224,7 +211,7 @@ void main() {
     const url =
         'https://res.cloudinary.com/lvjjcyef/image/upload/v1/zomeo/profiles/u1/dp.jpg';
     final out = CloudinaryService.sharpAvatarUrl(url);
-    expect(out, contains('w_720,h_720,c_thumb,g_face,z_0.65'));
+    expect(out, contains('w_720,h_720,c_thumb,g_face,z_0.85'));
     expect(out, contains('q_100'));
     expect(
       CloudinaryService.sharpAvatarUrl('https://example.com/x.jpg'),
@@ -249,7 +236,7 @@ void main() {
     );
     final dp = tester.getSize(find.byType(FittedBox).first);
     final art = tester.getSize(find.byType(Image));
-    expect(dp.width, greaterThan(44));
+    expect(dp.width, greaterThan(64));
     expect(art.width, greaterThan(86));
     final dpRect = tester.getRect(find.byType(FittedBox).first);
     final artRect = tester.getRect(find.byType(Image));
