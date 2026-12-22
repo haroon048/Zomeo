@@ -2435,8 +2435,10 @@ class _RoomScreenState extends State<RoomScreen> {
         ),
       );
     } else {
-      // One frame at a time on a seat: when a seat frame is equipped
-      // it IS the frame, so the avatar frame is not layered inside it.
+      // One frame at a time on a seat. SeatDecoration is a no-op
+      // pass-through, so an equipped seat frame must never switch
+      // the avatar frame off: that left a plain small DP with no
+      // VIP/SVIP/equipped frame on the mic seat.
       final isCp = cpUids.contains(user.uid);
       final effectiveFrameId = isCp
           ? 'cp-matching-frame'
@@ -2454,13 +2456,12 @@ class _RoomScreenState extends State<RoomScreen> {
         // OverflowBox below stops the cell clipping them.
         size:
             (isCp ||
-                user.equippedSeatFrameId.isEmpty &&
-                    (effectiveFrameId.isNotEmpty ||
-                        user.vipTier > 0 ||
-                        user.svipTier > 0))
+                effectiveFrameId.isNotEmpty ||
+                user.vipTier > 0 ||
+                user.svipTier > 0)
             ? circleD * 1.18
             : circleD,
-        framed: isCp || user.equippedSeatFrameId.isEmpty,
+        framed: true,
         speaking: speaking,
         muted: user.muted,
         level:
@@ -2468,9 +2469,17 @@ class _RoomScreenState extends State<RoomScreen> {
             ? (state.speakingLevels[user.uid] ?? 0)
             : (member?.speakingLevel ?? 0),
       );
-      if (!speaking && effectiveFrameId.isEmpty) {
-        // Ayome golden seat ring: double gold border + glow even
-        // when no frame is equipped.
+      if (!speaking &&
+          !isCp &&
+          effectiveFrameId.isEmpty &&
+          user.vipTier == 0 &&
+          user.svipTier == 0) {
+        // Ayome golden seat ring: double gold border + glow only
+        // when NO frame at all is active. Wrapping a VIP/SVIP
+        // framed avatar in this seatBox-sized container squeezed
+        // the whole frame art down to the empty-seat circle and
+        // the DP hole to ~0.7x mic (22 Dec photo: frame inside
+        // the mic, DP small and unclear).
         avatarCore = Container(
           width: seatBoxW - 4,
           height: seatBoxW - 4,
@@ -2503,27 +2512,14 @@ class _RoomScreenState extends State<RoomScreen> {
     final framedSeat =
         user != null &&
         (cpUids.contains(user.uid) ||
-            (user.equippedSeatFrameId.isEmpty &&
-                (user.equippedFrameId.isNotEmpty ||
-                    user.vipTier > 0 ||
-                    user.svipTier > 0)));
+            user.equippedFrameId.isNotEmpty ||
+            user.vipTier > 0 ||
+            user.svipTier > 0);
     Widget decorated = SizedBox(
       width: seatBoxW,
       height: seatBoxH,
       child: Center(
-        child:
-            user != null &&
-                !cpUids.contains(user.uid) &&
-                user.equippedSeatFrameId.isNotEmpty
-            ? FittedBox(
-                fit: BoxFit.scaleDown,
-                child: SeatDecoration(
-                  seatFrameId: user.equippedSeatFrameId,
-                  speaking: speaking,
-                  child: avatarCore,
-                ),
-              )
-            : framedSeat
+        child: framedSeat
             // The premium frame is wider than the seat cell;
             // without the OverflowBox the cell constraints
             // squeezed/clipped the wings and banner. Edge seats

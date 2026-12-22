@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zomeo/data/economy_catalog.dart';
@@ -173,6 +175,100 @@ void main() {
     expect(dp.width, greaterThan(circleD * 1.3));
     final art = tester.getSize(find.byType(Image));
     expect(art.width, greaterThan(circleD * 2.2));
+  });
+
+  testWidgets('VIP8 seat avatar not squeezed by golden ring path', (
+    tester,
+  ) async {
+    // 22 Dec photo root cause: a VIP8 user with NO equipped frame
+    // was wrapped in the seatBox-sized golden-ring container,
+    // which shrank the frame art to the empty-seat circle and
+    // the DP to ~0.7x mic. The seat must render the framed
+    // avatar through the OverflowBox only.
+    final source = File(
+      'lib/views/room/room_screen.dart',
+    ).readAsStringSync();
+    expect(source, contains('user.vipTier == 0'));
+    expect(source, contains('user.svipTier == 0'));
+    expect(
+      source,
+      isNot(contains('framed: isCp || user.equippedSeatFrameId.isEmpty')),
+    );
+    const screenW = 390.0;
+    const circleD = screenW * 0.122;
+    const seatBoxW = circleD + 6;
+    const seatBoxH = circleD + 2;
+    final user = AppUser(
+      id: 1,
+      name: 'Zomeo user',
+      level: 1,
+      country: 'PK',
+      bio: '',
+      vipTier: 8,
+      equippedSeatFrameId: 'some-seat-frame',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: (screenW - 12) / 5,
+              height: (screenW - 12) / 5 / 0.90,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: seatBoxW,
+                    height: seatBoxH,
+                    child: Center(
+                      child: OverflowBox(
+                        maxWidth: seatBoxW * 2.25,
+                        maxHeight: seatBoxH + 76,
+                        child: AvatarWidget(
+                          user: user,
+                          size: circleD * 1.18,
+                          framed: true,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(VipFrameOverlay), findsOneWidget);
+    final dp = tester.getSize(find.byType(FittedBox).first);
+    // DP poori mic se bari, frame ring mic border se bahar.
+    expect(dp.width, greaterThan(circleD * 1.3));
+    expect(
+      tester.getSize(find.byType(Image)).width,
+      greaterThan(circleD * 2.2),
+    );
+    // Unknown equipped id falls through to the VIP frame.
+    final stale = AppUser(
+      id: 2,
+      name: 'Stale',
+      level: 1,
+      country: 'PK',
+      bio: '',
+      vipTier: 8,
+      equippedFrameId: 'vip8-frame-old',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: AvatarWidget(user: stale, size: 48, framed: true),
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(VipFrameOverlay), findsOneWidget);
+    expect(find.byType(AnimatedDecorationFrame), findsNothing);
   });
 
   testWidgets('client frame whole inside box, DP centre below top', (

@@ -101,8 +101,12 @@ class AvatarWidget extends StatelessWidget {
     // equipped wins: SVIP used to override the equipped frame
     // everywhere, so equipping Owner/CS/etc. on an SVIP account
     // still showed the SVIP frame on the seat and the equipped
-    // frame never looked set.
-    if ((framed || ring) && effectiveFrameId.isNotEmpty) {
+    // frame never looked set. An unknown equipped id (stale
+    // catalog/panel value) falls through to SVIP/VIP instead of
+    // rendering no frame at all around a small DP.
+    if ((framed || ring) &&
+        effectiveFrameId.isNotEmpty &&
+        AnimatedDecorationFrame.isSuppliedFrame(effectiveFrameId)) {
       return AnimatedDecorationFrame(
         frameId: effectiveFrameId,
         size: size,
