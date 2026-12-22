@@ -2529,7 +2529,7 @@ class _RoomScreenState extends State<RoomScreen> {
             // The premium frame is wider than the seat cell;
             // without the OverflowBox the cell constraints
             // squeezed/clipped the wings and banner. No inward
-            // shift on edge seats: the 1.32x crop window already
+            // shift on edge seats: the 1.46x seat window already
             // clears the screen edge, and the old 7px shift
             // pushed seat 11 into seat 12 (1px gap, frames
             // overlapped when both wore VIP frames).

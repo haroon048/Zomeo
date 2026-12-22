@@ -184,8 +184,10 @@ void main() {
     // the store shows on the mic seat, VIP/SVIP included.
     // Audit: VIP8 hole is 0.485 of the art, so hole = mic
     // circle made art 2.06x the circle (giant, overlapping).
-    // Seat crop: DP = full circle, visible frame window
-    // 1.32x x 1.34x circle, inside the 1.59x cell pitch.
+    // Seat balance (Haroon photo 22 Dec, sides cut): window
+    // widened to 1.46x circle, biggest art scaled down so
+    // >=82% of its width shows; still inside the 1.59x cell
+    // pitch with a gap, no overlap.
     final source = File('lib/views/room/room_screen.dart').readAsStringSync();
     expect(source, contains('seatMode: true'));
     expect(source, isNot(contains('showTierFrame: false')));
@@ -214,17 +216,21 @@ void main() {
     );
     expect(find.byType(SvipFrameOverlay), findsOneWidget);
     final seatBox = tester.getSize(find.byType(SvipFrameOverlay));
-    expect(seatBox.width, closeTo(48 * 1.32, 0.1));
+    expect(seatBox.width, closeTo(48 * 1.46, 0.1));
     expect(seatBox.height, closeTo(48 * 1.34, 0.1));
     expect(seatBox.width, lessThan(48 * 1.59));
-    // All seats framed: clear gap between neighbours on a
-    // 390px phone (cell pitch 75.6, frame 62.8, gap ~13px),
-    // and no inward edge-seat shift pushing seat 11 into 12.
-    expect(seatBox.width, lessThan((390 - 12) / 5 - 12));
+    // All seats framed: gap between neighbours on a 390px
+    // phone (cell pitch 75.6, frame window ~69.5 at the real
+    // 47.6 circle, gap ~6px), no overlap, and no inward
+    // edge-seat shift pushing seat 11 into 12.
+    expect(seatBox.width, lessThan((390 - 12) / 5 - 5));
     expect(source, isNot(contains('i % 5 == 0 ? 7')));
+    // SVIP5 DP = frame hole: art capped at 48*1.46/0.82, hole
+    // 0.508 of it = ~43.4, still big/clear (0.90x circle).
     final dp = tester.getSize(find.byType(FittedBox).first);
-    expect(dp.width, closeTo(48, 0.1));
-    // Equipped store frame wins on the seat, same crop window.
+    expect(dp.width, closeTo(48 * 1.46 / 0.82 * 0.508, 0.5));
+    expect(dp.width, greaterThan(48 * 0.85));
+    // Equipped store frame wins on the seat, same window.
     final seated = AppUser(
       id: 1,
       name: 'Zomeo user',
@@ -252,7 +258,7 @@ void main() {
     expect(find.byType(AnimatedDecorationFrame), findsOneWidget);
     expect(find.byType(SvipFrameOverlay), findsNothing);
     final frameBox = tester.getSize(find.byType(AnimatedDecorationFrame));
-    expect(frameBox.width, closeTo(48 * 1.32, 0.1));
+    expect(frameBox.width, closeTo(48 * 1.46, 0.1));
     // ID/profile keeps the full uncropped frame.
     await tester.pumpWidget(
       MaterialApp(
@@ -303,12 +309,16 @@ void main() {
         ),
       );
       final box = tester.getSize(find.byType(frame.runtimeType));
-      expect(box.width, closeTo(48 * 1.32, 0.1));
+      expect(box.width, closeTo(48 * 1.46, 0.1));
       expect(box.height, closeTo(48 * 1.34, 0.1));
       final dpRect = tester.getRect(find.byType(FittedBox).first);
-      expect(dpRect.width, closeTo(48, 0.1));
+      // DP = hole: full circle on small-hole frames, >=0.85x
+      // circle on the biggest (VIP8/SVIP5) after the balance
+      // scale-down, so the face stays big and clear.
+      expect(dpRect.width, greaterThanOrEqualTo(48 * 0.85));
+      expect(dpRect.width, lessThanOrEqualTo(48.1));
       final clipRect = tester.getRect(find.byType(ClipRRect).first);
-      expect(clipRect.width, closeTo(48 * 1.32, 0.1));
+      expect(clipRect.width, closeTo(48 * 1.46, 0.1));
       // Crown room above the hole centre, banner room below it.
       expect(dpRect.center.dy - clipRect.top, closeTo(48 * 1.00, 0.1));
       expect(clipRect.bottom - dpRect.center.dy, closeTo(48 * 0.67, 0.1));
@@ -439,6 +449,46 @@ void main() {
     final dpRect = tester.getRect(find.byType(FittedBox).first);
     final artRect = tester.getRect(find.byType(Image));
     expect(dpRect.center.dx, closeTo(artRect.center.dx, 1.5));
+  });
+
+  testWidgets('all VIP/SVIP seat frames whole-looking, gap, DP clear', (
+    tester,
+  ) async {
+    // Simulation at the real 390px seat: circle 47.6, pitch
+    // 75.6. Every tier: window 1.46x circle (gap ~6px, no
+    // overlap), at least 82% of the art width inside the
+    // window (sides not cut flat), DP >= 0.85x circle.
+    const circle = 390 * 0.122;
+    final frames = <Widget>[
+      for (var t = 1; t <= 8; t++)
+        VipFrameOverlay(
+          tier: t,
+          size: circle,
+          seatMode: true,
+          child: const SizedBox(width: circle, height: circle),
+        ),
+      for (var t = 1; t <= 5; t++)
+        SvipFrameOverlay(
+          tier: t,
+          size: circle,
+          seatMode: true,
+          child: const SizedBox(width: circle, height: circle),
+        ),
+    ];
+    for (final frame in frames) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: Center(child: frame)),
+        ),
+      );
+      final clip = tester.getSize(find.byType(ClipRRect).first);
+      expect(clip.width, closeTo(circle * 1.46, 0.1));
+      expect(clip.width, lessThan((390 - 12) / 5 - 5));
+      final art = tester.getSize(find.byType(Image).first);
+      expect(clip.width / art.width, greaterThanOrEqualTo(0.82));
+      final dp = tester.getSize(find.byType(FittedBox).first);
+      expect(dp.width, greaterThanOrEqualTo(circle * 0.85));
+    }
   });
 
   test('opus SDP tuned for clear voice', () {

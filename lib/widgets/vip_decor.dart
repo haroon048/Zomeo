@@ -89,7 +89,7 @@ class VipFrameOverlay extends StatefulWidget {
   final double size;
   final Widget child;
   // Mic-seat mode: DP is the full mic circle, frame ring on its
-  // border, art cropped to 1.32x circle (see _buildFrame).
+  // border, art in a 1.46x seat window (see _buildFrame).
   final bool seatMode;
   const VipFrameOverlay({
     super.key,
@@ -126,7 +126,7 @@ class _VipFrameOverlayState extends State<VipFrameOverlay>
     return LayoutBuilder(
       builder: (context, constraints) {
         var eff = widget.size;
-        final divW = widget.seatMode ? 1.32 : 1.62;
+        final divW = widget.seatMode ? 1.46 : 1.62;
         final divH = widget.seatMode ? 1.34 : 1.62;
         if (constraints.maxWidth.isFinite) {
           eff = math.min(eff, constraints.maxWidth / divW);
@@ -141,7 +141,7 @@ class _VipFrameOverlayState extends State<VipFrameOverlay>
 
   Widget _buildFrame(BuildContext context, double size) {
     final style = VipStyle.of(widget.tier)!;
-    final boxW = size * (widget.seatMode ? 1.32 : 1.62);
+    final boxW = size * (widget.seatMode ? 1.46 : 1.62);
     final boxH = size * (widget.seatMode ? 1.34 : 1.62);
     final box = boxW;
     // Scale the art so its measured ring hole is as large as the
@@ -165,8 +165,20 @@ class _VipFrameOverlayState extends State<VipFrameOverlay>
     // banner/wings show as a small spill, never a giant frame,
     // and the DP never shrinks inside the mic. Profile keeps
     // full art.
-    final artW = size / ringD;
-    final avatarD = widget.seatMode ? size : artW * ringD * 1.22;
+    // Seat balance (Haroon photo 22 Dec: frame upar sahi, right/
+    // left se cut): window widened 1.32x -> 1.46x circle (still
+    // inside the 1.59x cell pitch, ~6px gap between neighbours
+    // on a 390px phone, no overlap) and the biggest art scaled
+    // down a little so at least 82% of its width shows instead
+    // of 64% (VIP8). Small-hole tiers keep DP = full circle;
+    // VIP7/8 DP is 0.86-0.91x circle, still big and clear with
+    // the face zoom. Whole art at full DP would be 2.06x the
+    // circle and overlap both neighbours, so this is the
+    // balance point. Profile keeps the full uncropped frame.
+    final artW = widget.seatMode
+        ? math.min(size / ringD, size * 1.46 / 0.82)
+        : size / ringD;
+    final avatarD = widget.seatMode ? artW * ringD : artW * ringD * 1.22;
     final centerX = widget.seatMode
         ? boxW / 2
         : (box / 2).clamp(
@@ -262,20 +274,18 @@ class _VipFrameOverlayState extends State<VipFrameOverlay>
   }
 }
 
-/// Seat-mode art crop: rounded window 1.32x the mic circle wide,
-/// so big-crown/wings art reads as a ring on the mic border with
-/// a small spill (Ayome seat look) instead of a frame twice the
-/// seat width. The window is asymmetric: it reaches 1.00x the
-/// circle ABOVE the hole centre so the whole crown shows (the
-/// old centred 1.34x window cut the VIP8 crown flat at 0.67x,
-/// Haroon photo 22 Dec), but only 0.67x below, so the banner
-/// stays where it was and never covers the name. Width 1.32x
-/// (was 1.42x): with every seat framed the old window left only
-/// ~8px between neighbours on a 390px phone and edge seats
-/// touched; 1.32x leaves a clear ~13px gap while the DP stays
-/// the full mic circle, so the frame still reads premium and
-/// the face never shrinks. The crown simply paints into the
-/// empty space above the seat.
+/// Seat-mode art window: 1.46x the mic circle wide, so the
+/// frame shows whole-looking (wings included) instead of the
+/// right/left sides being cut flat (Haroon photo 22 Dec),
+/// while still sitting inside the 1.59x cell pitch with a
+/// ~6px gap between neighbours on a 390px phone -- no
+/// overlap, edge seats clear of the screen edge. The biggest
+/// art is scaled down a little first (see _buildFrame) so at
+/// least 82% of its width is inside this window. The window
+/// is asymmetric: 1.00x the circle ABOVE the hole centre so
+/// the whole crown shows, only 0.67x below so the banner
+/// never covers the name. Corner radius is small (0.22x) so
+/// the sides do not look cut on a curve.
 Widget _seatClip(
   bool seatMode,
   double size,
@@ -288,7 +298,7 @@ Widget _seatClip(
   Widget art,
 ) {
   if (!seatMode) return art;
-  final clipW = size * 1.32;
+  final clipW = size * 1.46;
   final clipTop = size * 1.00;
   final clipH = clipTop + size * 0.67;
   return Stack(
@@ -300,7 +310,7 @@ Widget _seatClip(
         width: clipW,
         height: clipH,
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(size * 0.48),
+          borderRadius: BorderRadius.circular(size * 0.22),
           child: Stack(
             clipBehavior: Clip.none,
             children: [
@@ -674,7 +684,7 @@ class _SvipFrameOverlayState extends State<SvipFrameOverlay>
     return LayoutBuilder(
       builder: (context, constraints) {
         var eff = widget.size;
-        final divW = widget.seatMode ? 1.32 : 1.62;
+        final divW = widget.seatMode ? 1.46 : 1.62;
         final divH = widget.seatMode ? 1.34 : 1.62;
         if (constraints.maxWidth.isFinite) {
           eff = math.min(eff, constraints.maxWidth / divW);
@@ -689,7 +699,7 @@ class _SvipFrameOverlayState extends State<SvipFrameOverlay>
 
   Widget _buildFrame(BuildContext context, double size) {
     final style = SvipDecor.styleOf(widget.tier)!;
-    final boxW = size * (widget.seatMode ? 1.32 : 1.62);
+    final boxW = size * (widget.seatMode ? 1.46 : 1.62);
     final boxH = size * (widget.seatMode ? 1.34 : 1.62);
     final box = boxW;
     final amp = 0.45 + 0.55 * widget.level.clamp(0.0, 1.0);
@@ -697,8 +707,12 @@ class _SvipFrameOverlayState extends State<SvipFrameOverlay>
     // Ayome seat look (see VipFrameOverlay): DP hole full mic
     // size, frame ring on the border, wings spill outside.
     // Seat crop logic: see VipFrameOverlay audit note.
-    final artW = size / ringD;
-    final avatarD = widget.seatMode ? size : artW * ringD * 1.22;
+    // Same seat balance as VipFrameOverlay: 1.46x window, art
+    // scaled so >=82% of its width shows, DP = frame hole.
+    final artW = widget.seatMode
+        ? math.min(size / ringD, size * 1.46 / 0.82)
+        : size / ringD;
+    final avatarD = widget.seatMode ? artW * ringD : artW * ringD * 1.22;
     final centerX = widget.seatMode
         ? boxW / 2
         : (box / 2).clamp(
