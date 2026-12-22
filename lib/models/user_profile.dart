@@ -25,6 +25,7 @@ class UserProfile {
   final int vipTier;
   final int svipTier;
   final bool goldenId;
+  final bool profileComplete;
 
   const UserProfile({
     required this.uid,
@@ -52,6 +53,7 @@ class UserProfile {
     this.vipTier = 0,
     this.svipTier = 0,
     this.goldenId = false,
+    this.profileComplete = false,
     this.settings = const {},
   });
 
@@ -66,6 +68,7 @@ class UserProfile {
     String? equippedMicWaveId,
     String? equippedVehicleId,
     String? equippedEntryId,
+    bool? profileComplete,
   }) => UserProfile(
     uid: uid,
     email: email,
@@ -93,6 +96,7 @@ class UserProfile {
     vipTier: vipTier,
     svipTier: svipTier,
     goldenId: goldenId,
+    profileComplete: profileComplete ?? this.profileComplete,
   );
 
   /// The single equipped item id for an equip field ('' = none).
@@ -107,7 +111,11 @@ class UserProfile {
     _ => '',
   };
 
-  bool get needsSetup => nickname.trim().length < 2 || gender.trim().isEmpty;
+  // Once setup is completed it must never show again, even if a
+  // later partial profile load is missing gender/nickname.
+  bool get needsSetup =>
+      !profileComplete &&
+      (nickname.trim().length < 2 || gender.trim().isEmpty);
 
   factory UserProfile.fromMap(String uid, Map<String, dynamic> data) {
     // Tolerant parsing: one legacy field with a wrong type must
@@ -124,11 +132,13 @@ class UserProfile {
       return int.tryParse('$v') ?? fallback;
     }
 
+    final nickname = str('nickname');
+    final gender = str('gender');
     return UserProfile(
       uid: uid,
       email: str('email'),
-      nickname: str('nickname'),
-      gender: str('gender'),
+      nickname: nickname,
+      gender: gender,
       country: str('country', 'PK'),
       level: num_('level', 1),
       bio: str('bio', 'New to Mini Voice Party.'),
@@ -155,6 +165,11 @@ class UserProfile {
       vipTier: num_('vipTier').clamp(0, 8),
       svipTier: num_('svipTier').clamp(0, 5),
       goldenId: data['goldenId'] == true,
+      // Legacy accounts completed setup before this flag existed:
+      // a real nickname + gender already means setup is done.
+      profileComplete:
+          data['profileComplete'] == true ||
+          (nickname.trim().length >= 2 && gender.trim().isNotEmpty),
     );
   }
 }

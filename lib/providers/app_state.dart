@@ -4341,6 +4341,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       equippedVehicleId: profile.equippedVehicleId,
       equippedEntryId: profile.equippedEntryId,
       avatarPreset: presetId,
+      profileComplete: profile.profileComplete,
     );
     me = AppUser(
       id: me.id,

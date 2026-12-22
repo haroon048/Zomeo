@@ -429,7 +429,7 @@ service cloud.firestore {
 
       allow create: if isSelf(uid)
         && request.resource.data.keys().hasOnly([
-          'nickname', 'nicknameLower', 'gender', 'country', 'level', 'bio',
+          'nickname', 'nicknameLower', 'gender', 'profileComplete', 'country', 'level', 'bio',
           'isAnonymous', 'avatarUrl', 'familyId', 'equippedFrameId',
           'equippedSeatFrameId', 'equippedMicWaveId', 'equippedVehicleId',
           'equippedEntryId', 'avatarPreset', 'createdAt', 'updatedAt'
@@ -437,6 +437,7 @@ service cloud.firestore {
         && request.resource.data.nickname is string
         && request.resource.data.nickname.size() <= 40
         && request.resource.data.nicknameLower == request.resource.data.nickname.lower()
+        && (!('profileComplete' in request.resource.data) || request.resource.data.profileComplete is bool)
         && request.resource.data.level == 1
         && equippedValue(request.resource.data, 'equippedFrameId') == ''
         && equippedValue(request.resource.data, 'equippedSeatFrameId') == ''
@@ -460,7 +461,7 @@ service cloud.firestore {
 
       allow update: if isSelf(uid)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'email', 'nickname', 'nicknameLower', 'gender', 'country', 'bio',
+          'email', 'nickname', 'nicknameLower', 'gender', 'profileComplete', 'country', 'bio',
           'isAnonymous', 'avatarUrl', 'familyId', 'equippedFrameId',
           'equippedSeatFrameId', 'equippedMicWaveId', 'equippedVehicleId',
           'equippedEntryId', 'avatarPreset', 'currentRoomId', 'settings', 'updatedAt'
@@ -472,6 +473,7 @@ service cloud.firestore {
         && request.resource.data.nickname is string
         && request.resource.data.nickname.size() <= 40
         && request.resource.data.nicknameLower == request.resource.data.nickname.lower()
+        && (!('profileComplete' in request.resource.data) || request.resource.data.profileComplete is bool)
         && validAvatarField(request.resource.data, 'avatarUrl')
         && (!('avatarPreset' in request.resource.data)
           || request.resource.data.avatarPreset in ['', 'preset-1', 'preset-2', 'preset-3', 'preset-4', 'preset-5', 'preset-6', 'preset-7', 'preset-8'])

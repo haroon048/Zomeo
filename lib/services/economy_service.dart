@@ -144,6 +144,7 @@ class EconomyService {
           profileData['isAnonymous'],
           profile.isAnonymous,
         ),
+        profileComplete: profile.profileComplete,
       );
       if (!wallet.exists) {
         transaction.set(

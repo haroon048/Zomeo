@@ -156,6 +156,10 @@ class AuthService {
       level: 1,
       bio: 'New to Mini Voice Party.',
       isAnonymous: user.isAnonymous,
+      // Session-only fallback (slow/failed profile load): the real
+      // setup state is unknown, so never bounce an existing user
+      // back to Set up profile from here. The next real load decides.
+      profileComplete: true,
     );
   }
 
@@ -185,6 +189,13 @@ class AuthService {
       if (data.containsKey('email')) {
         updates['email'] = FieldValue.delete();
         data.remove('email');
+      }
+      final gender = (data['gender'] as String? ?? '').trim();
+      if (data['profileComplete'] != true &&
+          nickname.trim().length >= 2 &&
+          gender.isNotEmpty) {
+        updates['profileComplete'] = true;
+        data['profileComplete'] = true;
       }
       if (data['nicknameLower'] != nickname.trim().toLowerCase()) {
         updates['nicknameLower'] = nickname.trim().toLowerCase();
@@ -283,6 +294,7 @@ class AuthService {
         'nickname': nickname.trim(),
         'nicknameLower': nickname.trim().toLowerCase(),
         'gender': gender,
+        'profileComplete': true,
         'country': 'PK',
         'bio': bio.trim().isEmpty ? 'New to Mini Voice Party.' : bio.trim(),
         if (avatarUrl.isNotEmpty) 'avatarUrl': avatarUrl,
@@ -291,14 +303,30 @@ class AuthService {
       }, SetOptions(merge: true));
     } on FirebaseException catch (error) {
       if (error.code != 'permission-denied') rethrow;
-      await ref.update({
-        'nickname': nickname.trim(),
-        'nicknameLower': nickname.trim().toLowerCase(),
-        'gender': gender,
-        if (bio.trim().isNotEmpty) 'bio': bio.trim(),
-        if (avatarUrl.isNotEmpty) 'avatarUrl': avatarUrl,
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
+      try {
+        await ref.update({
+          'nickname': nickname.trim(),
+          'nicknameLower': nickname.trim().toLowerCase(),
+          'gender': gender,
+          'profileComplete': true,
+          if (bio.trim().isNotEmpty) 'bio': bio.trim(),
+          if (avatarUrl.isNotEmpty) 'avatarUrl': avatarUrl,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      } on FirebaseException catch (retryError) {
+        // Rules not published yet may reject the new flag; saving
+        // nickname+gender still completes setup (legacy-complete
+        // detection), and the flag backfills after rules publish.
+        if (retryError.code != 'permission-denied') rethrow;
+        await ref.update({
+          'nickname': nickname.trim(),
+          'nicknameLower': nickname.trim().toLowerCase(),
+          'gender': gender,
+          if (bio.trim().isNotEmpty) 'bio': bio.trim(),
+          if (avatarUrl.isNotEmpty) 'avatarUrl': avatarUrl,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
     }
     final snapshot = await ref.get();
     final data = Map<String, dynamic>.from(snapshot.data() ?? {});
