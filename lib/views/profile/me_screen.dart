@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -44,316 +42,329 @@ class MeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F7FA),
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            _header(context, state),
-            _statsRow(context, state),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _balanceCard(
-                          context,
-                          'VIP',
-                          state.vipTier > 0
-                              ? 'VIP ${state.vipTier} >'
-                              : 'Not active >',
-                          'assets/cards/vip-card.png',
-                          0.145,
-                          0.765,
-                          0.32,
-                          () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => const VipScreen(svip: false),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _balanceCard(
-                          context,
-                          'Balance',
-                          '${state.formatNumber(state.coins)} >',
-                          'assets/cards/balance-card.png',
-                          0.175,
-                          0.605,
-                          0.29,
-                          () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => const WalletScreen(),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _balanceCard(
-                          context,
-                          'SVIP',
-                          state.svipTier > 0
-                              ? 'SVIP ${state.svipTier} >'
-                              : 'Not active >',
-                          'assets/cards/svip-card.png',
-                          0.175,
-                          0.695,
-                          0.29,
-                          () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => const VipScreen(),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _balanceCard(
-                          context,
-                          'Withdraw',
-                          '${state.formatNumber(state.beans)} beans >',
-                          'assets/cards/withdraw-card.png',
-                          0.065,
-                          0.625,
-                          0.29,
-                          () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => const WalletScreen(initialTab: 1),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  _menuGroup([
-                    _menuRow(
-                      context,
-                      Icons.cottage_outlined,
-                      'Host center',
-                      () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const HostCenterScreen(),
-                        ),
-                      ),
-                    ),
-                    _menuRow(
-                      context,
-                      Icons.image_outlined,
-                      'Upload room theme',
-                      () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const UploadRoomThemeScreen(),
-                        ),
-                      ),
-                    ),
-                  ]),
-                  const SizedBox(height: 16),
-                  _menuGroup([
-                    _menuRow(
-                      context,
-                      Icons.military_tech_outlined,
-                      'Medal gallery',
-                      () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const MedalGalleryScreen(),
-                        ),
-                      ),
-                    ),
-                    _menuRow(
-                      context,
-                      Icons.storefront_outlined,
-                      'Store',
-                      () => Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const StoreScreen()),
-                      ),
-                    ),
-                    _menuRow(
-                      context,
-                      Icons.shopping_bag_outlined,
-                      'My dress',
-                      () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const MyDressScreen(),
-                        ),
-                      ),
-                    ),
-                    _menuRow(
-                      context,
-                      Icons.people_outline,
-                      'Family',
-                      () => Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const FamilyScreen()),
-                      ),
-                    ),
-                    _menuRow(
-                      context,
-                      Icons.star_border_rounded,
-                      'Level',
-                      () => Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const LevelScreen()),
-                      ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          LevelPill(level: state.me.level),
-                          const SizedBox(width: 4),
-                          CharmPill(value: state.fansCount),
-                          const SizedBox(width: 6),
-                          const Icon(
-                            Icons.chevron_right,
-                            size: 19,
-                            color: AppTheme.muted,
-                          ),
-                        ],
-                      ),
-                    ),
-                    _menuRow(
-                      context,
-                      Icons.library_music_outlined,
-                      'Transfer songs',
-                      () => _transferSongsSheet(context),
-                    ),
-                  ]),
-                  const SizedBox(height: 16),
-                  _menuGroup([
-                    _menuRow(
-                      context,
-                      Icons.diversity_3_outlined,
-                      'Community',
-                      () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const CommunityScreen(),
-                        ),
-                      ),
-                    ),
-                    _menuRow(
-                      context,
-                      Icons.photo_library_outlined,
-                      'Moments',
-                      () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const MomentsScreen(),
-                        ),
-                      ),
-                    ),
-                    _menuRow(
-                      context,
-                      Icons.task_alt_outlined,
-                      'Tasks and check-in',
-                      () => Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const TasksScreen()),
-                      ),
-                    ),
-                    _menuRow(
-                      context,
-                      Icons.groups_outlined,
-                      'Agency',
-                      () => Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const AgencyScreen()),
-                      ),
-                    ),
-                    _menuRow(
-                      context,
-                      Icons.help_outline,
-                      'Feedback & Help',
-                      () => Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const HelpScreen()),
-                      ),
-                    ),
-                    _menuRow(
-                      context,
-                      Icons.edit_outlined,
-                      'Edit profile',
-                      () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const EditProfileScreen(),
-                        ),
-                      ),
-                    ),
-                    _menuRow(
-                      context,
-                      Icons.face_outlined,
-                      'Avatar preset',
-                      () => _avatarPresetSheet(context, state),
-                    ),
-                    if (state.isAdmin)
-                      _menuRow(
-                        context,
-                        Icons.workspace_premium_outlined,
-                        'Manager panel',
-                        () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const ManagerPanelScreen(),
-                          ),
-                        ),
-                      ),
-                    if (state.isAdmin)
-                      _menuRow(
-                        context,
-                        Icons.admin_panel_settings_outlined,
-                        'Admin panel',
-                        () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const AdminPanelScreen(),
-                          ),
-                        ),
-                      ),
-                  ]),
-                  const SizedBox(height: 16),
-                  _menuGroup([
-                    _menuRow(
-                      context,
-                      Icons.settings_outlined,
-                      'Setting',
-                      () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const SettingsScreen(),
-                        ),
-                      ),
-                    ),
-                  ]),
-                  if (state.isSuspended) ...[
-                    const SizedBox(height: 16),
-                    ProCard(
-                      color: const Color(0xFFFFF0F0),
-                      padding: const EdgeInsets.all(14),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Icon(
-                            Icons.error_outline,
-                            color: AppTheme.err,
-                            size: 22,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              state.suspensionMessage,
-                              style: AppTheme.body(
-                                13,
-                                weight: FontWeight.w600,
-                                color: AppTheme.err,
+      backgroundColor: AppTheme.bg,
+      body: ProBackground(
+        child: SingleChildScrollView(
+          child: Column(
+            children: [
+              _header(context, state),
+              _statsRow(context, state),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _balanceCard(
+                            context,
+                            'VIP',
+                            state.vipTier > 0
+                                ? 'VIP ${state.vipTier} >'
+                                : 'Not active >',
+                            'assets/cards/vip-card.png',
+                            0.145,
+                            0.765,
+                            0.32,
+                            () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const VipScreen(svip: false),
                               ),
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _balanceCard(
+                            context,
+                            'Balance',
+                            '${state.formatNumber(state.coins)} >',
+                            'assets/cards/balance-card.png',
+                            0.175,
+                            0.605,
+                            0.29,
+                            () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const WalletScreen(),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _balanceCard(
+                            context,
+                            'SVIP',
+                            state.svipTier > 0
+                                ? 'SVIP ${state.svipTier} >'
+                                : 'Not active >',
+                            'assets/cards/svip-card.png',
+                            0.175,
+                            0.695,
+                            0.29,
+                            () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const VipScreen(),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _balanceCard(
+                            context,
+                            'Withdraw',
+                            '${state.formatNumber(state.beans)} beans >',
+                            'assets/cards/withdraw-card.png',
+                            0.065,
+                            0.625,
+                            0.29,
+                            () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    const WalletScreen(initialTab: 1),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    _menuGroup([
+                      _menuRow(
+                        context,
+                        Icons.cottage_outlined,
+                        'Host center',
+                        () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const HostCenterScreen(),
+                          ),
+                        ),
+                      ),
+                      _menuRow(
+                        context,
+                        Icons.image_outlined,
+                        'Upload room theme',
+                        () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const UploadRoomThemeScreen(),
+                          ),
+                        ),
+                      ),
+                    ]),
+                    const SizedBox(height: 16),
+                    _menuGroup([
+                      _menuRow(
+                        context,
+                        Icons.military_tech_outlined,
+                        'Medal gallery',
+                        () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const MedalGalleryScreen(),
+                          ),
+                        ),
+                      ),
+                      _menuRow(
+                        context,
+                        Icons.storefront_outlined,
+                        'Store',
+                        () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const StoreScreen(),
+                          ),
+                        ),
+                      ),
+                      _menuRow(
+                        context,
+                        Icons.shopping_bag_outlined,
+                        'My dress',
+                        () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const MyDressScreen(),
+                          ),
+                        ),
+                      ),
+                      _menuRow(
+                        context,
+                        Icons.people_outline,
+                        'Family',
+                        () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const FamilyScreen(),
+                          ),
+                        ),
+                      ),
+                      _menuRow(
+                        context,
+                        Icons.star_border_rounded,
+                        'Level',
+                        () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const LevelScreen(),
+                          ),
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            LevelPill(level: state.me.level),
+                            const SizedBox(width: 4),
+                            CharmPill(value: state.fansCount),
+                            const SizedBox(width: 6),
+                            const Icon(
+                              Icons.chevron_right,
+                              size: 19,
+                              color: AppTheme.muted,
+                            ),
+                          ],
+                        ),
+                      ),
+                      _menuRow(
+                        context,
+                        Icons.library_music_outlined,
+                        'Transfer songs',
+                        () => _transferSongsSheet(context),
+                      ),
+                    ]),
+                    const SizedBox(height: 16),
+                    _menuGroup([
+                      _menuRow(
+                        context,
+                        Icons.diversity_3_outlined,
+                        'Community',
+                        () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const CommunityScreen(),
+                          ),
+                        ),
+                      ),
+                      _menuRow(
+                        context,
+                        Icons.photo_library_outlined,
+                        'Moments',
+                        () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const MomentsScreen(),
+                          ),
+                        ),
+                      ),
+                      _menuRow(
+                        context,
+                        Icons.task_alt_outlined,
+                        'Tasks and check-in',
+                        () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const TasksScreen(),
+                          ),
+                        ),
+                      ),
+                      _menuRow(
+                        context,
+                        Icons.groups_outlined,
+                        'Agency',
+                        () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const AgencyScreen(),
+                          ),
+                        ),
+                      ),
+                      _menuRow(
+                        context,
+                        Icons.help_outline,
+                        'Feedback & Help',
+                        () => Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => const HelpScreen()),
+                        ),
+                      ),
+                      _menuRow(
+                        context,
+                        Icons.edit_outlined,
+                        'Edit profile',
+                        () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const EditProfileScreen(),
+                          ),
+                        ),
+                      ),
+                      _menuRow(
+                        context,
+                        Icons.face_outlined,
+                        'Avatar preset',
+                        () => _avatarPresetSheet(context, state),
+                      ),
+                      if (state.isAdmin)
+                        _menuRow(
+                          context,
+                          Icons.workspace_premium_outlined,
+                          'Manager panel',
+                          () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const ManagerPanelScreen(),
+                            ),
+                          ),
+                        ),
+                      if (state.isAdmin)
+                        _menuRow(
+                          context,
+                          Icons.admin_panel_settings_outlined,
+                          'Admin panel',
+                          () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const AdminPanelScreen(),
+                            ),
+                          ),
+                        ),
+                    ]),
+                    const SizedBox(height: 16),
+                    _menuGroup([
+                      _menuRow(
+                        context,
+                        Icons.settings_outlined,
+                        'Setting',
+                        () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const SettingsScreen(),
+                          ),
+                        ),
+                      ),
+                    ]),
+                    if (state.isSuspended) ...[
+                      const SizedBox(height: 16),
+                      ProCard(
+                        color: AppTheme.card2,
+                        padding: const EdgeInsets.all(14),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(
+                              Icons.error_outline,
+                              color: AppTheme.err,
+                              size: 22,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                state.suspensionMessage,
+                                style: AppTheme.body(
+                                  13,
+                                  weight: FontWeight.w600,
+                                  color: AppTheme.err,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -441,7 +452,6 @@ class MeScreen extends StatelessWidget {
       ),
       child: Stack(
         children: [
-          Positioned.fill(child: CustomPaint(painter: _FestiveBannerPainter())),
           // Backdrop only with no own frame, and kept inside the
           // avatar's reserved box (92 * 1.62) at the same origin,
           // so its wings never stick out past the header edge.
@@ -553,7 +563,7 @@ class MeScreen extends StatelessWidget {
                               child: Icon(
                                 Icons.copy,
                                 size: 16,
-                                color: Color(0xFF6B6B78),
+                                color: AppTheme.muted,
                               ),
                             ),
                           ),
@@ -588,7 +598,7 @@ class MeScreen extends StatelessWidget {
                   child: Icon(
                     Icons.chevron_right,
                     size: 30,
-                    color: Color(0xFF3A3A44),
+                    color: AppTheme.text,
                   ),
                 ),
               ],
@@ -914,7 +924,7 @@ class MeScreen extends StatelessWidget {
                 style: AppTheme.body(
                   13,
                   weight: FontWeight.w600,
-                  color: const Color(0xFF9A9AA5),
+                  color: AppTheme.muted,
                 ),
               ),
             ],
@@ -966,7 +976,7 @@ class MeScreen extends StatelessWidget {
                     style: AppTheme.body(
                       13,
                       weight: FontWeight.w600,
-                      color: const Color(0xFF9A9AA5),
+                      color: AppTheme.muted,
                     ),
                   ),
                 ],
@@ -1113,7 +1123,7 @@ class MeScreen extends StatelessWidget {
               Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  Icon(icon, size: 28, color: const Color(0xFF2B2B36)),
+                  Icon(icon, size: 28, color: AppTheme.gold2),
                   Positioned(
                     right: -2,
                     bottom: -1,
@@ -1137,7 +1147,7 @@ class MeScreen extends StatelessWidget {
                   style: AppTheme.body(
                     16,
                     weight: FontWeight.w600,
-                    color: const Color(0xFF2B2B36),
+                    color: AppTheme.text,
                   ),
                 ),
               ),
@@ -1154,141 +1164,4 @@ class MeScreen extends StatelessWidget {
       ),
     );
   }
-}
-
-class _FestiveBannerPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color(0xFFFFC46B),
-            Color(0xFFFF8A3D),
-            Color(0xFFFF5E3A),
-            Color(0xFFF2C14E),
-          ],
-        ).createShader(rect),
-    );
-    // Fireworks
-    void burst(Offset center, double r, Color color) {
-      final paint = Paint()
-        ..color = color.withValues(alpha: 0.85)
-        ..strokeWidth = 2
-        ..strokeCap = StrokeCap.round;
-      for (var i = 0; i < 12; i++) {
-        final angle = i * math.pi / 6;
-        canvas.drawLine(
-          center + Offset(math.cos(angle), math.sin(angle)) * r * 0.35,
-          center + Offset(math.cos(angle), math.sin(angle)) * r,
-          paint,
-        );
-      }
-      canvas.drawCircle(center, 2.5, Paint()..color = Colors.white);
-    }
-
-    burst(Offset(size.width * 0.16, size.height * 0.22), 26, Colors.white);
-    burst(
-      Offset(size.width * 0.62, size.height * 0.16),
-      20,
-      const Color(0xFFFFE082),
-    );
-    burst(Offset(size.width * 0.9, size.height * 0.3), 16, Colors.white);
-    // Balloons
-    void balloon(Offset center, double r, Color color) {
-      canvas.drawOval(
-        Rect.fromCenter(center: center, width: r * 1.6, height: r * 2),
-        Paint()..color = color.withValues(alpha: 0.75),
-      );
-      final path = Path()
-        ..moveTo(center.dx, center.dy + r)
-        ..quadraticBezierTo(
-          center.dx + 6,
-          center.dy + r + 14,
-          center.dx - 3,
-          center.dy + r + 26,
-        );
-      canvas.drawPath(
-        path,
-        Paint()
-          ..color = Colors.white.withValues(alpha: 0.7)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.2,
-      );
-    }
-
-    balloon(
-      Offset(size.width * 0.42, size.height * 0.2),
-      13,
-      const Color(0xFFFF7BAC),
-    );
-    balloon(
-      Offset(size.width * 0.78, size.height * 0.14),
-      11,
-      const Color(0xFFFFB03A),
-    );
-    // Confetti
-    final confetti = [
-      const Color(0xFFE84393),
-      const Color(0xFF14B8A6),
-      Colors.white,
-      const Color(0xFFFFD54F),
-    ];
-    for (var i = 0; i < 26; i++) {
-      final x = (i * 53 % 100) / 100 * size.width;
-      final y = (i * 37 % 70) / 100 * size.height;
-      canvas.save();
-      canvas.translate(x, y);
-      canvas.rotate(i * 0.7);
-      canvas.drawRect(
-        const Rect.fromLTWH(-3, -1.5, 6, 3),
-        Paint()..color = confetti[i % confetti.length].withValues(alpha: 0.8),
-      );
-      canvas.restore();
-    }
-    // Skyline silhouette
-    final skyline = Path()..moveTo(0, size.height);
-    final base = size.height;
-    final towers = [0.42, 0.62, 0.5, 0.78, 0.56, 0.68, 0.46, 0.6];
-    final step = size.width / towers.length;
-    for (var i = 0; i < towers.length; i++) {
-      final x = i * step;
-      final top = base - size.height * 0.34 * towers[i];
-      skyline
-        ..lineTo(x, top + 10)
-        ..quadraticBezierTo(x + step / 2, top - 12, x + step, top + 10);
-    }
-    skyline
-      ..lineTo(size.width, base)
-      ..close();
-    canvas.drawPath(
-      skyline,
-      Paint()..color = const Color(0xFFB45309).withValues(alpha: 0.28),
-    );
-    // Fade into page background
-    canvas.drawRect(
-      Rect.fromLTWH(0, size.height * 0.62, size.width, size.height * 0.38),
-      Paint()
-        ..shader =
-            const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0x00F7F7FA), Color(0xFFF7F7FA)],
-            ).createShader(
-              Rect.fromLTWH(
-                0,
-                size.height * 0.62,
-                size.width,
-                size.height * 0.38,
-              ),
-            ),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
