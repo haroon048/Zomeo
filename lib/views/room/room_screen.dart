@@ -91,12 +91,21 @@ class _RoomScreenState extends State<RoomScreen> {
     // OFF in the panel shows no VIP/SVIP entry effect (the normal
     // "entered the room" banner still shows).
     final config = context.read<AppState>().appConfig;
-    final showSvip =
-        svipTier > 0 && config.entryEnabled(svip: true, tier: svipTier);
-    final showVip =
-        !showSvip &&
-        vipTier > 0 &&
+    // VIP 1 entry is the supplied full-screen video: it must show
+    // as video for everyone, never as the SVIP/VIP card, even when
+    // the account also holds SVIP or an equipped car/entry.
+    final showVip1Video =
+        VipEntryEffect.hasVideoEntry(vipTier) &&
         config.entryEnabled(svip: false, tier: vipTier);
+    final showSvip =
+        !showVip1Video &&
+        svipTier > 0 &&
+        config.entryEnabled(svip: true, tier: svipTier);
+    final showVip =
+        showVip1Video ||
+        (!showSvip &&
+            vipTier > 0 &&
+            config.entryEnabled(svip: false, tier: vipTier));
     _entranceTimer?.cancel();
     setState(() {
       _entranceName = name;
@@ -109,7 +118,9 @@ class _RoomScreenState extends State<RoomScreen> {
       _entranceSvipTier = showSvip ? svipTier : 0;
     });
     _entranceTimer = Timer(
-      CarEntryEffect.hasVehicle(vehicleId)
+      showVip1Video
+          ? VipEntryEffect.durationFor(vipTier)
+          : CarEntryEffect.hasVehicle(vehicleId)
           ? CarEntryEffect.duration
           : EntryEffectOverlay.isVideoEntry(entryId)
           ? EntryEffectOverlay.duration
@@ -1008,11 +1019,23 @@ class _RoomScreenState extends State<RoomScreen> {
                               ),
                             ),
                           ),
-                        // Car entry has its own name pill; the generic
-                        // banner must not duplicate it.
+                        // Full-screen entry effects (VIP 1 video,
+                        // car, video entry, VIP/SVIP card) carry
+                        // their own name pill; the generic banner
+                        // card must not show behind/after them.
                         if (_entranceName != null &&
+                            !VipEntryEffect.hasVideoEntry(
+                              _entranceVipTier,
+                            ) &&
                             !CarEntryEffect.hasVehicle(
                               _entranceVehicleId ?? '',
+                            ) &&
+                            !EntryEffectOverlay.isVideoEntry(
+                              _entranceEntryId ?? '',
+                            ) &&
+                            !VipEntryEffect.hasEffect(_entranceVipTier) &&
+                            !VipEntryEffect.hasSvipEffect(
+                              _entranceSvipTier,
                             ))
                           Padding(
                             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -1281,10 +1304,25 @@ class _RoomScreenState extends State<RoomScreen> {
                         ),
                       ),
                     ),
-                  // Equipped car entry always plays (moving, full
+                  // VIP 1 supplied entry video first: full screen
+                  // for everyone, never the card/car/entry behind
+                  // it. Then equipped car entry (moving, full
                   // screen) — a stale/video entry id or VIP tier
                   // must never suppress it to a text line only.
-                  if (CarEntryEffect.hasVehicle(_entranceVehicleId ?? '') &&
+                  if (VipEntryEffect.hasVideoEntry(_entranceVipTier) &&
+                      _entranceName != null)
+                    Positioned.fill(
+                      child: EntryEffectOverlay(
+                        key: ValueKey('vip1-video-entry-$_entranceName'),
+                        effectId: 'vip-entry-1',
+                        name: _entranceName!,
+                        avatarUrl: _entranceAvatarUrl ?? '',
+                        onDone: _hideEntrance,
+                      ),
+                    )
+                  else if (CarEntryEffect.hasVehicle(
+                        _entranceVehicleId ?? '',
+                      ) &&
                       _entranceName != null)
                     Positioned.fill(
                       child: CarEntryEffect(

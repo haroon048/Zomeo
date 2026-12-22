@@ -290,7 +290,14 @@ class _VipEntryEffectState extends State<VipEntryEffect>
 
   bool get _isSvip => VipEntryEffect.hasSvipEffect(widget.svipLevel);
 
-  Duration get _duration => _isSvip
+  // VIP 1's supplied entry is a full-screen video, not a card: it
+  // wins even when the same account also holds an SVIP tier (the
+  // SVIP card used to swallow it, so only a card showed on entry).
+  bool get _isVip1Video => VipEntryEffect.hasVideoEntry(widget.level);
+
+  Duration get _duration => _isVip1Video
+      ? VipEntryEffect.durationFor(widget.level)
+      : _isSvip
       ? VipEntryEffect.svipDurationFor(widget.svipLevel)
       : VipEntryEffect.durationFor(widget.level);
 
@@ -327,7 +334,7 @@ class _VipEntryEffectState extends State<VipEntryEffect>
 
   @override
   Widget build(BuildContext context) {
-    if (!_isSvip && VipEntryEffect.hasVideoEntry(widget.level)) {
+    if (_isVip1Video) {
       return EntryEffectOverlay(
         effectId: 'vip-entry-1',
         name: widget.name,

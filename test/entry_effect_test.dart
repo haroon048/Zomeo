@@ -76,6 +76,33 @@ void main() {
     expect(done, isTrue);
   });
 
+  testWidgets('VIP 1 video wins over SVIP card, no card shown', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: VipEntryEffect(
+          level: 1,
+          svipLevel: 5,
+          name: 'Haroon',
+          onDone: () {},
+        ),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(EntryEffectOverlay), findsOneWidget);
+    expect(find.text('SVIP 5'), findsNothing);
+    expect(find.text('Haroon entered the room'), findsOneWidget);
+    // Phone-friendly encode: 1080p/8.9Mbps stalled on device.
+    expect(
+      File('assets/entries/vip-entry-1.mp4').lengthSync(),
+      lessThan(3 * 1024 * 1024),
+    );
+  });
+
   testWidgets('entry overlay shows name and skips on tap', (tester) async {
     tester.view.physicalSize = const Size(412, 915);
     tester.view.devicePixelRatio = 1;
