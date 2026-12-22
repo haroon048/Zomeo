@@ -81,6 +81,23 @@ class EmojiReactions {
 
   static bool isValid(String emoji) => all.contains(emoji);
 
+  /// Ayome panel "Recently" row: last picked emojis, newest first.
+  /// Kept for the app session so the row survives panel reopens.
+  static final List<String> recentlyUsed = [];
+
+  static void markUsed(String emoji) {
+    if (!isValid(emoji)) return;
+    recentlyUsed.remove(emoji);
+    recentlyUsed.insert(0, emoji);
+    if (recentlyUsed.length > 8) {
+      recentlyUsed.removeRange(8, recentlyUsed.length);
+    }
+  }
+
+  /// A room chat message that is exactly one panel emoji renders
+  /// as a big emoji in the chat card, Ayome-style.
+  static bool isEmojiOnly(String text) => isValid(text.trim());
+
   static String activeEmoji({
     required String emoji,
     required DateTime? at,

@@ -2513,6 +2513,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       seats[micIndex] = seat.copyWith(reactionEmoji: emoji, reactionAt: now);
       notifyListeners();
     }
+    EmojiReactions.markUsed(emoji);
+    // Ayome: the picked emoji also lands in room chat as a big
+    // emoji card, so everyone sees it in chat as well as on the
+    // seat frame. Chat-muted users still get the seat emoji.
+    if (!isGloballyMuted && !roomChatMuted) {
+      sendRoomChat(emoji);
+    }
     if (!room.isReal || Firebase.apps.isEmpty) return null;
     try {
       await roomService.sendReaction(

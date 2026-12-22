@@ -1779,6 +1779,8 @@ class _RoomScreenState extends State<RoomScreen> {
                           )
                         else if (m.isGift)
                           _giftChatLine(m)
+                        else if (EmojiReactions.isEmojiOnly(m.text))
+                          _BigChatEmoji(emoji: m.text.trim())
                         else if (m.text != '[Image]')
                           Text(
                             m.text,
@@ -1812,94 +1814,15 @@ class _RoomScreenState extends State<RoomScreen> {
       );
       return;
     }
+    // Ayome panel: dark sheet, big animated emojis, Recently row
+    // and All Emojis grid. The panel stays open while picking, so
+    // several emojis can be sent one after another and each one
+    // shows big on the seat frame and in the chat card.
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF2A0652),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      builder: (sheetContext) {
-        var category = EmojiReactions.categories.keys.first;
-        return StatefulBuilder(
-          builder: (context, setSheetState) {
-            final emojis = EmojiReactions.categories[category]!;
-            return SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Send a reaction',
-                      style: AppTheme.body(
-                        16,
-                        weight: FontWeight.w800,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          for (final name in EmojiReactions.categories.keys)
-                            Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: ChoiceChip(
-                                label: Text(name),
-                                selected: category == name,
-                                onSelected: (_) =>
-                                    setSheetState(() => category = name),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    GridView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      gridDelegate:
-                          const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 8,
-                            mainAxisSpacing: 8,
-                            crossAxisSpacing: 8,
-                          ),
-                      itemCount: emojis.length,
-                      itemBuilder: (_, i) => InkWell(
-                        onTap: () async {
-                          Navigator.of(sheetContext).pop();
-                          final error = await state.sendEmojiReaction(
-                            emojis[i],
-                          );
-                          if (error != null && context.mounted) {
-                            ScaffoldMessenger.of(
-                              context,
-                            ).showSnackBar(SnackBar(content: Text(error)));
-                          }
-                        },
-                        borderRadius: BorderRadius.circular(12),
-                        child: Container(
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            emojis[i],
-                            style: const TextStyle(fontSize: 22),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _EmojiPanel(state: state),
     );
   }
 
@@ -2656,6 +2579,7 @@ class _RoomScreenState extends State<RoomScreen> {
                         ),
                         emoji: user.reactionEmoji,
                         at: user.reactionAt!,
+                        size: circleD,
                       ),
                     ),
                   ),
@@ -6651,10 +6575,254 @@ class _SpeakingRingState extends State<_SpeakingRing>
   }
 }
 
+/// Ayome emoji panel: dark sheet with emoji / heart tabs, a
+/// Recently row and an All Emojis grid of big animated emojis.
+/// Picking keeps the panel open (Ayome behaviour): every tap
+/// shows the emoji big on the seat frame and as a big emoji
+/// chat card for everyone in the room.
+class _EmojiPanel extends StatefulWidget {
+  final AppState state;
+  const _EmojiPanel({required this.state});
+
+  @override
+  State<_EmojiPanel> createState() => _EmojiPanelState();
+}
+
+class _EmojiPanelState extends State<_EmojiPanel>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _wobble;
+  int _tab = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _wobble = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1500),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _wobble.dispose();
+    super.dispose();
+  }
+
+  void _pick(String emoji) {
+    HapticFeedback.selectionClick();
+    final future = widget.state.sendEmojiReaction(emoji);
+    // Recently row refreshes at once; the panel stays open.
+    setState(() {});
+    future.then((error) {
+      if (error != null && mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error)));
+      }
+    });
+  }
+
+  Widget _tabButton(String emoji, int tab) {
+    final selected = _tab == tab;
+    return GestureDetector(
+      onTap: () => setState(() => _tab = tab),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 8, 14, 7),
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(
+              color: selected ? const Color(0xFFFFD54F) : Colors.transparent,
+              width: 2.5,
+            ),
+          ),
+        ),
+        child: Opacity(
+          opacity: selected ? 1 : 0.55,
+          child: Text(emoji, style: const TextStyle(fontSize: 26)),
+        ),
+      ),
+    );
+  }
+
+  Widget _label(String text) => Padding(
+    padding: const EdgeInsets.only(top: 14, bottom: 8),
+    child: Text(
+      text,
+      style: AppTheme.body(
+        14,
+        weight: FontWeight.w600,
+        color: Colors.white.withValues(alpha: 0.75),
+      ),
+    ),
+  );
+
+  Widget _grid(List<String> emojis) {
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 4,
+        mainAxisSpacing: 4,
+        crossAxisSpacing: 4,
+        childAspectRatio: 1.05,
+      ),
+      itemCount: emojis.length,
+      itemBuilder: (_, i) => InkWell(
+        onTap: () => _pick(emojis[i]),
+        borderRadius: BorderRadius.circular(16),
+        child: AnimatedBuilder(
+          animation: _wobble,
+          builder: (_, child) {
+            // Each emoji gently bounces and tilts on its own
+            // phase, like the animated Ayome panel emojis.
+            final phase = (_wobble.value + i * 0.13) % 1.0;
+            final wave = sin(phase * pi * 2);
+            return Transform.translate(
+              offset: Offset(0, wave * 2.5),
+              child: Transform.rotate(
+                angle: wave * 0.07,
+                child: Transform.scale(scale: 1 + wave * 0.06, child: child),
+              ),
+            );
+          },
+          child: Center(
+            child: Text(
+              emojis[i],
+              style: const TextStyle(
+                fontSize: 52,
+                height: 1.1,
+                shadows: [
+                  Shadow(
+                    color: Color(0x66000000),
+                    offset: Offset(0, 3),
+                    blurRadius: 6,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final recent = EmojiReactions.recentlyUsed;
+    return Container(
+      height: MediaQuery.sizeOf(context).height * 0.54,
+      decoration: BoxDecoration(
+        color: const Color(0xFF0D0D22),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+        border: Border(
+          top: BorderSide(color: Colors.white.withValues(alpha: 0.14)),
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+              child: Row(
+                children: [
+                  _tabButton('😀', 0),
+                  _tabButton('❤️', 1),
+                  const Spacer(),
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: Icon(
+                      Icons.keyboard_arrow_down,
+                      color: Colors.white.withValues(alpha: 0.7),
+                      size: 28,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
+                child: _tab == 1
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _label('Love'),
+                          _grid(EmojiReactions.categories['Love']!),
+                        ],
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (recent.isNotEmpty) ...[
+                            _label('Recently'),
+                            _grid(recent),
+                          ],
+                          _label('All Emojis'),
+                          _grid(EmojiReactions.all),
+                        ],
+                      ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Big emoji inside a room chat card (Ayome): the picked emoji
+/// pops in large under the sender name and tags.
+class _BigChatEmoji extends StatelessWidget {
+  final String emoji;
+  const _BigChatEmoji({required this.emoji});
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.4, end: 1),
+      duration: const Duration(milliseconds: 480),
+      curve: Curves.elasticOut,
+      builder: (_, scale, child) => Transform.scale(
+        scale: scale,
+        alignment: Alignment.centerLeft,
+        child: child,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Text(
+          emoji,
+          style: const TextStyle(
+            fontSize: 48,
+            height: 1.1,
+            shadows: [
+              Shadow(
+                color: Color(0x66000000),
+                offset: Offset(0, 3),
+                blurRadius: 6,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Seat emoji: the picked emoji fills the DP inside the seat
+/// frame, big and animated, Ayome-style. No white circle behind
+/// it, so the frame ring stays visible around the emoji face.
 class _ReactionBubble extends StatefulWidget {
   final String emoji;
   final DateTime at;
-  const _ReactionBubble({super.key, required this.emoji, required this.at});
+  final double size;
+  const _ReactionBubble({
+    super.key,
+    required this.emoji,
+    required this.at,
+    required this.size,
+  });
 
   @override
   State<_ReactionBubble> createState() => _ReactionBubbleState();
@@ -6663,16 +6831,18 @@ class _ReactionBubble extends StatefulWidget {
 class _ReactionBubbleState extends State<_ReactionBubble>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
+  late final DateTime _shownAt;
   Timer? _hideTimer;
   bool _hidden = false;
 
   @override
   void initState() {
     super.initState();
+    _shownAt = DateTime.now();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 520),
-    )..forward();
+      duration: const Duration(milliseconds: 1500),
+    )..repeat();
     final remaining =
         EmojiReactions.visibleFor - DateTime.now().difference(widget.at);
     if (remaining <= Duration.zero) {
@@ -6694,34 +6864,48 @@ class _ReactionBubbleState extends State<_ReactionBubble>
   @override
   Widget build(BuildContext context) {
     if (_hidden) return const SizedBox.shrink();
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) {
-        final t = Curves.elasticOut.transform(_controller.value);
-        final bob = sin(_controller.value * pi * 2) * 3;
-        return Transform.translate(
-          offset: Offset(0, bob * 0.4),
-          child: Transform.scale(scale: 0.3 + 0.7 * t, child: child),
-        );
-      },
-      // The emoji covers the whole mic seat/avatar for a few seconds,
-      // Ayome-style, instead of a small bubble above it.
-      child: Container(
-        width: 64,
-        height: 64,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.92),
-          shape: BoxShape.circle,
-          border: Border.all(color: const Color(0xFFFFD54F), width: 2.5),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFFFFC107).withValues(alpha: 0.65),
-              blurRadius: 16,
+    return IgnorePointer(
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, child) {
+          final popT =
+              (DateTime.now().difference(_shownAt).inMilliseconds / 520).clamp(
+                0.0,
+                1.0,
+              );
+          final pop = Curves.elasticOut.transform(popT);
+          final wave = sin(_controller.value * pi * 2);
+          return Transform.translate(
+            offset: Offset(0, wave * 2.5),
+            child: Transform.rotate(
+              angle: wave * 0.07,
+              child: Transform.scale(
+                scale: (0.3 + 0.7 * pop) * (1 + wave * 0.05),
+                child: child,
+              ),
             ),
-          ],
+          );
+        },
+        child: SizedBox(
+          width: widget.size * 1.3,
+          height: widget.size * 1.3,
+          child: Center(
+            child: Text(
+              widget.emoji,
+              style: TextStyle(
+                fontSize: widget.size * 1.22,
+                height: 1.1,
+                shadows: const [
+                  Shadow(
+                    color: Color(0x80000000),
+                    offset: Offset(0, 3),
+                    blurRadius: 8,
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
-        child: Text(widget.emoji, style: const TextStyle(fontSize: 46)),
       ),
     );
   }
