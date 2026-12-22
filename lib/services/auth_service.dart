@@ -168,7 +168,7 @@ class AuthService {
     User user, {
     String? fallbackNickname,
   }) async {
-    await writeEmailIndex(firestore, user);
+    writeEmailIndex(firestore, user).catchError((_) {});
     final ref = firestore.collection('users').doc(user.uid);
     final snapshot = await ref.get();
     if (snapshot.exists && snapshot.data() != null) {

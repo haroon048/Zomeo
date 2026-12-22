@@ -1,19 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
-        <shape android:shape="rectangle">
-            <gradient
-                android:angle="315"
-                android:startColor="#180307"
-                android:centerColor="#7A0E18"
-                android:endColor="#180307"
-                android:type="linear" />
-        </shape>
+        <bitmap android:src="@drawable/splash_bg" android:gravity="fill" />
     </item>
-    <item
-        android:gravity="center"
-        android:width="220dp"
-        android:height="220dp">
-        <bitmap android:src="@drawable/app_logo" />
+    <item android:gravity="center" android:width="168dp" android:height="168dp" android:top="-70dp">
+        <bitmap android:src="@drawable/app_logo" android:gravity="fill" />
     </item>
 </layer-list>

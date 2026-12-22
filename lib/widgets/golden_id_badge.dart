@@ -108,6 +108,49 @@ class GoldenIdBadge extends StatelessWidget {
   }
 }
 
+
+/// Exact supplied royal red/gold ID badge plate (ID emblem + copy
+/// icon in the artwork) with the real dynamic ID in gold overlaid
+/// where the sample number was.
+class RoyalIdBadge extends StatelessWidget {
+  final String id;
+  final double? width;
+  const RoyalIdBadge({super.key, required this.id, this.width});
+  static const asset = 'assets/id/id-badge-plate.png';
+  @override
+  Widget build(BuildContext context) {
+    final digits = id.trim().isEmpty ? '—' : id.trim();
+    return LayoutBuilder(builder: (context, c) {
+      final w = width ?? (c.maxWidth.isFinite ? c.maxWidth : 220.0);
+      final h = w * 209 / 855;
+      return Semantics(
+        label: 'ID $digits',
+        child: SizedBox(
+          width: w, height: h,
+          child: Stack(children: [
+            Positioned.fill(child: Image.asset(asset, fit: BoxFit.fill, filterQuality: FilterQuality.high)),
+            Positioned(
+              left: w * 0.30, width: w * 0.36, top: 0, bottom: 0,
+              child: Center(child: FittedBox(fit: BoxFit.scaleDown,
+                child: ShaderMask(
+                  shaderCallback: (r) => const LinearGradient(
+                    begin: Alignment.topCenter, end: Alignment.bottomCenter,
+                    colors: [Color(0xFFFFE9A8), Color(0xFFF5B921), Color(0xFFB96A00)],
+                  ).createShader(r),
+                  child: Text(digits, maxLines: 1, style: TextStyle(
+                    fontFamily: 'Baloo2', fontSize: h * 0.44,
+                    fontWeight: FontWeight.w800, color: Colors.white,
+                    shadows: const [Shadow(color: Color(0xFF4A1500), offset: Offset(0, 1.5))],
+                  )),
+                ))),
+            ),
+          ]),
+        ),
+      );
+    });
+  }
+}
+
 /// Plain ID for normal users, golden chip for golden users.
 /// Profile screens show the golden chip for every user directly.
 class IdBadge extends StatelessWidget {

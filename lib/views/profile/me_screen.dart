@@ -8,6 +8,7 @@ import '../../providers/app_state.dart';
 import '../../services/cloudinary_service.dart';
 import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/golden_id_badge.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../widgets/vip_decor.dart';
 import '../../widgets/gold_button.dart';
@@ -613,57 +614,7 @@ class MeScreen extends StatelessWidget {
           }
         },
         borderRadius: BorderRadius.circular(999),
-        child: Container(
-          height: 42,
-          padding: const EdgeInsets.fromLTRB(4, 3, 12, 3),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xFFA31621), Color(0xFF6E0A12), Color(0xFF8E1220)],
-            ),
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: AppTheme.gold2, width: 1.6),
-            boxShadow: [
-              BoxShadow(
-                color: AppTheme.festiveRed.withValues(alpha: 0.45),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              Stack(
-                clipBehavior: Clip.none,
-                alignment: Alignment.center,
-                children: [
-                  const Icon(Icons.shield, size: 36, color: Color(0xFFD92323)),
-                  const Icon(
-                    Icons.shield_outlined,
-                    size: 36,
-                    color: AppTheme.gold2,
-                  ),
-                  Text(
-                    'ID',
-                    style: AppTheme.display(15, color: AppTheme.gold2),
-                  ),
-                ],
-              ),
-              Expanded(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    '$id',
-                    maxLines: 1,
-                    style: AppTheme.display(22, color: AppTheme.gold2),
-                  ),
-                ),
-              ),
-              const Icon(Icons.copy, size: 20, color: Colors.white),
-            ],
-          ),
-        ),
+        child: RoyalIdBadge(id: '$id'),
       ),
     );
   }

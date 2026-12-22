@@ -32,7 +32,7 @@ class _SplashScreenState extends State<SplashScreen>
     // minimum: routing waits for whichever finishes last, not for
     // splash time PLUS profile load one after the other.
     _profileFuture = AuthService().loadCurrentProfile();
-    _timer = Timer(const Duration(milliseconds: 450), _route);
+    _timer = Timer(const Duration(milliseconds: 900), _route);
   }
 
   @override
@@ -53,7 +53,7 @@ class _SplashScreenState extends State<SplashScreen>
     Widget next = const LoginScreen();
     final authService = AuthService();
     try {
-      final profile = await _profileFuture;
+      final profile = await _profileFuture.timeout(const Duration(seconds: 3), onTimeout: () => authService.currentUser == null ? null : authService.fallbackProfile(authService.currentUser!));
       if (profile != null && mounted) {
         context.read<AppState>().setAuthenticatedProfile(profile);
         next = profile.needsSetup
@@ -88,7 +88,7 @@ class _SplashScreenState extends State<SplashScreen>
         body: Stack(
           fit: StackFit.expand,
           children: [
-            Image.asset(AppTheme.royalBgAsset, fit: BoxFit.cover),
+            Image.asset(AppTheme.royalBgAsset, fit: BoxFit.cover, cacheWidth: 720),
             ColoredBox(color: Colors.black.withValues(alpha: 0.35)),
             Center(
               child: Column(

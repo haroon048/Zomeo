@@ -311,10 +311,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                               child: FittedBox(
                                 fit: BoxFit.scaleDown,
                                 alignment: Alignment.centerLeft,
-                                child: GoldenIdBadge(
-                                  id: displayId,
-                                  scale: 0.92,
-                                ),
+                                child: RoyalIdBadge(id: displayId, width: 196),
                               ),
                             ),
                             InkWell(
