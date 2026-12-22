@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
-/// Cream/gold bottom bar from the reference: Home, Game, Create,
+/// Dark red/gold bottom bar: Home, Game, Create,
 /// Message, Me.
 /// Create (index 2) is an action that opens the create-room sheet, never a
 /// page, so it is never shown selected.
@@ -31,7 +31,7 @@ class BottomNav extends StatelessWidget {
             gradient: const LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [Color(0xFFFFFBF0), Color(0xFFF7E7CE)],
+              colors: [Color(0xFF3D1016), Color(0xFF1E0509)],
             ),
             borderRadius: BorderRadius.circular(36),
             border: Border.all(
@@ -62,7 +62,7 @@ class BottomNav extends StatelessWidget {
 
   Widget _item(int i, String label, IconData icon, {bool action = false}) {
     final selected = !action && index == i;
-    final color = selected ? AppTheme.darkGold : const Color(0xFFB8860B);
+    final color = selected ? AppTheme.gold2 : AppTheme.muted;
     return Expanded(
       child: Semantics(
         button: true,
@@ -110,7 +110,7 @@ class BottomNav extends StatelessWidget {
                       child: Icon(
                         icon,
                         size: selected ? 26 : 24,
-                        color: selected ? Colors.white : color,
+                        color: selected ? AppTheme.darkText : color,
                       ),
                     ),
                     if (i == 3 && unread > 0)
@@ -156,9 +156,7 @@ class BottomNav extends StatelessWidget {
                   style: AppTheme.body(
                     10,
                     weight: selected ? FontWeight.w800 : FontWeight.w700,
-                    color: selected
-                        ? AppTheme.darkGold
-                        : const Color(0xFF8A6D3B),
+                    color: selected ? AppTheme.gold2 : AppTheme.muted,
                   ),
                 ),
               ),

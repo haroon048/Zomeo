@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
+import '../../widgets/pro_widgets.dart';
 
 class SafetyScreen extends StatelessWidget {
   final String initialSection;
@@ -74,19 +75,24 @@ class SafetyScreen extends StatelessWidget {
         foregroundColor: AppTheme.text,
         title: Text('Safety & legal', style: AppTheme.display(20)),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-        children: [
-          for (final key in sorted) ...[
-            Text(sections[key]!.first, style: AppTheme.display(18)),
-            const SizedBox(height: 8),
-            for (final paragraph in sections[key]!.skip(1)) ...[
-              Text(paragraph, style: AppTheme.body(14, color: AppTheme.muted)),
-              const SizedBox(height: 10),
+      body: ProBackground(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          children: [
+            for (final key in sorted) ...[
+              Text(sections[key]!.first, style: AppTheme.display(18)),
+              const SizedBox(height: 8),
+              for (final paragraph in sections[key]!.skip(1)) ...[
+                Text(
+                  paragraph,
+                  style: AppTheme.body(14, color: AppTheme.muted),
+                ),
+                const SizedBox(height: 10),
+              ],
+              const SizedBox(height: 14),
             ],
-            const SizedBox(height: 14),
           ],
-        ],
+        ),
       ),
     );
   }

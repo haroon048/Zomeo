@@ -11,6 +11,7 @@ import 'package:zomeo/theme/app_theme.dart';
 import 'package:zomeo/views/home/home_screen.dart';
 import 'package:zomeo/views/profile/user_profile_screen.dart';
 import 'package:zomeo/widgets/app_logo.dart';
+import 'package:zomeo/widgets/bottom_nav.dart';
 import 'package:zomeo/widgets/pro_widgets.dart';
 import 'package:zomeo/widgets/profile_badges.dart';
 
@@ -134,5 +135,73 @@ void main() {
     expect(find.text('Follow'), findsWidgets);
     expect(find.text('Fans'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('bottom nav is dark red gold, not cream', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.theme,
+        home: Scaffold(
+          bottomNavigationBar: BottomNav(
+            index: 0,
+            onTap: (_) {},
+            onCreate: () {},
+          ),
+        ),
+      ),
+    );
+    final container = tester.widget<Container>(
+      find
+          .descendant(
+            of: find.byType(BottomNav),
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+    final decoration = container.decoration! as BoxDecoration;
+    final gradient = decoration.gradient! as LinearGradient;
+    expect(gradient.colors.first, const Color(0xFF3D1016));
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Me'), findsOneWidget);
+  });
+
+  test('all screens audit: no white surfaces, royal background present', () {
+    const exempt = {
+      // Own themed surfaces: stadium, ludo board gradient, red ranking
+      // gradient, live room theme, tab shell, royal splash.
+      'bounty_football_screen.dart',
+      'ludo_screen.dart',
+      'family_ranking_screen.dart',
+      'room_screen.dart',
+      'app_shell.dart',
+      'splash_screen.dart',
+    };
+    final files = Directory('lib/views')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.dart'));
+    for (final file in files) {
+      final source = file.readAsStringSync();
+      expect(
+        source.contains('backgroundColor: Colors.white,'),
+        isFalse,
+        reason: '${file.path} still has a white surface',
+      );
+      for (final light in ['0xFFF4F4F6', '0xFFF7F8FA', '0xFFF7F7F9']) {
+        expect(
+          source.contains(light),
+          isFalse,
+          reason: '${file.path} still has light scaffold $light',
+        );
+      }
+      final name = file.uri.pathSegments.last;
+      if (source.contains('Scaffold(') && !exempt.contains(name)) {
+        expect(
+          source.contains('ProBackground'),
+          isTrue,
+          reason: '${file.path} missing royal background',
+        );
+      }
+    }
   });
 }

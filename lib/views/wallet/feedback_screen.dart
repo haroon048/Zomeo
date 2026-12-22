@@ -7,6 +7,7 @@ import '../../providers/app_state.dart';
 import '../../services/error_text.dart';
 import '../../services/cloudinary_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/pro_widgets.dart';
 
 class FeedbackScreen extends StatefulWidget {
   const FeedbackScreen({super.key});
@@ -58,9 +59,11 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() => _uploading = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(friendlyErrorText('Photo could not upload', error))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(friendlyErrorText('Photo could not upload', error)),
+        ),
+      );
     }
   }
 
@@ -99,7 +102,9 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       if (!mounted) return;
       setState(() => _sending = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(friendlyErrorText('Feedback could not send', error))),
+        SnackBar(
+          content: Text(friendlyErrorText('Feedback could not send', error)),
+        ),
       );
     }
   }
@@ -108,9 +113,9 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FA),
+      backgroundColor: AppTheme.bg,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppTheme.card,
         surfaceTintColor: Colors.transparent,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
@@ -121,7 +126,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
           style: AppTheme.display(18),
         ),
       ),
-      body: _showHistory ? _history(state) : _form(state),
+      body: ProBackground(child: _showHistory ? _history(state) : _form(state)),
     );
   }
 
@@ -132,7 +137,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Material(
-            color: Colors.white,
+            color: AppTheme.card,
             borderRadius: BorderRadius.circular(14),
             child: InkWell(
               onTap: () => setState(() => _showHistory = true),
@@ -169,7 +174,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                 ChoiceChip(
                   label: Text(c),
                   selected: _category == c,
-                  selectedColor: const Color(0xFF26A69A),
+                  selectedColor: AppTheme.gold,
                   labelStyle: AppTheme.body(
                     13,
                     weight: FontWeight.w700,
@@ -193,15 +198,15 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
             decoration: InputDecoration(
               hintText: 'Tell us your problem or suggestion...',
               filled: true,
-              fillColor: Colors.white,
+              fillColor: AppTheme.card2,
               counterText: '${_controller.text.length}/400',
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: Color(0xFFE0E0E0)),
+                borderSide: const BorderSide(color: AppTheme.line),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: Color(0xFFE0E0E0)),
+                borderSide: const BorderSide(color: AppTheme.line),
               ),
             ),
           ),
@@ -303,7 +308,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 decoration: const BoxDecoration(
                   border: Border(
-                    bottom: BorderSide(color: Color(0xFF26A69A), width: 2.4),
+                    bottom: BorderSide(color: AppTheme.gold, width: 2.4),
                   ),
                 ),
                 child: Text(
@@ -359,8 +364,11 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                   return Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: AppTheme.card,
                       borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: AppTheme.gold.withValues(alpha: 0.4),
+                      ),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -373,7 +381,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                                 vertical: 3,
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFE0F2F1),
+                                color: AppTheme.card2,
                                 borderRadius: BorderRadius.circular(999),
                               ),
                               child: Text(
@@ -381,7 +389,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                                 style: AppTheme.body(
                                   11,
                                   weight: FontWeight.w800,
-                                  color: const Color(0xFF00796B),
+                                  color: AppTheme.gold2,
                                 ),
                               ),
                             ),
@@ -403,7 +411,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                           Container(
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFFFF8E1),
+                              color: AppTheme.card2,
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: Text(

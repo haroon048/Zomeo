@@ -328,7 +328,7 @@ class _LudoScreenState extends State<LudoScreen>
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFF141433), Color(0xFF2B1055), Color(0xFF0F3460)],
+            colors: [Color(0xFF180307), Color(0xFF4A060D), Color(0xFF2B0B10)],
           ),
         ),
         child: SafeArea(child: _started ? _gameView() : _setupView()),
@@ -826,7 +826,7 @@ class _LudoScreenState extends State<LudoScreen>
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Colors.white, Color(0xFFE4E7F5)],
+          colors: [Color(0xFF3D1016), Color(0xFF2B0B10)],
         ),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(

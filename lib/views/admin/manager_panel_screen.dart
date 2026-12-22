@@ -15,6 +15,7 @@ import '../../providers/app_state.dart';
 import '../../services/error_text.dart';
 import '../../services/manager_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/pro_widgets.dart';
 import '../../widgets/vip_decor.dart';
 import '../../widgets/decoration_frame.dart';
 import '../../widgets/entry_effect.dart';
@@ -335,8 +336,10 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
     final manager = state.adminUser;
     if (manager == null || !manager.isManager) {
       return const Scaffold(
-        body: Center(
-          child: Text('Manager access is not enabled for this account.'),
+        body: ProBackground(
+          child: Center(
+            child: Text('Manager access is not enabled for this account.'),
+          ),
         ),
       );
     }
@@ -357,402 +360,154 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
               : 'Manager Panel (${manager.country})',
         ),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _dashboardCard(manager),
-            _card('Find User by Email / ID', [
-              _field(_idCtrl, 'Email / User Short ID / UID / nickname'),
-              const SizedBox(height: 10),
-              _goldButton('Search ID', _busy ? null : () => _find(state)),
-              if (_target != null) ...[
-                const SizedBox(height: 12),
-                Text(
-                  '${_target!.nickname} • ID ${_target!.zomeoId.isEmpty ? _target!.uid : _target!.zomeoId} • ${_target!.country} • Lv${_target!.level}',
-                  style: AppTheme.body(
-                    14,
-                    color: const Color(0xFFFFD76A),
-                    weight: FontWeight.w800,
-                  ),
-                ),
-                Text(
-                  'Tags: ${_target!.tags.isEmpty ? 'none' : _target!.tags.join(', ')} • Agency: ${_target!.agencyId.isEmpty ? '-' : _target!.agencyId} • BD: ${_target!.bdId.isEmpty ? '-' : _target!.bdId}',
-                  style: AppTheme.body(12, color: Colors.white70),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  _profileLine(),
-                  style: AppTheme.body(12, color: Colors.white70),
-                ),
-              ],
-            ]),
-            _userActionsCard(manager),
-            if (manager.isGlobalManager) _panelAccessCard(manager),
-            _card('Tag & Frame Powers (All Tags + Frames)', [
-              // Exact supplied tag artwork tiles (Assistant, Coin
-              // Seller, Official Live Voice and every role tag),
-              // same professional set as the frame grid below:
-              // tap to tick, gold border + check when selected.
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  for (final tag in _allTags) _tagTile(tag),
-                  GestureDetector(
-                    onTap: () => setState(_tags.clear),
-                    child: Container(
-                      width: 108,
-                      height: 86,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF241806),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: Colors.white24, width: 2),
-                      ),
-                      child: const Text(
-                        'Clear Tags',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+      body: ProBackground(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _dashboardCard(manager),
+              _card('Find User by Email / ID', [
+                _field(_idCtrl, 'Email / User Short ID / UID / nickname'),
+                const SizedBox(height: 10),
+                _goldButton('Search ID', _busy ? null : () => _find(state)),
+                if (_target != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    '${_target!.nickname} • ID ${_target!.zomeoId.isEmpty ? _target!.uid : _target!.zomeoId} • ${_target!.country} • Lv${_target!.level}',
+                    style: AppTheme.body(
+                      14,
+                      color: const Color(0xFFFFD76A),
+                      weight: FontWeight.w800,
                     ),
                   ),
+                  Text(
+                    'Tags: ${_target!.tags.isEmpty ? 'none' : _target!.tags.join(', ')} • Agency: ${_target!.agencyId.isEmpty ? '-' : _target!.agencyId} • BD: ${_target!.bdId.isEmpty ? '-' : _target!.bdId}',
+                    style: AppTheme.body(12, color: Colors.white70),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    _profileLine(),
+                    style: AppTheme.body(12, color: Colors.white70),
+                  ),
                 ],
-              ),
-              const SizedBox(height: 10),
-              _field(_agencyCtrl, 'Agency ID'),
-              const SizedBox(height: 8),
-              _field(_bdCtrl, 'BD ID'),
-              const SizedBox(height: 10),
-              _goldButton(
-                'Apply Tags',
-                _target == null || _busy
-                    ? null
-                    : () => _run(() async {
-                        await _service.setTags(
-                          manager: manager,
-                          target: _target!,
-                          tags: _tags.toList(),
-                          agencyId: _agencyCtrl.text,
-                          bdId: _bdCtrl.text,
-                        );
-                        await _refreshTarget();
-                      }, 'Tags applied.'),
-              ),
-            ]),
-            _card('Frame / Tag Control — Send Frame / Entry to ID', [
-              _tierControl(manager, frames, entries),
-              const SizedBox(height: 16),
-              const Text(
-                'Frames (with pic)',
-                style: TextStyle(
-                  color: Color(0xFFFFD76A),
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  for (final item in frames)
+              ]),
+              _userActionsCard(manager),
+              if (manager.isGlobalManager) _panelAccessCard(manager),
+              _card('Tag & Frame Powers (All Tags + Frames)', [
+                // Exact supplied tag artwork tiles (Assistant, Coin
+                // Seller, Official Live Voice and every role tag),
+                // same professional set as the frame grid below:
+                // tap to tick, gold border + check when selected.
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    for (final tag in _allTags) _tagTile(tag),
                     GestureDetector(
-                      onTap: () => setState(() => _selectedItem = item),
+                      onTap: () => setState(_tags.clear),
                       child: Container(
-                        width: 86,
-                        padding: const EdgeInsets.all(6),
+                        width: 108,
+                        height: 86,
+                        alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: const Color(0xFF241806),
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: _selectedItem?.id == item.id
-                                ? const Color(0xFFFFC400)
-                                : Colors.white24,
-                            width: 2,
-                          ),
+                          border: Border.all(color: Colors.white24, width: 2),
                         ),
-                        child: Column(
-                          children: [
-                            AnimatedDecorationFrame(
-                              frameId: item.id,
-                              size: 42,
-                              animate: true,
-                              child: const CircleAvatar(
-                                radius: 21,
-                                child: Icon(Icons.person),
-                              ),
-                            ),
-                            Text(
-                              item.name,
-                              maxLines: 2,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 10,
-                              ),
-                            ),
-                          ],
+                        child: const Text(
+                          'Clear Tags',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              const Text(
-                'Entries',
-                style: TextStyle(
-                  color: Color(0xFFFFD76A),
-                  fontWeight: FontWeight.w800,
+                  ],
                 ),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final item in entries)
-                    ChoiceChip(
-                      avatar: Icon(item.icon, size: 16),
-                      label: Text(item.name),
-                      selected: _selectedItem?.id == item.id,
-                      selectedColor: const Color(0xFFFFC400),
-                      onSelected: (_) => setState(() => _selectedItem = item),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text(
-                  'Equip immediately after sending',
-                  style: TextStyle(color: Colors.white),
-                ),
-                value: _equipOnGrant,
-                activeThumbColor: const Color(0xFFFFC400),
-                onChanged: (v) => setState(() => _equipOnGrant = v),
-              ),
-              Row(
-                children: [
-                  Expanded(
-                    child: _goldButton(
-                      _selectedItem == null
-                          ? 'Select frame/entry'
-                          : 'Send ${_selectedItem!.name} to ID',
-                      _target == null || _selectedItem == null || _busy
-                          ? null
-                          : () async {
-                              final ok = await _confirm(
-                                'Send ${_selectedItem!.name}?',
-                                '${_selectedItem!.name} will be sent to ${_target!.nickname} '
-                                    '(ID ${_target!.zomeoId})'
-                                    '${_equipOnGrant ? ' and equipped' : ''}.',
-                              );
-                              if (!ok || !mounted) return;
-                              await _runMessage(
-                                () => _service.grantItem(
-                                  manager: manager,
-                                  target: _target!,
-                                  item: _selectedItem!,
-                                  equip: _equipOnGrant,
-                                ),
-                              );
-                            },
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _redButton(
-                      'Remove from ID',
-                      _target == null || _selectedItem == null || _busy
-                          ? null
-                          : () async {
-                              final ok = await _confirm(
-                                'Remove ${_selectedItem!.name}?',
-                                '${_selectedItem!.name} will be removed from ${_target!.nickname}.',
-                              );
-                              if (!ok || !mounted) return;
-                              await _runMessage(
-                                () => _service.revokeItem(
-                                  manager: manager,
-                                  target: _target!,
-                                  item: _selectedItem!,
-                                ),
-                              );
-                            },
-                    ),
-                  ),
-                ],
-              ),
-            ]),
-            _card('Ban / Unban (3 or 7 Days)', [
-              _field(_reasonCtrl, 'Reason'),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: _redButton(
-                      'Ban 3 Days',
-                      _target == null || _busy
-                          ? null
-                          : () => _run(
-                              () => _service.ban(
-                                manager: manager,
-                                target: _target!,
-                                days: 3,
-                                reason: _reasonCtrl.text,
-                              ),
-                              'Banned for 3 days.',
-                            ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _redButton(
-                      'Ban 7 Days',
-                      _target == null || _busy
-                          ? null
-                          : () => _run(
-                              () => _service.ban(
-                                manager: manager,
-                                target: _target!,
-                                days: 7,
-                                reason: _reasonCtrl.text,
-                              ),
-                              'Banned for 7 days.',
-                            ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _redButton(
-                      'Ban Permanent',
-                      _target == null || _busy
-                          ? null
-                          : () => _run(
-                              () => _service.ban(
-                                manager: manager,
-                                target: _target!,
-                                days: 0,
-                                reason: _reasonCtrl.text,
-                              ),
-                              'Permanently banned.',
-                            ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: _goldButton(
-                      'Unban',
-                      _target == null || _busy
-                          ? null
-                          : () => _run(
-                              () => _service.unban(
-                                manager: manager,
-                                target: _target!,
-                              ),
-                              'User unbanned.',
-                            ),
-                    ),
-                  ),
-                ],
-              ),
-            ]),
-            if (manager.isGlobalManager)
-              _card('Global Manager — A to Z', [
-                _field(_newIdCtrl, 'New ID number'),
+                const SizedBox(height: 10),
+                _field(_agencyCtrl, 'Agency ID'),
                 const SizedBox(height: 8),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text(
-                    'Golden Colourful ID Badge',
-                    style: TextStyle(color: Colors.white),
-                  ),
-                  subtitle: const Text(
-                    'Golden wings and crown badge with rainbow ID number.',
-                    style: TextStyle(color: Colors.white60, fontSize: 12),
-                  ),
-                  value: _target?.goldenId ?? false,
-                  activeThumbColor: const Color(0xFFFFC400),
-                  onChanged: _target == null || _busy
-                      ? null
-                      : (v) => _run(
-                          () => _service.setGoldenId(
-                            manager: manager,
-                            target: _target!,
-                            golden: v,
-                          ),
-                          v
-                              ? 'Golden ID badge turned ON.'
-                              : 'Golden ID badge turned OFF.',
-                        ).then((_) => _refreshTarget()),
-                ),
+                _field(_bdCtrl, 'BD ID'),
+                const SizedBox(height: 10),
                 _goldButton(
-                  'Change ID Number',
+                  'Apply Tags',
                   _target == null || _busy
                       ? null
-                      : () => _runConfirm(
-                          'Change ID number?',
-                          '${_target!.nickname} ID ${_target!.zomeoId} will become ${_newIdCtrl.text.trim()}.',
-                          () => _service.changeZomeoId(
+                      : () => _run(() async {
+                          await _service.setTags(
                             manager: manager,
                             target: _target!,
-                            newId: _newIdCtrl.text,
-                          ),
-                          'ID number changed.',
-                        ),
+                            tags: _tags.toList(),
+                            agencyId: _agencyCtrl.text,
+                            bdId: _bdCtrl.text,
+                          );
+                          await _refreshTarget();
+                        }, 'Tags applied.'),
                 ),
-                const SizedBox(height: 14),
+              ]),
+              _card('Frame / Tag Control — Send Frame / Entry to ID', [
+                _tierControl(manager, frames, entries),
+                const SizedBox(height: 16),
                 const Text(
-                  'VIP/SVIP grants are done from the Frame / Tag Control section above. '
-                  'Remove them from here:',
-                  style: TextStyle(color: Colors.white60, fontSize: 12),
+                  'Frames (with pic)',
+                  style: TextStyle(
+                    color: Color(0xFFFFD76A),
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                  spacing: 10,
+                  runSpacing: 10,
                   children: [
-                    for (var t = 1; t <= 8; t++)
-                      ActionChip(
-                        label: Text('Remove VIP$t'),
-                        onPressed: _target == null || _busy
-                            ? null
-                            : () => _runMessage(
-                                () => _service.removeTier(
-                                  manager: manager,
-                                  target: _target!,
-                                  svip: false,
-                                  tier: t,
+                    for (final item in frames)
+                      GestureDetector(
+                        onTap: () => setState(() => _selectedItem = item),
+                        child: Container(
+                          width: 86,
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF241806),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: _selectedItem?.id == item.id
+                                  ? const Color(0xFFFFC400)
+                                  : Colors.white24,
+                              width: 2,
+                            ),
+                          ),
+                          child: Column(
+                            children: [
+                              AnimatedDecorationFrame(
+                                frameId: item.id,
+                                size: 42,
+                                animate: true,
+                                child: const CircleAvatar(
+                                  radius: 21,
+                                  child: Icon(Icons.person),
                                 ),
                               ),
-                      ),
-                    for (var t = 1; t <= 5; t++)
-                      ActionChip(
-                        label: Text('Remove SVIP$t'),
-                        onPressed: _target == null || _busy
-                            ? null
-                            : () => _runMessage(
-                                () => _service.removeTier(
-                                  manager: manager,
-                                  target: _target!,
-                                  svip: true,
-                                  tier: t,
+                              Text(
+                                item.name,
+                                maxLines: 2,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10,
                                 ),
                               ),
+                            ],
+                          ),
+                        ),
                       ),
                   ],
                 ),
                 const SizedBox(height: 14),
                 const Text(
-                  'Remove / Transfer Host • Agency • BD',
+                  'Entries',
                   style: TextStyle(
                     color: Color(0xFFFFD76A),
                     fontWeight: FontWeight.w800,
@@ -763,112 +518,362 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    ActionChip(
-                      label: const Text('Remove Host Agency'),
-                      onPressed: _target == null
-                          ? null
-                          : () => _run(
-                              () => _service.transfer(
-                                manager: manager,
-                                target: _target!,
-                                field: 'hostAgencyId',
-                                value: '',
-                              ),
-                              'Host agency removed.',
-                            ),
+                    for (final item in entries)
+                      ChoiceChip(
+                        avatar: Icon(item.icon, size: 16),
+                        label: Text(item.name),
+                        selected: _selectedItem?.id == item.id,
+                        selectedColor: const Color(0xFFFFC400),
+                        onSelected: (_) => setState(() => _selectedItem = item),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text(
+                    'Equip immediately after sending',
+                    style: TextStyle(color: Colors.white),
+                  ),
+                  value: _equipOnGrant,
+                  activeThumbColor: const Color(0xFFFFC400),
+                  onChanged: (v) => setState(() => _equipOnGrant = v),
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _goldButton(
+                        _selectedItem == null
+                            ? 'Select frame/entry'
+                            : 'Send ${_selectedItem!.name} to ID',
+                        _target == null || _selectedItem == null || _busy
+                            ? null
+                            : () async {
+                                final ok = await _confirm(
+                                  'Send ${_selectedItem!.name}?',
+                                  '${_selectedItem!.name} will be sent to ${_target!.nickname} '
+                                      '(ID ${_target!.zomeoId})'
+                                      '${_equipOnGrant ? ' and equipped' : ''}.',
+                                );
+                                if (!ok || !mounted) return;
+                                await _runMessage(
+                                  () => _service.grantItem(
+                                    manager: manager,
+                                    target: _target!,
+                                    item: _selectedItem!,
+                                    equip: _equipOnGrant,
+                                  ),
+                                );
+                              },
+                      ),
                     ),
-                    ActionChip(
-                      label: const Text('Transfer Host Agency'),
-                      onPressed: _target == null
-                          ? null
-                          : () => _run(
-                              () => _service.transfer(
-                                manager: manager,
-                                target: _target!,
-                                field: 'hostAgencyId',
-                                value: _agencyCtrl.text,
-                              ),
-                              'Host agency transferred.',
-                            ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _redButton(
+                        'Remove from ID',
+                        _target == null || _selectedItem == null || _busy
+                            ? null
+                            : () async {
+                                final ok = await _confirm(
+                                  'Remove ${_selectedItem!.name}?',
+                                  '${_selectedItem!.name} will be removed from ${_target!.nickname}.',
+                                );
+                                if (!ok || !mounted) return;
+                                await _runMessage(
+                                  () => _service.revokeItem(
+                                    manager: manager,
+                                    target: _target!,
+                                    item: _selectedItem!,
+                                  ),
+                                );
+                              },
+                      ),
                     ),
-                    ActionChip(
-                      label: const Text('Remove Agency'),
-                      onPressed: _target == null
-                          ? null
-                          : () => _run(
-                              () => _service.transfer(
-                                manager: manager,
-                                target: _target!,
-                                field: 'agencyId',
-                                value: '',
+                  ],
+                ),
+              ]),
+              _card('Ban / Unban (3 or 7 Days)', [
+                _field(_reasonCtrl, 'Reason'),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _redButton(
+                        'Ban 3 Days',
+                        _target == null || _busy
+                            ? null
+                            : () => _run(
+                                () => _service.ban(
+                                  manager: manager,
+                                  target: _target!,
+                                  days: 3,
+                                  reason: _reasonCtrl.text,
+                                ),
+                                'Banned for 3 days.',
                               ),
-                              'Agency removed.',
-                            ),
+                      ),
                     ),
-                    ActionChip(
-                      label: const Text('Transfer Agency'),
-                      onPressed: _target == null
-                          ? null
-                          : () => _run(
-                              () => _service.transfer(
-                                manager: manager,
-                                target: _target!,
-                                field: 'agencyId',
-                                value: _agencyCtrl.text,
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _redButton(
+                        'Ban 7 Days',
+                        _target == null || _busy
+                            ? null
+                            : () => _run(
+                                () => _service.ban(
+                                  manager: manager,
+                                  target: _target!,
+                                  days: 7,
+                                  reason: _reasonCtrl.text,
+                                ),
+                                'Banned for 7 days.',
                               ),
-                              'Agency transferred.',
-                            ),
+                      ),
                     ),
-                    ActionChip(
-                      label: const Text('Remove BD'),
-                      onPressed: _target == null
-                          ? null
-                          : () => _run(
-                              () => _service.transfer(
-                                manager: manager,
-                                target: _target!,
-                                field: 'bdId',
-                                value: '',
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _redButton(
+                        'Ban Permanent',
+                        _target == null || _busy
+                            ? null
+                            : () => _run(
+                                () => _service.ban(
+                                  manager: manager,
+                                  target: _target!,
+                                  days: 0,
+                                  reason: _reasonCtrl.text,
+                                ),
+                                'Permanently banned.',
                               ),
-                              'BD removed.',
-                            ),
-                    ),
-                    ActionChip(
-                      label: const Text('Transfer BD'),
-                      onPressed: _target == null
-                          ? null
-                          : () => _run(
-                              () => _service.transfer(
-                                manager: manager,
-                                target: _target!,
-                                field: 'bdId',
-                                value: _bdCtrl.text,
-                              ),
-                              'BD transferred.',
-                            ),
+                      ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  'All frames + entries above can be sent by global manager to any country ID.',
-                  style: TextStyle(color: Colors.white60, fontSize: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _goldButton(
+                        'Unban',
+                        _target == null || _busy
+                            ? null
+                            : () => _run(
+                                () => _service.unban(
+                                  manager: manager,
+                                  target: _target!,
+                                ),
+                                'User unbanned.',
+                              ),
+                      ),
+                    ),
+                  ],
                 ),
               ]),
-            _roomCard(manager),
-            if (manager.isGlobalManager) _priceCard(manager),
-            if (manager.isGlobalManager) _giftCard(manager),
-            _earningCard(manager),
-            _settingsCard(manager),
-            _permissionsCard(manager),
-            const SizedBox(height: 8),
-            Text(
-              EntryEffectOverlay.duration.inSeconds > 0
-                  ? 'Entry effects play full-screen first when a user joins a room.'
-                  : '',
-              style: const TextStyle(color: Colors.white38, fontSize: 11),
-            ),
-          ],
+              if (manager.isGlobalManager)
+                _card('Global Manager — A to Z', [
+                  _field(_newIdCtrl, 'New ID number'),
+                  const SizedBox(height: 8),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text(
+                      'Golden Colourful ID Badge',
+                      style: TextStyle(color: Colors.white),
+                    ),
+                    subtitle: const Text(
+                      'Golden wings and crown badge with rainbow ID number.',
+                      style: TextStyle(color: Colors.white60, fontSize: 12),
+                    ),
+                    value: _target?.goldenId ?? false,
+                    activeThumbColor: const Color(0xFFFFC400),
+                    onChanged: _target == null || _busy
+                        ? null
+                        : (v) => _run(
+                            () => _service.setGoldenId(
+                              manager: manager,
+                              target: _target!,
+                              golden: v,
+                            ),
+                            v
+                                ? 'Golden ID badge turned ON.'
+                                : 'Golden ID badge turned OFF.',
+                          ).then((_) => _refreshTarget()),
+                  ),
+                  _goldButton(
+                    'Change ID Number',
+                    _target == null || _busy
+                        ? null
+                        : () => _runConfirm(
+                            'Change ID number?',
+                            '${_target!.nickname} ID ${_target!.zomeoId} will become ${_newIdCtrl.text.trim()}.',
+                            () => _service.changeZomeoId(
+                              manager: manager,
+                              target: _target!,
+                              newId: _newIdCtrl.text,
+                            ),
+                            'ID number changed.',
+                          ),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text(
+                    'VIP/SVIP grants are done from the Frame / Tag Control section above. '
+                    'Remove them from here:',
+                    style: TextStyle(color: Colors.white60, fontSize: 12),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (var t = 1; t <= 8; t++)
+                        ActionChip(
+                          label: Text('Remove VIP$t'),
+                          onPressed: _target == null || _busy
+                              ? null
+                              : () => _runMessage(
+                                  () => _service.removeTier(
+                                    manager: manager,
+                                    target: _target!,
+                                    svip: false,
+                                    tier: t,
+                                  ),
+                                ),
+                        ),
+                      for (var t = 1; t <= 5; t++)
+                        ActionChip(
+                          label: Text('Remove SVIP$t'),
+                          onPressed: _target == null || _busy
+                              ? null
+                              : () => _runMessage(
+                                  () => _service.removeTier(
+                                    manager: manager,
+                                    target: _target!,
+                                    svip: true,
+                                    tier: t,
+                                  ),
+                                ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  const Text(
+                    'Remove / Transfer Host • Agency • BD',
+                    style: TextStyle(
+                      color: Color(0xFFFFD76A),
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ActionChip(
+                        label: const Text('Remove Host Agency'),
+                        onPressed: _target == null
+                            ? null
+                            : () => _run(
+                                () => _service.transfer(
+                                  manager: manager,
+                                  target: _target!,
+                                  field: 'hostAgencyId',
+                                  value: '',
+                                ),
+                                'Host agency removed.',
+                              ),
+                      ),
+                      ActionChip(
+                        label: const Text('Transfer Host Agency'),
+                        onPressed: _target == null
+                            ? null
+                            : () => _run(
+                                () => _service.transfer(
+                                  manager: manager,
+                                  target: _target!,
+                                  field: 'hostAgencyId',
+                                  value: _agencyCtrl.text,
+                                ),
+                                'Host agency transferred.',
+                              ),
+                      ),
+                      ActionChip(
+                        label: const Text('Remove Agency'),
+                        onPressed: _target == null
+                            ? null
+                            : () => _run(
+                                () => _service.transfer(
+                                  manager: manager,
+                                  target: _target!,
+                                  field: 'agencyId',
+                                  value: '',
+                                ),
+                                'Agency removed.',
+                              ),
+                      ),
+                      ActionChip(
+                        label: const Text('Transfer Agency'),
+                        onPressed: _target == null
+                            ? null
+                            : () => _run(
+                                () => _service.transfer(
+                                  manager: manager,
+                                  target: _target!,
+                                  field: 'agencyId',
+                                  value: _agencyCtrl.text,
+                                ),
+                                'Agency transferred.',
+                              ),
+                      ),
+                      ActionChip(
+                        label: const Text('Remove BD'),
+                        onPressed: _target == null
+                            ? null
+                            : () => _run(
+                                () => _service.transfer(
+                                  manager: manager,
+                                  target: _target!,
+                                  field: 'bdId',
+                                  value: '',
+                                ),
+                                'BD removed.',
+                              ),
+                      ),
+                      ActionChip(
+                        label: const Text('Transfer BD'),
+                        onPressed: _target == null
+                            ? null
+                            : () => _run(
+                                () => _service.transfer(
+                                  manager: manager,
+                                  target: _target!,
+                                  field: 'bdId',
+                                  value: _bdCtrl.text,
+                                ),
+                                'BD transferred.',
+                              ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'All frames + entries above can be sent by global manager to any country ID.',
+                    style: TextStyle(color: Colors.white60, fontSize: 12),
+                  ),
+                ]),
+              _roomCard(manager),
+              if (manager.isGlobalManager) _priceCard(manager),
+              if (manager.isGlobalManager) _giftCard(manager),
+              _earningCard(manager),
+              _settingsCard(manager),
+              _permissionsCard(manager),
+              const SizedBox(height: 8),
+              Text(
+                EntryEffectOverlay.duration.inSeconds > 0
+                    ? 'Entry effects play full-screen first when a user joins a room.'
+                    : '',
+                style: const TextStyle(color: Colors.white38, fontSize: 11),
+              ),
+            ],
+          ),
         ),
       ),
     );

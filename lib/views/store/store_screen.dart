@@ -12,8 +12,8 @@ import '../../widgets/gold_button.dart';
 import '../../widgets/pro_widgets.dart';
 import '../wallet/recharge_screen.dart';
 
-/// Ayome-style store: mint shop-awning header, category chips, pale
-/// Sell / Exhibits / Custom pills and a 3-column pastel card grid with a
+/// Royal red/gold store: header, category chips,
+/// Sell / Exhibits / Custom pills and a 3-column dark card grid with a
 /// bottom purchase bar for the selected item.
 ///
 /// Prices are honest about the economy: rental items (`perDay` in the
@@ -26,14 +26,14 @@ class StoreScreen extends StatefulWidget {
 }
 
 class _StoreScreenState extends State<StoreScreen> {
-  // Mint / teal palette (Ayome store look), kept local to this screen.
-  static const _teal = Color(0xFF0DBB9B);
-  static const _tealDark = Color(0xFF07856F);
-  static const _mintHeaderTop = Color(0xFF2A1454);
-  static const _mintHeaderBottom = Color(0xFF120A2E);
-  static const _palePill = Color(0xFFF1F4F3);
-  static const _palePillSelected = Color(0xFFD9F6EC);
-  static const _priceOrange = Color(0xFFF57C00);
+  // Royal red/gold palette, kept local to this screen.
+  static const _teal = Color(0xFFD9A514);
+  static const _tealDark = Color(0xFFE8B923);
+  static const _mintHeaderTop = Color(0xFF4A060D);
+  static const _mintHeaderBottom = Color(0xFF180307);
+  static const _palePill = Color(0xFF2B0B10);
+  static const _palePillSelected = Color(0xFF3D1016);
+  static const _priceOrange = Color(0xFFE8B923);
   static const _coinOrange = Color(0xFFFF9F1C);
 
   String _tab = 'Car';
@@ -93,48 +93,50 @@ class _StoreScreenState extends State<StoreScreen> {
     selected ??= visibleItems.isEmpty ? null : visibleItems.first;
 
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: Column(
-        children: [
-          _header(context, ownedCount: ownedItems.length),
-          _categoryChips(),
-          _subTabPills(),
-          Expanded(
-            child: visibleItems.isNotEmpty
-                ? _grid(visibleItems, selected?.id)
-                : LayoutBuilder(
-                    builder: (context, constraints) => SingleChildScrollView(
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          minHeight: constraints.maxHeight,
-                        ),
-                        child: ProEmptyState(
-                          icon: _subTab == 'Exhibits'
-                              ? Icons.store_outlined
-                              : Icons.tune,
-                          title: _subTab == 'Exhibits'
-                              ? 'Nothing on display yet'
-                              : _customRequests.isEmpty
-                              ? 'No custom items yet'
-                              : 'Custom requests',
-                          subtitle: _subTab == 'Exhibits'
-                              ? 'Items you buy or rent appear here.'
-                              : _customRequests.isEmpty
-                              ? 'Request a custom item for your profile or room.'
-                              : _customRequests.join('\n'),
-                          action: _subTab == 'Custom'
-                              ? GoldButton(
-                                  label: 'Request custom item',
-                                  onPressed: () => _customSheet(context),
-                                )
-                              : null,
+      backgroundColor: AppTheme.card,
+      body: ProBackground(
+        child: Column(
+          children: [
+            _header(context, ownedCount: ownedItems.length),
+            _categoryChips(),
+            _subTabPills(),
+            Expanded(
+              child: visibleItems.isNotEmpty
+                  ? _grid(visibleItems, selected?.id)
+                  : LayoutBuilder(
+                      builder: (context, constraints) => SingleChildScrollView(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: constraints.maxHeight,
+                          ),
+                          child: ProEmptyState(
+                            icon: _subTab == 'Exhibits'
+                                ? Icons.store_outlined
+                                : Icons.tune,
+                            title: _subTab == 'Exhibits'
+                                ? 'Nothing on display yet'
+                                : _customRequests.isEmpty
+                                ? 'No custom items yet'
+                                : 'Custom requests',
+                            subtitle: _subTab == 'Exhibits'
+                                ? 'Items you buy or rent appear here.'
+                                : _customRequests.isEmpty
+                                ? 'Request a custom item for your profile or room.'
+                                : _customRequests.join('\n'),
+                            action: _subTab == 'Custom'
+                                ? GoldButton(
+                                    label: 'Request custom item',
+                                    onPressed: () => _customSheet(context),
+                                  )
+                                : null,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-          ),
-          if (selected != null) _purchaseBar(context, state, selected),
-        ],
+            ),
+            if (selected != null) _purchaseBar(context, state, selected),
+          ],
+        ),
       ),
     );
   }
@@ -287,7 +289,7 @@ class _StoreScreenState extends State<StoreScreen> {
                   decoration: BoxDecoration(
                     gradient: selected
                         ? const LinearGradient(
-                            colors: [Color(0xFF17CBA6), _teal],
+                            colors: [Color(0xFFB4001E), _teal],
                           )
                         : null,
                     color: selected ? null : _palePill,
@@ -372,7 +374,7 @@ class _StoreScreenState extends State<StoreScreen> {
                     style: AppTheme.body(
                       13,
                       weight: selected ? FontWeight.w800 : FontWeight.w700,
-                      color: selected ? _tealDark : const Color(0xFF8A9691),
+                      color: selected ? _tealDark : AppTheme.muted,
                     ),
                   ),
                 ),
@@ -458,12 +460,12 @@ class _StoreScreenState extends State<StoreScreen> {
                       colors: [
                         Color.alphaBlend(
                           item.colors.first.withValues(alpha: 0.38),
-                          const Color(0xFF141126),
+                          const Color(0xFF2B0B10),
                         ),
-                        const Color(0xFF0D0B1E),
+                        const Color(0xFF180307),
                         Color.alphaBlend(
                           item.colors.last.withValues(alpha: 0.45),
-                          const Color(0xFF171233),
+                          const Color(0xFF3D1016),
                         ),
                       ],
                     ),
@@ -589,7 +591,7 @@ class _StoreScreenState extends State<StoreScreen> {
             style: AppTheme.body(
               12.5,
               weight: selected ? FontWeight.w800 : FontWeight.w700,
-              color: selected ? _tealDark : const Color(0xFF2B3532),
+              color: selected ? _tealDark : AppTheme.text,
             ),
           ),
           const SizedBox(height: 1),
@@ -644,8 +646,8 @@ class _StoreScreenState extends State<StoreScreen> {
               : 'Purchase');
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: const Border(top: BorderSide(color: Color(0xFFE7EFEC))),
+        color: AppTheme.card,
+        border: const Border(top: BorderSide(color: AppTheme.line)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.05),
@@ -676,7 +678,7 @@ class _StoreScreenState extends State<StoreScreen> {
                     style: AppTheme.body(
                       16,
                       weight: FontWeight.w800,
-                      color: const Color(0xFF2B3532),
+                      color: AppTheme.text,
                     ),
                   ),
                 ),
@@ -716,7 +718,7 @@ class _StoreScreenState extends State<StoreScreen> {
                           gradient: owned && !canEquip
                               ? null
                               : const LinearGradient(
-                                  colors: [Color(0xFF17CBA6), _teal],
+                                  colors: [Color(0xFFB4001E), _teal],
                                 ),
                           color: owned && !canEquip ? _palePill : null,
                           borderRadius: BorderRadius.circular(999),
@@ -865,7 +867,7 @@ class _StoreScreenState extends State<StoreScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.card,
       showDragHandle: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
@@ -887,10 +889,10 @@ class _StoreScreenState extends State<StoreScreen> {
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                       colors: [
-                        const Color(0xFF173B33),
+                        const Color(0xFF4A060D),
                         Color.alphaBlend(
                           item.colors.last.withValues(alpha: 0.65),
-                          const Color(0xFF0B2E28),
+                          const Color(0xFF180307),
                         ),
                       ],
                     ),
@@ -981,7 +983,7 @@ class _StoreScreenState extends State<StoreScreen> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.card,
       showDragHandle: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),

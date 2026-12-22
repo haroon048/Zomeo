@@ -10,6 +10,7 @@ import '../../providers/app_state.dart';
 import '../../services/room_service.dart';
 import '../../services/social_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/pro_widgets.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../widgets/golden_id_badge.dart';
 import '../../widgets/room_card.dart';
@@ -84,9 +85,9 @@ class _SearchScreenState extends State<SearchScreen> {
     final state = context.watch<AppState>();
     final q = _q.trim();
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.card,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppTheme.card,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: AppTheme.text),
           onPressed: () => Navigator.of(context).pop(),
@@ -118,155 +119,113 @@ class _SearchScreenState extends State<SearchScreen> {
           ),
         ),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: ['Rooms', 'Hosts'].map((t) {
-                final selected = _tab == t;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 10),
-                  child: InkWell(
-                    onTap: () => setState(() => _tab = t),
-                    borderRadius: BorderRadius.circular(999),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        gradient: selected ? AppTheme.goldGradient : null,
-                        color: selected ? null : AppTheme.card2,
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                          color: selected ? Colors.transparent : AppTheme.line,
+      body: ProBackground(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: ['Rooms', 'Hosts'].map((t) {
+                  final selected = _tab == t;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 10),
+                    child: InkWell(
+                      onTap: () => setState(() => _tab = t),
+                      borderRadius: BorderRadius.circular(999),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 8,
                         ),
-                      ),
-                      child: Text(
-                        t,
-                        style: AppTheme.body(
-                          13,
-                          weight: selected ? FontWeight.w800 : FontWeight.w600,
-                          color: selected ? AppTheme.darkText : AppTheme.muted,
+                        decoration: BoxDecoration(
+                          gradient: selected ? AppTheme.goldGradient : null,
+                          color: selected ? null : AppTheme.card2,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: selected
+                                ? Colors.transparent
+                                : AppTheme.line,
+                          ),
+                        ),
+                        child: Text(
+                          t,
+                          style: AppTheme.body(
+                            13,
+                            weight: selected
+                                ? FontWeight.w800
+                                : FontWeight.w600,
+                            color: selected
+                                ? AppTheme.darkText
+                                : AppTheme.muted,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 14),
-            if (q.isEmpty) ...[
-              Text(
-                'Search by room title or nickname',
-                style: AppTheme.body(
-                  13,
-                  weight: FontWeight.w700,
-                  color: AppTheme.muted,
-                ),
+                  );
+                }).toList(),
               ),
-              const SizedBox(height: 8),
-              Text(
-                'Results come from real Mini Voice Party users and rooms.',
-                style: AppTheme.body(13, color: AppTheme.muted),
-              ),
-            ] else if (_loading) ...[
-              const Padding(
-                padding: EdgeInsets.all(36),
-                child: Center(child: CircularProgressIndicator()),
-              ),
-            ] else if (_error != null) ...[
-              Padding(
-                padding: const EdgeInsets.all(24),
-                child: Center(
-                  child: Text(
-                    _error!,
-                    textAlign: TextAlign.center,
-                    style: AppTheme.body(13, color: AppTheme.err),
+              const SizedBox(height: 14),
+              if (q.isEmpty) ...[
+                Text(
+                  'Search by room title or nickname',
+                  style: AppTheme.body(
+                    13,
+                    weight: FontWeight.w700,
+                    color: AppTheme.muted,
                   ),
                 ),
-              ),
-            ] else if (_rooms.isEmpty && _users.isEmpty) ...[
-              const SizedBox(height: 36),
-              const Center(
-                child: Icon(Icons.search, size: 56, color: AppTheme.gold),
-              ),
-              Center(
-                child: Text(
-                  'No results for "$_q"',
-                  style: AppTheme.display(16),
-                ),
-              ),
-              Center(
-                child: Text(
-                  'Try the start of a room title or nickname.',
+                const SizedBox(height: 8),
+                Text(
+                  'Results come from real Mini Voice Party users and rooms.',
                   style: AppTheme.body(13, color: AppTheme.muted),
                 ),
-              ),
-            ] else if (_tab == 'Rooms') ...[
-              if (_rooms.isEmpty)
+              ] else if (_loading) ...[
+                const Padding(
+                  padding: EdgeInsets.all(36),
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+              ] else if (_error != null) ...[
                 Padding(
-                  padding: const EdgeInsets.only(top: 24),
+                  padding: const EdgeInsets.all(24),
                   child: Center(
                     child: Text(
-                      'No rooms match "$_q"',
-                      style: AppTheme.body(14, color: AppTheme.muted),
+                      _error!,
+                      textAlign: TextAlign.center,
+                      style: AppTheme.body(13, color: AppTheme.err),
                     ),
                   ),
-                )
-              else ...[
-                Text(
-                  'Rooms',
-                  style: AppTheme.body(
-                    12,
-                    weight: FontWeight.w700,
-                    color: AppTheme.muted,
-                  ),
                 ),
-                ..._rooms.map((room) => RoomCard(room: room)),
-              ],
-              if (_users.isNotEmpty) ...[
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
+              ] else if (_rooms.isEmpty && _users.isEmpty) ...[
+                const SizedBox(height: 36),
+                const Center(
+                  child: Icon(Icons.search, size: 56, color: AppTheme.gold),
+                ),
+                Center(
                   child: Text(
-                    'People',
-                    style: AppTheme.body(
-                      12,
-                      weight: FontWeight.w700,
-                      color: AppTheme.muted,
-                    ),
+                    'No results for "$_q"',
+                    style: AppTheme.display(16),
                   ),
                 ),
-                ..._users.map((user) => _userRow(context, state, user)),
-              ],
-            ] else ...[
-              if (_users.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 24),
-                  child: Center(
-                    child: Text(
-                      'No hosts match "$_q"',
-                      style: AppTheme.body(14, color: AppTheme.muted),
-                    ),
-                  ),
-                )
-              else ...[
-                Text(
-                  'Hosts',
-                  style: AppTheme.body(
-                    12,
-                    weight: FontWeight.w700,
-                    color: AppTheme.muted,
-                  ),
-                ),
-                ..._users.map((user) => _userRow(context, state, user)),
-              ],
-              if (_rooms.isNotEmpty) ...[
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
+                Center(
                   child: Text(
+                    'Try the start of a room title or nickname.',
+                    style: AppTheme.body(13, color: AppTheme.muted),
+                  ),
+                ),
+              ] else if (_tab == 'Rooms') ...[
+                if (_rooms.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 24),
+                    child: Center(
+                      child: Text(
+                        'No rooms match "$_q"',
+                        style: AppTheme.body(14, color: AppTheme.muted),
+                      ),
+                    ),
+                  )
+                else ...[
+                  Text(
                     'Rooms',
                     style: AppTheme.body(
                       12,
@@ -274,11 +233,61 @@ class _SearchScreenState extends State<SearchScreen> {
                       color: AppTheme.muted,
                     ),
                   ),
-                ),
-                ..._rooms.map((room) => RoomCard(room: room)),
+                  ..._rooms.map((room) => RoomCard(room: room)),
+                ],
+                if (_users.isNotEmpty) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(
+                      'People',
+                      style: AppTheme.body(
+                        12,
+                        weight: FontWeight.w700,
+                        color: AppTheme.muted,
+                      ),
+                    ),
+                  ),
+                  ..._users.map((user) => _userRow(context, state, user)),
+                ],
+              ] else ...[
+                if (_users.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 24),
+                    child: Center(
+                      child: Text(
+                        'No hosts match "$_q"',
+                        style: AppTheme.body(14, color: AppTheme.muted),
+                      ),
+                    ),
+                  )
+                else ...[
+                  Text(
+                    'Hosts',
+                    style: AppTheme.body(
+                      12,
+                      weight: FontWeight.w700,
+                      color: AppTheme.muted,
+                    ),
+                  ),
+                  ..._users.map((user) => _userRow(context, state, user)),
+                ],
+                if (_rooms.isNotEmpty) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(
+                      'Rooms',
+                      style: AppTheme.body(
+                        12,
+                        weight: FontWeight.w700,
+                        color: AppTheme.muted,
+                      ),
+                    ),
+                  ),
+                  ..._rooms.map((room) => RoomCard(room: room)),
+                ],
               ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -347,7 +356,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: isFollowing
-                          ? const Color(0xFFEDEAF2)
+                          ? AppTheme.card2
                           : AppTheme.gold,
                       foregroundColor: isFollowing
                           ? AppTheme.muted

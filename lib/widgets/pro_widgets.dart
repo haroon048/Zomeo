@@ -307,12 +307,13 @@ class ProLoading extends StatelessWidget {
             height: 58,
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: AppTheme.card,
               borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: AppTheme.gold.withValues(alpha: 0.55)),
               boxShadow: AppTheme.cardShadow,
             ),
             child: const CircularProgressIndicator(
-              color: AppTheme.purple,
+              color: AppTheme.gold2,
               strokeWidth: 3.2,
             ),
           ),

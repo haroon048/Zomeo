@@ -91,7 +91,7 @@ class NotificationsScreen extends StatelessWidget {
                               child: ProCard(
                                 color: item.read
                                     ? AppTheme.card
-                                    : const Color(0xFFF3EEFF),
+                                    : AppTheme.card2,
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 14,
                                   vertical: 13,

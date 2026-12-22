@@ -134,7 +134,7 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
                       overflow: TextOverflow.ellipsis,
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.white.withValues(alpha: 0.88),
+                      backgroundColor: AppTheme.card.withValues(alpha: 0.88),
                       foregroundColor: AppTheme.deepRed,
                       elevation: 0,
                       padding: const EdgeInsets.symmetric(
@@ -527,7 +527,7 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
     }
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.card,
       showDragHandle: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),

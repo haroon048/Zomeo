@@ -1712,7 +1712,11 @@ void main() {
     expect(find.text('Transfer songs'), findsOneWidget);
     expect(find.text('Setting'), findsOneWidget);
     await tester.tap(find.text('Haroon'));
-    await tester.pumpAndSettle();
+    // Profile tags/frame glow animate forever, so settle never ends;
+    // pump the page transition instead.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+    await tester.pump(const Duration(milliseconds: 450));
     expect(find.byType(UserProfileScreen), findsOneWidget);
     expect(find.text('Room'), findsOneWidget);
     expect(find.text('Posts(0)'), findsOneWidget);

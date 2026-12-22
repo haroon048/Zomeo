@@ -7,6 +7,7 @@ import '../../data/economy_catalog.dart';
 import '../../providers/app_state.dart';
 import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/pro_widgets.dart';
 import 'feedback_screen.dart';
 import 'transactions_screen.dart';
 import 'withdraw_screen.dart';
@@ -74,20 +75,22 @@ class _WalletScreenState extends State<WalletScreen> {
     final state = context.watch<AppState>();
     final gold = _tab == 0;
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FA),
-      body: Column(
-        children: [
-          _header(state, gold),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: gold ? _goldBody(state) : _diamondBody(state),
+      backgroundColor: AppTheme.bg,
+      body: ProBackground(
+        child: Column(
+          children: [
+            _header(state, gold),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: gold ? _goldBody(state) : _diamondBody(state),
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -99,8 +102,8 @@ class _WalletScreenState extends State<WalletScreen> {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: gold
-              ? const [Color(0xFFFFE3B3), Color(0xFFFFC46B), Color(0xFFFF9E3D)]
-              : const [Color(0xFFD6ECFF), Color(0xFF8FC7FF), Color(0xFF4A90E2)],
+              ? const [Color(0xFF4A060D), Color(0xFF7A0E18), Color(0xFF9A7408)]
+              : const [Color(0xFF2B0B10), Color(0xFF5C0E18), Color(0xFF7A4A1E)],
         ),
       ),
       child: SafeArea(
@@ -125,7 +128,7 @@ class _WalletScreenState extends State<WalletScreen> {
                       IconButton(
                         icon: const Icon(
                           Icons.arrow_back,
-                          color: Color(0xFF5A3A00),
+                          color: AppTheme.champagne,
                         ),
                         onPressed: () => Navigator.of(context).pop(),
                       ),
@@ -136,7 +139,7 @@ class _WalletScreenState extends State<WalletScreen> {
                           child: Container(
                             padding: const EdgeInsets.all(3),
                             decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.45),
+                              color: Colors.black.withValues(alpha: 0.35),
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: Row(
@@ -164,8 +167,8 @@ class _WalletScreenState extends State<WalletScreen> {
                               gold ? Icons.monetization_on : Icons.diamond,
                               size: 16,
                               color: gold
-                                  ? const Color(0xFFB8860B)
-                                  : const Color(0xFF1565C0),
+                                  ? AppTheme.gold2
+                                  : const Color(0xFF8FC7FF),
                             ),
                             const SizedBox(width: 5),
                             Text(
@@ -173,7 +176,7 @@ class _WalletScreenState extends State<WalletScreen> {
                               style: AppTheme.body(
                                 14,
                                 weight: FontWeight.w700,
-                                color: const Color(0xFF5A3A00),
+                                color: AppTheme.muted,
                               ),
                             ),
                           ],
@@ -181,10 +184,7 @@ class _WalletScreenState extends State<WalletScreen> {
                         const SizedBox(height: 2),
                         Text(
                           state.formatNumber(gold ? state.coins : state.beans),
-                          style: AppTheme.display(
-                            40,
-                            color: const Color(0xFF3D2700),
-                          ),
+                          style: AppTheme.display(40, color: AppTheme.text),
                         ),
                         if (!gold)
                           Text(
@@ -192,7 +192,7 @@ class _WalletScreenState extends State<WalletScreen> {
                             style: AppTheme.body(
                               11.5,
                               weight: FontWeight.w600,
-                              color: const Color(0xFF35506B),
+                              color: AppTheme.muted,
                             ),
                           ),
                       ],
@@ -214,7 +214,7 @@ class _WalletScreenState extends State<WalletScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
         decoration: BoxDecoration(
-          color: selected ? Colors.white : Colors.transparent,
+          color: selected ? AppTheme.card2 : Colors.transparent,
           borderRadius: BorderRadius.circular(999),
           boxShadow: selected
               ? [
@@ -244,9 +244,7 @@ class _WalletScreenState extends State<WalletScreen> {
               style: AppTheme.body(
                 14,
                 weight: FontWeight.w800,
-                color: selected
-                    ? const Color(0xFF3D2700)
-                    : const Color(0xFF8A6D3B),
+                color: selected ? AppTheme.gold2 : AppTheme.muted,
               ),
             ),
           ],
@@ -298,7 +296,7 @@ class _WalletScreenState extends State<WalletScreen> {
                 decoration: const BoxDecoration(
                   shape: BoxShape.circle,
                   gradient: RadialGradient(
-                    colors: [Color(0xFFB388FF), Color(0xFF6A1B9A)],
+                    colors: [Color(0xFFB4001E), Color(0xFFE8B923)],
                   ),
                 ),
                 child: Text(
@@ -345,12 +343,10 @@ class _WalletScreenState extends State<WalletScreen> {
             onTap: () => setState(() => _selectedPack = i),
             child: Container(
               decoration: BoxDecoration(
-                color: selected ? const Color(0xFFFFE9C4) : Colors.white,
+                color: selected ? AppTheme.card2 : AppTheme.card,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: selected
-                      ? const Color(0xFFFFB03A)
-                      : const Color(0xFFE8E8E8),
+                  color: selected ? const Color(0xFFFFB03A) : AppTheme.line,
                   width: selected ? 1.6 : 1,
                 ),
               ),
@@ -416,7 +412,10 @@ class _WalletScreenState extends State<WalletScreen> {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text(
-                        friendlyErrorText('Daily reward could not be claimed', error),
+                        friendlyErrorText(
+                          'Daily reward could not be claimed',
+                          error,
+                        ),
                       ),
                     ),
                   );
@@ -434,9 +433,9 @@ class _WalletScreenState extends State<WalletScreen> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppTheme.card,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFE8EEF5)),
+            border: Border.all(color: AppTheme.gold.withValues(alpha: 0.45)),
           ),
           child: Row(
             children: [
@@ -542,7 +541,7 @@ class _WalletScreenState extends State<WalletScreen> {
 
   Widget _serviceRow(IconData icon, String label, VoidCallback? onTap) {
     return Material(
-      color: Colors.white,
+      color: AppTheme.card,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         onTap: onTap,
@@ -551,11 +550,11 @@ class _WalletScreenState extends State<WalletScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFEDEDED)),
+            border: Border.all(color: AppTheme.line),
           ),
           child: Row(
             children: [
-              Icon(icon, color: const Color(0xFF26A69A), size: 22),
+              Icon(icon, color: AppTheme.gold2, size: 22),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(

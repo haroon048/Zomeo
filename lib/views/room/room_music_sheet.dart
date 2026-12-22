@@ -13,7 +13,7 @@ Future<void> showRoomMusicSheet(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.white,
+    backgroundColor: AppTheme.card,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
@@ -72,7 +72,7 @@ class RoomMusicMiniPlayer extends StatelessWidget {
               music?.playing == true
                   ? Icons.pause_circle_filled
                   : Icons.play_circle_filled,
-              color: const Color(0xFF20D8A5),
+              color: AppTheme.gold2,
               size: 34,
             ),
           ),
@@ -255,7 +255,7 @@ class _RoomMusicSheetState extends State<RoomMusicSheet> {
                       child: Text(
                         'My Music',
                         textAlign: TextAlign.center,
-                        style: AppTheme.display(19, color: Colors.black87),
+                        style: AppTheme.display(19),
                       ),
                     ),
                     const SizedBox(width: 48),
@@ -271,7 +271,7 @@ class _RoomMusicSheetState extends State<RoomMusicSheet> {
                     hintText: 'Search song',
                     prefixIcon: const Icon(Icons.search),
                     filled: true,
-                    fillColor: const Color(0xFFF5F5F7),
+                    fillColor: AppTheme.card2,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(999),
                       borderSide: BorderSide.none,
@@ -324,7 +324,7 @@ class _RoomMusicSheetState extends State<RoomMusicSheet> {
                     Expanded(
                       child: Text(
                         'Playlist (${items.length})',
-                        style: AppTheme.display(16, color: Colors.black87),
+                        style: AppTheme.display(16),
                       ),
                     ),
                     Text(
@@ -366,7 +366,7 @@ class _RoomMusicSheetState extends State<RoomMusicSheet> {
                                 weight: FontWeight.w800,
                                 color: current
                                     ? AppTheme.violet
-                                    : Colors.black87,
+                                    : AppTheme.text,
                               ),
                             ),
                             subtitle: Text(
@@ -420,7 +420,7 @@ class _RoomMusicSheetState extends State<RoomMusicSheet> {
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
-                        colors: [Color(0xFF42A5F5), Color(0xFF20D8A5)],
+                        colors: [Color(0xFFB4001E), Color(0xFFE8B923)],
                       ),
                       borderRadius: BorderRadius.circular(999),
                     ),
@@ -493,7 +493,7 @@ class _PlayerCard extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF241243), Color(0xFF4B1D8F)],
+          colors: [Color(0xFF2B0B10), Color(0xFF7A0E18)],
         ),
         borderRadius: BorderRadius.circular(22),
       ),
@@ -534,9 +534,7 @@ class _PlayerCard extends StatelessWidget {
                     : null,
                 icon: Icon(
                   Icons.repeat_one,
-                  color: music?.loop == true
-                      ? const Color(0xFF20D8A5)
-                      : Colors.white70,
+                  color: music?.loop == true ? AppTheme.gold2 : Colors.white70,
                 ),
               ),
               IconButton(
@@ -571,7 +569,7 @@ class _PlayerCard extends StatelessWidget {
                     child: Slider(
                       value: value,
                       max: max,
-                      activeColor: const Color(0xFF20D8A5),
+                      activeColor: AppTheme.gold2,
                       inactiveColor: Colors.white24,
                       onChanged: music != null && state.canControlRoomMusic
                           ? (_) {}
@@ -609,7 +607,7 @@ class _PlayerCard extends StatelessWidget {
                   music?.playing == true
                       ? Icons.pause_circle_filled
                       : Icons.play_circle_filled,
-                  color: const Color(0xFF20D8A5),
+                  color: AppTheme.gold2,
                 ),
               ),
               IconButton(
@@ -666,11 +664,7 @@ class _EmptyMusic extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.library_music_outlined,
-              size: 72,
-              color: Colors.grey.shade300,
-            ),
+            Icon(Icons.library_music_outlined, size: 72, color: AppTheme.line),
             const SizedBox(height: 12),
             Text(
               error ??
@@ -737,7 +731,7 @@ class _MusicDiscState extends State<_MusicDisc>
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           gradient: const RadialGradient(
-            colors: [Color(0xFF20D8A5), Color(0xFF172033), Color(0xFF05070D)],
+            colors: [Color(0xFFE8B923), Color(0xFF2B0B10), Color(0xFF180307)],
             stops: [0.18, 0.42, 1],
           ),
           border: Border.all(color: Colors.white.withValues(alpha: 0.35)),

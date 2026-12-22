@@ -4,6 +4,7 @@ import '../../models/support_message.dart';
 import '../../providers/app_state.dart';
 import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/pro_widgets.dart';
 import '../../widgets/gold_button.dart';
 
 class TeamContactsScreen extends StatefulWidget {
@@ -86,126 +87,131 @@ class _TeamContactsScreenState extends State<TeamContactsScreen> {
         foregroundColor: AppTheme.text,
         title: Text('Team contacts', style: AppTheme.display(20)),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-        children: [
-          TextField(
-            onChanged: (value) => setState(() => _query = value),
-            decoration: const InputDecoration(
-              hintText: 'Search team contacts',
-              prefixIcon: Icon(Icons.search),
+      body: ProBackground(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          children: [
+            TextField(
+              onChanged: (value) => setState(() => _query = value),
+              decoration: const InputDecoration(
+                hintText: 'Search team contacts',
+                prefixIcon: Icon(Icons.search),
+              ),
             ),
-          ),
-          const SizedBox(height: 12),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: ['All', 'Support', 'Host', 'Agency', 'Safety'].map((
-                category,
-              ) {
-                final selected = _category == category;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(category),
-                    selected: selected,
-                    selectedColor: AppTheme.gold2,
-                    backgroundColor: AppTheme.card,
-                    side: BorderSide(
-                      color: selected ? AppTheme.gold : AppTheme.line,
+            const SizedBox(height: 12),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: ['All', 'Support', 'Host', 'Agency', 'Safety'].map((
+                  category,
+                ) {
+                  final selected = _category == category;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(category),
+                      selected: selected,
+                      selectedColor: AppTheme.gold2,
+                      backgroundColor: AppTheme.card,
+                      side: BorderSide(
+                        color: selected ? AppTheme.gold : AppTheme.line,
+                      ),
+                      onSelected: (_) => setState(() => _category = category),
                     ),
-                    onSelected: (_) => setState(() => _category = category),
-                  ),
-                );
-              }).toList(),
+                  );
+                }).toList(),
+              ),
             ),
-          ),
-          const SizedBox(height: 14),
-          if (contacts.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(28),
-              child: Column(
-                children: [
-                  const Icon(Icons.contacts, size: 44, color: AppTheme.gold),
-                  const SizedBox(height: 8),
-                  Text('No team contact found', style: AppTheme.display(16)),
-                ],
-              ),
-            )
-          else
-            ...contacts.map((contact) => _contactCard(context, contact)),
-          if (state.myProfile != null) ...[
-            const SizedBox(height: 18),
-            Text('Your support messages', style: AppTheme.display(16)),
-            const SizedBox(height: 8),
-            StreamBuilder<List<SupportMessage>>(
-              stream: state.phase2Service.supportMessagesStream(
-                state.myProfile!.uid,
-              ),
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return Text(
-                    'Support messages could not load.',
-                    style: AppTheme.body(13, color: AppTheme.muted),
-                  );
-                }
-                if (!snapshot.hasData) {
-                  return const Center(
-                    child: CircularProgressIndicator(color: AppTheme.gold),
-                  );
-                }
-                if (snapshot.data!.isEmpty) {
-                  return Text(
-                    'No support messages yet.',
-                    style: AppTheme.body(13, color: AppTheme.muted),
-                  );
-                }
-                return Column(
-                  children: snapshot.data!
-                      .map(
-                        (message) => Container(
-                          margin: const EdgeInsets.only(bottom: 8),
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: AppTheme.card,
-                            border: Border.all(color: AppTheme.line),
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '${message.team}  •  ${message.status}',
-                                style: AppTheme.body(
-                                  12,
-                                  weight: FontWeight.w800,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                message.message,
-                                style: AppTheme.body(13, color: AppTheme.muted),
-                              ),
-                              if (message.reply.isNotEmpty) ...[
-                                const SizedBox(height: 6),
+            const SizedBox(height: 14),
+            if (contacts.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(28),
+                child: Column(
+                  children: [
+                    const Icon(Icons.contacts, size: 44, color: AppTheme.gold),
+                    const SizedBox(height: 8),
+                    Text('No team contact found', style: AppTheme.display(16)),
+                  ],
+                ),
+              )
+            else
+              ...contacts.map((contact) => _contactCard(context, contact)),
+            if (state.myProfile != null) ...[
+              const SizedBox(height: 18),
+              Text('Your support messages', style: AppTheme.display(16)),
+              const SizedBox(height: 8),
+              StreamBuilder<List<SupportMessage>>(
+                stream: state.phase2Service.supportMessagesStream(
+                  state.myProfile!.uid,
+                ),
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return Text(
+                      'Support messages could not load.',
+                      style: AppTheme.body(13, color: AppTheme.muted),
+                    );
+                  }
+                  if (!snapshot.hasData) {
+                    return const Center(
+                      child: CircularProgressIndicator(color: AppTheme.gold),
+                    );
+                  }
+                  if (snapshot.data!.isEmpty) {
+                    return Text(
+                      'No support messages yet.',
+                      style: AppTheme.body(13, color: AppTheme.muted),
+                    );
+                  }
+                  return Column(
+                    children: snapshot.data!
+                        .map(
+                          (message) => Container(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: AppTheme.card,
+                              border: Border.all(color: AppTheme.line),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
                                 Text(
-                                  'Mini Voice Party reply: ${message.reply}',
+                                  '${message.team}  •  ${message.status}',
                                   style: AppTheme.body(
-                                    13,
-                                    weight: FontWeight.w700,
+                                    12,
+                                    weight: FontWeight.w800,
                                   ),
                                 ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  message.message,
+                                  style: AppTheme.body(
+                                    13,
+                                    color: AppTheme.muted,
+                                  ),
+                                ),
+                                if (message.reply.isNotEmpty) ...[
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    'Mini Voice Party reply: ${message.reply}',
+                                    style: AppTheme.body(
+                                      13,
+                                      weight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
                               ],
-                            ],
+                            ),
                           ),
-                        ),
-                      )
-                      .toList(),
-                );
-              },
-            ),
+                        )
+                        .toList(),
+                  );
+                },
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -301,7 +307,7 @@ class _TeamContactsScreenState extends State<TeamContactsScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.card,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),

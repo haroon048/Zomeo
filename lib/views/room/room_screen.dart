@@ -69,13 +69,13 @@ class _RoomScreenState extends State<RoomScreen> {
 
   // Order matches AppCatalog.roomThemes (Edit room background picker).
   static const List<List<Color>> _bgGradients = [
-    [Color(0xFF2A0652), Color(0xFF4B0E7A), Color(0xFF160233)],
-    [Color(0xFF0D1440), Color(0xFF2A1B7A), Color(0xFF070A2E)],
-    [Color(0xFF33064D), Color(0xFF5E1160), Color(0xFF1A0330)],
-    [Color(0xFF0F3D2E), Color(0xFF1F7A5C), Color(0xFF06231A)],
-    [Color(0xFF24033F), Color(0xFF4C1D95), Color(0xFF12002B)],
-    [Color(0xFF3D2A5C), Color(0xFF7B5CFF), Color(0xFF1E1238)],
-    [Color(0xFF160B4D), Color(0xFF5B21B6), Color(0xFF0B0633)],
+    [Color(0xFF4A060D), Color(0xFF7A0E18), Color(0xFF180307)],
+    [Color(0xFF3D1016), Color(0xFF8E1220), Color(0xFF1E0509)],
+    [Color(0xFF5C0E18), Color(0xFFB4001E), Color(0xFF2B0B10)],
+    [Color(0xFF2B0B10), Color(0xFF6D0F2E), Color(0xFF180307)],
+    [Color(0xFF4A0E16), Color(0xFF9A7408), Color(0xFF180307)],
+    [Color(0xFF3D050A), Color(0xFF7A0E18), Color(0xFF120204)],
+    [Color(0xFF5C0E18), Color(0xFF8E1220), Color(0xFF180307)],
   ];
   void _showEntrance(
     String name, {
@@ -1077,7 +1077,7 @@ class _RoomScreenState extends State<RoomScreen> {
                                       size: 26,
                                       child: CircleAvatar(
                                         radius: 13,
-                                        backgroundColor: Colors.white,
+                                        backgroundColor: AppTheme.card,
                                         backgroundImage:
                                             (_entranceAvatarUrl ?? '').isEmpty
                                             ? null
@@ -1996,7 +1996,7 @@ class _RoomScreenState extends State<RoomScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.card,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -2062,7 +2062,7 @@ class _RoomScreenState extends State<RoomScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.card,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -3020,7 +3020,7 @@ class _RoomScreenState extends State<RoomScreen> {
                   child: Container(
                     height: 44,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF1F1F4),
+                      color: AppTheme.card2,
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: TextField(
@@ -3047,7 +3047,7 @@ class _RoomScreenState extends State<RoomScreen> {
                 ),
                 const SizedBox(width: 8),
                 Material(
-                  color: const Color(0xFFE8E8EC),
+                  color: AppTheme.card2,
                   shape: const CircleBorder(),
                   child: InkWell(
                     customBorder: const CircleBorder(),
@@ -3055,11 +3055,7 @@ class _RoomScreenState extends State<RoomScreen> {
                     child: const SizedBox(
                       width: 44,
                       height: 44,
-                      child: Icon(
-                        Icons.send,
-                        size: 20,
-                        color: Color(0xFF9E9E9E),
-                      ),
+                      child: Icon(Icons.send, size: 20, color: AppTheme.gold2),
                     ),
                   ),
                 ),
@@ -3077,7 +3073,7 @@ class _RoomScreenState extends State<RoomScreen> {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.fromLTRB(10, 7, 4, 7),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF3E0),
+        color: AppTheme.card2,
         borderRadius: BorderRadius.circular(12),
         border: const Border(
           left: BorderSide(color: Color(0xFFFF8F00), width: 3),
@@ -3308,7 +3304,7 @@ class _RoomScreenState extends State<RoomScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.card,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -3557,7 +3553,7 @@ class _RoomScreenState extends State<RoomScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.card,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -3809,7 +3805,7 @@ class _RoomScreenState extends State<RoomScreen> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.card,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -3870,7 +3866,7 @@ class _RoomScreenState extends State<RoomScreen> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.card,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -3964,7 +3960,7 @@ class _RoomScreenState extends State<RoomScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.card,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -4056,7 +4052,7 @@ class _RoomScreenState extends State<RoomScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.card,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -4263,9 +4259,7 @@ class _RoomScreenState extends State<RoomScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 decoration: BoxDecoration(
                   border: divider
-                      ? const Border(
-                          bottom: BorderSide(color: Color(0xFFF0EEF6)),
-                        )
+                      ? const Border(bottom: BorderSide(color: AppTheme.line))
                       : null,
                 ),
                 child: Row(
@@ -5211,7 +5205,7 @@ class _RoomScreenState extends State<RoomScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.card,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -5449,7 +5443,7 @@ class _RoomScreenState extends State<RoomScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.card,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -5680,7 +5674,7 @@ class _RoomScreenState extends State<RoomScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.card,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -5834,10 +5828,10 @@ class _RoomScreenState extends State<RoomScreen> {
                               ),
                               decoration: BoxDecoration(
                                 color: isHost
-                                    ? const Color(0xFFFFF3D6)
+                                    ? AppTheme.card2
                                     : member.seatIndex >= 0
-                                    ? const Color(0xFFE0F7F3)
-                                    : const Color(0xFFF1F1F6),
+                                    ? AppTheme.card2
+                                    : AppTheme.card2,
                                 borderRadius: BorderRadius.circular(999),
                               ),
                               child: Row(
@@ -5851,7 +5845,7 @@ class _RoomScreenState extends State<RoomScreen> {
                                         : Icons.headphones,
                                     size: 14,
                                     color: isHost
-                                        ? AppTheme.darkGold
+                                        ? AppTheme.gold2
                                         : AppTheme.muted,
                                   ),
                                   const SizedBox(width: 4),
@@ -5861,7 +5855,7 @@ class _RoomScreenState extends State<RoomScreen> {
                                       12,
                                       weight: FontWeight.w700,
                                       color: isHost
-                                          ? AppTheme.darkGold
+                                          ? AppTheme.gold2
                                           : AppTheme.muted,
                                     ),
                                   ),
@@ -5926,7 +5920,7 @@ class _RoomScreenState extends State<RoomScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.card,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -6008,7 +6002,7 @@ class _RoomScreenState extends State<RoomScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.card,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),

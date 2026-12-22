@@ -7,6 +7,7 @@ import '../../data/economy_catalog.dart';
 import '../../providers/app_state.dart';
 import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/pro_widgets.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../widgets/vip_decor.dart';
 
@@ -241,97 +242,99 @@ class _VipScreenState extends State<VipScreen>
     final price = _price(state);
     final active = _activeTier(state) >= _tier;
     return Scaffold(
-      backgroundColor: const Color(0xFF120A24),
-      body: Column(
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              child: Column(
-                children: [_stage(state, theme), _privileges(state, theme)],
+      backgroundColor: AppTheme.bg,
+      body: ProBackground(
+        child: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                child: Column(
+                  children: [_stage(state, theme), _privileges(state, theme)],
+                ),
               ),
             ),
-          ),
-          Container(
-            color: const Color(0xFF0D0903),
-            padding: EdgeInsets.fromLTRB(
-              18,
-              12,
-              18,
-              12 + MediaQuery.of(context).padding.bottom,
-            ),
-            child: Row(
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.monetization_on,
-                          color: Color(0xFFFFC400),
-                          size: 20,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          state.formatNumber(price),
-                          style: AppTheme.display(
-                            24,
-                            color: const Color(0xFFFFC400),
+            Container(
+              color: const Color(0xFF0D0903),
+              padding: EdgeInsets.fromLTRB(
+                18,
+                12,
+                18,
+                12 + MediaQuery.of(context).padding.bottom,
+              ),
+              child: Row(
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.monetization_on,
+                            color: Color(0xFFFFC400),
+                            size: 20,
                           ),
-                        ),
-                      ],
-                    ),
-                    Text(
-                      '${EconomyCatalog.svipDays} Days',
-                      style: AppTheme.body(11.5, color: Colors.white70),
-                    ),
-                  ],
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: GestureDetector(
-                    onTap: _buying ? null : () => _join(state),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 34,
-                        vertical: 14,
+                          const SizedBox(width: 4),
+                          Text(
+                            state.formatNumber(price),
+                            style: AppTheme.display(
+                              24,
+                              color: const Color(0xFFFFC400),
+                            ),
+                          ),
+                        ],
                       ),
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFFFFE9A8), Color(0xFFFFC400)],
-                        ),
-                        borderRadius: BorderRadius.circular(8),
+                      Text(
+                        '${EconomyCatalog.svipDays} Days',
+                        style: AppTheme.body(11.5, color: Colors.white70),
                       ),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: _buying
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.4,
+                    ],
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: _buying ? null : () => _join(state),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 34,
+                          vertical: 14,
+                        ),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFFFFE9A8), Color(0xFFFFC400)],
+                          ),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: _buying
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.4,
+                                  ),
+                                )
+                              : Text(
+                                  active
+                                      ? 'ACTIVE $_label ${_activeTier(state)}'
+                                      : 'JOIN $_label',
+                                  style: AppTheme.body(
+                                    16,
+                                    weight: FontWeight.w900,
+                                    color: const Color(0xFF5A3A00),
+                                  ),
                                 ),
-                              )
-                            : Text(
-                                active
-                                    ? 'ACTIVE $_label ${_activeTier(state)}'
-                                    : 'JOIN $_label',
-                                style: AppTheme.body(
-                                  16,
-                                  weight: FontWeight.w900,
-                                  color: const Color(0xFF5A3A00),
-                                ),
-                              ),
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -774,4 +777,3 @@ class _StagePainter extends CustomPainter {
   @override
   bool shouldRepaint(_StagePainter old) => old.t != t || old.accent != accent;
 }
-

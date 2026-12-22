@@ -13,7 +13,7 @@ import 'blocked_screen.dart';
 import 'help_screen.dart';
 import 'safety_screen.dart';
 
-const _teal = Color(0xFF14C8B8);
+const _teal = Color(0xFFD9A514);
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -52,9 +52,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
     // Exact Ayome video order.
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F4F6),
+      backgroundColor: AppTheme.bg,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppTheme.card,
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: AppTheme.text),
@@ -63,172 +63,182 @@ class _SettingsScreenState extends State<SettingsScreen> {
         title: Text('Setting', style: AppTheme.display(17)),
         centerTitle: true,
       ),
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: 28),
-        children: [
-          _plainGroup([
-            _plainRow(
-              'Apply to be agency',
-              trailing: _agencyStatus.isEmpty
-                  ? null
-                  : _statusText(_agencyStatus),
-              onTap: () => _invitationPage(context, state, agency: true),
-            ),
-            _plainRow(
-              'Apply to be BD',
-              trailing: _bdStatus.isEmpty ? null : _statusText(_bdStatus),
-              divider: false,
-              onTap: () => _invitationPage(context, state, agency: false),
-            ),
-          ]),
-          _plainGroup([
-            _plainRow(
-              'Language',
-              trailing: Text(
-                state.language,
-                style: AppTheme.body(13, color: AppTheme.muted),
+      body: ProBackground(
+        child: ListView(
+          padding: const EdgeInsets.only(bottom: 28),
+          children: [
+            _plainGroup([
+              _plainRow(
+                'Apply to be agency',
+                trailing: _agencyStatus.isEmpty
+                    ? null
+                    : _statusText(_agencyStatus),
+                onTap: () => _invitationPage(context, state, agency: true),
               ),
-              onTap: () => _languageSheet(context, state),
-            ),
-            _plainRow(
-              'Privacy Settings',
-              onTap: () => Navigator.of(
-                context,
-              ).push(MaterialPageRoute(builder: (_) => const _PrivacyPage())),
-            ),
-            _plainRow(
-              'Media & Playback',
-              onTap: () => Navigator.of(
-                context,
-              ).push(MaterialPageRoute(builder: (_) => const _MediaPage())),
-            ),
-            _plainRow(
-              'Admin of room',
-              onTap: () => _roomAdminSheet(context, state),
-            ),
-            _plainRow(
-              'Block List',
-              divider: false,
-              onTap: () => Navigator.of(
-                context,
-              ).push(MaterialPageRoute(builder: (_) => const BlockedScreen())),
-            ),
-          ]),
-          _plainGroup([
-            _plainRow(
-              'Clean Cache',
-              trailing: Text(
-                _cacheCleaned ? 'Cleaned' : 'Images',
-                style: AppTheme.body(13, color: AppTheme.muted),
+              _plainRow(
+                'Apply to be BD',
+                trailing: _bdStatus.isEmpty ? null : _statusText(_bdStatus),
+                divider: false,
+                onTap: () => _invitationPage(context, state, agency: false),
               ),
-              onTap: () {
-                if (_cacheCleaned) {
-                  _message('Image cache is already clean');
-                  return;
-                }
-                // Real clean: drop decoded/cached network images.
-                PaintingBinding.instance.imageCache.clear();
-                PaintingBinding.instance.imageCache.clearLiveImages();
-                setState(() => _cacheCleaned = true);
-                _message('Image cache cleaned');
-              },
-            ),
-            _plainRow(
-              'Destroy account',
-              onTap: () => _confirm(
-                context,
-                'Destroy account?',
-                'This deletes your login and profile. Some records may remain for safety and accounting. It cannot be undone.',
-                'Destroy',
-                () async {
-                  final messenger = ScaffoldMessenger.of(context);
-                  final navigator = Navigator.of(context);
-                  try {
-                    await state.leaveRoom();
-                    await state.pushService.stop();
-                    await AuthService().deleteAccount();
-                    state.logout();
-                    navigator.pushAndRemoveUntil(
-                      MaterialPageRoute(builder: (_) => const LoginScreen()),
-                      (_) => false,
-                    );
-                    messenger.showSnackBar(
-                      const SnackBar(content: Text('Account destroyed')),
-                    );
-                  } catch (error) {
-                    messenger.showSnackBar(
-                      SnackBar(content: Text(AuthService.messageFor(error))),
-                    );
+            ]),
+            _plainGroup([
+              _plainRow(
+                'Language',
+                trailing: Text(
+                  state.language,
+                  style: AppTheme.body(13, color: AppTheme.muted),
+                ),
+                onTap: () => _languageSheet(context, state),
+              ),
+              _plainRow(
+                'Privacy Settings',
+                onTap: () => Navigator.of(
+                  context,
+                ).push(MaterialPageRoute(builder: (_) => const _PrivacyPage())),
+              ),
+              _plainRow(
+                'Media & Playback',
+                onTap: () => Navigator.of(
+                  context,
+                ).push(MaterialPageRoute(builder: (_) => const _MediaPage())),
+              ),
+              _plainRow(
+                'Admin of room',
+                onTap: () => _roomAdminSheet(context, state),
+              ),
+              _plainRow(
+                'Block List',
+                divider: false,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const BlockedScreen()),
+                ),
+              ),
+            ]),
+            _plainGroup([
+              _plainRow(
+                'Clean Cache',
+                trailing: Text(
+                  _cacheCleaned ? 'Cleaned' : 'Images',
+                  style: AppTheme.body(13, color: AppTheme.muted),
+                ),
+                onTap: () {
+                  if (_cacheCleaned) {
+                    _message('Image cache is already clean');
+                    return;
                   }
+                  // Real clean: drop decoded/cached network images.
+                  PaintingBinding.instance.imageCache.clear();
+                  PaintingBinding.instance.imageCache.clearLiveImages();
+                  setState(() => _cacheCleaned = true);
+                  _message('Image cache cleaned');
                 },
               ),
-            ),
-            _plainRow(
-              'Privacy policy',
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const SafetyScreen(initialSection: 'privacy'),
+              _plainRow(
+                'Destroy account',
+                onTap: () => _confirm(
+                  context,
+                  'Destroy account?',
+                  'This deletes your login and profile. Some records may remain for safety and accounting. It cannot be undone.',
+                  'Destroy',
+                  () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    final navigator = Navigator.of(context);
+                    try {
+                      await state.leaveRoom();
+                      await state.pushService.stop();
+                      await AuthService().deleteAccount();
+                      state.logout();
+                      navigator.pushAndRemoveUntil(
+                        MaterialPageRoute(builder: (_) => const LoginScreen()),
+                        (_) => false,
+                      );
+                      messenger.showSnackBar(
+                        const SnackBar(content: Text('Account destroyed')),
+                      );
+                    } catch (error) {
+                      messenger.showSnackBar(
+                        SnackBar(content: Text(AuthService.messageFor(error))),
+                      );
+                    }
+                  },
                 ),
               ),
-            ),
-            _plainRow('Upload sounds logs', onTap: () => _uploadLogs(context)),
-            _plainRow('About us', divider: false, onTap: () => _about(context)),
-          ]),
-          _plainGroup([
-            _plainRow(
-              'Community guidelines',
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) =>
-                      const SafetyScreen(initialSection: 'guidelines'),
-                ),
-              ),
-            ),
-            _plainRow(
-              'Terms of use',
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const SafetyScreen(initialSection: 'terms'),
-                ),
-              ),
-            ),
-            _plainRow(
-              'Help and support',
-              divider: false,
-              onTap: () => Navigator.of(
-                context,
-              ).push(MaterialPageRoute(builder: (_) => const HelpScreen())),
-            ),
-          ]),
-          const SizedBox(height: 26),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: () => _logoutDialog(context, state),
-                icon: const Icon(Icons.logout_rounded, size: 19),
-                label: Text(
-                  'Log out',
-                  style: AppTheme.body(
-                    15,
-                    weight: FontWeight.w800,
-                    color: AppTheme.err,
-                  ),
-                ),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppTheme.err,
-                  backgroundColor: Colors.white,
-                  side: const BorderSide(color: Color(0xFFFFD6D6)),
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+              _plainRow(
+                'Privacy policy',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        const SafetyScreen(initialSection: 'privacy'),
                   ),
                 ),
               ),
+              _plainRow(
+                'Upload sounds logs',
+                onTap: () => _uploadLogs(context),
+              ),
+              _plainRow(
+                'About us',
+                divider: false,
+                onTap: () => _about(context),
+              ),
+            ]),
+            _plainGroup([
+              _plainRow(
+                'Community guidelines',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        const SafetyScreen(initialSection: 'guidelines'),
+                  ),
+                ),
+              ),
+              _plainRow(
+                'Terms of use',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const SafetyScreen(initialSection: 'terms'),
+                  ),
+                ),
+              ),
+              _plainRow(
+                'Help and support',
+                divider: false,
+                onTap: () => Navigator.of(
+                  context,
+                ).push(MaterialPageRoute(builder: (_) => const HelpScreen())),
+              ),
+            ]),
+            const SizedBox(height: 26),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => _logoutDialog(context, state),
+                  icon: const Icon(Icons.logout_rounded, size: 19),
+                  label: Text(
+                    'Log out',
+                    style: AppTheme.body(
+                      15,
+                      weight: FontWeight.w800,
+                      color: AppTheme.err,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppTheme.err,
+                    backgroundColor: AppTheme.card,
+                    side: const BorderSide(color: Color(0xFF7A4A1E)),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                ),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -236,7 +246,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _plainGroup(List<Widget> rows) {
     return Container(
       margin: const EdgeInsets.only(top: 10),
-      color: Colors.white,
+      color: AppTheme.card,
       child: Column(children: rows),
     );
   }
@@ -287,7 +297,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         if (divider)
           const Padding(
             padding: EdgeInsets.only(left: 16),
-            child: Divider(height: 1, color: Color(0xFFF0F0F2)),
+            child: Divider(height: 1, color: AppTheme.line),
           ),
       ],
     );
@@ -329,7 +339,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             children: [
               Container(
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppTheme.card,
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Column(
@@ -360,7 +370,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           padding: const EdgeInsets.symmetric(vertical: 13),
                           decoration: const BoxDecoration(
                             border: Border(
-                              top: BorderSide(color: Color(0xFFF0F0F2)),
+                              top: BorderSide(color: AppTheme.line),
                             ),
                           ),
                           child: Text(
@@ -381,7 +391,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               const SizedBox(height: 8),
               Material(
-                color: Colors.white,
+                color: AppTheme.card,
                 borderRadius: BorderRadius.circular(16),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(16),
@@ -409,9 +419,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       label: text,
       icon: Icons.check_circle_outline,
       gradient: const LinearGradient(
-        colors: [Color(0xFFD9F5E7), Color(0xFFB9EBD2)],
+        colors: [Color(0xFFB4001E), Color(0xFFE8B923)],
       ),
-      textColor: AppTheme.ok,
+      textColor: Colors.white,
     );
   }
 
@@ -423,7 +433,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.card,
       showDragHandle: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
@@ -942,9 +952,9 @@ class _InvitationCodePageState extends State<_InvitationCodePage> {
   Widget build(BuildContext context) {
     final ready = _controller.text.trim().isNotEmpty;
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F7F9),
+      backgroundColor: AppTheme.bg,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppTheme.card,
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: AppTheme.text),
@@ -956,64 +966,66 @@ class _InvitationCodePageState extends State<_InvitationCodePage> {
         ),
         centerTitle: true,
       ),
-      body: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 22, 16, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Invitation Code',
-              style: AppTheme.body(14, weight: FontWeight.w800),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _controller,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                hintText: 'Please input code',
-                filled: true,
-                fillColor: Colors.white,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: BorderSide.none,
-                ),
+      body: ProBackground(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 22, 16, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Invitation Code',
+                style: AppTheme.body(14, weight: FontWeight.w800),
               ),
-            ),
-            const SizedBox(height: 18),
-            Opacity(
-              opacity: ready ? 1 : 0.55,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(999),
-                onTap: ready
-                    ? () => widget.onNext(_controller.text.trim())
-                    : null,
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(999),
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF7ED6F2), Color(0xFF3FE0C5)],
-                    ),
-                  ),
-                  child: Text(
-                    'Next',
-                    textAlign: TextAlign.center,
-                    style: AppTheme.body(
-                      15,
-                      weight: FontWeight.w800,
-                      color: Colors.white,
-                    ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _controller,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  hintText: 'Please input code',
+                  filled: true,
+                  fillColor: AppTheme.card2,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide.none,
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'No code? Ask your agency or BD contact for an invitation code. Your application is reviewed by the Mini Voice Party team.',
-              style: AppTheme.body(12, color: AppTheme.muted),
-            ),
-          ],
+              const SizedBox(height: 18),
+              Opacity(
+                opacity: ready ? 1 : 0.55,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(999),
+                  onTap: ready
+                      ? () => widget.onNext(_controller.text.trim())
+                      : null,
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(999),
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFFB4001E), Color(0xFFE8B923)],
+                      ),
+                    ),
+                    child: Text(
+                      'Next',
+                      textAlign: TextAlign.center,
+                      style: AppTheme.body(
+                        15,
+                        weight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'No code? Ask your agency or BD contact for an invitation code. Your application is reviewed by the Mini Voice Party team.',
+                style: AppTheme.body(12, color: AppTheme.muted),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1026,7 +1038,7 @@ PreferredSizeWidget _subAppBar(
   Widget? action,
 }) {
   return AppBar(
-    backgroundColor: Colors.white,
+    backgroundColor: AppTheme.card,
     elevation: 0,
     leading: IconButton(
       icon: const Icon(Icons.arrow_back, color: AppTheme.text),
@@ -1121,7 +1133,7 @@ Widget _privacyToggle({
       if (divider)
         const Padding(
           padding: EdgeInsets.only(left: 16),
-          child: Divider(height: 1, color: Color(0xFFF0F0F2)),
+          child: Divider(height: 1, color: AppTheme.line),
         ),
     ],
   );
@@ -1146,76 +1158,78 @@ class _PrivacyPage extends StatelessWidget {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F4F6),
+      backgroundColor: AppTheme.bg,
       appBar: _subAppBar(context, 'Privacy Settings'),
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: 28),
-        children: [
-          _sectionLabel('Fans/Follow/Room'),
-          Container(
-            color: Colors.white,
-            child: Column(
-              children: [
-                _privacyToggle(
-                  title: 'Fans list',
-                  subtitle: 'Other users can view your Fans list',
-                  value: state.fansListVisible,
-                  onChanged: (v) => state.setPrivacyToggle('fansList', v),
-                ),
-                _privacyToggle(
-                  title: 'Follow list',
-                  subtitle: 'Other users can view your Follow list',
-                  value: state.followListVisible,
-                  onChanged: (v) => state.setPrivacyToggle('followList', v),
-                ),
-                _privacyToggle(
-                  title: 'Hide My Room',
-                  subtitle: 'Hide my room from my fans',
-                  value: state.hideMyRoom,
-                  divider: false,
-                  onChanged: (v) => state.setPrivacyToggle('hideMyRoom', v),
-                ),
-              ],
+      body: ProBackground(
+        child: ListView(
+          padding: const EdgeInsets.only(bottom: 28),
+          children: [
+            _sectionLabel('Fans/Follow/Room'),
+            Container(
+              color: AppTheme.card,
+              child: Column(
+                children: [
+                  _privacyToggle(
+                    title: 'Fans list',
+                    subtitle: 'Other users can view your Fans list',
+                    value: state.fansListVisible,
+                    onChanged: (v) => state.setPrivacyToggle('fansList', v),
+                  ),
+                  _privacyToggle(
+                    title: 'Follow list',
+                    subtitle: 'Other users can view your Follow list',
+                    value: state.followListVisible,
+                    onChanged: (v) => state.setPrivacyToggle('followList', v),
+                  ),
+                  _privacyToggle(
+                    title: 'Hide My Room',
+                    subtitle: 'Hide my room from my fans',
+                    value: state.hideMyRoom,
+                    divider: false,
+                    onChanged: (v) => state.setPrivacyToggle('hideMyRoom', v),
+                  ),
+                ],
+              ),
             ),
-          ),
-          _sectionLabel('Private chat'),
-          Container(
-            color: Colors.white,
-            child: _privacyToggle(
-              title: 'New followers news',
-              subtitle:
-                  'New follower will appear in your private chat interface',
-              value: state.newFollowersNews,
-              divider: false,
-              onChanged: (v) => state.setPrivacyToggle('newFollowersNews', v),
+            _sectionLabel('Private chat'),
+            Container(
+              color: AppTheme.card,
+              child: _privacyToggle(
+                title: 'New followers news',
+                subtitle:
+                    'New follower will appear in your private chat interface',
+                value: state.newFollowersNews,
+                divider: false,
+                onChanged: (v) => state.setPrivacyToggle('newFollowersNews', v),
+              ),
             ),
-          ),
-          _sectionLabel('Invisible Mode'),
-          Container(
-            color: Colors.white,
-            child: Column(
-              children: [
-                _privacyToggle(
-                  title: 'Invisible Visit',
-                  subtitle:
-                      'When entering a room, the entry notification and vehicle effects will be displayed normally, and you will appear in the online list',
-                  value: state.invisibleVisit,
-                  svip: true,
-                  onChanged: (v) => svipToggle('invisibleVisit', v),
-                ),
-                _privacyToggle(
-                  title: 'Mysterious Visitor',
-                  subtitle:
-                      "When visiting others' profiles, your real information will be displayed, and the other party can view your profile and follow you",
-                  value: state.mysteriousVisitor,
-                  svip: true,
-                  divider: false,
-                  onChanged: (v) => svipToggle('mysteriousVisitor', v),
-                ),
-              ],
+            _sectionLabel('Invisible Mode'),
+            Container(
+              color: AppTheme.card,
+              child: Column(
+                children: [
+                  _privacyToggle(
+                    title: 'Invisible Visit',
+                    subtitle:
+                        'When entering a room, the entry notification and vehicle effects will be displayed normally, and you will appear in the online list',
+                    value: state.invisibleVisit,
+                    svip: true,
+                    onChanged: (v) => svipToggle('invisibleVisit', v),
+                  ),
+                  _privacyToggle(
+                    title: 'Mysterious Visitor',
+                    subtitle:
+                        "When visiting others' profiles, your real information will be displayed, and the other party can view your profile and follow you",
+                    value: state.mysteriousVisitor,
+                    svip: true,
+                    divider: false,
+                    onChanged: (v) => svipToggle('mysteriousVisitor', v),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1265,7 +1279,7 @@ class _MediaPageState extends State<_MediaPage> {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F4F6),
+      backgroundColor: AppTheme.bg,
       appBar: _subAppBar(
         context,
         'Media & Playback',
@@ -1288,58 +1302,60 @@ class _MediaPageState extends State<_MediaPage> {
           ),
         ),
       ),
-      body: ListView(
-        children: [
-          _sectionLabel('Profile Section Auto-Play'),
-          Container(
-            color: Colors.white,
-            child: Column(
-              children: [
-                row(
-                  'Animation of cars Auto-Play',
-                  _carAnimation!,
-                  (v) => setState(() => _carAnimation = v),
-                ),
-                const Padding(
-                  padding: EdgeInsets.only(left: 16),
-                  child: Divider(height: 1, color: Color(0xFFF0F0F2)),
-                ),
-                row(
-                  'Audio of cars Auto-Play',
-                  _carAudio!,
-                  (v) => setState(() => _carAudio = v),
-                ),
-              ],
+      body: ProBackground(
+        child: ListView(
+          children: [
+            _sectionLabel('Profile Section Auto-Play'),
+            Container(
+              color: AppTheme.card,
+              child: Column(
+                children: [
+                  row(
+                    'Animation of cars Auto-Play',
+                    _carAnimation!,
+                    (v) => setState(() => _carAnimation = v),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.only(left: 16),
+                    child: Divider(height: 1, color: AppTheme.line),
+                  ),
+                  row(
+                    'Audio of cars Auto-Play',
+                    _carAudio!,
+                    (v) => setState(() => _carAudio = v),
+                  ),
+                ],
+              ),
             ),
-          ),
-          _sectionLabel('Playback'),
-          Container(
-            color: Colors.white,
-            child: Column(
-              children: [
-                _privacyToggle(
-                  title: 'Notifications',
-                  subtitle: 'Receive room, message and gift alerts.',
-                  value: state.notificationsOn,
-                  onChanged: (v) => state.setToggle('notif', v),
-                ),
-                _privacyToggle(
-                  title: 'Sound effects',
-                  subtitle: 'Play sounds for gifts and room actions.',
-                  value: state.soundOn,
-                  onChanged: (v) => state.setToggle('sfx', v),
-                ),
-                _privacyToggle(
-                  title: 'Animations',
-                  subtitle: 'Show entrance, gift and room animations.',
-                  value: state.animationsOn,
-                  divider: false,
-                  onChanged: (v) => state.setToggle('anim', v),
-                ),
-              ],
+            _sectionLabel('Playback'),
+            Container(
+              color: AppTheme.card,
+              child: Column(
+                children: [
+                  _privacyToggle(
+                    title: 'Notifications',
+                    subtitle: 'Receive room, message and gift alerts.',
+                    value: state.notificationsOn,
+                    onChanged: (v) => state.setToggle('notif', v),
+                  ),
+                  _privacyToggle(
+                    title: 'Sound effects',
+                    subtitle: 'Play sounds for gifts and room actions.',
+                    value: state.soundOn,
+                    onChanged: (v) => state.setToggle('sfx', v),
+                  ),
+                  _privacyToggle(
+                    title: 'Animations',
+                    subtitle: 'Show entrance, gift and room animations.',
+                    value: state.animationsOn,
+                    divider: false,
+                    onChanged: (v) => state.setToggle('anim', v),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1352,7 +1368,7 @@ class _MediaPageState extends State<_MediaPage> {
   ) {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.card,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),

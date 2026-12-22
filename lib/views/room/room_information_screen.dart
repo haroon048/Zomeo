@@ -4,6 +4,7 @@ import '../../models/room_model.dart';
 import '../../providers/app_state.dart';
 import '../../services/cloudinary_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/pro_widgets.dart';
 
 class RoomInformationScreen extends StatelessWidget {
   final RoomModel room;
@@ -34,9 +35,9 @@ class RoomInformationScreen extends StatelessWidget {
       ),
     );
     return Scaffold(
-      backgroundColor: const Color(0xFF241047),
+      backgroundColor: AppTheme.bg,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF241047),
+        backgroundColor: AppTheme.bg,
         foregroundColor: Colors.white,
         elevation: 0,
         title: const Text('Room information'),
@@ -52,20 +53,32 @@ class RoomInformationScreen extends StatelessWidget {
           const SizedBox(width: 16),
         ],
       ),
-      body: ListView(
-        children: [
-          row(
-            'Room cover',
-            '',
-            trailing: ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: CloudinaryService.isValidAvatarUrl(room.coverUrl)
-                  ? Image.network(
-                      room.coverUrl,
-                      width: 58,
-                      height: 58,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => Container(
+      body: ProBackground(
+        child: ListView(
+          children: [
+            row(
+              'Room cover',
+              '',
+              trailing: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: CloudinaryService.isValidAvatarUrl(room.coverUrl)
+                    ? Image.network(
+                        room.coverUrl,
+                        width: 58,
+                        height: 58,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => Container(
+                          width: 58,
+                          height: 58,
+                          color: const Color(0xFF4C1D95),
+                          alignment: Alignment.center,
+                          child: Text(
+                            room.title.isEmpty ? 'Z' : room.title[0],
+                            style: AppTheme.display(24, color: Colors.white),
+                          ),
+                        ),
+                      )
+                    : Container(
                         width: 58,
                         height: 58,
                         color: const Color(0xFF4C1D95),
@@ -75,61 +88,52 @@ class RoomInformationScreen extends StatelessWidget {
                           style: AppTheme.display(24, color: Colors.white),
                         ),
                       ),
-                    )
-                  : Container(
-                      width: 58,
-                      height: 58,
-                      color: const Color(0xFF4C1D95),
-                      alignment: Alignment.center,
-                      child: Text(
-                        room.title.isEmpty ? 'Z' : room.title[0],
-                        style: AppTheme.display(24, color: Colors.white),
-                      ),
-                    ),
-            ),
-          ),
-          row('Room ID', room.displayRoomId),
-          row('Room name', room.title),
-          row('Room level', 'Lv${room.hostLevel}'),
-          row('Room country', room.country),
-          const SizedBox(height: 14),
-          row(
-            'Room announcement',
-            room.announcement.isEmpty ? '—' : room.announcement,
-          ),
-          row('Room mode', 'Voice chat room'),
-          row('Room topic', room.category),
-          row('Host', room.hostName),
-          const SizedBox(height: 14),
-          row(
-            'Member List',
-            '${members.isEmpty ? room.online : members.length} people',
-          ),
-          ...members.map(
-            (m) => ListTile(
-              leading: CircleAvatar(
-                backgroundImage: CloudinaryService.isValidAvatarUrl(m.avatarUrl)
-                    ? NetworkImage(m.avatarUrl)
-                    : null,
-                onBackgroundImageError:
-                    CloudinaryService.isValidAvatarUrl(m.avatarUrl)
-                    ? (_, _) {}
-                    : null,
-                child: CloudinaryService.isValidAvatarUrl(m.avatarUrl)
-                    ? null
-                    : Text(m.nickname.isEmpty ? 'Z' : m.nickname[0]),
-              ),
-              title: Text(
-                m.nickname,
-                style: const TextStyle(color: Colors.white),
-              ),
-              subtitle: Text(
-                '${m.country} • Lv${m.level}${m.seatIndex >= 0 ? ' • Seat ${m.seatIndex + 1}' : ''}',
-                style: const TextStyle(color: Colors.white60),
               ),
             ),
-          ),
-        ],
+            row('Room ID', room.displayRoomId),
+            row('Room name', room.title),
+            row('Room level', 'Lv${room.hostLevel}'),
+            row('Room country', room.country),
+            const SizedBox(height: 14),
+            row(
+              'Room announcement',
+              room.announcement.isEmpty ? '—' : room.announcement,
+            ),
+            row('Room mode', 'Voice chat room'),
+            row('Room topic', room.category),
+            row('Host', room.hostName),
+            const SizedBox(height: 14),
+            row(
+              'Member List',
+              '${members.isEmpty ? room.online : members.length} people',
+            ),
+            ...members.map(
+              (m) => ListTile(
+                leading: CircleAvatar(
+                  backgroundImage:
+                      CloudinaryService.isValidAvatarUrl(m.avatarUrl)
+                      ? NetworkImage(m.avatarUrl)
+                      : null,
+                  onBackgroundImageError:
+                      CloudinaryService.isValidAvatarUrl(m.avatarUrl)
+                      ? (_, _) {}
+                      : null,
+                  child: CloudinaryService.isValidAvatarUrl(m.avatarUrl)
+                      ? null
+                      : Text(m.nickname.isEmpty ? 'Z' : m.nickname[0]),
+                ),
+                title: Text(
+                  m.nickname,
+                  style: const TextStyle(color: Colors.white),
+                ),
+                subtitle: Text(
+                  '${m.country} • Lv${m.level}${m.seatIndex >= 0 ? ' • Seat ${m.seatIndex + 1}' : ''}',
+                  style: const TextStyle(color: Colors.white60),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

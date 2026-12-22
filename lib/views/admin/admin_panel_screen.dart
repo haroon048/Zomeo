@@ -9,6 +9,7 @@ import '../../models/user_profile.dart';
 import '../../models/withdrawal_request.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/pro_widgets.dart';
 
 class AdminPanelScreen extends StatefulWidget {
   const AdminPanelScreen({super.key});
@@ -34,12 +35,14 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
     if (!state.isAdmin) {
       return Scaffold(
         appBar: AppBar(title: const Text('Admin panel')),
-        body: const Center(
-          child: Padding(
-            padding: EdgeInsets.all(24),
-            child: Text(
-              'Admin access is not enabled for this account.',
-              textAlign: TextAlign.center,
+        body: ProBackground(
+          child: const Center(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Text(
+                'Admin access is not enabled for this account.',
+                textAlign: TextAlign.center,
+              ),
             ),
           ),
         ),
@@ -69,15 +72,17 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
             ],
           ),
         ),
-        body: TabBarView(
-          children: [
-            _reportsTab(state),
-            _supportTab(state),
-            _usersTab(state),
-            _roomsTab(state),
-            _withdrawalsTab(state),
-            _applicationsTab(state),
-          ],
+        body: ProBackground(
+          child: TabBarView(
+            children: [
+              _reportsTab(state),
+              _supportTab(state),
+              _usersTab(state),
+              _roomsTab(state),
+              _withdrawalsTab(state),
+              _applicationsTab(state),
+            ],
+          ),
         ),
       ),
     );
