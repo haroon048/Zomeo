@@ -188,6 +188,8 @@ void main() {
     // message must never appear.
     expect(find.textContaining('No one else is seated'), findsNothing);
     expect(find.textContaining('No one is seated'), findsNothing);
+    // Sheet closed on tap; let the background error message expire.
+    await tester.pump(const Duration(seconds: 5));
   });
 
   testWidgets('personal gift needs no room or seat', (tester) async {

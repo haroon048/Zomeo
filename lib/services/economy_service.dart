@@ -23,6 +23,12 @@ class EconomyService {
 
   final FirebaseFirestore? _firestore;
 
+  // Wallets already repaired this session. ensureWallet is a full
+  // transaction; running it before every gift added a whole round
+  // trip to Send. Once it has succeeded for a uid it never needs
+  // to run again in this session.
+  final Set<String> _walletReadyUids = {};
+
   FirebaseFirestore get firestore => _firestore ?? FirebaseFirestore.instance;
 
   bool get isReady => Firebase.apps.isNotEmpty;
@@ -95,6 +101,7 @@ class EconomyService {
     // transaction that is guaranteed to end in permission-denied.
     if (!isReady || profile.uid.isEmpty || profile.needsSetup) return;
     if (profile.isAnonymous) return;
+    if (_walletReadyUids.contains(profile.uid)) return;
     final authUser = FirebaseAuth.instance.currentUser;
     if (authUser == null ||
         authUser.uid != profile.uid ||
@@ -179,6 +186,7 @@ class EconomyService {
         'createdAt': FieldValue.serverTimestamp(),
       });
     });
+    _walletReadyUids.add(profile.uid);
   }
 
   Stream<WalletModel?> walletStream(String uid) {
@@ -315,6 +323,7 @@ class EconomyService {
     required String idempotencyKey,
     int? days,
     String? label,
+    AppConfig? knownConfig,
   }) async {
     if (!isReady) throw const EconomyException('Wallet is not ready yet.');
     if (sender.isAnonymous) {
@@ -335,8 +344,14 @@ class EconomyService {
     final catalogGift = EconomyCatalog.giftById(gift.id) ?? gift;
     var effectiveGift = catalogGift;
     try {
-      final snap = await firestore.collection('appConfig').doc('global').get();
-      final config = AppConfig.fromMap(snap.data());
+      // AppState already streams appConfig/global live, so the
+      // caller passes it in and Send pays no extra read for it.
+      final config =
+          knownConfig ??
+          AppConfig.fromMap(
+            (await firestore.collection('appConfig').doc('global').get())
+                .data(),
+          );
       if (!config.giftEnabled(catalogGift.id)) {
         throw const EconomyException(
           'This gift is not available right now. Please choose another gift.',
@@ -386,15 +401,23 @@ class EconomyService {
         .collection('items')
         .doc(giftId);
     await firestore.runTransaction((transaction) async {
-      final existingGift = await transaction.get(giftRef);
+      // All reads in parallel: six sequential round trips was most
+      // of the Send delay. Still all reads before any write.
+      final reads = await Future.wait([
+        transaction.get(giftRef),
+        transaction.get(senderWalletRef),
+        transaction.get(recipientWalletRef),
+        transaction.get(recipientProfileRef),
+        transaction.get(senderProfileRef),
+        if (roomRef != null) transaction.get(roomRef),
+      ]);
+      final existingGift = reads[0];
       if (existingGift.exists) return;
-      final senderWallet = await transaction.get(senderWalletRef);
-      final recipientWallet = await transaction.get(recipientWalletRef);
-      final recipientProfile = await transaction.get(recipientProfileRef);
-      final senderProfile = await transaction.get(senderProfileRef);
-      final roomSnapshot = roomRef == null
-          ? null
-          : await transaction.get(roomRef);
+      final senderWallet = reads[1];
+      final recipientWallet = reads[2];
+      final recipientProfile = reads[3];
+      final senderProfile = reads[4];
+      final roomSnapshot = roomRef == null ? null : reads[5];
       if (!senderWallet.exists) {
         throw const EconomyException('Your wallet is not ready yet.');
       }
@@ -548,24 +571,24 @@ class EconomyService {
           // (Global Manager etc.) or a different order, which
           // permission-denied the whole gift. Mirror the stored
           // profile doc for every identity field, like the name.
-          'vipTier': ((senderData['vipTier'] as num?)?.toInt() ??
-                  sender.vipTier)
-              .clamp(0, 8),
+          'vipTier':
+              ((senderData['vipTier'] as num?)?.toInt() ?? sender.vipTier)
+                  .clamp(0, 8),
           'goldenId': senderData['goldenId'] as bool? ?? sender.goldenId,
           'senderTags': senderData['tags'] is List
               ? List<String>.from(
                   (senderData['tags'] as List).whereType<String>(),
                 )
               : List<String>.from(sender.tags),
-          'senderZomeoId':
-              senderData['zomeoId'] as String? ?? sender.zomeoId,
-          'svipTier': ((senderData['svipTier'] as num?)?.toInt() ??
-                  sender.svipTier)
-              .clamp(0, 5),
+          'senderZomeoId': senderData['zomeoId'] as String? ?? sender.zomeoId,
+          'svipTier':
+              ((senderData['svipTier'] as num?)?.toInt() ?? sender.svipTier)
+                  .clamp(0, 5),
           'avatarUrl': _safeAvatarUrl(
             senderData['avatarUrl'] as String? ?? sender.avatarUrl,
           ),
-          'equippedFrameId': senderData['equippedFrameId'] as String? ??
+          'equippedFrameId':
+              senderData['equippedFrameId'] as String? ??
               sender.equippedFrameId,
           'recipientUid': recipientUid,
           'recipientName': safeRecipientName,

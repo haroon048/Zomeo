@@ -752,7 +752,7 @@ class _GiftSheetState extends State<GiftSheet> {
     return GestureDetector(
       onTap: _sending
           ? null
-          : () async {
+          : () {
               if (selected == null) {
                 setState(() => _error = 'Choose a gift first.');
                 return;
@@ -768,48 +768,51 @@ class _GiftSheetState extends State<GiftSheet> {
                 );
                 return;
               }
-              setState(() {
-                _sending = true;
-                _error = null;
-              });
-              try {
-                final int sentCount;
-                if (widget.personal) {
-                  await state.sendGiftTo(
-                    recipientUid: widget.targetUid,
-                    recipientName: widget.targetName,
-                    personal: true,
-                  );
-                  sentCount = 1;
-                } else {
-                  sentCount = await state.sendGiftToMultiple([
-                    for (final m in selectedMembers)
-                      (uid: m.uid, name: m.nickname),
-                  ]);
-                }
-                if (!mounted) return;
-                setState(() => _expPopup = total);
-                await Future<void>.delayed(const Duration(milliseconds: 300));
-                if (!context.mounted) return;
-                Navigator.of(context).pop();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      sentCount > 1
-                          ? 'Sent ${selected.name} x${state.giftQuantity} '
-                                'to $sentCount people'
-                          : 'Sent ${selected.name} x${state.giftQuantity} '
-                                'to ${widget.personal ? widget.targetName : selectedMembers.first.nickname}',
+              // Instant: close the sheet on tap so the centre popup,
+              // WIN banner, chat line and seat gift box show at
+              // once. The transaction finishes in the background;
+              // only a failure comes back as a message (and the
+              // optimistic gift rolls back in AppState).
+              _sending = true;
+              final messenger = ScaffoldMessenger.of(context);
+              final navigator = Navigator.of(context);
+              final personal = widget.personal;
+              final targetUid = widget.targetUid;
+              final targetName = widget.targetName;
+              final targets = [
+                for (final m in selectedMembers) (uid: m.uid, name: m.nickname),
+              ];
+              final giftName = selected.name;
+              final quantity = state.giftQuantity;
+              navigator.pop();
+              () async {
+                try {
+                  if (personal) {
+                    await state.sendGiftTo(
+                      recipientUid: targetUid,
+                      recipientName: targetName,
+                      personal: true,
+                    );
+                    messenger.showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          'Sent $giftName x$quantity to $targetName',
+                        ),
+                      ),
+                    );
+                  } else {
+                    await state.sendGiftToMultiple(targets);
+                  }
+                } catch (error) {
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        friendlyErrorText('Gift could not be sent', error),
+                      ),
                     ),
-                  ),
-                );
-              } catch (error) {
-                if (!mounted) return;
-                setState(() {
-                  _sending = false;
-                  _error = friendlyErrorText('Gift could not be sent', error);
-                });
-              }
+                  );
+                }
+              }();
             },
       child: Container(
         width: 92,

@@ -108,8 +108,10 @@ void main() {
     expect(badge, isNot(contains('_visible = false')));
     expect(screen, isNot(contains('_hiddenSeatGiftIds')));
     final sheet = File('lib/views/room/gift_sheet.dart').readAsStringSync();
-    expect(sheet, contains('Duration(milliseconds: 300)'));
+    // Send closes the sheet on tap; no artificial delay at all.
+    expect(sheet, isNot(contains('Duration(milliseconds: 300)')));
     expect(sheet, isNot(contains('Duration(milliseconds: 1100)')));
+    expect(sheet, contains('navigator.pop()'));
   });
 
   test('seat total adds up: Lion 600 then Kiss U 1000 makes 1.6k', () {
@@ -160,14 +162,16 @@ void main() {
       [(uid: 'u1', name: 'One')],
       gift: lion,
       quantity: 1,
+      token: 'send-1',
     );
     expect(state.seatGiftTotalFor('u1', 'One'), 600);
     expect(state.giftPopupMessage?.giftName, 'Lion');
-    // Multi-send pre-show repeats the same call: still 600.
+    // Multi-send pre-show repeats with the same token: still 600.
     state.showSeatSendingNow(
       [(uid: 'u1', name: 'One')],
       gift: lion,
       quantity: 1,
+      token: 'send-1',
     );
     expect(state.seatGiftTotalFor('u1', 'One'), 600);
     // Confirmed chat line lands: total stays 600, not 1200.
@@ -204,5 +208,62 @@ void main() {
     final state = File('lib/providers/app_state.dart').readAsStringSync();
     expect(state, contains('giftPopupMessage'));
     expect(state, contains('Duration(milliseconds: 2600)'));
+  });
+
+  test('fresh send tap adds again, same token never doubles', () {
+    final state = AppState();
+    final lion = EconomyCatalog.gifts.firstWhere((g) => g.name == 'Lion');
+    state.showSeatSendingNow(
+      [(uid: 'u1', name: 'One')],
+      gift: lion,
+      quantity: 1,
+      token: 'send-a',
+    );
+    state.showSeatSendingNow(
+      [(uid: 'u1', name: 'One')],
+      gift: lion,
+      quantity: 1,
+      token: 'send-a',
+    );
+    expect(state.seatGiftTotalFor('u1', 'One'), 600);
+    state.showSeatSendingNow(
+      [(uid: 'u1', name: 'One')],
+      gift: lion,
+      quantity: 1,
+      token: 'send-b',
+    );
+    expect(state.seatGiftTotalFor('u1', 'One'), 1200);
+  });
+
+  test('failed background gift rolls back chat, total and popup', () {
+    final state = AppState();
+    final lion = EconomyCatalog.gifts.firstWhere((g) => g.name == 'Lion');
+    state.showSeatSendingNow(
+      [(uid: 'u1', name: 'One')],
+      gift: lion,
+      quantity: 1,
+      token: 'key1',
+    );
+    final line = ChatMessage(
+      id: 'key1',
+      sender: 'Me',
+      text: 'sent Lion x1 to One (600 coins)',
+      isGift: true,
+      isMe: true,
+      recipientUid: 'u1',
+      recipientName: 'One',
+      giftName: 'Lion',
+      giftQuantity: 1,
+      createdAt: DateTime.now(),
+    );
+    state.rememberSessionSeatGifts([line], showPopup: false);
+    state.roomChat = [line];
+    expect(state.seatGiftTotalFor('u1', 'One'), 600);
+    expect(state.latestGiftMessage?.id, 'key1');
+    state.rollbackOptimisticGift(key: 'key1', recipientUid: 'u1', amount: 600);
+    expect(state.seatGiftTotalFor('u1', 'One'), 0);
+    expect(state.latestGiftMessage, isNull);
+    expect(state.giftPopupMessage, isNull);
+    expect(state.recentGiftFor('u1', 'One'), isNull);
   });
 }
