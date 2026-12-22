@@ -2369,12 +2369,12 @@ class _RoomScreenState extends State<RoomScreen> {
     // under the name the seat box gives up its height so the badge
     // fits inside the cell instead of overflowing it.
     final seatBoxH = circleD + 2 - (showSending ? 14.0 : 0.0);
+    // Seat frame only: VIP/SVIP frames show on the ID/profile,
+    // never on the mic seat (Haroon, 22 Dec). Showing the big
+    // VIP frame on the seat is why it never looked set.
     final hasFrame =
         user != null &&
-        (cpUids.contains(user.uid) ||
-            user.equippedFrameId.isNotEmpty ||
-            user.vipTier > 0 ||
-            user.svipTier > 0);
+        (cpUids.contains(user.uid) || user.equippedFrameId.isNotEmpty);
     Widget avatarCore;
     if (locked) {
       avatarCore = Container(
@@ -2435,10 +2435,9 @@ class _RoomScreenState extends State<RoomScreen> {
         ),
       );
     } else {
-      // One frame at a time on a seat. SeatDecoration is a no-op
-      // pass-through, so an equipped seat frame must never switch
-      // the avatar frame off: that left a plain small DP with no
-      // VIP/SVIP/equipped frame on the mic seat.
+      // One frame at a time on a seat, and only the equipped
+      // seat frame: VIP/SVIP frames belong on the ID/profile
+      // and must never render on the mic seat.
       final isCp = cpUids.contains(user.uid);
       final effectiveFrameId = isCp
           ? 'cp-matching-frame'
@@ -2446,22 +2445,12 @@ class _RoomScreenState extends State<RoomScreen> {
       avatarCore = AvatarWidget(
         user: user,
         frameId: effectiveFrameId,
-        // Premium-big seat frame: sizing the avatar from the
-        // 1.62x reserved box squeezed the whole frame into the
-        // cell, so a VIP8 hole/DP was only ~36px next to 60px
-        // empty circles and looked small, blurry and unset.
-        // 0.75x seat width gives a ~88px frame with a ~45px DP
-        // hole at seat size; the wings overlap the neighbouring
-        // empty circles slightly, Ayome-style, and the
-        // OverflowBox below stops the cell clipping them.
-        size:
-            (isCp ||
-                effectiveFrameId.isNotEmpty ||
-                user.vipTier > 0 ||
-                user.svipTier > 0)
-            ? circleD * 1.18
-            : circleD,
+        // DP fills the whole mic circle; the equipped seat
+        // frame ring sits on the mic border with wings outside.
+        // The old 1.18x made the frame far too big on the seat.
+        size: circleD,
         framed: true,
+        showTierFrame: false,
         speaking: speaking,
         muted: user.muted,
         level:
@@ -2469,17 +2458,10 @@ class _RoomScreenState extends State<RoomScreen> {
             ? (state.speakingLevels[user.uid] ?? 0)
             : (member?.speakingLevel ?? 0),
       );
-      if (!speaking &&
-          !isCp &&
-          effectiveFrameId.isEmpty &&
-          user.vipTier == 0 &&
-          user.svipTier == 0) {
+      if (!speaking && !isCp && effectiveFrameId.isEmpty) {
         // Ayome golden seat ring: double gold border + glow only
-        // when NO frame at all is active. Wrapping a VIP/SVIP
-        // framed avatar in this seatBox-sized container squeezed
-        // the whole frame art down to the empty-seat circle and
-        // the DP hole to ~0.7x mic (22 Dec photo: frame inside
-        // the mic, DP small and unclear).
+        // when no equipped seat frame is active (VIP/SVIP tier
+        // alone never puts a frame on the seat).
         avatarCore = Container(
           width: seatBoxW - 4,
           height: seatBoxW - 4,
@@ -2511,10 +2493,7 @@ class _RoomScreenState extends State<RoomScreen> {
     }
     final framedSeat =
         user != null &&
-        (cpUids.contains(user.uid) ||
-            user.equippedFrameId.isNotEmpty ||
-            user.vipTier > 0 ||
-            user.svipTier > 0);
+        (cpUids.contains(user.uid) || user.equippedFrameId.isNotEmpty);
     Widget decorated = SizedBox(
       width: seatBoxW,
       height: seatBoxH,
@@ -2551,7 +2530,7 @@ class _RoomScreenState extends State<RoomScreen> {
         level: state.speakingLevels[user.uid] ?? 0,
         // Framed seat: ring hugs the DP hole, never the whole
         // seat, so it cannot cover the frame wings/banner.
-        size: hasFrame ? circleD * 1.30 : seatBoxW,
+        size: hasFrame ? circleD * 1.16 : seatBoxW,
         child: decorated,
       );
     }
@@ -2570,18 +2549,6 @@ class _RoomScreenState extends State<RoomScreen> {
               clipBehavior: Clip.none,
               alignment: Alignment.center,
               children: [
-                if (user != null && user.vipTier > 0 && !showWave)
-                  Positioned.fill(
-                    child: Center(
-                      child: VipMicEffect(
-                        tier: user.vipTier,
-                        speaking: speaking,
-                        muted: user.muted,
-                        level: state.speakingLevels[user.uid] ?? 0,
-                        size: seatBoxW * 0.92,
-                      ),
-                    ),
-                  ),
                 decorated,
                 // Equipped mic wave runs ABOVE the frame (it was
                 // hidden behind the frame art) with expanding rings
