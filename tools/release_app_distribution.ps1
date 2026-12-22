@@ -2,38 +2,81 @@
 #
 # First time only:
 #   1. Firebase Console > App Distribution > Get started.
-#   2. Create a tester group with alias: testers  (add tester emails there,
-#      or pass -Testers "a@example.com,b@example.com" instead).
+#   2. Tester group "Zomeo Testers" (alias: zomeo-testers) must exist with
+#      the tester emails in it. The invite link alone does not put anyone
+#      in the group; a tester only gets release emails after accepting the
+#      invite AND being in the group the release is sent to.
 #   3. Google Cloud Console > enable "Firebase App Testers API"
 #      (needed for the in-app update alert).
 #   4. Install Firebase CLI and log in:  npm install -g firebase-tools ; firebase login
 #
 # Every release after that (version auto-increases, notes are saved):
 #   .\tools\release_app_distribution.ps1 -Notes "Fixed voice, new theme"
-# Re-upload the current version without bumping:
-#   .\tools\release_app_distribution.ps1 -SkipBump
+# First upload / re-upload of the current version WITHOUT bumping it again:
+#   .\tools\release_app_distribution.ps1 -SkipBump -Notes "Mini Voice Party theme update"
+#   (-NoBump is the same switch.)
 param(
   [string]$Notes = "Bug fixes and improvements.",
-  [string]$Groups = "testers",
+  [string]$Groups = "zomeo-testers",
   [string]$Testers = "",
-  [switch]$SkipBump
+  [switch]$SkipBump,
+  [switch]$NoBump
 )
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path $PSScriptRoot -Parent)
+$projectId = "zomeo-523c2"
+$appId = "1:320081231472:android:2fb394d81f535d68ba3eb5"
 
-if (-not $SkipBump) {
+function Assert-LastExit([string]$Step) {
+  if ($LASTEXITCODE -ne 0) {
+    throw "$Step failed (exit code $LASTEXITCODE). Nothing was distributed."
+  }
+}
+
+# Preflight: the group alias must really exist in the Firebase project.
+# Sending to a wrong/empty alias uploads a build nobody is notified about,
+# so stop BEFORE bumping the version or building the APK.
+if (-not $Testers -and $Groups) {
+  $groupList = firebase appdistribution:groups:list --project $projectId 2>&1 | Out-String
+  Assert-LastExit "firebase appdistribution:groups:list"
+  foreach ($alias in ($Groups -split ",")) {
+    $alias = $alias.Trim()
+    if ($alias -and $groupList -notmatch "(?m)(^|[\s|])$([regex]::Escape($alias))([\s|]|$)") {
+      Write-Host $groupList
+      throw "Tester group alias '$alias' not found in project $projectId. Create the 'Zomeo Testers' group (alias zomeo-testers) in Firebase Console > App Distribution > Testers and Groups, add the tester emails to it, then run again. Version was NOT bumped."
+    }
+  }
+  Write-Host "Tester group OK: $Groups"
+}
+
+if ($SkipBump -or $NoBump) {
+  # Keep the current version (e.g. first upload of 1.0.1+2); only refresh
+  # the release notes file that is sent with this upload.
+  $pubspec = Get-Content "pubspec.yaml" -Raw
+  if ($pubspec -match "(?m)^version:\s*(\d+\.\d+\.\d+)\+(\d+)\s*$") {
+    $current = "$($Matches[1]) ($($Matches[2]))"
+  } else {
+    throw "Could not read 'version: x.y.z+build' from pubspec.yaml."
+  }
+  New-Item -ItemType Directory -Force "distribution" | Out-Null
+  Set-Content "distribution/release-notes.txt" "Mini Voice Party $current`n`n$Notes`n" -Encoding UTF8
+  Write-Host "Version kept at $current (no bump)."
+} else {
   $version = python tools/bump_version.py --notes $Notes
+  Assert-LastExit "python tools/bump_version.py"
   Write-Host "Version bumped to $version"
 }
 
 flutter pub get
+Assert-LastExit "flutter pub get"
 flutter build apk --release
+Assert-LastExit "flutter build apk --release"
 
 $apk = "build/app/outputs/flutter-apk/app-release.apk"
-$appId = "1:320081231472:android:2fb394d81f535d68ba3eb5"
 $argsList = @("appdistribution:distribute", $apk, "--app", $appId,
               "--release-notes-file", "distribution/release-notes.txt")
 if ($Testers) { $argsList += @("--testers", $Testers) }
 elseif ($Groups) { $argsList += @("--groups", $Groups) }
 firebase @argsList
-Write-Host "Done. Testers get the update in the app / by email."
+Assert-LastExit "firebase appdistribution:distribute"
+Write-Host "Done. Release sent to group '$Groups'. Testers in that group get the email / in-app update."
