@@ -2458,7 +2458,7 @@ class _RoomScreenState extends State<RoomScreen> {
                     (effectiveFrameId.isNotEmpty ||
                         user.vipTier > 0 ||
                         user.svipTier > 0))
-            ? circleD * 1.08
+            ? circleD * 1.18
             : circleD,
         framed: isCp || user.equippedSeatFrameId.isEmpty,
         speaking: speaking,

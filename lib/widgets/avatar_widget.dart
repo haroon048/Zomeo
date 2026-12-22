@@ -78,7 +78,7 @@ class AvatarWidget extends StatelessWidget {
             // big and clear instead of sitting small in the middle
             // of the photo background (seat No.15 photo).
             child: Transform.scale(
-              scale: (framed || ring) ? 1.22 : 1.0,
+              scale: (framed || ring) ? 1.5 : 1.0,
               child: Image.network(
                 key: ValueKey(user.avatarUrl),
                 CloudinaryService.sharpAvatarUrl(user.avatarUrl),

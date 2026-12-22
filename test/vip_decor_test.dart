@@ -121,6 +121,60 @@ void main() {
     }
   });
 
+  testWidgets('real seat constraints keep DP bigger than empty circle', (
+    tester,
+  ) async {
+    // Exact room-seat composition at a 390px-wide phone: grid cell
+    // 75.6 wide, seat box circleD+6, OverflowBox around the framed
+    // avatar. The 22 Dec photo showed a ~25px DP inside the VIP8
+    // frame; under these constraints the DP must fill the whole
+    // mic circle (47.6) and more, never shrink to the cell.
+    const screenW = 390.0;
+    const circleD = screenW * 0.122;
+    const seatBoxW = circleD + 6;
+    const seatBoxH = circleD + 2;
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: (screenW - 12) / 5,
+              height: (screenW - 12) / 5 / 0.90,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: seatBoxW,
+                    height: seatBoxH,
+                    child: Center(
+                      child: OverflowBox(
+                        maxWidth: seatBoxW * 2.25,
+                        maxHeight: seatBoxH + 76,
+                        child: VipFrameOverlay(
+                          tier: 8,
+                          size: circleD * 1.18,
+                          child: SizedBox(
+                            width: circleD * 1.18,
+                            height: circleD * 1.18,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final dp = tester.getSize(find.byType(FittedBox).first);
+    expect(dp.width, greaterThan(circleD * 1.3));
+    final art = tester.getSize(find.byType(Image));
+    expect(art.width, greaterThan(circleD * 2.2));
+  });
+
   testWidgets('client frame whole inside box, DP centre below top', (
     tester,
   ) async {
