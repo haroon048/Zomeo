@@ -191,9 +191,16 @@ void main() {
   test('centre popup shows real gift art, sender and amount', () {
     final screen = File('lib/views/room/room_screen.dart').readAsStringSync();
     expect(screen, contains('_GiftCentrePopup'));
-    expect(screen, contains('GiftArt(gift: item, size: 104)'));
+    expect(screen, contains('GiftArt(gift: item, size: 148)'));
     expect(screen, contains('sent to'));
     expect(screen, contains('coins'));
+    // Top WIN banner slides in, holds, slides away, collapses.
+    expect(screen, contains('_SlidingGiftBanner'));
+    expect(screen, contains('Duration(milliseconds: 3400)'));
+    expect(screen, contains('FractionalTranslation'));
+    // Chat gift line shows the real gift art inline with name.
+    expect(screen, contains('_giftChatLine'));
+    expect(screen, contains('GiftArt(gift: item, size: 34)'));
     final state = File('lib/providers/app_state.dart').readAsStringSync();
     expect(state, contains('giftPopupMessage'));
     expect(state, contains('Duration(milliseconds: 2600)'));

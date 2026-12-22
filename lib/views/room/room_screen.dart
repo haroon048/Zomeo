@@ -983,39 +983,47 @@ class _RoomScreenState extends State<RoomScreen> {
                             ),
                           ),
                         if (latestGift != null)
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 7,
-                              ),
-                              // Ayome WIN banner: dark centre, thick
-                              // golden ornate border, gold glow.
-                              decoration: BoxDecoration(
-                                gradient: const LinearGradient(
-                                  colors: [
-                                    Color(0xFF3A2403),
-                                    Color(0xFF171003),
-                                    Color(0xFF3A2403),
+                          _SlidingGiftBanner(
+                            // A new gift gets a new key, so the
+                            // banner slides in again for that gift
+                            // instead of staying stuck on screen.
+                            key: ValueKey(
+                              'winbanner_${latestGift.id.isNotEmpty ? latestGift.id : '${latestGift.text}_${latestGift.createdAt?.millisecondsSinceEpoch ?? 0}'}',
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 7,
+                                ),
+                                // Ayome WIN banner: dark centre, thick
+                                // golden ornate border, gold glow.
+                                decoration: BoxDecoration(
+                                  gradient: const LinearGradient(
+                                    colors: [
+                                      Color(0xFF3A2403),
+                                      Color(0xFF171003),
+                                      Color(0xFF3A2403),
+                                    ],
+                                  ),
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(
+                                    color: const Color(0xFFFFC107),
+                                    width: 2.6,
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: const Color(
+                                        0xFFFFC107,
+                                      ).withValues(alpha: 0.55),
+                                      blurRadius: 16,
+                                    ),
                                   ],
                                 ),
-                                borderRadius: BorderRadius.circular(999),
-                                border: Border.all(
-                                  color: const Color(0xFFFFC107),
-                                  width: 2.6,
+                                child: _WinBannerShine(
+                                  child: _giftBannerRow(latestGift),
                                 ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: const Color(
-                                      0xFFFFC107,
-                                    ).withValues(alpha: 0.55),
-                                    blurRadius: 16,
-                                  ),
-                                ],
-                              ),
-                              child: _WinBannerShine(
-                                child: _giftBannerRow(latestGift),
                               ),
                             ),
                           ),
@@ -1024,9 +1032,7 @@ class _RoomScreenState extends State<RoomScreen> {
                         // their own name pill; the generic banner
                         // card must not show behind/after them.
                         if (_entranceName != null &&
-                            !VipEntryEffect.hasVideoEntry(
-                              _entranceVipTier,
-                            ) &&
+                            !VipEntryEffect.hasVideoEntry(_entranceVipTier) &&
                             !CarEntryEffect.hasVehicle(
                               _entranceVehicleId ?? '',
                             ) &&
@@ -1034,9 +1040,7 @@ class _RoomScreenState extends State<RoomScreen> {
                               _entranceEntryId ?? '',
                             ) &&
                             !VipEntryEffect.hasEffect(_entranceVipTier) &&
-                            !VipEntryEffect.hasSvipEffect(
-                              _entranceSvipTier,
-                            ))
+                            !VipEntryEffect.hasSvipEffect(_entranceSvipTier))
                           Padding(
                             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                             child: Container(
@@ -1771,6 +1775,8 @@ class _RoomScreenState extends State<RoomScreen> {
                               ),
                             ),
                           )
+                        else if (m.isGift)
+                          _giftChatLine(m)
                         else if (m.text != '[Image]')
                           Text(
                             m.text,
@@ -1785,14 +1791,6 @@ class _RoomScreenState extends State<RoomScreen> {
                       ],
                     ),
                   ),
-                  if (m.isGift) ...[
-                    const SizedBox(width: 6),
-                    const Icon(
-                      Icons.card_giftcard,
-                      size: 19,
-                      color: Color(0xFFFFD54F),
-                    ),
-                  ],
                 ],
               ),
             ),
@@ -2807,6 +2805,80 @@ class _RoomScreenState extends State<RoomScreen> {
         ),
       );
     }
+  }
+
+  /// Chat gift line with the real gift artwork inline: the word
+  /// "sent", then the gift itself (Lion shows the Lion, a rose
+  /// shows the rose, a heart shows the heart), then its name,
+  /// quantity, recipient and coins in text.
+  Widget _giftChatLine(ChatMessage m) {
+    final match = RegExp(
+      r'^sent (.+) x(\d+) to (.+) \((\d+) coins\)(?: rebate (\d+))?$',
+    ).firstMatch(m.text.trim());
+    final giftName = m.giftName.isNotEmpty
+        ? m.giftName
+        : (match?.group(1) ?? 'Gift');
+    final qty = m.giftQuantity > 0
+        ? m.giftQuantity
+        : (int.tryParse(match?.group(2) ?? '') ?? 1);
+    final recipient = m.recipientName.isNotEmpty
+        ? m.recipientName
+        : (match?.group(3) ?? '');
+    final coins = match?.group(4) ?? '';
+    final rebate = match?.group(5);
+    final item = EconomyCatalog.gifts
+        .where((g) => g.name.toLowerCase() == giftName.toLowerCase())
+        .firstOrNull;
+    final tail = StringBuffer();
+    if (recipient.isNotEmpty) tail.write(' to $recipient');
+    if (coins.isNotEmpty) tail.write(' ($coins coins)');
+    if (rebate != null) tail.write(' rebate $rebate');
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Text('sent', style: AppTheme.body(13.5, color: Colors.white)),
+        const SizedBox(width: 5),
+        Container(
+          width: 38,
+          height: 38,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            gradient: const RadialGradient(
+              colors: [Color(0x66FFE082), Color(0x1AFF8F00)],
+            ),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: const Color(0xFFFFD54F), width: 1.2),
+          ),
+          child: item == null
+              ? const Icon(
+                  Icons.card_giftcard,
+                  size: 24,
+                  color: Color(0xFFFFD54F),
+                )
+              : GiftArt(gift: item, size: 34),
+        ),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text.rich(
+            TextSpan(
+              style: AppTheme.body(13.5, color: Colors.white),
+              children: [
+                TextSpan(
+                  text: qty > 1 ? '$giftName x$qty' : '$giftName x1',
+                  style: AppTheme.body(
+                    13.5,
+                    weight: FontWeight.w900,
+                    color: const Color(0xFFFFE082),
+                  ),
+                ),
+                TextSpan(text: tail.toString()),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _giftBannerRow(ChatMessage gift) {
@@ -6292,6 +6364,79 @@ class _StagePainter extends CustomPainter {
   bool shouldRepaint(covariant _StagePainter oldDelegate) => oldDelegate.t != t;
 }
 
+/// Top WIN gift banner motion: slides in from behind (left),
+/// stays readable for a comfortable moment, then slides away
+/// forward (right) and collapses. It never stays stuck at the
+/// top; the next gift replays it through a new key.
+class _SlidingGiftBanner extends StatefulWidget {
+  final Widget child;
+  const _SlidingGiftBanner({super.key, required this.child});
+
+  @override
+  State<_SlidingGiftBanner> createState() => _SlidingGiftBannerState();
+}
+
+class _SlidingGiftBannerState extends State<_SlidingGiftBanner>
+    with SingleTickerProviderStateMixin {
+  bool _done = false;
+  late final AnimationController _ctrl =
+      AnimationController(
+          vsync: this,
+          duration: const Duration(milliseconds: 3400),
+        )
+        ..addStatusListener((status) {
+          if (status == AnimationStatus.completed && mounted) {
+            setState(() => _done = true);
+          }
+        })
+        ..forward();
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  double get _slideX {
+    final t = _ctrl.value;
+    // In from behind: 0-500ms. Hold: 500-2850ms (readable,
+    // comfortable). Out forward: 2850-3400ms.
+    if (t < 0.147) {
+      final p = Curves.easeOutCubic.transform(t / 0.147);
+      return -1.15 * (1 - p);
+    }
+    if (t > 0.838) {
+      final p = Curves.easeInCubic.transform((t - 0.838) / 0.162);
+      return 1.15 * p;
+    }
+    return 0;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeInOut,
+      alignment: Alignment.topCenter,
+      child: _done
+          ? const SizedBox(width: double.infinity, height: 0)
+          : ClipRect(
+              child: AnimatedBuilder(
+                animation: _ctrl,
+                builder: (_, child) => FractionalTranslation(
+                  translation: Offset(_slideX, 0),
+                  child: Opacity(
+                    opacity: (1 - _slideX.abs() / 1.15).clamp(0.0, 1.0),
+                    child: child,
+                  ),
+                ),
+                child: widget.child,
+              ),
+            ),
+    );
+  }
+}
+
 class _WinBannerShine extends StatefulWidget {
   final Widget child;
   const _WinBannerShine({required this.child});
@@ -6849,12 +6994,32 @@ class _GiftSeatBadgeState extends State<_GiftSeatBadge>
 /// (Lion gift shows the Lion), sender DP + name, who got it and
 /// the coin amount. Pops in, stays a few seconds, hides itself
 /// (AppState timer clears it).
-class _GiftCentrePopup extends StatelessWidget {
+class _GiftCentrePopup extends StatefulWidget {
   final ChatMessage gift;
   const _GiftCentrePopup({super.key, required this.gift});
 
   @override
+  State<_GiftCentrePopup> createState() => _GiftCentrePopupState();
+}
+
+class _GiftCentrePopupState extends State<_GiftCentrePopup>
+    with SingleTickerProviderStateMixin {
+  // Gentle premium pulse on the big gift artwork while the
+  // popup is on screen (flower/heart/Lion breathing glow).
+  late final AnimationController _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 850),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final gift = widget.gift;
     var giftName = gift.giftName;
     var quantity = gift.giftQuantity;
     if (giftName.isEmpty) {
@@ -6878,16 +7043,16 @@ class _GiftCentrePopup extends StatelessWidget {
         child: Opacity(opacity: scale.clamp(0.0, 1.0), child: child),
       ),
       child: Container(
-        width: 230,
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        width: min(300.0, MediaQuery.sizeOf(context).width * 0.84),
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
         decoration: BoxDecoration(
           gradient: const LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xF23A1052), Color(0xF21B0633)],
+            colors: [Color(0xF24A145F), Color(0xF21B0633)],
           ),
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: const Color(0xFFFFC107), width: 1.8),
+          borderRadius: BorderRadius.circular(26),
+          border: Border.all(color: const Color(0xFFFFC107), width: 2.2),
           boxShadow: [
             BoxShadow(
               color: const Color(0xFFFFC107).withValues(alpha: 0.45),
@@ -6904,22 +7069,71 @@ class _GiftCentrePopup extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (item != null)
-              GiftArt(gift: item, size: 104)
-            else
-              const Icon(
-                Icons.card_giftcard,
-                size: 84,
-                color: Color(0xFFFFD54F),
-              ),
-            const SizedBox(height: 6),
+            // The gift itself, big and premium: real artwork
+            // (flower/heart/Lion) over a breathing golden glow
+            // with sparkles, gently pulsing.
+            AnimatedBuilder(
+              animation: _pulse,
+              builder: (_, _) {
+                final t = Curves.easeInOut.transform(_pulse.value);
+                return Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Container(
+                      width: 168,
+                      height: 168,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: RadialGradient(
+                          colors: [
+                            const Color(
+                              0xFFFFE082,
+                            ).withValues(alpha: 0.38 + 0.22 * t),
+                            const Color(0xFFFF8F00).withValues(alpha: 0.10),
+                            Colors.transparent,
+                          ],
+                        ),
+                      ),
+                    ),
+                    for (final (dx, dy, s) in const [
+                      (-72.0, -52.0, 18.0),
+                      (70.0, -62.0, 14.0),
+                      (-78.0, 34.0, 13.0),
+                      (76.0, 42.0, 17.0),
+                      (0.0, -82.0, 15.0),
+                    ])
+                      Transform.translate(
+                        offset: Offset(dx, dy - 4 * t),
+                        child: Icon(
+                          Icons.auto_awesome,
+                          size: s,
+                          color: const Color(
+                            0xFFFFE082,
+                          ).withValues(alpha: 0.45 + 0.5 * t),
+                        ),
+                      ),
+                    Transform.scale(
+                      scale: 1 + 0.045 * t,
+                      child: item != null
+                          ? GiftArt(gift: item, size: 148)
+                          : const Icon(
+                              Icons.card_giftcard,
+                              size: 116,
+                              color: Color(0xFFFFD54F),
+                            ),
+                    ),
+                  ],
+                );
+              },
+            ),
+            const SizedBox(height: 4),
             Text(
               quantity > 1 ? '$giftName x$quantity' : giftName,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: AppTheme.body(
-                19,
+                22,
                 weight: FontWeight.w900,
                 color: const Color(0xFFFFE082),
               ),

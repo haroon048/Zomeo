@@ -233,21 +233,18 @@ void main() {
       ),
     );
     await tester.pump();
-    // Gift line is visible in room chat with sender name.
+    // Gift line is visible in room chat: "sent" + real gift art
+    // + gift name/recipient/coins, with sender name.
+    expect(find.text('sent'), findsOneWidget);
     expect(
-      find.text('sent Lucky clover x1 to Haroon (50 coins) rebate 40'),
-      findsOneWidget,
+      find.textContaining('Lucky clover x1', findRichText: true),
+      findsWidgets,
     );
     expect(find.text('Mrs joker'), findsWidgets);
     // Tap the message body (not DP/name), like in the bug video.
-    await tester.ensureVisible(
-      find.text('sent Lucky clover x1 to Haroon (50 coins) rebate 40'),
-    );
+    await tester.ensureVisible(find.text('sent'));
     await tester.pump();
-    await tester.tap(
-      find.text('sent Lucky clover x1 to Haroon (50 coins) rebate 40'),
-      warnIfMissed: false,
-    );
+    await tester.tap(find.text('sent'), warnIfMissed: false);
     await tester.pump(const Duration(milliseconds: 600));
     expect(tester.takeException(), isNull);
     expect(find.byType(GlowingGoldCard), findsOneWidget);
