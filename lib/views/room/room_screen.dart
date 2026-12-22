@@ -5475,13 +5475,12 @@ class _RoomScreenState extends State<RoomScreen> {
                       context: context,
                       isScrollControlled: true,
                       backgroundColor: Colors.transparent,
-                      builder: (_) =>
-                          GiftSheet(
-                            targetUid: user.uid,
-                            targetName: user.name,
-                            targetAvatarUrl: user.avatarUrl,
-                            targetAvatarPreset: user.avatarPreset,
-                          ),
+                      builder: (_) => GiftSheet(
+                        targetUid: user.uid,
+                        targetName: user.name,
+                        targetAvatarUrl: user.avatarUrl,
+                        targetAvatarPreset: user.avatarPreset,
+                      ),
                     );
                   },
                 ),

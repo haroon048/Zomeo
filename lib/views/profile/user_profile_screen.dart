@@ -471,6 +471,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                               builder: (_) => GiftSheet(
                                 targetUid: profile!.uid,
                                 targetName: profile!.nickname,
+                                targetAvatarUrl: profile!.avatarUrl,
+                                targetAvatarPreset: profile!.avatarPreset,
                                 personal: true,
                               ),
                             ),

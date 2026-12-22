@@ -1,13 +1,19 @@
 import 'dart:math' as math;
 
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../models/app_user.dart';
 import '../../models/gift_model.dart';
+import '../../models/user_profile.dart';
 import '../../models/room_member.dart';
 import '../../providers/app_state.dart';
+import '../../services/cloudinary_service.dart';
 import '../../services/error_text.dart';
+import '../../services/relationship_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/avatar_widget.dart';
 import '../../widgets/gift_art.dart';
 import '../../widgets/vip_decor.dart';
 import '../profile/my_dress_screen.dart';
@@ -20,6 +26,8 @@ const _sendBlue = Color(0xFF38BDF8);
 class GiftSheet extends StatefulWidget {
   final String targetUid;
   final String targetName;
+  final String targetAvatarUrl;
+  final String targetAvatarPreset;
 
   /// Personal gift from a profile: the recipient is fixed and does
   /// not need to be seated or in a room. No Whole room option.
@@ -28,6 +36,8 @@ class GiftSheet extends StatefulWidget {
     super.key,
     required this.targetUid,
     required this.targetName,
+    this.targetAvatarUrl = '',
+    this.targetAvatarPreset = '',
     this.personal = false,
   });
   @override
@@ -41,6 +51,7 @@ class _GiftSheetState extends State<GiftSheet> {
   String? _error;
   bool _sending = false;
   int? _expPopup;
+  final Map<String, Stream<UserProfile?>> _profileStreams = {};
 
   static const _tabs = ['Popular', 'Lucky', 'Couple', 'RelationShip'];
   static const _quantities = [1, 7, 10, 99, 520, 1314];
@@ -168,19 +179,24 @@ class _GiftSheetState extends State<GiftSheet> {
                           ],
                           if (seated.isEmpty)
                             _recipientChip(
+                              uid: widget.targetUid,
                               name: widget.targetName,
                               seat: null,
-                              avatarUrl: '',
+                              avatarUrl: _targetAvatarUrl(state),
+                              avatarPreset: _targetAvatarPreset(state),
                               selected: true,
                               onTap: () {},
                             ),
                           for (final m in seated) ...[
                             _recipientChip(
+                              uid: m.uid,
                               name: m.uid == state.authUid
                                   ? '${m.nickname} (You)'
                                   : m.nickname,
                               seat: m.seatIndex + 1,
-                              avatarUrl: m.avatarUrl,
+                              avatarUrl: _memberAvatarUrl(state, m),
+                              avatarPreset: _memberAvatarPreset(state, m),
+                              zomeoId: m.zomeoId,
                               vipTier: m.vipTier,
                               selected: selectedMembers.any(
                                 (e) => e.uid == m.uid,
@@ -428,6 +444,101 @@ class _GiftSheetState extends State<GiftSheet> {
     );
   }
 
+  String _memberAvatarUrl(AppState state, RoomMember member) {
+    if (member.uid == state.authUid &&
+        CloudinaryService.isValidAvatarUrl(state.myProfile?.avatarUrl ?? '')) {
+      return state.myProfile!.avatarUrl;
+    }
+    if (CloudinaryService.isValidAvatarUrl(member.avatarUrl)) {
+      return member.avatarUrl;
+    }
+    if (member.uid == widget.targetUid &&
+        CloudinaryService.isValidAvatarUrl(widget.targetAvatarUrl)) {
+      return widget.targetAvatarUrl;
+    }
+    return member.avatarUrl;
+  }
+
+  String _memberAvatarPreset(AppState state, RoomMember member) {
+    if (member.uid == state.authUid &&
+        (state.myProfile?.avatarPreset ?? '').isNotEmpty) {
+      return state.myProfile!.avatarPreset;
+    }
+    if (member.avatarPreset.isNotEmpty) return member.avatarPreset;
+    return member.uid == widget.targetUid ? widget.targetAvatarPreset : '';
+  }
+
+  String _targetAvatarUrl(AppState state) {
+    if (CloudinaryService.isValidAvatarUrl(widget.targetAvatarUrl)) {
+      return widget.targetAvatarUrl;
+    }
+    if (widget.targetUid == state.authUid) {
+      return state.myProfile?.avatarUrl ?? '';
+    }
+    final member = state.roomMembers
+        .where((m) => m.uid == widget.targetUid)
+        .firstOrNull;
+    return member?.avatarUrl ?? widget.targetAvatarUrl;
+  }
+
+  String _targetAvatarPreset(AppState state) {
+    if (widget.targetAvatarPreset.isNotEmpty) {
+      return widget.targetAvatarPreset;
+    }
+    if (widget.targetUid == state.authUid) {
+      return state.myProfile?.avatarPreset ?? '';
+    }
+    final member = state.roomMembers
+        .where((m) => m.uid == widget.targetUid)
+        .firstOrNull;
+    return member?.avatarPreset ?? '';
+  }
+
+  Stream<UserProfile?> _profileStream(String uid) => _profileStreams
+      .putIfAbsent(uid, () => RelationshipService().profileStream(uid));
+
+  Widget _recipientAvatar({
+    required String uid,
+    required String name,
+    required String avatarUrl,
+    required String avatarPreset,
+    required String zomeoId,
+  }) {
+    Widget avatar(String url, String preset) => AvatarWidget(
+      user: AppUser(
+        id: int.tryParse(zomeoId) ?? 0,
+        uid: uid,
+        name: name.replaceAll(' (You)', ''),
+        level: 1,
+        country: '',
+        bio: '',
+        avatarUrl: url,
+        avatarPreset: preset,
+        zomeoId: zomeoId,
+      ),
+      size: 42,
+    );
+    // Member docs can carry an empty/stale DP snapshot (the H chip in
+    // Haroon's photo) while the profile itself has the real DP.
+    // Only then, follow the live profile document for this recipient.
+    if (CloudinaryService.isValidAvatarUrl(avatarUrl) ||
+        avatarPreset.isNotEmpty ||
+        uid.isEmpty ||
+        Firebase.apps.isEmpty) {
+      return avatar(avatarUrl, avatarPreset);
+    }
+    return StreamBuilder<UserProfile?>(
+      stream: _profileStream(uid),
+      builder: (_, snapshot) {
+        final profile = snapshot.data;
+        return avatar(
+          profile?.avatarUrl ?? avatarUrl,
+          profile?.avatarPreset ?? avatarPreset,
+        );
+      },
+    );
+  }
+
   Widget _collapseButton() {
     return GestureDetector(
       onTap: () => Navigator.of(context).pop(),
@@ -496,9 +607,12 @@ class _GiftSheetState extends State<GiftSheet> {
   }
 
   Widget _recipientChip({
+    required String uid,
     required String name,
     required int? seat,
     required String avatarUrl,
+    String avatarPreset = '',
+    String zomeoId = '',
     int vipTier = 0,
     required bool selected,
     required VoidCallback onTap,
@@ -522,24 +636,12 @@ class _GiftSheetState extends State<GiftSheet> {
                       width: selected ? 2.2 : 1,
                     ),
                   ),
-                  child: CircleAvatar(
-                    backgroundColor: const Color(0xFF2A1458),
-                    backgroundImage: avatarUrl.isEmpty
-                        ? null
-                        : NetworkImage(avatarUrl),
-                    onBackgroundImageError: avatarUrl.isEmpty
-                        ? null
-                        : (_, _) {},
-                    child: avatarUrl.isEmpty
-                        ? Text(
-                            name.isEmpty ? '?' : name.characters.first,
-                            style: AppTheme.body(
-                              15,
-                              weight: FontWeight.w800,
-                              color: Colors.white,
-                            ),
-                          )
-                        : null,
+                  child: _recipientAvatar(
+                    uid: uid,
+                    name: name,
+                    avatarUrl: avatarUrl,
+                    avatarPreset: avatarPreset,
+                    zomeoId: zomeoId,
                   ),
                 ),
                 if (seat != null)

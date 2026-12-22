@@ -812,6 +812,8 @@ class _ChatScreenState extends State<ChatScreen> {
       builder: (_) => GiftSheet(
         targetUid: widget.profile.uid,
         targetName: widget.profile.nickname,
+        targetAvatarUrl: widget.profile.avatarUrl,
+        targetAvatarPreset: widget.profile.avatarPreset,
         personal: true,
       ),
     );

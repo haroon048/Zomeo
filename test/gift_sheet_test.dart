@@ -14,6 +14,7 @@ import 'package:zomeo/providers/app_state.dart';
 import 'package:zomeo/services/error_text.dart';
 import 'package:zomeo/theme/app_theme.dart';
 import 'package:zomeo/views/room/gift_sheet.dart';
+import 'package:zomeo/widgets/avatar_widget.dart';
 
 void main() {
   setUpAll(() async {
@@ -328,5 +329,102 @@ void main() {
     await tester.pump();
     expect(find.textContaining('1 selected'), findsOneWidget);
     expect(find.textContaining('total 50 coins'), findsOneWidget);
+  });
+
+  testWidgets('recipient chips show real DP, not name initial', (tester) async {
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const haroonDp =
+        'https://res.cloudinary.com/lvjjcyef/image/upload/v1/'
+        'zomeo/profiles/me/haroon.jpg';
+    const mahaDp =
+        'https://res.cloudinary.com/lvjjcyef/image/upload/v1/'
+        'zomeo/profiles/u5/maha.jpg';
+    final state = AppState();
+    state.authUid = 'me';
+    state.roomMembers = [
+      const RoomMember(
+        uid: 'me',
+        nickname: 'Haroon',
+        country: 'PK',
+        level: 1,
+        role: 'host',
+        seatIndex: 0,
+        muted: false,
+        online: true,
+        avatarUrl: haroonDp,
+      ),
+      const RoomMember(
+        uid: 'u5',
+        nickname: 'Maha',
+        country: 'PK',
+        level: 5,
+        role: 'member',
+        seatIndex: 1,
+        muted: false,
+        online: true,
+        avatarUrl: mahaDp,
+      ),
+    ];
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>.value(
+        value: state,
+        child: MaterialApp(
+          theme: AppTheme.theme,
+          home: const Scaffold(
+            body: Align(
+              alignment: Alignment.bottomCenter,
+              child: GiftSheet(targetUid: 'me', targetName: 'Haroon'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    final avatars = tester
+        .widgetList<AvatarWidget>(find.byType(AvatarWidget))
+        .toList();
+    expect(
+      avatars.map((a) => a.user.avatarUrl),
+      containsAll([haroonDp, mahaDp]),
+    );
+    expect(find.text('H'), findsNothing);
+    expect(find.text('M'), findsNothing);
+  });
+
+  testWidgets('personal recipient chip shows passed DP', (tester) async {
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const farhanDp =
+        'https://res.cloudinary.com/lvjjcyef/image/upload/v1/'
+        'zomeo/profiles/friend1/farhan.jpg';
+    final state = AppState();
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>.value(
+        value: state,
+        child: MaterialApp(
+          theme: AppTheme.theme,
+          home: const Scaffold(
+            body: Align(
+              alignment: Alignment.bottomCenter,
+              child: GiftSheet(
+                targetUid: 'friend1',
+                targetName: 'Farhan',
+                targetAvatarUrl: farhanDp,
+                personal: true,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    final avatar = tester.widget<AvatarWidget>(find.byType(AvatarWidget));
+    expect(avatar.user.avatarUrl, farhanDp);
+    expect(find.text('F'), findsNothing);
   });
 }
