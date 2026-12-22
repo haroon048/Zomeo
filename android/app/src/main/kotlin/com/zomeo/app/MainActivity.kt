@@ -6,6 +6,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
+import com.google.firebase.appdistribution.FirebaseAppDistribution
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.io.FileOutputStream
@@ -32,6 +33,23 @@ class MainActivity : FlutterFragmentActivity() {
                         }
                         startActivityForResult(intent, REQUEST_PICK_AUDIO)
                     }
+                } else {
+                    result.notImplemented()
+                }
+            }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, UPDATE_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                if (call.method == "checkForUpdate") {
+                    // Prebuilt App Distribution sign-in/update dialog.
+                    // Failures (tester not signed in, Tester API off)
+                    // must never block the app.
+                    try {
+                        FirebaseAppDistribution.getInstance()
+                            .updateIfNewReleaseAvailable()
+                            .addOnFailureListener { }
+                    } catch (_: Exception) {
+                    }
+                    result.success(null)
                 } else {
                     result.notImplemented()
                 }
@@ -107,6 +125,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     companion object {
         private const val CHANNEL = "com.zomeo.app/audio_picker"
+        private const val UPDATE_CHANNEL = "com.zomeo.app/app_distribution"
         private const val REQUEST_PICK_AUDIO = 7301
         private const val MAX_BYTES = 25L * 1024L * 1024L
     }

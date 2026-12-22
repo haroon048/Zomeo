@@ -38,4 +38,8 @@ flutter {
 }
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    // Firebase App Distribution in-app update alerts: API in every
+    // variant, full self-update SDK only in the release (tester) build.
+    implementation("com.google.firebase:firebase-appdistribution-api:16.0.0-beta21")
+    releaseImplementation("com.google.firebase:firebase-appdistribution:16.0.0-beta21")
 }

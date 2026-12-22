@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../core/app_version.dart';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -781,7 +782,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         backgroundColor: AppTheme.card,
         title: Text('About Mini Voice Party', style: AppTheme.display(19)),
         content: Text(
-          'Mini Voice Party is a live group voice-chat platform for rooms, gifts, games, hosts and families.\n\nVersion 1.0.0',
+          'Mini Voice Party is a live group voice-chat platform for rooms, gifts, games, hosts and families.\n\n${AppVersion.label}',
           style: AppTheme.body(14, color: AppTheme.muted),
         ),
         actions: [

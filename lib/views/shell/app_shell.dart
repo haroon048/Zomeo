@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/app_state.dart';
+import '../../services/app_update_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/bottom_nav.dart';
 import '../games/game_center_screen.dart';
@@ -30,6 +31,12 @@ class _AppShellState extends State<AppShell> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      // Let Home settle first, then let App Distribution show its
+      // update alert if a newer tester build exists.
+      Future<void>.delayed(
+        const Duration(seconds: 2),
+        AppUpdateService.checkForUpdate,
+      );
       final state = context.read<AppState>();
       _pushSub = state.pushService.notificationTaps.listen((_) {
         if (!mounted) return;
