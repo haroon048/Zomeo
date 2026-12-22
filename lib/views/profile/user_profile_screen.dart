@@ -224,7 +224,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     final user = profile == null
         ? state.userById(widget.userId)
         : AppUser(
-            // Real numeric Zomeo ID first; callers pass userId 0
+            // Real numeric Mini Voice Party ID first; callers pass userId 0
             // from chat/members, which showed as "ID 0".
             id: int.tryParse(profile!.zomeoId) ?? widget.userId,
             uid: profile!.uid,
@@ -1113,7 +1113,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
                         content: Text(
-                          'Report sent. Thanks for keeping Zomeo safe.',
+                          'Report sent. Thanks for keeping Mini Voice Party safe.',
                         ),
                       ),
                     );

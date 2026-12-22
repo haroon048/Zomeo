@@ -63,7 +63,7 @@ class ProfileStatsService {
         uid: otherUid,
         name: otherName.trim().isNotEmpty
             ? otherName.trim()
-            : (existing?.name ?? 'Zomeo user'),
+            : (existing?.name ?? 'Mini Voice Party user'),
         totalCoins: (existing?.totalCoins ?? 0) + coins,
         giftCount: (existing?.giftCount ?? 0) + 1,
         lastAt: _latest(existing?.lastAt, at),

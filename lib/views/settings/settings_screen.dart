@@ -507,7 +507,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _sheetTitle(
                 agency ? 'Apply to be agency' : 'Apply to be BD',
                 agency
-                    ? 'Tell us about your agency. The Zomeo team will review your application.'
+                    ? 'Tell us about your agency. The Mini Voice Party team will review your application.'
                     : 'Apply to grow and support hosts as a business developer.',
                 icon: Icons.business_center_outlined,
               ),
@@ -590,7 +590,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             }
                           });
                           _message(
-                            'Application submitted. The Zomeo team will review it.',
+                            'Application submitted. The Mini Voice Party team will review it.',
                           );
                         })
                         .catchError((_) {
@@ -756,7 +756,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       );
       if (!context.mounted) return;
       Navigator.of(context).pop();
-      _message('Sound report sent to the Zomeo team');
+      _message('Sound report sent to the Mini Voice Party team');
     } catch (error) {
       if (!context.mounted) return;
       Navigator.of(context).pop();
@@ -769,9 +769,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: AppTheme.card,
-        title: Text('About Zomeo', style: AppTheme.display(19)),
+        title: Text('About Mini Voice Party', style: AppTheme.display(19)),
         content: Text(
-          'Zomeo is a live group voice-chat platform for rooms, gifts, games, hosts and families.\n\nVersion 1.0.0',
+          'Mini Voice Party is a live group voice-chat platform for rooms, gifts, games, hosts and families.\n\nVersion 1.0.0',
           style: AppTheme.body(14, color: AppTheme.muted),
         ),
         actions: [
@@ -816,7 +816,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            Text('Log out of Zomeo?', style: AppTheme.display(19)),
+            Text('Log out of Mini Voice Party?', style: AppTheme.display(19)),
             const SizedBox(height: 8),
             Text(
               'You will need to log in again to join rooms and '
@@ -1010,7 +1010,7 @@ class _InvitationCodePageState extends State<_InvitationCodePage> {
             ),
             const SizedBox(height: 12),
             Text(
-              'No code? Ask your agency or BD contact for an invitation code. Your application is reviewed by the Zomeo team.',
+              'No code? Ask your agency or BD contact for an invitation code. Your application is reviewed by the Mini Voice Party team.',
               style: AppTheme.body(12, color: AppTheme.muted),
             ),
           ],

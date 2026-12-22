@@ -16,7 +16,7 @@ class SafetyScreen extends StatelessWidget {
       'Do not share another person\'s private phone number, address, '
           'account details or photos without permission. Do not record or '
           'redistribute voice-room conversations to harm someone.',
-      'Gifts are for appreciation inside Zomeo. Do not promise cash, '
+      'Gifts are for appreciation inside Mini Voice Party. Do not promise cash, '
           'jobs, recharge or prizes in exchange for gifts. Report users, '
           'rooms or moments that break these rules, and block users who '
           'make you uncomfortable.',
@@ -30,7 +30,7 @@ class SafetyScreen extends StatelessWidget {
           'room activity, moments, gifts and rankings may be visible to '
           'other signed-in users.',
       'Voice is sent between room participants for live conversation. '
-          'Zomeo does not sell your personal information. Push notification '
+          'Mini Voice Party does not sell your personal information. Push notification '
           'tokens are stored only to deliver notifications when push '
           'sending is enabled.',
       'Support messages, reports and withdrawal request details are used '
@@ -45,13 +45,13 @@ class SafetyScreen extends StatelessWidget {
     ],
     'terms': [
       'Terms of use',
-      'You must use Zomeo lawfully and keep your account secure. You are '
+      'You must use Mini Voice Party lawfully and keep your account secure. You are '
           'responsible for activity from your account.',
-      'Coins and beans are in-app items for Zomeo features. Coin recharge '
-          'and cash withdrawal payout are not live until Zomeo announces '
+      'Coins and beans are in-app items for Mini Voice Party features. Coin recharge '
+          'and cash withdrawal payout are not live until Mini Voice Party announces '
           'them with payment and identity checks. A withdrawal request or '
           'admin approval record is not a promise that money has been sent.',
-      'Zomeo may change, suspend or remove features, rooms, moments or '
+      'Mini Voice Party may change, suspend or remove features, rooms, moments or '
           'accounts that break the community guidelines or create safety, '
           'legal or fraud risk.',
       'If you believe a moderation action was a mistake, contact Team '

@@ -4,13 +4,16 @@
         <shape android:shape="rectangle">
             <gradient
                 android:angle="315"
-                android:startColor="#17C3B2"
-                android:centerColor="#2F7CF6"
-                android:endColor="#B45CF0"
+                android:startColor="#180307"
+                android:centerColor="#7A0E18"
+                android:endColor="#180307"
                 android:type="linear" />
         </shape>
     </item>
-    <item android:gravity="center">
-        <bitmap android:src="@drawable/zomeo_logo_white" />
+    <item
+        android:gravity="center"
+        android:width="220dp"
+        android:height="220dp">
+        <bitmap android:src="@drawable/app_logo" />
     </item>
 </layer-list>

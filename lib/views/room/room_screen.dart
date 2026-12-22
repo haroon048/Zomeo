@@ -2998,7 +2998,7 @@ class _RoomScreenState extends State<RoomScreen> {
       right: 0,
       bottom: MediaQuery.viewInsetsOf(context).bottom,
       child: Container(
-        color: Colors.white,
+        color: AppTheme.card,
         padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -3342,7 +3342,7 @@ class _RoomScreenState extends State<RoomScreen> {
                   children: [
                     Flexible(
                       child: Text(
-                        'Zomeo Team',
+                        'Mini Voice Party Team',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTheme.body(15, weight: FontWeight.w700),
@@ -4297,7 +4297,7 @@ class _RoomScreenState extends State<RoomScreen> {
               top: top,
               width: popupWidth,
               child: Material(
-                color: Colors.white,
+                color: AppTheme.card,
                 elevation: 14,
                 shadowColor: Colors.black.withValues(alpha: 0.35),
                 borderRadius: BorderRadius.circular(12),
@@ -4498,7 +4498,7 @@ class _RoomScreenState extends State<RoomScreen> {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
                           content: Text(
-                            'Report sent. Thanks for keeping Zomeo safe.',
+                            'Report sent. Thanks for keeping Mini Voice Party safe.',
                           ),
                         ),
                       );
@@ -5639,7 +5639,7 @@ class _RoomScreenState extends State<RoomScreen> {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
                           content: Text(
-                            'Report sent. Thanks for keeping Zomeo safe.',
+                            'Report sent. Thanks for keeping Mini Voice Party safe.',
                           ),
                         ),
                       );

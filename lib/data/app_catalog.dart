@@ -52,6 +52,15 @@ class AppCatalog {
       flag: '🇦🇫',
       dotColor: Color(0xFFD42B2B),
     ),
+    CountryOption(name: 'India', flag: '🇮🇳', dotColor: Color(0xFFFF8A3D)),
+    CountryOption(name: 'USA', flag: '🇺🇸', dotColor: Color(0xFF2E7CF6)),
+    CountryOption(name: 'UK', flag: '🇬🇧', dotColor: Color(0xFF2E7CF6)),
+    CountryOption(name: 'Turkey', flag: '🇹🇷', dotColor: Color(0xFFD42B2B)),
+    CountryOption(
+      name: 'Bangladesh',
+      flag: '🇧🇩',
+      dotColor: Color(0xFF22A06B),
+    ),
   ];
 
   static const List<String> roomCategories = [

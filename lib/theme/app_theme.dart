@@ -3,22 +3,24 @@ import 'package:flutter/material.dart';
 class AppTheme {
   static const String displayFont = 'Baloo2';
   static const String bodyFont = 'Nunito';
-  static const Color bg = Color(0xFFF6F3FB);
+  static const String royalBgAsset = 'assets/theme/royal_bg.jpg';
+  static const String logoAsset = 'assets/theme/app_logo.jpg';
+  static const Color bg = Color(0xFF180307);
   static const double radiusLg = 20;
   static const double radiusMd = 16;
   static const double pagePadding = 16;
-  static const Color card = Colors.white;
-  static const Color card2 = Color(0xFFF1ECF7);
-  static const Color line = Color(0xFFE8E2F0);
+  static const Color card = Color(0xFF2B0B10);
+  static const Color card2 = Color(0xFF3D1016);
+  static const Color line = Color(0xFF7A4A1E);
   static const Color gold = Color(0xFFD9A514);
   static const Color gold2 = Color(0xFFE8B923);
   static const Color darkGold = Color(0xFF9A7408);
   static const Color champagne = Color(0xFFF7E7CE);
-  static const Color text = Color(0xFF1A1A1A);
-  static const Color muted = Color(0xFF7C7690);
-  static const Color ink = Color(0xFF241243);
-  static const Color deepPurple = Color(0xFF2A1458);
-  static const Color violet = Color(0xFF6D28D9);
+  static const Color text = Color(0xFFFFF3DC);
+  static const Color muted = Color(0xFFD9B98C);
+  static const Color ink = Color(0xFFFFF3DC);
+  static const Color deepPurple = Color(0xFF8E1220);
+  static const Color violet = Color(0xFFD92323);
   static const Color ok = Color(0xFF22A06B);
   static const Color green = Color(0xFF22A06B);
   static const Color err = Color(0xFFD42B2B);
@@ -26,18 +28,18 @@ class AppTheme {
   static const Color darkText = Color(0xFF1A1405);
   static const Color orange = Color(0xFFFF8A3D);
   static const Color pink = Color(0xFFE84393);
-  static const Color purple = Color(0xFF7B5CFF);
-  static const Color navy = Color(0xFF1B2340);
+  static const Color purple = Color(0xFFB91C1C);
+  static const Color navy = Color(0xFF2B0B10);
   static const Color linkBlue = Color(0xFF2E7CF6);
-  static const Color headerBg = Color(0xFFEAF3FF);
+  static const Color headerBg = Color(0xFF2B0B10);
   static const Color festiveRed = Color(0xFFD92323);
   static const Color deepRed = Color(0xFF7A0E18);
   static const Color mint = Color(0xFF20D8A5);
-  static const Color mintPale = Color(0xFFE6FFF5);
+  static const Color mintPale = Color(0xFF123B2E);
   static const LinearGradient brandGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF2A1458), Color(0xFF6D28D9), Color(0xFFE84393)],
+    colors: [Color(0xFF4A060D), Color(0xFFB4001E), Color(0xFFE8B923)],
   );
   static const LinearGradient festiveGradient = LinearGradient(
     begin: Alignment.topLeft,
@@ -67,7 +69,7 @@ class AppTheme {
   static const LinearGradient balanceGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF1B2340), Color(0xFF2E3A66)],
+    colors: [Color(0xFF2B0B10), Color(0xFF5C0E18)],
   );
   static const LinearGradient svipGradient = LinearGradient(
     begin: Alignment.topLeft,
@@ -75,22 +77,22 @@ class AppTheme {
     colors: [Color(0xFFD42B2B), Color(0xFF8E1B1B)],
   );
   static const List<List<Color>> roomGradients = [
-    [Color(0xFFFF9A8B), Color(0xFFFF6A88)],
-    [Color(0xFF7B5CFF), Color(0xFF4A90E2)],
-    [Color(0xFF2EC4B6), Color(0xFF22A06B)],
-    [Color(0xFFF5B942), Color(0xFFFF8A3D)],
-    [Color(0xFFE84393), Color(0xFF9B5CFF)],
-    [Color(0xFF4A90E2), Color(0xFF50C9C3)],
+    [Color(0xFF7A0E18), Color(0xFFE51B23)],
+    [Color(0xFF4A060D), Color(0xFFB4001E)],
+    [Color(0xFF8E1220), Color(0xFFFF7A2F)],
+    [Color(0xFF5C0E18), Color(0xFFD9A514)],
+    [Color(0xFF6D0F2E), Color(0xFFE84393)],
+    [Color(0xFF3D1016), Color(0xFF9A7408)],
   ];
   static List<BoxShadow> get cardShadow => [
     BoxShadow(
-      color: const Color(0xFF4B2E83).withValues(alpha: 0.10),
+      color: Colors.black.withValues(alpha: 0.45),
       blurRadius: 18,
       offset: const Offset(0, 7),
     ),
   ];
   static ThemeData get theme {
-    final base = ThemeData.light();
+    final base = ThemeData.dark();
     return base.copyWith(
       scaffoldBackgroundColor: bg,
       colorScheme: base.colorScheme.copyWith(
@@ -113,7 +115,7 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: Colors.white,
+        fillColor: card2,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: line),
@@ -158,7 +160,7 @@ class AppTheme {
         ),
       ),
       tabBarTheme: TabBarThemeData(
-        labelColor: deepPurple,
+        labelColor: gold2,
         unselectedLabelColor: muted,
         labelStyle: const TextStyle(
           fontFamily: displayFont,
@@ -171,14 +173,14 @@ class AppTheme {
           fontWeight: FontWeight.w700,
         ),
         indicator: const UnderlineTabIndicator(
-          borderSide: BorderSide(color: pink, width: 3),
+          borderSide: BorderSide(color: gold2, width: 3),
           insets: EdgeInsets.symmetric(horizontal: 18),
         ),
         dividerColor: Colors.transparent,
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: violet,
+          backgroundColor: festiveRed,
           foregroundColor: Colors.white,
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
@@ -194,7 +196,7 @@ class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: violet,
+          backgroundColor: festiveRed,
           foregroundColor: Colors.white,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
           shape: RoundedRectangleBorder(
@@ -209,7 +211,7 @@ class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: deepPurple,
+          foregroundColor: gold2,
           side: const BorderSide(color: line),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           shape: RoundedRectangleBorder(
@@ -224,7 +226,7 @@ class AppTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: violet,
+          foregroundColor: gold2,
           textStyle: const TextStyle(
             fontFamily: displayFont,
             fontSize: 14,
@@ -233,7 +235,7 @@ class AppTheme {
         ),
       ),
       floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: pink,
+        backgroundColor: festiveRed,
         foregroundColor: Colors.white,
         elevation: 4,
         shape: RoundedRectangleBorder(
@@ -241,7 +243,7 @@ class AppTheme {
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: Colors.white,
+        backgroundColor: card,
         elevation: 0,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         titleTextStyle: const TextStyle(
@@ -258,7 +260,7 @@ class AppTheme {
         ),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: Colors.white,
+        backgroundColor: card,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
@@ -266,7 +268,7 @@ class AppTheme {
         showDragHandle: true,
       ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: deepPurple,
+        backgroundColor: const Color(0xFF4A060D),
         contentTextStyle: const TextStyle(
           fontFamily: bodyFont,
           fontSize: 13.5,
@@ -277,14 +279,14 @@ class AppTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
       dividerTheme: const DividerThemeData(color: line, thickness: 1, space: 1),
-      progressIndicatorTheme: const ProgressIndicatorThemeData(color: violet),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(color: gold2),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith(
           (states) =>
               states.contains(WidgetState.selected) ? Colors.white : null,
         ),
         trackColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected) ? mint : null,
+          (states) => states.contains(WidgetState.selected) ? gold : null,
         ),
       ),
       chipTheme: base.chipTheme.copyWith(

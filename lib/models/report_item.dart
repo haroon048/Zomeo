@@ -28,7 +28,7 @@ class ReportItem {
     return ReportItem(
       id: id,
       reporterUid: data['reporterUid'] as String? ?? '',
-      reporterName: data['reporterName'] as String? ?? 'Zomeo user',
+      reporterName: data['reporterName'] as String? ?? 'Mini Voice Party user',
       targetType: data['targetType'] as String? ?? 'user',
       targetUid: data['targetUid'] as String? ?? '',
       targetId: data['targetId'] as String? ?? '',

@@ -130,7 +130,7 @@ class Phase5Service {
       batch.set(ref, {
         'recipientUid': message.senderUid,
         'actorUid': admin.uid,
-        'actorName': 'Zomeo Support',
+        'actorName': 'Mini Voice Party Support',
         'type': 'support_reply',
         'title': 'Support reply',
         'body': clean.length > 180 ? clean.substring(0, 180) : clean,

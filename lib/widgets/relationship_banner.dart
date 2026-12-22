@@ -9,7 +9,7 @@ import 'avatar_widget.dart';
 AppUser relationshipAppUser(UserProfile profile) => AppUser(
   id: int.tryParse(profile.zomeoId) ?? profile.uid.hashCode.abs() % 100000000,
   uid: profile.uid,
-  name: profile.nickname.isEmpty ? 'Zomeo user' : profile.nickname,
+  name: profile.nickname.isEmpty ? 'Mini Voice Party user' : profile.nickname,
   level: profile.level,
   country: profile.country,
   bio: profile.bio,
@@ -152,10 +152,7 @@ class RelationshipBanner extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: Colors.white.withValues(alpha: 0.08),
-                border: Border.all(
-                  color: const Color(0xFFC99A2E),
-                  width: 1.4,
-                ),
+                border: Border.all(color: const Color(0xFFC99A2E), width: 1.4),
               ),
               child: const Icon(
                 Icons.person_add_alt_1_outlined,

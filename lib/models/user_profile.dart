@@ -131,7 +131,7 @@ class UserProfile {
       gender: str('gender'),
       country: str('country', 'PK'),
       level: num_('level', 1),
-      bio: str('bio', 'New to Zomeo.'),
+      bio: str('bio', 'New to Mini Voice Party.'),
       isAnonymous: data['isAnonymous'] == true,
       avatarUrl: str('avatarUrl'),
       familyId: str('familyId'),

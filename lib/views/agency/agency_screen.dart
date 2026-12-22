@@ -53,7 +53,7 @@ class AgencyScreen extends StatelessWidget {
                           .toList();
                       if (items.isEmpty) {
                         return Text(
-                          'You are not an agency yet. Apply from Settings > Apply to be agency. The Zomeo team reviews every application.',
+                          'You are not an agency yet. Apply from Settings > Apply to be agency. The Mini Voice Party team reviews every application.',
                           style: AppTheme.body(14, color: AppTheme.muted),
                         );
                       }
@@ -80,7 +80,7 @@ class AgencyScreen extends StatelessWidget {
                           Text(
                             item.status == 'approved'
                                 ? 'Your agency is approved. Host management and salary payout tools will open after the payout system is live.'
-                                : 'Your application is with the Zomeo team.',
+                                : 'Your application is with the Mini Voice Party team.',
                             style: AppTheme.body(13, color: AppTheme.muted),
                           ),
                         ],

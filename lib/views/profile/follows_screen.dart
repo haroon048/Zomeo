@@ -322,7 +322,7 @@ class _ProfileStatsScreenState extends State<ProfileStatsScreen> {
   Widget _rowTile(AppState state, _RowData row, UserProfile? profile) {
     final name = profile?.nickname.trim().isNotEmpty == true
         ? profile!.nickname.trim()
-        : (row.gift?.name ?? 'Zomeo user');
+        : (row.gift?.name ?? 'Mini Voice Party user');
     final user = AppUser(
       id: int.tryParse(profile?.zomeoId ?? '') ?? 0,
       uid: row.uid,
@@ -407,7 +407,7 @@ class _ProfileStatsScreenState extends State<ProfileStatsScreen> {
                     GoldenIdBadge(id: profile!.zomeoId, scale: 0.7)
                   else
                     Text(
-                      'Zomeo ID:${profile?.zomeoId.isNotEmpty == true ? profile!.zomeoId : '—'}',
+                      'Mini Voice Party ID:${profile?.zomeoId.isNotEmpty == true ? profile!.zomeoId : '—'}',
                       style: AppTheme.body(12.5, color: AppTheme.muted),
                     ),
                 ],

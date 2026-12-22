@@ -14,7 +14,7 @@ class BlockedUser {
   factory BlockedUser.fromMap(String uid, Map<String, dynamic> data) {
     return BlockedUser(
       uid: uid,
-      nickname: data['nickname'] as String? ?? 'Zomeo user',
+      nickname: data['nickname'] as String? ?? 'Mini Voice Party user',
       country: data['country'] as String? ?? 'PK',
       level: (data['level'] as num?)?.toInt() ?? 1,
     );

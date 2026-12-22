@@ -16,7 +16,7 @@ class PushService {
   PushService({FirebaseFirestore? firestore}) : _firestore = firestore;
 
   static const String channelId = 'zomeo_notifications';
-  static const String channelName = 'Zomeo notifications';
+  static const String channelName = 'Mini Voice Party notifications';
 
   final FirebaseFirestore? _firestore;
   final FlutterLocalNotificationsPlugin _localNotifications =
@@ -77,7 +77,7 @@ class PushService {
   }
 
   Future<void> _showForeground(RemoteMessage message) async {
-    final title = message.notification?.title ?? 'Zomeo';
+    final title = message.notification?.title ?? 'Mini Voice Party';
     final body = message.notification?.body ?? '';
     _foreground.add(body.isEmpty ? title : '$title: $body');
     if (!_localReady) return;

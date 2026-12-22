@@ -169,7 +169,7 @@ class _SearchScreenState extends State<SearchScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                'Results come from real Zomeo users and rooms.',
+                'Results come from real Mini Voice Party users and rooms.',
                 style: AppTheme.body(13, color: AppTheme.muted),
               ),
             ] else if (_loading) ...[
@@ -302,7 +302,7 @@ class _SearchScreenState extends State<SearchScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppTheme.card,
         border: Border.all(color: AppTheme.line),
         borderRadius: BorderRadius.circular(14),
       ),

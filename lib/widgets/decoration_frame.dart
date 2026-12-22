@@ -6,7 +6,7 @@ import '../data/economy_catalog.dart';
 import '../models/store_item.dart';
 import 'entry_effect.dart';
 
-/// Premium decoration system for the Zomeo earning platform.
+/// Premium decoration system for the Mini Voice Party earning platform.
 ///
 /// Avatar frames are ONLY the supplied real artworks in
 /// assets/frames (12 client frames in the store; ADMIN + official

@@ -9,7 +9,7 @@
         <provider android:authorities="com.facebook.katana.provider.PlatformProvider"/>
     </queries>
     <application
-        android:label="Zomeo"
+        android:label="Mini Voice Party"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

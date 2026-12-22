@@ -25,7 +25,7 @@ class SupportMessage {
     final created = data['createdAt'];
     return SupportMessage(
       id: id,
-      team: data['team'] as String? ?? 'Zomeo Support',
+      team: data['team'] as String? ?? 'Mini Voice Party Support',
       category: data['category'] as String? ?? 'Support',
       message: data['message'] as String? ?? '',
       status: data['status'] as String? ?? 'open',

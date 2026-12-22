@@ -26,7 +26,7 @@ class WalletModel {
   factory WalletModel.fromMap(String uid, Map<String, dynamic> data) {
     return WalletModel(
       uid: uid,
-      nickname: data['nickname'] as String? ?? 'Zomeo user',
+      nickname: data['nickname'] as String? ?? 'Mini Voice Party user',
       country: data['country'] as String? ?? 'PK',
       level: (data['level'] as num?)?.toInt() ?? 1,
       coins: (data['coins'] as num?)?.toInt() ?? 0,

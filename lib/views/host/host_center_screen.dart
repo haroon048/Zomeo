@@ -133,7 +133,7 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
                           Expanded(child: _infoCol('Host name', state.me.name)),
                           Expanded(
                             child: _infoCol(
-                              'Host Zomeo ID',
+                              'Host Mini Voice Party ID',
                               state.authUid == null ? '-' : '${state.me.id}',
                               align: TextAlign.end,
                             ),
@@ -150,7 +150,7 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
                           ),
                           Expanded(
                             child: _infoCol(
-                              'Agent\'s Zomeo ID',
+                              'Agent\'s Mini Voice Party ID',
                               '-',
                               align: TextAlign.end,
                             ),

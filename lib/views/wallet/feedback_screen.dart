@@ -407,7 +407,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: Text(
-                              'Zomeo Team: ${m.reply}',
+                              'Mini Voice Party Team: ${m.reply}',
                               style: AppTheme.body(13),
                             ),
                           ),

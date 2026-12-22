@@ -15,7 +15,7 @@ class TasksScreen extends StatelessWidget {
     final days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     final inviteCode = (state.authUid == null || state.authUid!.isEmpty)
         ? 'Sign in for your code'
-        : 'ZOMEO-${state.authUid!.substring(0, state.authUid!.length < 8 ? state.authUid!.length : 8).toUpperCase()}';
+        : 'MINI VOICE PARTY-${state.authUid!.substring(0, state.authUid!.length < 8 ? state.authUid!.length : 8).toUpperCase()}';
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(

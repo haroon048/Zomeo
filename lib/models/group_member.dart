@@ -22,7 +22,7 @@ class GroupMember {
   factory GroupMember.fromMap(String uid, Map<String, dynamic> data) {
     return GroupMember(
       uid: uid,
-      nickname: data['nickname'] as String? ?? 'Zomeo user',
+      nickname: data['nickname'] as String? ?? 'Mini Voice Party user',
       country: data['country'] as String? ?? 'PK',
       level: (data['level'] as num?)?.toInt() ?? 1,
       role: data['role'] as String? ?? 'member',

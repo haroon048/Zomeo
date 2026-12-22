@@ -55,7 +55,7 @@ class WithdrawalRequest {
     return WithdrawalRequest(
       id: id,
       uid: data['uid'] as String? ?? '',
-      nickname: data['nickname'] as String? ?? 'Zomeo user',
+      nickname: data['nickname'] as String? ?? 'Mini Voice Party user',
       beansAmount: (data['beansAmount'] as num?)?.toInt() ?? 0,
       method: data['method'] as String? ?? '',
       accountLastDigits: data['accountLastDigits'] as String? ?? '',

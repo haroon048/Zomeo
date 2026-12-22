@@ -5,7 +5,7 @@ import 'package:provider/provider.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/bottom_nav.dart';
-import '../games/game_center_screen.dart';
+import '../rankings/rankings_screen.dart';
 import '../home/home_screen.dart';
 import '../messages/messages_screen.dart';
 import '../messages/notifications_screen.dart';
@@ -54,20 +54,22 @@ class _AppShellState extends State<AppShell> {
     if (state.maintenanceBlocked) {
       return const MaintenanceScreen();
     }
-    // Build a tab only when it is first opened. Building all four
-    // tabs at once (home, games, messages, me) made the app hang on
+    // Build a tab only when it is first opened. Building all
+    // tabs at once made the app hang on
     // open; visited tabs stay alive in the IndexedStack.
     Widget page(int i) {
       if (!_visitedTabs.contains(i)) return const SizedBox.shrink();
       return switch (i) {
         0 => const HomeScreen(),
-        1 => const GameCenterScreen(),
-        2 => const MessagesScreen(),
+        // Live is an action (create room), never a page.
+        1 => const SizedBox.shrink(),
+        2 => const RankingsScreen(),
+        3 => const MessagesScreen(),
         _ => const MeScreen(),
       };
     }
 
-    final pages = [page(0), page(1), page(2), page(3)];
+    final pages = [page(0), page(1), page(2), page(3), page(4)];
     return Scaffold(
       backgroundColor: AppTheme.bg,
       body: Stack(
@@ -93,7 +95,7 @@ class _AppShellState extends State<AppShell> {
                   ),
                   decoration: BoxDecoration(
                     color: AppTheme.card,
-                    border: Border.all(color: AppTheme.gold, width: 1.2),
+                    border: Border.all(color: AppTheme.gold2, width: 1.2),
                     borderRadius: BorderRadius.circular(16),
                     boxShadow: AppTheme.cardShadow,
                   ),

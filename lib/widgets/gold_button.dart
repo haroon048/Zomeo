@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 
-/// Primary call-to-action used across Zomeo.
+/// Primary call-to-action used across Mini Voice Party.
 ///
 /// The button grows with the user's text scale instead of shrinking its
 /// label, keeps a comfortable tap target, and has a clear disabled state so

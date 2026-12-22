@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 
-/// Shared professional UI building blocks used across Zomeo screens.
+/// Shared professional UI building blocks used across Mini Voice Party screens.
 ///
 /// Keeping these in one place means Home, Profile, Messages, Wallet, Store,
 /// Host Center and the rest share the same spacing, card radius, shadows and
@@ -15,55 +15,31 @@ class ProBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: festive
-              ? const [Color(0xFFFFF1E2), Color(0xFFF7F0FF), AppTheme.bg]
-              : const [Color(0xFFF3EEFF), AppTheme.bg, Color(0xFFFFF7EC)],
-          stops: const [0, 0.42, 1],
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Image.asset(
+          AppTheme.royalBgAsset,
+          fit: BoxFit.cover,
+          cacheWidth: 720,
+          errorBuilder: (_, _, _) => const ColoredBox(color: AppTheme.bg),
         ),
-      ),
-      child: Stack(
-        children: [
-          const Positioned(
-            top: -72,
-            right: -54,
-            child: _GlowOrb(size: 190, color: Color(0xFFFFC46B)),
-          ),
-          const Positioned(
-            top: 150,
-            left: -92,
-            child: _GlowOrb(size: 210, color: Color(0xFFB9A7FF)),
-          ),
-          child,
-        ],
-      ),
-    );
-  }
-}
-
-class _GlowOrb extends StatelessWidget {
-  final double size;
-  final Color color;
-
-  const _GlowOrb({required this.size, required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: RadialGradient(
-            colors: [color.withValues(alpha: 0.24), color.withValues(alpha: 0)],
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Colors.black.withValues(alpha: 0.42),
+                const Color(0xFF180307).withValues(alpha: 0.30),
+                Colors.black.withValues(alpha: 0.55),
+              ],
+              stops: const [0, 0.45, 1],
+            ),
           ),
         ),
-      ),
+        child,
+      ],
     );
   }
 }
@@ -96,7 +72,7 @@ class ProCard extends StatelessWidget {
         color: gradient == null ? (color ?? AppTheme.card) : null,
         gradient: gradient,
         borderRadius: radius,
-        border: Border.all(color: Colors.white.withValues(alpha: 0.72)),
+        border: Border.all(color: AppTheme.gold.withValues(alpha: 0.55)),
         boxShadow: AppTheme.cardShadow,
       ),
       child: child,
@@ -190,7 +166,7 @@ class ProIconBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(size * 0.34),
         boxShadow: [
           BoxShadow(
-            color: AppTheme.purple.withValues(alpha: 0.22),
+            color: AppTheme.festiveRed.withValues(alpha: 0.35),
             blurRadius: 12,
             offset: const Offset(0, 5),
           ),

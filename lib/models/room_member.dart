@@ -101,7 +101,7 @@ class RoomMember {
     return RoomMember(
       uid: uid,
       zomeoId: data['zomeoId']?.toString() ?? '',
-      nickname: data['nickname'] as String? ?? 'Zomeo user',
+      nickname: data['nickname'] as String? ?? 'Mini Voice Party user',
       country: data['country'] as String? ?? 'PK',
       level: (data['level'] as num?)?.toInt() ?? 1,
       role: data['role'] as String? ?? 'member',

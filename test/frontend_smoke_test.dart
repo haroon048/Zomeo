@@ -206,7 +206,7 @@ void main() {
     expect(Phase2Service.chatIdFor('a', 'b'), 'a_b');
     expect(Phase2Service.dateKey(DateTime(2026, 1, 2)), '2026-01-02');
     expect(Phase2Service.communityCatalog.length, 5);
-    expect(Phase2Service.safeName('  '), 'Zomeo user');
+    expect(Phase2Service.safeName('  '), 'Mini Voice Party user');
     expect(Phase2Service.safeName('a' * 50).length, 40);
     expect(
       Phase2Service.safeAvatarUrl(
@@ -500,10 +500,10 @@ void main() {
     final state = AppState();
     addTearDown(state.dispose);
     await pumpScreen(tester, state, const SplashScreen());
-    expect(find.text('ZOMEO'), findsOneWidget);
+    expect(find.text('Mini Voice Party'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 2300));
     await tester.pumpAndSettle();
-    expect(find.text('Welcome to Zomeo'), findsOneWidget);
+    expect(find.text('Welcome to Mini Voice Party'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -626,11 +626,11 @@ void main() {
     final state = AppState();
     addTearDown(state.dispose);
     await pumpScreen(tester, state, const TeamContactsScreen());
-    expect(find.text('Zomeo Support'), findsOneWidget);
+    expect(find.text('Mini Voice Party Support'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, 'safety');
     await tester.pump();
     expect(find.text('Safety Team'), findsOneWidget);
-    expect(find.text('Zomeo Support'), findsNothing);
+    expect(find.text('Mini Voice Party Support'), findsNothing);
     await tester.tap(find.text('Message'));
     await tester.pumpAndSettle();
     await tester.enterText(
@@ -1056,7 +1056,7 @@ void main() {
     }
     await pumpScreen(tester, state, const HomeScreen());
     expect(find.text('Popular'), findsOneWidget);
-    expect(find.text('Hot'), findsOneWidget);
+    expect(find.text('Global Room'), findsOneWidget);
     expect(find.text('Pakistan'), findsOneWidget);
     state.liveRooms = [
       RoomModel(
@@ -1267,7 +1267,7 @@ void main() {
     final items = EconomyCatalog.storeItems
         .where((item) => ['Frame', 'Mic Wave'].contains(item.category))
         .toList();
-    expect(items.length, 31);
+    expect(items.length, 32);
     expect(
       items.map((item) => DecorationStyle.forItem(item).motif).toSet().length,
       greaterThanOrEqualTo(17),
@@ -1776,7 +1776,7 @@ void main() {
     expect(find.text('Inbox Feedback'), findsOneWidget);
     expect(find.text('Submit'), findsOneWidget);
     await pumpScreen(tester, state, const VipScreen());
-    expect(find.text('ZOMEO SVIP'), findsOneWidget);
+    expect(find.text('MINI VOICE PARTY SVIP'), findsOneWidget);
     expect(find.text('SVIP Privileges'), findsOneWidget);
     // Selected level preview: exact SVIP frame around DP in the
     // stage and Frame privilege, exact SVIP tag under the name

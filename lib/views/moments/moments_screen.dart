@@ -59,7 +59,7 @@ class MomentsScreen extends StatelessWidget {
         child: profile == null
             ? _empty(
                 'Sign in to see moments',
-                'Real moments from Zomeo users will appear here.',
+                'Real moments from Mini Voice Party users will appear here.',
               )
             : StreamBuilder<List<MomentModel>>(
                 stream: state.phase2Service.momentsStream(),
@@ -82,7 +82,7 @@ class MomentsScreen extends StatelessWidget {
                   if (moments.isEmpty) {
                     return _empty(
                       'No moments yet',
-                      'Share your first moment with the Zomeo community.',
+                      'Share your first moment with the Mini Voice Party community.',
                     );
                   }
                   return LayoutBuilder(
@@ -447,7 +447,7 @@ class MomentsScreen extends StatelessWidget {
               _sheetHeader(
                 Icons.edit_outlined,
                 'New moment',
-                'Share an update with Zomeo users.',
+                'Share an update with Mini Voice Party users.',
               ),
               const SizedBox(height: 18),
               TextField(

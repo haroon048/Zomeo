@@ -26,7 +26,7 @@ class MomentModel {
     return MomentModel(
       id: id,
       authorUid: data['authorUid'] as String? ?? '',
-      authorName: data['authorName'] as String? ?? 'Zomeo user',
+      authorName: data['authorName'] as String? ?? 'Mini Voice Party user',
       authorCountry: data['authorCountry'] as String? ?? 'PK',
       authorLevel: (data['authorLevel'] as num?)?.toInt() ?? 1,
       text: data['text'] as String? ?? '',

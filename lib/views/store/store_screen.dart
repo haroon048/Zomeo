@@ -1017,7 +1017,7 @@ class _StoreScreenState extends State<StoreScreen> {
                                 style: AppTheme.display(20),
                               ),
                               Text(
-                                'Tell the Zomeo team what you want designed.',
+                                'Tell the Mini Voice Party team what you want designed.',
                                 style: AppTheme.body(
                                   13,
                                   weight: FontWeight.w600,

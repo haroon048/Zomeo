@@ -137,7 +137,7 @@ class FamilyRankingScreen extends StatelessWidget {
                 onPressed: () => _infoDialog(
                   context,
                   'Family ranking',
-                  'Only one family is live on Zomeo right now, so there is no multi-family points board yet. Members below are ranked by their real family check-ins.',
+                  'Only one family is live on Mini Voice Party right now, so there is no multi-family points board yet. Members below are ranked by their real family check-ins.',
                 ),
               ),
             ],

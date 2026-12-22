@@ -256,7 +256,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                       children: [
                         Flexible(
                           child: Text(
-                            'Zomeo Team',
+                            'Mini Voice Party Team',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: AppTheme.body(17, weight: FontWeight.w700),

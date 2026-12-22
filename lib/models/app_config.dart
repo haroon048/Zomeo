@@ -219,7 +219,7 @@ class AppConfig {
   }
 
   static const badWordNotice =
-      'A word in your message was hidden because it is not allowed on Zomeo.';
+      'A word in your message was hidden because it is not allowed on Mini Voice Party.';
 
   bool get hasBanner =>
       bannerEnabled &&
@@ -227,6 +227,6 @@ class AppConfig {
 
   String get maintenanceText => maintenanceMessage.isNotEmpty
       ? maintenanceMessage
-      : 'Zomeo is under maintenance right now. '
+      : 'Mini Voice Party is under maintenance right now. '
             'Please try again in a little while.';
 }

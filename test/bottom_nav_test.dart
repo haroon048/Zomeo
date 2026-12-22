@@ -21,13 +21,13 @@ void main() {
           ),
         ),
       );
-      for (final label in ['Home', 'Game', 'Create', 'Message', 'Me']) {
+      for (final label in ['Home', 'Live', 'Ranking', 'Chat', 'Profile']) {
         expect(find.text(label), findsOneWidget);
       }
       expect(find.text('99+'), findsOneWidget);
       expect(tester.takeException(), isNull);
       final centers = [
-        for (final label in ['Home', 'Game', 'Create', 'Message', 'Me'])
+        for (final label in ['Home', 'Live', 'Ranking', 'Chat', 'Profile'])
           tester.getCenter(find.text(label)).dx,
       ];
       final gaps = [
@@ -37,14 +37,14 @@ void main() {
         expect(gap, closeTo(gaps.first, 0.5));
       }
       final labelYs = [
-        for (final label in ['Home', 'Game', 'Create', 'Message', 'Me'])
+        for (final label in ['Home', 'Live', 'Ranking', 'Chat', 'Profile'])
           tester.getCenter(find.text(label)).dy,
       ];
       for (final y in labelYs) {
         expect(y, closeTo(labelYs.first, 0.5));
       }
-      await tester.tap(find.text('Game'));
-      expect(tapped, 1);
+      await tester.tap(find.text('Ranking'));
+      expect(tapped, 2);
     });
   }
 }

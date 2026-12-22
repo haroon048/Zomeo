@@ -35,7 +35,7 @@ class _CreateRoomSheetState extends State<CreateRoomSheet> {
     return Container(
       padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppTheme.card,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         boxShadow: AppTheme.cardShadow,
       ),

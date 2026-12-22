@@ -287,7 +287,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Zomeo ID:$shortId',
+                  'Mini Voice Party ID:$shortId',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTheme.body(14, color: const Color(0xFF8A8578)),
@@ -829,7 +829,7 @@ class _ChatScreenState extends State<ChatScreen> {
         reason: 'Inappropriate behavior',
       );
       if (mounted) {
-        _snack('Report sent. Thanks for keeping Zomeo safe.');
+        _snack('Report sent. Thanks for keeping Mini Voice Party safe.');
       }
     } catch (error) {
       if (mounted) _snack(friendlyErrorText('Report could not send', error));

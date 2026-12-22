@@ -26,9 +26,9 @@ class AppNotification {
     return AppNotification(
       id: id,
       actorUid: data['actorUid'] as String? ?? '',
-      actorName: data['actorName'] as String? ?? 'Zomeo user',
+      actorName: data['actorName'] as String? ?? 'Mini Voice Party user',
       type: data['type'] as String? ?? '',
-      title: data['title'] as String? ?? 'Zomeo update',
+      title: data['title'] as String? ?? 'Mini Voice Party update',
       body: data['body'] as String? ?? '',
       relatedId: data['relatedId'] as String? ?? '',
       read: data['read'] == true,

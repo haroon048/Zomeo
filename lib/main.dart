@@ -34,7 +34,7 @@ class ZomeoApp extends StatelessWidget {
     return ChangeNotifierProvider(
       create: (_) => AppState(),
       child: MaterialApp(
-        title: 'Zomeo',
+        title: 'Mini Voice Party',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.theme,
         home: const SplashScreen(),
@@ -54,7 +54,7 @@ class _StartupErrorApp extends StatelessWidget {
           child: Padding(
             padding: EdgeInsets.all(24),
             child: Text(
-              'Zomeo could not start. Please check your internet '
+              'Mini Voice Party could not start. Please check your internet '
               'connection and reopen the app.',
               textAlign: TextAlign.center,
             ),

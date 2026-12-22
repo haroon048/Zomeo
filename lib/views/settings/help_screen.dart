@@ -132,7 +132,7 @@ class _HelpScreenState extends State<HelpScreen> {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
                                 content: Text(
-                                  'Message sent to the Zomeo team.',
+                                  'Message sent to the Mini Voice Party team.',
                                 ),
                               ),
                             );

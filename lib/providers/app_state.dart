@@ -225,10 +225,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   AppUser me = AppUser(
     id: 0,
-    name: 'Zomeo user',
+    name: 'Mini Voice Party user',
     level: 1,
     country: 'PK',
-    bio: 'New to Zomeo.',
+    bio: 'New to Mini Voice Party.',
   );
   String? authUid;
   String authEmail = '';
@@ -997,7 +997,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (id == 0) return me;
     return AppUser(
       id: id,
-      name: 'Zomeo user',
+      name: 'Mini Voice Party user',
       level: 1,
       country: 'PK',
       bio: '',
@@ -1104,6 +1104,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           'UAE': 'AE',
           'Saudi Arabia': 'SA',
           'Afghanistan': 'AF',
+          'India': 'IN',
+          'USA': 'US',
+          'UK': 'UK',
+          'Turkey': 'TR',
+          'Bangladesh': 'BD',
         }[homeCountry] ??
         '';
     // A pinned room always stays on top of the home list, even when a
@@ -2052,7 +2057,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
                 return ChatMessage(
                   id: doc.id,
                   senderUid: data['senderUid'] as String? ?? '',
-                  sender: data['senderName'] as String? ?? 'Zomeo user',
+                  sender: data['senderName'] as String? ?? 'Mini Voice Party user',
                   text: data['text'] as String? ?? '',
                   isSystem:
                       data['type'] == 'system' || data['type'] == 'entrance',
@@ -4495,7 +4500,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       name: name,
       level: 1,
       country: 'PK',
-      bio: 'New to Zomeo.',
+      bio: 'New to Mini Voice Party.',
     );
     notifyListeners();
   }
@@ -4508,7 +4513,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     isGuest = profile.isAnonymous;
     me = AppUser(
       id: int.tryParse(profile.zomeoId) ?? 0,
-      name: profile.nickname.isEmpty ? 'Zomeo user' : profile.nickname,
+      name: profile.nickname.isEmpty ? 'Mini Voice Party user' : profile.nickname,
       level: profile.level,
       country: profile.country,
       bio: profile.bio,
@@ -4584,7 +4589,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       name: 'Guest',
       level: 6,
       country: 'PK',
-      bio: 'New to Zomeo.',
+      bio: 'New to Mini Voice Party.',
     );
     notifyListeners();
   }

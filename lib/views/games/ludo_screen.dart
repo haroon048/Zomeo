@@ -396,7 +396,7 @@ class _LudoScreenState extends State<LudoScreen>
         ),
         Center(
           child: Text(
-            'Zomeo Ludo — play with friends',
+            'Mini Voice Party Ludo — play with friends',
             style: AppTheme.body(14, color: Colors.white70),
           ),
         ),

@@ -367,7 +367,7 @@ class _VipScreenState extends State<VipScreen>
                     ),
                     Expanded(
                       child: Text(
-                        'ZOMEO $_label',
+                        'MINI VOICE PARTY $_label',
                         textAlign: TextAlign.center,
                         style: AppTheme.display(19, color: Colors.white),
                       ),

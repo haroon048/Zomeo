@@ -180,7 +180,7 @@ class RoomService {
       return room;
     }
     final name = owner.nickname.trim().isEmpty
-        ? 'Zomeo user'
+        ? 'Mini Voice Party user'
         : owner.nickname.trim();
     final title = "$name's Room";
     final cover = owner.avatarUrl.contains('res.cloudinary.com')
@@ -1161,7 +1161,7 @@ class RoomService {
 
     final payload = <String, dynamic>{
       'uid': uid,
-      'nickname': text('nickname', 'Zomeo user'),
+      'nickname': text('nickname', 'Mini Voice Party user'),
       'country': text('country', 'PK'),
       'level': number('level', 1).clamp(1, 100),
       'zomeoId': text('zomeoId', ''),
@@ -1234,7 +1234,7 @@ class RoomService {
             return ChatMessage(
               id: doc.id,
               senderUid: data['senderUid'] as String? ?? '',
-              sender: data['senderName'] as String? ?? 'Zomeo user',
+              sender: data['senderName'] as String? ?? 'Mini Voice Party user',
               text: data['text'] as String? ?? '',
               isSystem: data['type'] == 'system' || data['type'] == 'entrance',
               isEntrance: data['type'] == 'entrance',

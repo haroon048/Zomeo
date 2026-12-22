@@ -74,7 +74,7 @@ class Phase2Service {
       'id': 'new-host-welcome',
       'title': 'New Host Welcome',
       'time': 'Sunday 7:00 PM PKT',
-      'host': 'Zomeo Team',
+      'host': 'Mini Voice Party Team',
     },
   ];
 
@@ -91,7 +91,7 @@ class Phase2Service {
 
   static String safeName(String name) {
     final clean = name.trim();
-    if (clean.isEmpty) return 'Zomeo user';
+    if (clean.isEmpty) return 'Mini Voice Party user';
     return clean.length > 40 ? clean.substring(0, 40) : clean;
   }
 
@@ -336,8 +336,8 @@ class Phase2Service {
               if (otherUid.isEmpty) return null;
               final isA = data['participantA'] == uid;
               final otherName = isA
-                  ? data['nameB'] as String? ?? 'Zomeo user'
-                  : data['nameA'] as String? ?? 'Zomeo user';
+                  ? data['nameB'] as String? ?? 'Mini Voice Party user'
+                  : data['nameA'] as String? ?? 'Mini Voice Party user';
               final otherAvatarUrl = isA
                   ? data['avatarB'] as String? ?? ''
                   : data['avatarA'] as String? ?? '';
@@ -413,7 +413,7 @@ class Phase2Service {
             return ChatMessage(
               id: doc.id,
               senderUid: data['senderUid'] as String? ?? '',
-              sender: data['senderName'] as String? ?? 'Zomeo user',
+              sender: data['senderName'] as String? ?? 'Mini Voice Party user',
               text: data['text'] as String? ?? '',
               isMe: data['senderUid'] == myUid,
               createdAt: created is Timestamp ? created.toDate() : null,
@@ -593,7 +593,7 @@ class Phase2Service {
       if (snapshot.exists) return;
       transaction.set(ref, {
         'name': 'Sweet Family',
-        'description': 'A friendly Zomeo family for hosts and listeners.',
+        'description': 'A friendly Mini Voice Party family for hosts and listeners.',
         'ownerUid': creator.uid,
         'announcement':
             'Family night every Friday at 9 PM. Be kind and support hosts.',

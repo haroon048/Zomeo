@@ -344,8 +344,8 @@ class _LoginScreenState extends State<LoginScreen> {
                   Row(
                     children: [
                       Container(
-                        width: 58,
-                        height: 58,
+                        width: 62,
+                        height: 62,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: Colors.white.withValues(alpha: 0.16),
@@ -354,15 +354,15 @@ class _LoginScreenState extends State<LoginScreen> {
                             color: Colors.white.withValues(alpha: 0.3),
                           ),
                         ),
-                        child: const AppLogo(size: 40, color: AppTheme.gold2),
+                        child: const AppLogo(size: 58),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
                         child: Text(
-                          'Zomeo',
+                          'Mini Voice Party',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: AppTheme.display(32, color: Colors.white),
+                          style: AppTheme.display(25, color: AppTheme.gold2),
                         ),
                       ),
                       ConstrainedBox(
@@ -378,7 +378,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 18),
                   Text(
-                    'Welcome to Zomeo',
+                    'Welcome to Mini Voice Party',
                     style: AppTheme.display(23, color: Colors.white),
                   ),
                   const SizedBox(height: 5),

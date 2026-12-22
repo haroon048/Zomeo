@@ -26,7 +26,7 @@ class _TeamContactsScreenState extends State<TeamContactsScreen> {
 
   static const List<Map<String, Object>> _contacts = [
     {
-      'name': 'Zomeo Support',
+      'name': 'Mini Voice Party Support',
       'category': 'Support',
       'desc': 'Account, login and app help',
       'hours': '24 hours',
@@ -189,7 +189,7 @@ class _TeamContactsScreenState extends State<TeamContactsScreen> {
                               if (message.reply.isNotEmpty) ...[
                                 const SizedBox(height: 6),
                                 Text(
-                                  'Zomeo reply: ${message.reply}',
+                                  'Mini Voice Party reply: ${message.reply}',
                                   style: AppTheme.body(
                                     13,
                                     weight: FontWeight.w700,
@@ -319,7 +319,7 @@ class _TeamContactsScreenState extends State<TeamContactsScreen> {
             Text('Message $team', style: AppTheme.display(18)),
             const SizedBox(height: 6),
             Text(
-              'Your message will be saved for the Zomeo team. Replies are not available in the app yet.',
+              'Your message will be saved for the Mini Voice Party team. Replies are not available in the app yet.',
               style: AppTheme.body(12, color: AppTheme.muted),
             ),
             const SizedBox(height: 12),

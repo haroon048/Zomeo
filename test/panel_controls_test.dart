@@ -129,7 +129,7 @@ void main() {
     final state = File('lib/providers/app_state.dart').readAsStringSync();
     expect(state, contains('_notifyScheduled'));
     final home = File('lib/views/home/home_screen.dart').readAsStringSync();
-    expect(home, contains('ListView.builder'));
+    expect(home, contains('SliverChildBuilderDelegate'));
   });
 
   test('voice: AEC constraints, communication mode, no double track', () {

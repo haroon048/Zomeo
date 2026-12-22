@@ -146,7 +146,7 @@ class AuthService {
     final email = user.email ?? '';
     final nickname = (user.displayName ?? '').trim().isNotEmpty
         ? user.displayName!.trim()
-        : (email.contains('@') ? email.split('@').first : 'Zomeo user');
+        : (email.contains('@') ? email.split('@').first : 'Mini Voice Party user');
     return UserProfile(
       uid: user.uid,
       email: email,
@@ -154,7 +154,7 @@ class AuthService {
       gender: '',
       country: 'PK',
       level: 1,
-      bio: 'New to Zomeo.',
+      bio: 'New to Mini Voice Party.',
       isAnonymous: user.isAnonymous,
     );
   }
@@ -210,7 +210,7 @@ class AuthService {
       'gender': '',
       'country': 'PK',
       'level': 1,
-      'bio': 'New to Zomeo.',
+      'bio': 'New to Mini Voice Party.',
       'isAnonymous': user.isAnonymous,
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
@@ -284,7 +284,7 @@ class AuthService {
         'nicknameLower': nickname.trim().toLowerCase(),
         'gender': gender,
         'country': 'PK',
-        'bio': bio.trim().isEmpty ? 'New to Zomeo.' : bio.trim(),
+        'bio': bio.trim().isEmpty ? 'New to Mini Voice Party.' : bio.trim(),
         if (avatarUrl.isNotEmpty) 'avatarUrl': avatarUrl,
         'isAnonymous': user.isAnonymous,
         'updatedAt': FieldValue.serverTimestamp(),
