@@ -538,4 +538,96 @@ void main() {
     });
     expect(old.isFresh, isFalse);
   });
+
+  testWidgets('profile frame whole in box, DP centre on hole centre', (
+    tester,
+  ) async {
+    // Haroon photo 22 Dec: mic seat set ho gaya, profile par
+    // frame sar ke upar aa raha tha, frame ke upar frame nahi.
+    // Profile art was 2.06x size (box 1.62x) and DP 1.22x the
+    // hole, covering the ring. Profile mode: whole frame in
+    // the box, DP = hole x1.02 centred on the hole. Seat mode
+    // is untouched (covered by the seat tests above).
+    for (final (frame, cx, cy, ringD) in [
+      (
+        const VipFrameOverlay(
+          tier: 8,
+          size: 104,
+          profileMode: true,
+          child: SizedBox(width: 104, height: 104),
+        ),
+        0.499,
+        0.492,
+        0.485,
+      ),
+      (
+        const SvipFrameOverlay(
+          tier: 5,
+          size: 104,
+          profileMode: true,
+          child: SizedBox(width: 104, height: 104),
+        ),
+        0.497,
+        0.478,
+        0.508,
+      ),
+    ]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: Center(child: frame)),
+        ),
+      );
+      final box = tester.getRect(find.byType(frame.runtimeType));
+      expect(box.width, closeTo(104 * 1.62, 0.1));
+      final art = tester.getRect(find.byType(Image));
+      // Poora frame box ke andar, cut nahi.
+      expect(art.left, greaterThanOrEqualTo(box.left - 0.1));
+      expect(art.top, greaterThanOrEqualTo(box.top - 0.1));
+      expect(art.right, lessThanOrEqualTo(box.right + 0.1));
+      expect(art.bottom, lessThanOrEqualTo(box.bottom + 0.1));
+      expect(art.width, closeTo(box.width, 0.1));
+      final dp = tester.getRect(find.byType(FittedBox).first);
+      // DP hole jitni (x1.02), ring ko cover nahi karti, aur
+      // DP centre bilkul hole centre par.
+      expect(dp.width, closeTo(art.width * ringD * 1.02, 0.5));
+      expect(dp.center.dx, closeTo(art.left + cx * art.width, 0.5));
+      expect(dp.center.dy, closeTo(art.top + cy * art.height, 0.5));
+    }
+    // Equipped store frame on profile: same whole-frame fit.
+    final user = AppUser(
+      id: 1,
+      name: 'Zomeo user',
+      level: 1,
+      country: 'PK',
+      bio: '',
+      vipTier: 8,
+      equippedFrameId: 'owner-frame',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: AvatarWidget(
+              user: user,
+              size: 104,
+              framed: true,
+              profileMode: true,
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(AnimatedDecorationFrame), findsOneWidget);
+    final box = tester.getRect(find.byType(AnimatedDecorationFrame));
+    final art = tester.getRect(find.byType(Image));
+    expect(art.left, greaterThanOrEqualTo(box.left - 0.1));
+    expect(art.top, greaterThanOrEqualTo(box.top - 0.1));
+    expect(art.right, lessThanOrEqualTo(box.right + 0.1));
+    expect(art.bottom, lessThanOrEqualTo(box.bottom + 0.1));
+    final dp = tester.getRect(find.byType(FittedBox).first);
+    // Owner geometry: hole centre (0.499, 0.487), radius 0.326.
+    expect(dp.width, closeTo(art.width * 2 * 0.326 * 1.02, 0.5));
+    expect(dp.center.dx, closeTo(art.left + 0.499 * art.width, 0.5));
+    expect(dp.center.dy, closeTo(art.top + 0.487 * art.height, 0.5));
+  });
 }

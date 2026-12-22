@@ -70,6 +70,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           size: 104,
                           ring: true,
                           framed: true,
+                          profileMode: true,
                         ),
                         Positioned(
                           right: -2,

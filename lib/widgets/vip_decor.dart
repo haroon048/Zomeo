@@ -91,12 +91,16 @@ class VipFrameOverlay extends StatefulWidget {
   // Mic-seat mode: DP is the full mic circle, frame ring on its
   // border, art in a 1.46x seat window (see _buildFrame).
   final bool seatMode;
+  // Profile/Me mode: whole frame inside the reserved box, DP
+  // exactly in the hole (see _buildFrame). Mic seat untouched.
+  final bool profileMode;
   const VipFrameOverlay({
     super.key,
     required this.tier,
     required this.size,
     required this.child,
     this.seatMode = false,
+    this.profileMode = false,
   });
 
   @override
@@ -175,18 +179,34 @@ class _VipFrameOverlayState extends State<VipFrameOverlay>
     // the face zoom. Whole art at full DP would be 2.06x the
     // circle and overlap both neighbours, so this is the
     // balance point. Profile keeps the full uncropped frame.
+    // Profile (Haroon photo 22 Dec): art was size/ringD (VIP8
+    // 2.06x size, wider than the 1.62x box) and DP 1.22x the
+    // hole, so the DP covered the ring/wings and only the
+    // crown peeked over the head -- frame profile par set
+    // nahi tha. Profile fits the WHOLE frame in the box and
+    // puts the DP (hole x1.02, no gap) on the hole centre.
     final artW = widget.seatMode
         ? math.min(size / ringD, size * 1.46 / 0.82)
+        : widget.profileMode
+        ? boxW
         : size / ringD;
-    final avatarD = widget.seatMode ? artW * ringD : artW * ringD * 1.22;
+    final avatarD = widget.seatMode
+        ? artW * ringD
+        : widget.profileMode
+        ? artW * ringD * 1.02
+        : artW * ringD * 1.22;
     final centerX = widget.seatMode
         ? boxW / 2
+        : widget.profileMode
+        ? (boxW - artW) / 2 + cx * artW
         : (box / 2).clamp(
             math.min<double>(cx * artW, box - (1 - cx) * artW),
             math.max<double>(cx * artW, box - (1 - cx) * artW),
           );
     final centerY = widget.seatMode
         ? boxH / 2
+        : widget.profileMode
+        ? (boxH - artW) / 2 + cy * artW
         : (box / 2 + size * 0.04).clamp(
             math.min<double>(cy * artW, box - (1 - cy) * artW),
             math.max<double>(cy * artW, box - (1 - cy) * artW),
@@ -625,6 +645,8 @@ class SvipFrameOverlay extends StatefulWidget {
   final bool muted;
   final double level;
   final bool seatMode;
+  // Profile/Me mode: see VipFrameOverlay.profileMode.
+  final bool profileMode;
   const SvipFrameOverlay({
     super.key,
     required this.tier,
@@ -634,6 +656,7 @@ class SvipFrameOverlay extends StatefulWidget {
     this.muted = false,
     this.level = 0,
     this.seatMode = false,
+    this.profileMode = false,
   });
 
   @override
@@ -709,18 +732,30 @@ class _SvipFrameOverlayState extends State<SvipFrameOverlay>
     // Seat crop logic: see VipFrameOverlay audit note.
     // Same seat balance as VipFrameOverlay: 1.46x window, art
     // scaled so >=82% of its width shows, DP = frame hole.
+    // Profile: whole frame in the box, DP on the hole centre
+    // (see VipFrameOverlay profile note). Seat untouched.
     final artW = widget.seatMode
         ? math.min(size / ringD, size * 1.46 / 0.82)
+        : widget.profileMode
+        ? boxW
         : size / ringD;
-    final avatarD = widget.seatMode ? artW * ringD : artW * ringD * 1.22;
+    final avatarD = widget.seatMode
+        ? artW * ringD
+        : widget.profileMode
+        ? artW * ringD * 1.02
+        : artW * ringD * 1.22;
     final centerX = widget.seatMode
         ? boxW / 2
+        : widget.profileMode
+        ? (boxW - artW) / 2 + cx * artW
         : (box / 2).clamp(
             math.min<double>(cx * artW, box - (1 - cx) * artW),
             math.max<double>(cx * artW, box - (1 - cx) * artW),
           );
     final centerY = widget.seatMode
         ? boxH / 2
+        : widget.profileMode
+        ? (boxH - artW) / 2 + cy * artW
         : (box / 2 + size * 0.04).clamp(
             math.min<double>(cy * artW, box - (1 - cy) * artW),
             math.max<double>(cy * artW, box - (1 - cy) * artW),

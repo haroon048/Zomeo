@@ -13,6 +13,7 @@ class AvatarWidget extends StatelessWidget {
   final bool framed;
   final bool showTierFrame;
   final bool seatMode;
+  final bool profileMode;
   final String? frameId;
   final int svipTier;
   final bool speaking;
@@ -26,6 +27,7 @@ class AvatarWidget extends StatelessWidget {
     this.framed = false,
     this.showTierFrame = true,
     this.seatMode = false,
+    this.profileMode = false,
     this.frameId,
     this.svipTier = 0,
     this.speaking = false,
@@ -116,6 +118,7 @@ class AvatarWidget extends StatelessWidget {
         frameId: effectiveFrameId,
         size: size,
         seatMode: seatMode,
+        profileMode: profileMode,
         child: circle,
       );
     }
@@ -127,6 +130,7 @@ class AvatarWidget extends StatelessWidget {
         muted: muted,
         level: level,
         seatMode: seatMode,
+        profileMode: profileMode,
         child: circle,
       );
     }
@@ -138,6 +142,7 @@ class AvatarWidget extends StatelessWidget {
         tier: user.vipTier,
         size: size,
         seatMode: seatMode,
+        profileMode: profileMode,
         child: circle,
       );
     }

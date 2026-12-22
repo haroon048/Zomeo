@@ -443,7 +443,7 @@ class MeScreen extends StatelessWidget {
         children: [
           Positioned.fill(child: CustomPaint(painter: _FestiveBannerPainter())),
           // Backdrop only with no own frame, and kept inside the
-          // avatar's reserved box (84 * 1.62) at the same origin,
+          // avatar's reserved box (92 * 1.62) at the same origin,
           // so its wings never stick out past the header edge.
           if (!hasOwnFrame)
             Positioned(
@@ -463,9 +463,10 @@ class MeScreen extends StatelessWidget {
                     // No white ring over the frame art (see profile).
                     AvatarWidget(
                       user: me,
-                      size: 84,
+                      size: 92,
                       ring: true,
                       framed: true,
+                      profileMode: true,
                       svipTier: state.svipTier,
                     ),
                     Positioned(

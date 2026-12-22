@@ -649,14 +649,14 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           // already has a VIP/SVIP/equipped frame — it stuck out
           // past the frame and the cover edge (double frame).
           // Without an own frame it stays inside the avatar's
-          // reserved box (92 * 1.62) at the same origin.
+          // reserved box (104 * 1.62) at the same origin.
           if (user.equippedFrameId.isEmpty &&
               !(user.vipTier >= 1 && user.vipTier <= 8) &&
               !SvipDecor.isValid(user.svipTier))
             const Positioned(
               left: 10,
               bottom: 14,
-              width: 92 * 1.62,
+              width: 104 * 1.62,
               child: GoldenWingsBackdrop(height: 122),
             ),
           // No white ring container: it drew a circle OVER the
@@ -665,7 +665,12 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           Positioned(
             left: 10,
             bottom: 14,
-            child: AvatarWidget(user: user, size: 92, framed: true),
+            child: AvatarWidget(
+              user: user,
+              size: 104,
+              framed: true,
+              profileMode: true,
+            ),
           ),
         ],
       ),

@@ -357,6 +357,9 @@ class AnimatedDecorationFrame extends StatelessWidget {
   // Mic-seat mode: DP full mic circle, ring on border, art
   // cropped to the seat window (vip_decor _seatClip note).
   final bool seatMode;
+  // Profile/Me mode: whole frame inside the reserved box, DP
+  // exactly in the hole. Mic seat untouched.
+  final bool profileMode;
 
   const AnimatedDecorationFrame({
     super.key,
@@ -365,6 +368,7 @@ class AnimatedDecorationFrame extends StatelessWidget {
     required this.child,
     this.animate = true,
     this.seatMode = false,
+    this.profileMode = false,
   });
 
   // frameId: (holeCx, holeCy, holeRadius, aspect) as fractions of
@@ -510,20 +514,35 @@ class AnimatedDecorationFrame extends StatelessWidget {
     // 1.59x cell pitch (gap, no overlap), biggest art scaled
     // down so >=82% of its width shows whole-looking instead
     // of the sides being cut flat; DP = frame hole.
+    // Profile (Haroon photo 22 Dec): frame up to 1.45x the box
+    // and DP 1.22x the hole covered the ring, crown only over
+    // the head. Profile fits the WHOLE art in the box
+    // (aspect kept) and centres the DP (hole x1.02) on the
+    // measured hole centre. Seat untouched.
     final frameW = seatMode
         ? math.min(size / (2 * radius), size * 1.46 / 0.82)
+        : profileMode
+        ? math.min(outerW, outerH * aspect)
         : math.min(size * 1.02 / (2 * radius), outer * 1.45);
     final frameH = frameW / aspect;
     final holeD = frameW * 2 * radius;
-    final avatarD = seatMode ? holeD : holeD * 1.22;
+    final avatarD = seatMode
+        ? holeD
+        : profileMode
+        ? holeD * 1.02
+        : holeD * 1.22;
     final centerX = seatMode
         ? outerW / 2
+        : profileMode
+        ? (outerW - frameW) / 2 + cx * frameW
         : (outer / 2).clamp(
             math.min<double>(cx * frameW, outer - (1 - cx) * frameW),
             math.max<double>(cx * frameW, outer - (1 - cx) * frameW),
           );
     final centerY = seatMode
         ? outerH / 2
+        : profileMode
+        ? (outerH - frameH) / 2 + cy * frameH
         : (outer / 2 + size * 0.05).clamp(
             math.min<double>(cy * frameH, outer - (1 - cy) * frameH),
             math.max<double>(cy * frameH, outer - (1 - cy) * frameH),
