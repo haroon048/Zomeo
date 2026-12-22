@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'tag_glow.dart';
+
 /// Premium golden ID chip: the supplied golden wings + crown artwork
 /// (black background removed, centre plate blanked) with the user's
 /// real ID overlaid on the plate — golden "ID" label and rainbow
@@ -34,80 +36,82 @@ class GoldenIdBadge extends StatelessWidget {
     // with the layout centre so crown/wings overflow evenly.
     final artTop = layoutHeight / 2 - artHeight * 0.54;
     final fontSize = 15.5 * scale;
-    return Semantics(
-      label: 'ID $digits',
-      child: SizedBox(
-        width: width,
-        height: layoutHeight,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Positioned(
-              left: 0,
-              top: artTop,
-              width: width,
-              height: artHeight,
-              child: Image.asset(
-                asset,
-                fit: BoxFit.fill,
-                filterQuality: FilterQuality.high,
+    return TagGlow(
+      seed: 31,
+      child: Semantics(
+        label: 'ID $digits',
+        child: SizedBox(
+          width: width,
+          height: layoutHeight,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned(
+                left: 0,
+                top: artTop,
+                width: width,
+                height: artHeight,
+                child: Image.asset(
+                  asset,
+                  fit: BoxFit.fill,
+                  filterQuality: FilterQuality.high,
+                ),
               ),
-            ),
-            Positioned.fill(
-              child: Center(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Text(
-                        'ID',
-                        style: TextStyle(
-                          fontFamily: 'Baloo2',
-                          fontSize: fontSize,
-                          fontWeight: FontWeight.w800,
-                          fontStyle: FontStyle.italic,
-                          color: const Color(0xFFFFD54F),
-                          shadows: const [
-                            Shadow(
-                              color: Color(0xFF5C3800),
-                              offset: Offset(0, 1.2),
-                            ),
-                            Shadow(color: Color(0xFFFFB300), blurRadius: 5),
-                          ],
-                        ),
-                      ),
-                      SizedBox(width: 5 * scale),
-                      for (var i = 0; i < digits.length; i++)
+              Positioned.fill(
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
                         Text(
-                          digits[i],
+                          'ID',
                           style: TextStyle(
                             fontFamily: 'Baloo2',
-                            fontSize: fontSize + 1.5 * scale,
+                            fontSize: fontSize,
                             fontWeight: FontWeight.w800,
-                            color: _rainbow[i % _rainbow.length],
+                            fontStyle: FontStyle.italic,
+                            color: const Color(0xFFFFD54F),
                             shadows: const [
                               Shadow(
-                                color: Color(0xFF3A2400),
+                                color: Color(0xFF5C3800),
                                 offset: Offset(0, 1.2),
                               ),
-                              Shadow(color: Color(0xFFFFD54F), blurRadius: 4),
+                              Shadow(color: Color(0xFFFFB300), blurRadius: 5),
                             ],
                           ),
                         ),
-                    ],
+                        SizedBox(width: 5 * scale),
+                        for (var i = 0; i < digits.length; i++)
+                          Text(
+                            digits[i],
+                            style: TextStyle(
+                              fontFamily: 'Baloo2',
+                              fontSize: fontSize + 1.5 * scale,
+                              fontWeight: FontWeight.w800,
+                              color: _rainbow[i % _rainbow.length],
+                              shadows: const [
+                                Shadow(
+                                  color: Color(0xFF3A2400),
+                                  offset: Offset(0, 1.2),
+                                ),
+                                Shadow(color: Color(0xFFFFD54F), blurRadius: 4),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
-
 
 /// Exact supplied royal red/gold ID badge plate (ID emblem + copy
 /// icon in the artwork) with the real dynamic ID in gold overlaid
@@ -120,34 +124,71 @@ class RoyalIdBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final digits = id.trim().isEmpty ? '—' : id.trim();
-    return LayoutBuilder(builder: (context, c) {
-      final w = width ?? (c.maxWidth.isFinite ? c.maxWidth : 220.0);
-      final h = w * 209 / 855;
-      return Semantics(
-        label: 'ID $digits',
-        child: SizedBox(
-          width: w, height: h,
-          child: Stack(children: [
-            Positioned.fill(child: Image.asset(asset, fit: BoxFit.fill, filterQuality: FilterQuality.high)),
-            Positioned(
-              left: w * 0.30, width: w * 0.36, top: 0, bottom: 0,
-              child: Center(child: FittedBox(fit: BoxFit.scaleDown,
-                child: ShaderMask(
-                  shaderCallback: (r) => const LinearGradient(
-                    begin: Alignment.topCenter, end: Alignment.bottomCenter,
-                    colors: [Color(0xFFFFE9A8), Color(0xFFF5B921), Color(0xFFB96A00)],
-                  ).createShader(r),
-                  child: Text(digits, maxLines: 1, style: TextStyle(
-                    fontFamily: 'Baloo2', fontSize: h * 0.44,
-                    fontWeight: FontWeight.w800, color: Colors.white,
-                    shadows: const [Shadow(color: Color(0xFF4A1500), offset: Offset(0, 1.5))],
-                  )),
-                ))),
+    return LayoutBuilder(
+      builder: (context, c) {
+        final w = width ?? (c.maxWidth.isFinite ? c.maxWidth : 220.0);
+        final h = w * 209 / 855;
+        return TagGlow(
+          seed: 37,
+          child: Semantics(
+            label: 'ID $digits',
+            child: SizedBox(
+              width: w,
+              height: h,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: Image.asset(
+                      asset,
+                      fit: BoxFit.fill,
+                      filterQuality: FilterQuality.high,
+                    ),
+                  ),
+                  Positioned(
+                    left: w * 0.30,
+                    width: w * 0.36,
+                    top: 0,
+                    bottom: 0,
+                    child: Center(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: ShaderMask(
+                          shaderCallback: (r) => const LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Color(0xFFFFE9A8),
+                              Color(0xFFF5B921),
+                              Color(0xFFB96A00),
+                            ],
+                          ).createShader(r),
+                          child: Text(
+                            digits,
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontFamily: 'Baloo2',
+                              fontSize: h * 0.44,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                              shadows: const [
+                                Shadow(
+                                  color: Color(0xFF4A1500),
+                                  offset: Offset(0, 1.5),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ]),
-        ),
-      );
-    });
+          ),
+        );
+      },
+    );
   }
 }
 
@@ -171,12 +212,15 @@ class IdBadge extends StatelessWidget {
     if (golden && id.trim().isNotEmpty) {
       return GoldenIdBadge(id: id, scale: scale);
     }
-    return Text(
-      'ID $id',
-      style: TextStyle(
-        fontSize: 12 * scale,
-        fontWeight: FontWeight.w700,
-        color: plainColor,
+    return TagGlow(
+      seed: 41,
+      child: Text(
+        'ID $id',
+        style: TextStyle(
+          fontSize: 12 * scale,
+          fontWeight: FontWeight.w700,
+          color: plainColor,
+        ),
       ),
     );
   }

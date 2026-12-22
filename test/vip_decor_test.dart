@@ -10,6 +10,9 @@ import 'package:zomeo/widgets/decoration_frame.dart';
 import 'package:zomeo/widgets/vip_decor.dart';
 import 'package:zomeo/models/app_user.dart';
 import 'package:zomeo/widgets/avatar_widget.dart';
+import 'package:zomeo/widgets/golden_id_badge.dart';
+import 'package:zomeo/widgets/profile_badges.dart';
+import 'package:zomeo/widgets/tag_glow.dart';
 
 void main() {
   testWidgets('VIP badge/tag hidden for non-VIP, shown 1-8', (tester) async {
@@ -629,5 +632,73 @@ void main() {
     expect(dp.width, closeTo(art.width * 2 * 0.326 * 1.02, 0.5));
     expect(dp.center.dx, closeTo(art.left + 0.499 * art.width, 0.5));
     expect(dp.center.dy, closeTo(art.top + 0.487 * art.height, 0.5));
+  });
+
+  testWidgets('profile/Me DP no extra zoom, face stays in hole', (
+    tester,
+  ) async {
+    // Haroon profile + Me photos 22 Dec: VIP8 hole mein sirf
+    // chin/chest dikh raha tha. Cloudinary face thumbnail ke
+    // upar framed 1.5x zoom dobara lag raha tha. Profile mode
+    // scale 1.0, seat/chat zoom waisa hi.
+    final user = AppUser(
+      id: 1,
+      name: 'Farhan',
+      level: 1,
+      country: 'PK',
+      bio: '',
+      vipTier: 8,
+      avatarUrl:
+          'https://res.cloudinary.com/lvjjcyef/image/upload/v1/zomeo/profiles/u/dp.jpg',
+    );
+    for (final (profile, want) in [(true, 1.0), (false, 1.5)]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: AvatarWidget(
+                user: user,
+                size: 104,
+                framed: true,
+                profileMode: profile,
+              ),
+            ),
+          ),
+        ),
+      );
+      final t = tester.widget<Transform>(find.byType(Transform).first);
+      expect(t.transform.storage[0], closeTo(want, 0.001));
+    }
+  });
+
+  testWidgets('tags and ID badge halka blink/glow karte hain', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Wrap(
+            children: [
+              VipBadge(tier: 8),
+              RoleTagPill(label: 'Owner'),
+              GoldenIdBadge(id: '1001'),
+              RoyalIdBadge(id: '1001', width: 180),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(TagGlow), findsNWidgets(4));
+    final before = tester
+        .widgetList<Opacity>(find.byType(Opacity))
+        .map((o) => o.opacity)
+        .toList();
+    await tester.pump(const Duration(milliseconds: 900));
+    final after = tester
+        .widgetList<Opacity>(find.byType(Opacity))
+        .map((o) => o.opacity)
+        .toList();
+    expect(after, isNot(equals(before)));
+    for (final o in after) {
+      expect(o, inInclusiveRange(0.9, 1.0));
+    }
   });
 }

@@ -80,11 +80,21 @@ class AvatarWidget extends StatelessWidget {
         ? ClipOval(
             // Key by URL so a changed DP swaps the image at once
             // instead of reusing the old element/cache entry.
-            // Framed DPs zoom in so the face fills the frame hole
-            // big and clear instead of sitting small in the middle
-            // of the photo background (seat No.15 photo).
+            // Framed seat/chat DPs zoom in so the face fills the
+            // frame hole big and clear instead of sitting small in
+            // the middle of the photo background (seat No.15
+            // photo). Profile/Me must NOT zoom again: the
+            // Cloudinary rendition is already a face-centred
+            // thumbnail, and the extra 1.5x cropped the head out
+            // of the VIP8 hole leaving only chin/chest (Haroon
+            // profile + Me photos 22 Dec). No zoom there keeps
+            // the whole face centred and clear inside the hole.
             child: Transform.scale(
-              scale: (framed || ring) ? 1.5 : 1.0,
+              scale: profileMode
+                  ? 1.0
+                  : (framed || ring)
+                  ? 1.5
+                  : 1.0,
               child: Image.network(
                 key: ValueKey(user.avatarUrl),
                 CloudinaryService.sharpAvatarUrl(user.avatarUrl),

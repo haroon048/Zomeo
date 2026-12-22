@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import 'tag_glow.dart';
 import 'vip_decor.dart';
 
 class DecoratedName extends StatelessWidget {
@@ -192,111 +193,114 @@ class BadgePill extends StatelessWidget {
     // icon medallion, italic glowing label. Never a plain pill.
     final light = Color.lerp(colors.first, Colors.white, 0.42)!;
     final deep = Color.lerp(colors.last, Colors.black, 0.35)!;
-    return Container(
-      padding: EdgeInsets.all(compact ? 1 : 1.3),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color(0xFFFFF3C4),
-            Color(0xFFD4AF37),
-            Color(0xFF8A5A00),
-            Color(0xFFFFD54F),
-            Color(0xFF8A5A00),
-          ],
-        ),
-        borderRadius: BorderRadius.circular(999),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFFFFC107).withValues(alpha: 0.55),
-            blurRadius: 10,
-            spreadRadius: 0.4,
-            offset: const Offset(0, 2),
-          ),
-          BoxShadow(
-            color: colors.first.withValues(alpha: 0.5),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+    return TagGlow(
+      seed: label.hashCode,
       child: Container(
-        padding: EdgeInsets.fromLTRB(
-          2,
-          compact ? 1 : 1.8,
-          compact ? 5 : 7,
-          compact ? 1 : 1.8,
-        ),
+        padding: EdgeInsets.all(compact ? 1 : 1.3),
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [light, colors.first, colors.last, deep],
-            stops: const [0, 0.35, 0.75, 1],
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color(0xFFFFF3C4),
+              Color(0xFFD4AF37),
+              Color(0xFF8A5A00),
+              Color(0xFFFFD54F),
+              Color(0xFF8A5A00),
+            ],
           ),
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: 0.55),
-            width: 0.7,
-          ),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFFFFC107).withValues(alpha: 0.55),
+              blurRadius: 10,
+              spreadRadius: 0.4,
+              offset: const Offset(0, 2),
+            ),
+            BoxShadow(
+              color: colors.first.withValues(alpha: 0.5),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[
-              Container(
-                width: compact ? 10.5 : 13.5,
-                height: compact ? 10.5 : 13.5,
-                alignment: Alignment.center,
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [Color(0xFFFFF3C4), Color(0xFFD4AF37)],
+        child: Container(
+          padding: EdgeInsets.fromLTRB(
+            2,
+            compact ? 1 : 1.8,
+            compact ? 5 : 7,
+            compact ? 1 : 1.8,
+          ),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [light, colors.first, colors.last, deep],
+              stops: const [0, 0.35, 0.75, 1],
+            ),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.55),
+              width: 0.7,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Container(
+                  width: compact ? 10.5 : 13.5,
+                  height: compact ? 10.5 : 13.5,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: [Color(0xFFFFF3C4), Color(0xFFD4AF37)],
+                    ),
+                    boxShadow: [
+                      BoxShadow(color: Color(0x66000000), blurRadius: 3),
+                    ],
                   ),
-                  boxShadow: [
-                    BoxShadow(color: Color(0x66000000), blurRadius: 3),
-                  ],
+                  child: Icon(
+                    icon,
+                    size: compact ? 7 : 9,
+                    color: const Color(0xFF5C3A00),
+                  ),
                 ),
-                child: Icon(
-                  icon,
-                  size: compact ? 7 : 9,
-                  color: const Color(0xFF5C3A00),
+                const SizedBox(width: 3),
+              ],
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style:
+                      AppTheme.body(
+                        compact ? 8.5 : 10,
+                        weight: FontWeight.w900,
+                        color: Colors.white,
+                      ).copyWith(
+                        letterSpacing: 0.3,
+                        fontStyle: FontStyle.italic,
+                        shadows: const [
+                          Shadow(
+                            color: Color(0x99000000),
+                            offset: Offset(0, 1),
+                            blurRadius: 3,
+                          ),
+                        ],
+                      ),
                 ),
               ),
               const SizedBox(width: 3),
-            ],
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style:
-                    AppTheme.body(
-                      compact ? 8.5 : 10,
-                      weight: FontWeight.w900,
-                      color: Colors.white,
-                    ).copyWith(
-                      letterSpacing: 0.3,
-                      fontStyle: FontStyle.italic,
-                      shadows: const [
-                        Shadow(
-                          color: Color(0x99000000),
-                          offset: Offset(0, 1),
-                          blurRadius: 3,
-                        ),
-                      ],
-                    ),
+              const Icon(
+                Icons.diamond,
+                size: 6.5,
+                color: Color(0xFFFFE082),
+                shadows: [Shadow(color: Color(0x66000000), blurRadius: 2)],
               ),
-            ),
-            const SizedBox(width: 3),
-            const Icon(
-              Icons.diamond,
-              size: 6.5,
-              color: Color(0xFFFFE082),
-              shadows: [Shadow(color: Color(0x66000000), blurRadius: 2)],
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -370,17 +374,20 @@ class GlobalManagerTag extends StatelessWidget {
   final double height;
   const GlobalManagerTag({super.key, this.height = 24});
   @override
-  Widget build(BuildContext context) => Semantics(
-    label: 'Global Manager',
-    child: Image.asset(
-      'assets/frames/global-manager-frame.png',
-      height: height,
-      fit: BoxFit.contain,
-      filterQuality: FilterQuality.high,
-      errorBuilder: (_, _, _) => const BadgePill(
-        icon: Icons.admin_panel_settings,
-        label: 'Global Manager',
-        colors: [Color(0xFFB91C1C), Color(0xFF7A4D00)],
+  Widget build(BuildContext context) => TagGlow(
+    seed: 11,
+    child: Semantics(
+      label: 'Global Manager',
+      child: Image.asset(
+        'assets/frames/global-manager-frame.png',
+        height: height,
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.high,
+        errorBuilder: (_, _, _) => const BadgePill(
+          icon: Icons.admin_panel_settings,
+          label: 'Global Manager',
+          colors: [Color(0xFFB91C1C), Color(0xFF7A4D00)],
+        ),
       ),
     ),
   );
@@ -424,17 +431,20 @@ class ExactRoleTag extends StatelessWidget {
   };
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    label: label,
-    child: Image.asset(
-      asset,
-      height: height,
-      fit: BoxFit.contain,
-      filterQuality: FilterQuality.high,
-      errorBuilder: (_, _, _) => BadgePill(
-        icon: Icons.workspace_premium,
-        label: label,
-        colors: const [Color(0xFFB91C1C), Color(0xFF7A4D00)],
+  Widget build(BuildContext context) => TagGlow(
+    seed: label.hashCode,
+    child: Semantics(
+      label: label,
+      child: Image.asset(
+        asset,
+        height: height,
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.high,
+        errorBuilder: (_, _, _) => BadgePill(
+          icon: Icons.workspace_premium,
+          label: label,
+          colors: const [Color(0xFFB91C1C), Color(0xFF7A4D00)],
+        ),
       ),
     ),
   );

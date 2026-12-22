@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'tag_glow.dart';
+
 /// VIP 1-8 visual identity: frame asset, badge/tag colors and the
 /// speaking mic effect. Tier 0 (non-VIP) renders nothing anywhere.
 class VipStyle {
@@ -57,14 +59,17 @@ class VipBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (VipStyle.of(tier) == null) return const SizedBox.shrink();
-    return Image.asset(
-      VipStyle.tagAsset(tier),
-      // No cacheHeight: decoding the 720px tag art down to 32px
-      // then upscaling it on a 3x phone made the badge blurry.
-      height: 13 * scale,
-      fit: BoxFit.contain,
-      filterQuality: FilterQuality.high,
-      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+    return TagGlow(
+      seed: tier,
+      child: Image.asset(
+        VipStyle.tagAsset(tier),
+        // No cacheHeight: decoding the 720px tag art down to 32px
+        // then upscaling it on a 3x phone made the badge blurry.
+        height: 13 * scale,
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.high,
+        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+      ),
     );
   }
 }
@@ -616,12 +621,15 @@ class SvipBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!SvipDecor.isValid(tier)) return const SizedBox.shrink();
-    return Image.asset(
-      SvipDecor.tagAsset(tier),
-      height: 15 * scale,
-      fit: BoxFit.contain,
-      filterQuality: FilterQuality.high,
-      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+    return TagGlow(
+      seed: 20 + tier,
+      child: Image.asset(
+        SvipDecor.tagAsset(tier),
+        height: 15 * scale,
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.high,
+        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+      ),
     );
   }
 }
