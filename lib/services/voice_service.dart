@@ -86,6 +86,8 @@ class VoiceService {
   final Set<String> _appliedOffers = {};
   final Set<String> _connectedPeers = {};
   final Map<String, Timer> _restartTimers = {};
+  final Map<String, DateTime> _peerCreatedAt = {};
+  final Map<String, String> _pendingRestartSignatures = {};
   final Map<String, int> _restartAttempts = {};
   final Map<String, Future<void>> _signalChains = {};
   bool _speakerOn = true;
@@ -390,7 +392,16 @@ class VoiceService {
       );
       if (_peers.containsKey(entry.key) &&
           _peerSignatures[entry.key] == signature) {
-        continue;
+        // Watchdog: a peer that never connected (signal write denied
+        // while presence flipped, answer lost, ICE dead) used to sit
+        // silent forever because nothing recreated it. Member updates
+        // arrive with every heartbeat, so use them as the retry tick.
+        final created = _peerCreatedAt[entry.key];
+        final stalePeer =
+            !_connectedPeers.contains(entry.key) &&
+            created != null &&
+            DateTime.now().difference(created) > const Duration(seconds: 25);
+        if (!stalePeer) continue;
       }
       toCreate.add(entry);
     }
@@ -526,6 +537,7 @@ class VoiceService {
       }
       _peers[otherUid] = pc;
       _peerSignatures[otherUid] = signature;
+      _peerCreatedAt[otherUid] = DateTime.now();
       _pendingCandidates[otherUid] = [];
       pc.onTrack = (event) {
         // Never play our own mic track back, whatever path it took.
@@ -627,25 +639,34 @@ class VoiceService {
         await pc.setLocalDescription(offer);
         if (_peers[otherUid] != pc || generation != _generation) return;
         final ids = [myUid, otherUid]..sort();
-        final signalWrite = _signalRef(otherUid).set({
-          'participants': ids,
-          'participantA': ids[0],
-          'participantB': ids[1],
-          'sessionId': sessionId,
-          'offerSdp': offer.sdp ?? '',
-          'offerFrom': myUid,
-          'answerSdp': '',
-          'answerFrom': '',
-          'createdAt': FieldValue.serverTimestamp(),
-          'updatedAt': FieldValue.serverTimestamp(),
-        });
+        final signalWrite = _writeSignalWithRetry(
+          () => _signalRef(otherUid).set({
+            'participants': ids,
+            'participantA': ids[0],
+            'participantB': ids[1],
+            'sessionId': sessionId,
+            'offerSdp': offer.sdp ?? '',
+            'offerFrom': myUid,
+            'answerSdp': '',
+            'answerFrom': '',
+            'createdAt': FieldValue.serverTimestamp(),
+            'updatedAt': FieldValue.serverTimestamp(),
+          }),
+        );
         // Candidates trickle in parallel with the offer write instead of
         // waiting for it, so the other side can start ICE checks sooner.
         await Future.wait([signalWrite, _flushPendingCandidates(otherUid)]);
       }
     } catch (_) {
       await _closePeer(otherUid, deleteSignal: false);
-      _setStatus(VoiceStatus.error, 'Voice connection could not start.');
+      _setStatus(VoiceStatus.connecting);
+      if (_peerStillDesired(otherUid)) {
+        _scheduleRestart(
+          otherUid,
+          const Duration(seconds: 1),
+          signature: signature,
+        );
+      }
     }
   }
 
@@ -655,6 +676,22 @@ class VoiceService {
   /// permanent red "Voice signaling could not load" and never
   /// retried, so voice stayed dead. Retry quietly with backoff
   /// and only report an error if it never recovers.
+  /// Signal writes retry with backoff: right after join the member
+  /// doc can still be flipping online, so the first offer/answer
+  /// write may be permission-denied for a moment. Swallowing that
+  /// (old behaviour) left both phones silent with no retry.
+  Future<void> _writeSignalWithRetry(Future<void> Function() write) async {
+    for (var attempt = 0; ; attempt++) {
+      try {
+        await write();
+        return;
+      } catch (_) {
+        if (attempt >= 4) rethrow;
+        await Future<void>.delayed(Duration(milliseconds: 500 * (attempt + 1)));
+      }
+    }
+  }
+
   void _listenSignal(String otherUid, int attempt) {
     _signalSubs[otherUid]?.cancel();
     _signalSubs[otherUid] = _signalRef(otherUid).snapshots().listen(
@@ -785,51 +822,76 @@ class VoiceService {
       );
       await pc.setLocalDescription(answer);
       await Future.wait([
-        _signalRef(otherUid).update({
-          'answerSdp': answer.sdp ?? '',
-          'answerFrom': _myUid,
-          'updatedAt': FieldValue.serverTimestamp(),
-        }),
+        _writeSignalWithRetry(
+          () => _signalRef(otherUid).update({
+            'answerSdp': answer.sdp ?? '',
+            'answerFrom': _myUid,
+            'updatedAt': FieldValue.serverTimestamp(),
+          }),
+        ),
         _flushPendingCandidates(otherUid),
       ]);
     } catch (_) {
-      _setStatus(VoiceStatus.error, 'Voice signaling failed.');
+      // Un-mark so a retry can apply this session again; leaving it
+      // marked applied made one denied answer write kill voice for
+      // the whole room session.
+      _appliedOffers.remove(sessionId);
+      _appliedAnswers.remove(sessionId);
+      _setStatus(VoiceStatus.connecting);
+      if (_peerStillDesired(otherUid)) {
+        _scheduleRestart(otherUid, const Duration(seconds: 1));
+      }
     }
   }
 
-  void _listenCandidates(String otherUid, String sessionId) {
+  void _listenCandidates(String otherUid, String sessionId, [int attempt = 0]) {
     _candidateSubs[otherUid]?.cancel();
     _candidateSubs[otherUid] = _signalRef(otherUid)
         .collection('candidates')
         .where('sessionId', isEqualTo: sessionId)
         .snapshots()
-        .listen((snapshot) async {
-          final pc = _peers[otherUid];
-          if (pc == null) return;
-          for (final change in snapshot.docChanges) {
-            if (change.type != DocumentChangeType.added) continue;
-            final data = change.doc.data();
-            if (data == null || data['senderUid'] == _myUid) continue;
-            final candidateText = data['candidate'] as String? ?? '';
-            if (candidateText.isEmpty) continue;
-            final mid = data['sdpMid'] as String?;
-            final lineIndex = (data['sdpMLineIndex'] as num?)?.toInt();
-            final candidate = RTCIceCandidate(
-              candidateText,
-              mid == null || mid.isEmpty ? null : mid,
-              lineIndex == null || lineIndex < 0 ? null : lineIndex,
-            );
-            if (!_remoteDescriptionReady.contains(otherUid)) {
-              _queuedRemoteCandidates
-                  .putIfAbsent(otherUid, () => [])
-                  .add(candidate);
-              continue;
+        .listen(
+          (snapshot) async {
+            final pc = _peers[otherUid];
+            if (pc == null) return;
+            for (final change in snapshot.docChanges) {
+              if (change.type != DocumentChangeType.added) continue;
+              final data = change.doc.data();
+              if (data == null || data['senderUid'] == _myUid) continue;
+              final candidateText = data['candidate'] as String? ?? '';
+              if (candidateText.isEmpty) continue;
+              final mid = data['sdpMid'] as String?;
+              final lineIndex = (data['sdpMLineIndex'] as num?)?.toInt();
+              final candidate = RTCIceCandidate(
+                candidateText,
+                mid == null || mid.isEmpty ? null : mid,
+                lineIndex == null || lineIndex < 0 ? null : lineIndex,
+              );
+              if (!_remoteDescriptionReady.contains(otherUid)) {
+                _queuedRemoteCandidates
+                    .putIfAbsent(otherUid, () => [])
+                    .add(candidate);
+                continue;
+              }
+              try {
+                await pc.addCandidate(candidate);
+              } catch (_) {}
             }
-            try {
-              await pc.addCandidate(candidate);
-            } catch (_) {}
-          }
-        }, onError: (Object error) {});
+          },
+          onError: (Object error) {
+            if (attempt >= 8 ||
+                !_peers.containsKey(otherUid) ||
+                _peerSessions[otherUid] != sessionId) {
+              return;
+            }
+            Timer(Duration(milliseconds: 700 + attempt * 500), () {
+              if (_peers.containsKey(otherUid) &&
+                  _peerSessions[otherUid] == sessionId) {
+                _listenCandidates(otherUid, sessionId, attempt + 1);
+              }
+            });
+          },
+        );
   }
 
   Future<void> _flushQueuedRemoteCandidates(String otherUid) async {
@@ -856,16 +918,23 @@ class VoiceService {
       _pendingCandidates.putIfAbsent(otherUid, () => []).add(candidate);
       return;
     }
-    try {
-      await _signalRef(otherUid).collection('candidates').add({
-        'senderUid': _myUid,
-        'sessionId': sessionId,
-        'candidate': candidate.candidate ?? '',
-        'sdpMid': candidate.sdpMid ?? '',
-        'sdpMLineIndex': candidate.sdpMLineIndex ?? -1,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
-    } catch (_) {}
+    for (var attempt = 0; attempt < 3; attempt++) {
+      try {
+        await _signalRef(otherUid).collection('candidates').add({
+          'senderUid': _myUid,
+          'sessionId': sessionId,
+          'candidate': candidate.candidate ?? '',
+          'sdpMid': candidate.sdpMid ?? '',
+          'sdpMLineIndex': candidate.sdpMLineIndex ?? -1,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+        return;
+      } catch (_) {
+        if (attempt == 2) return;
+        await Future<void>.delayed(Duration(milliseconds: 500 * (attempt + 1)));
+        if (_peerSessions[otherUid] != sessionId) return;
+      }
+    }
   }
 
   Future<void> _flushPendingCandidates(String otherUid) async {
@@ -878,15 +947,16 @@ class VoiceService {
     ]);
   }
 
-  void _scheduleRestart(String otherUid, Duration delay) {
+  void _scheduleRestart(String otherUid, Duration delay, {String? signature}) {
+    if (signature != null) _pendingRestartSignatures[otherUid] = signature;
     if (_restartTimers.containsKey(otherUid)) return;
-    final attempts = (_restartAttempts[otherUid] ?? 0) + 1;
+    var attempts = (_restartAttempts[otherUid] ?? 0) + 1;
     if (attempts > 12) {
-      _setStatus(
-        VoiceStatus.error,
-        'Voice reconnect failed. Check internet, then leave and rejoin.',
-      );
-      return;
+      // Never give up permanently while both users stay seated:
+      // reset the counter and keep retrying at a slow pace. A dead
+      // cap meant voice stayed silent until someone rejoined.
+      attempts = 1;
+      delay = const Duration(seconds: 15);
     }
     _restartAttempts[otherUid] = attempts;
     final generation = _generation;
@@ -895,10 +965,9 @@ class VoiceService {
       if (generation != _generation) return;
       final run = _updateChain.then((_) async {
         if (generation != _generation) return;
-        final signature = _peerSignatures[otherUid];
-        if (signature == null ||
-            !_peers.containsKey(otherUid) ||
-            !_peerStillDesired(otherUid)) {
+        final signature =
+            _peerSignatures[otherUid] ?? _pendingRestartSignatures[otherUid];
+        if (signature == null || !_peerStillDesired(otherUid)) {
           return;
         }
         await _closePeer(otherUid, deleteSignal: false);
@@ -1162,6 +1231,7 @@ class VoiceService {
     _remoteTrackIds.remove(otherUid);
     final pc = _peers.remove(otherUid);
     _peerSignatures.remove(otherUid);
+    _peerCreatedAt.remove(otherUid);
     _peerSessions.remove(otherUid);
     _pendingCandidates.remove(otherUid);
     _queuedRemoteCandidates.remove(otherUid);

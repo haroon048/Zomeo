@@ -2468,8 +2468,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           country: member.country,
           bio: '',
           muted: member.muted,
-          equippedFrameId: member.equippedFrameId,
-          equippedSeatFrameId: member.equippedSeatFrameId,
+          equippedFrameId: member.uid == authUid
+              ? (myProfile?.equippedFrameId ?? member.equippedFrameId)
+              : member.equippedFrameId,
+          equippedSeatFrameId: member.uid == authUid
+              ? (myProfile?.equippedSeatFrameId ?? member.equippedSeatFrameId)
+              : member.equippedSeatFrameId,
           equippedMicWaveId: member.equippedMicWaveId,
           equippedVehicleId: member.equippedVehicleId,
           equippedEntryId: member.equippedEntryId,
@@ -2725,6 +2729,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           muted: isMuted,
         );
         _clearStaleJoinError();
+        // Re-mirror frame/VIP/tags on every seat/mute change: join-time
+        // decor sync may have been denied by older published rules,
+        // and this is the moment the other phone must see the frame.
+        final profile = myProfile;
+        if (targetUid == authUid && profile != null && seatIndex >= 0) {
+          unawaited(roomService.syncMemberDecor(room.id, profile));
+        }
       } catch (error) {
         // Member doc may be missing/offline if the join write failed earlier;
         // re-join once, then retry the seat update.

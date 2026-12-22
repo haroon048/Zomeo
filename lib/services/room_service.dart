@@ -499,6 +499,70 @@ class RoomService {
   /// member sync, entrance, chat and gift writes were denied.
   static List<String> rulesTags(List<String> tags) => List<String>.from(tags);
 
+  /// Decor sync field groups, in priority order. Frame first: it is
+  /// what the other phone renders on the seat.
+  static List<Map<String, dynamic>> decorFieldGroups(UserProfile profile) => [
+    {
+      'equippedFrameId': safeEquippedId(profile.equippedFrameId),
+      'equippedSeatFrameId': safeEquippedId(profile.equippedSeatFrameId),
+      'updatedAt': FieldValue.serverTimestamp(),
+    },
+    {
+      'vipTier': profile.vipTier.clamp(0, 8),
+      'svipTier': profile.svipTier.clamp(0, 5),
+      'goldenId': profile.goldenId,
+    },
+    {'tags': rulesTags(profile.tags)},
+    {
+      'avatarUrl': Phase2Service.safeAvatarUrl(profile.avatarUrl),
+      'avatarPreset': profile.avatarPreset,
+    },
+    {
+      'equippedMicWaveId': safeEquippedId(profile.equippedMicWaveId),
+      'equippedVehicleId': safeEquippedId(profile.equippedVehicleId),
+      'equippedEntryId': safeEquippedId(profile.equippedEntryId),
+    },
+    {'zomeoId': profile.zomeoId},
+  ];
+
+  /// Mirror profile decor (frame/VIP/tags/avatar) onto the member doc
+  /// so every other phone sees it. One combined update used to fail
+  /// silently as a whole when published rules rejected any single
+  /// field (new frame id not in the published catalog, tags not
+  /// exactly equal to the stored profile, avatar shape), so the
+  /// frame showed on the owner's phone (local profile) and nowhere
+  /// else. Groups are independent now, and a denied group retries
+  /// field by field so one bad field cannot block the frame.
+  Future<void> syncMemberDecor(String roomId, UserProfile profile) async {
+    if (roomId.isEmpty || profile.uid.isEmpty) return;
+    final ref = _rooms.doc(roomId).collection('members').doc(profile.uid);
+    for (final group in decorFieldGroups(profile)) {
+      var done = false;
+      for (var attempt = 0; attempt < 2 && !done; attempt++) {
+        try {
+          await ref.update(group);
+          done = true;
+        } on FirebaseException catch (error) {
+          if (error.code == 'permission-denied' ||
+              error.code == 'invalid-argument') {
+            break;
+          }
+          if (attempt == 0) {
+            await Future<void>.delayed(const Duration(milliseconds: 600));
+          }
+        } catch (_) {
+          break;
+        }
+      }
+      if (done || group.length == 1) continue;
+      for (final entry in group.entries) {
+        try {
+          await ref.update({entry.key: entry.value});
+        } catch (_) {}
+      }
+    }
+  }
+
   Future<void> _joinRoom(RoomModel room, UserProfile profile) async {
     final roomRef = _rooms.doc(room.id);
     final memberRef = roomRef.collection('members').doc(profile.uid);
@@ -734,22 +798,7 @@ class RoomService {
               : '',
         });
       } catch (_) {}
-      try {
-        await memberRef.update({
-          'avatarUrl': Phase2Service.safeAvatarUrl(profile.avatarUrl),
-          'avatarPreset': profile.avatarPreset,
-          'equippedFrameId': safeEquippedId(profile.equippedFrameId),
-          'equippedSeatFrameId': safeEquippedId(profile.equippedSeatFrameId),
-          'equippedMicWaveId': safeEquippedId(profile.equippedMicWaveId),
-          'equippedVehicleId': safeEquippedId(profile.equippedVehicleId),
-          'equippedEntryId': safeEquippedId(profile.equippedEntryId),
-          'vipTier': profile.vipTier.clamp(0, 8),
-          'svipTier': profile.svipTier.clamp(0, 5),
-          'goldenId': profile.goldenId,
-          'tags': rulesTags(profile.tags),
-          'zomeoId': profile.zomeoId,
-        });
-      } catch (_) {}
+      await syncMemberDecor(room.id, profile);
     }());
     try {
       unawaited(
@@ -1031,6 +1080,11 @@ class RoomService {
   }) => {
     'seatIndex': seatIndex.clamp(-1, 14),
     'muted': muted,
+    // Taking a seat must also flip presence back online: stale
+    // cleanup may have set online=false, and membersStream/voice
+    // only see online members, so the seat (and voice peer) never
+    // reached the other phone.
+    if (seatIndex >= 0) 'online': true,
     if (includeUpdatedAt) 'updatedAt': FieldValue.serverTimestamp(),
   };
 

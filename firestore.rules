@@ -24,6 +24,33 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid)).data.online == true;
     }
 
+    // Member doc exists (online may be flipping during join/seat):
+    // voice signaling must not be denied in that window, or both
+    // phones stay silent even though both are seated.
+    function isRoomParticipant(roomId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid));
+    }
+
+    function profileEquippedValue(uid, field) {
+      return exists(/databases/$(database)/documents/users/$(uid))
+        ? get(/databases/$(database)/documents/users/$(uid)).data.get(field, '')
+        : '';
+    }
+
+    // Member decor mirrors the profile doc. A newly added frame id
+    // must sync to other phones even before the rules catalog below
+    // is republished with it, as long as it matches the profile.
+    function validMemberEquipped(uid, data, field) {
+      return validEquippedId(data, field)
+        || equippedValue(data, field) == profileEquippedValue(uid, field);
+    }
+
+    function validMemberEquippedOrUnchanged(uid, data, old, field) {
+      return validMemberEquipped(uid, data, field)
+        || equippedValue(data, field) == equippedValue(old, field);
+    }
+
 
     function memberInt(data, field) {
       return field in data ? data[field] : -1;
@@ -827,11 +854,11 @@ service cloud.firestore {
           && (!('tags' in request.resource.data) || request.resource.data.tags == profileData(uid).get('tags', []))
           && validReactionFields(request.resource.data)
           && validAvatarField(request.resource.data, 'avatarUrl')
-          && validEquippedId(request.resource.data, 'equippedFrameId')
-          && validEquippedId(request.resource.data, 'equippedSeatFrameId')
-          && validEquippedId(request.resource.data, 'equippedMicWaveId')
-          && validEquippedId(request.resource.data, 'equippedVehicleId')
-          && validEquippedId(request.resource.data, 'equippedEntryId')
+          && validMemberEquipped(uid, request.resource.data, 'equippedFrameId')
+          && validMemberEquipped(uid, request.resource.data, 'equippedSeatFrameId')
+          && validMemberEquipped(uid, request.resource.data, 'equippedMicWaveId')
+          && validMemberEquipped(uid, request.resource.data, 'equippedVehicleId')
+          && validMemberEquipped(uid, request.resource.data, 'equippedEntryId')
           && request.resource.data.seatIndex >= -1
           && request.resource.data.seatIndex < 15
           && (
@@ -877,11 +904,11 @@ service cloud.firestore {
               )
             )
             && validAvatarOrUnchanged(request.resource.data, resource.data, 'avatarUrl')
-            && validEquippedIdOrUnchanged(request.resource.data, resource.data, 'equippedFrameId')
-            && validEquippedIdOrUnchanged(request.resource.data, resource.data, 'equippedSeatFrameId')
-            && validEquippedIdOrUnchanged(request.resource.data, resource.data, 'equippedMicWaveId')
-            && validEquippedIdOrUnchanged(request.resource.data, resource.data, 'equippedVehicleId')
-            && validEquippedIdOrUnchanged(request.resource.data, resource.data, 'equippedEntryId')
+            && validMemberEquippedOrUnchanged(uid, request.resource.data, resource.data, 'equippedFrameId')
+            && validMemberEquippedOrUnchanged(uid, request.resource.data, resource.data, 'equippedSeatFrameId')
+            && validMemberEquippedOrUnchanged(uid, request.resource.data, resource.data, 'equippedMicWaveId')
+            && validMemberEquippedOrUnchanged(uid, request.resource.data, resource.data, 'equippedVehicleId')
+            && validMemberEquippedOrUnchanged(uid, request.resource.data, resource.data, 'equippedEntryId')
           )
           || (
             // Host seat invite only; seat/mute/kick go through the
@@ -1113,10 +1140,10 @@ service cloud.firestore {
               request.resource.data.type == 'entrance'
               && request.resource.data.text ==
                 request.resource.data.senderName + ' entered the room'
-              && validEquippedId(request.resource.data, 'equippedFrameId')
-              && validEquippedId(request.resource.data, 'equippedMicWaveId')
-              && validEquippedId(request.resource.data, 'equippedVehicleId')
-              && validEquippedId(request.resource.data, 'equippedEntryId')
+              && validMemberEquipped(request.auth.uid, request.resource.data, 'equippedFrameId')
+              && validMemberEquipped(request.auth.uid, request.resource.data, 'equippedMicWaveId')
+              && validMemberEquipped(request.auth.uid, request.resource.data, 'equippedVehicleId')
+              && validMemberEquipped(request.auth.uid, request.resource.data, 'equippedEntryId')
               && request.resource.data.get('vipTier', 0) is int
               && request.resource.data.get('vipTier', 0) >= 0
               && request.resource.data.get('vipTier', 0) <= 8
@@ -1128,7 +1155,7 @@ service cloud.firestore {
             || (
               request.resource.data.type == 'gift'
               && validAvatarField(request.resource.data, 'avatarUrl')
-              && validEquippedId(request.resource.data, 'equippedFrameId')
+              && validMemberEquipped(request.auth.uid, request.resource.data, 'equippedFrameId')
               && newGift(messageId)
               && getAfter(giftPath(messageId)).data.senderUid == request.auth.uid
               && getAfter(giftPath(messageId)).data.roomId == roomId
@@ -1148,12 +1175,12 @@ service cloud.firestore {
       }
 
       match /signals/{pairId} {
-        allow read: if isRoomMember(roomId)
+        allow read: if isRoomParticipant(roomId)
           && (
             pairId.split('_')[0] == request.auth.uid
             || pairId.split('_')[1] == request.auth.uid
           );
-        allow create: if isRoomMember(roomId)
+        allow create: if isRoomParticipant(roomId)
           && request.resource.data.keys().hasOnly([
             'participants', 'participantA', 'participantB', 'sessionId',
             'offerSdp', 'offerFrom', 'answerSdp', 'answerFrom',
@@ -1176,7 +1203,7 @@ service cloud.firestore {
           && request.resource.data.offerFrom == request.resource.data.participantA
           && request.resource.data.answerSdp == ''
           && request.resource.data.answerFrom == '';
-        allow update: if isRoomMember(roomId)
+        allow update: if isRoomParticipant(roomId)
           && request.auth.uid in resource.data.participants
           && request.resource.data.participants == resource.data.participants
           && request.resource.data.participantA == resource.data.participantA
@@ -1216,19 +1243,19 @@ service cloud.firestore {
               && request.resource.data.offerFrom == resource.data.offerFrom
             )
           );
-        allow delete: if isRoomMember(roomId)
+        allow delete: if isRoomParticipant(roomId)
           && (
             pairId.split('_')[0] == request.auth.uid
             || pairId.split('_')[1] == request.auth.uid
           );
 
         match /candidates/{candidateId} {
-          allow read: if isRoomMember(roomId)
+          allow read: if isRoomParticipant(roomId)
             && (
               pairId.split('_')[0] == request.auth.uid
               || pairId.split('_')[1] == request.auth.uid
             );
-          allow create: if isRoomMember(roomId)
+          allow create: if isRoomParticipant(roomId)
             && (
               pairId.split('_')[0] == request.auth.uid
               || pairId.split('_')[1] == request.auth.uid
@@ -1249,7 +1276,7 @@ service cloud.firestore {
             && request.resource.data.sdpMLineIndex >= -1
             && request.resource.data.sdpMLineIndex <= 10;
           allow update: if false;
-          allow delete: if isRoomMember(roomId)
+          allow delete: if isRoomParticipant(roomId)
             && (
               pairId.split('_')[0] == request.auth.uid
               || pairId.split('_')[1] == request.auth.uid

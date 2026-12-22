@@ -44,7 +44,8 @@ void main() {
 
   test('seat update payload only uses published core fields', () {
     final self = RoomService.seatUpdatePayload(seatIndex: 3, muted: false);
-    expect(self.keys.toSet(), {'seatIndex', 'muted', 'updatedAt'});
+    expect(self.keys.toSet(), {'seatIndex', 'muted', 'online', 'updatedAt'});
+    expect(self['online'], isTrue);
     final host = RoomService.seatUpdatePayload(
       seatIndex: -1,
       muted: true,
@@ -53,6 +54,32 @@ void main() {
     expect(host.keys.toSet(), {'seatIndex', 'muted'});
     expect(RoomService.normalizedSeatLocks([true]).length, 15);
     expect(RoomService.normalizedSeatLocks(List.filled(20, true)).length, 15);
+  });
+
+  test('decor sync groups put frame first and isolate risky fields', () {
+    final groups = RoomService.decorFieldGroups(
+      const UserProfile(
+        uid: 'u1',
+        email: '',
+        nickname: 'JOKER',
+        gender: '',
+        country: 'PK',
+        level: 5,
+        bio: '',
+        isAnonymous: false,
+        equippedFrameId: 'joker-frame',
+        vipTier: 8,
+        svipTier: 5,
+        tags: ['host'],
+      ),
+    );
+    expect(groups.first['equippedFrameId'], 'joker-frame');
+    // Tags/avatar are isolated: a rules mismatch on them must not
+    // block the frame group that other phones render.
+    expect(groups.first.containsKey('tags'), isFalse);
+    expect(groups.first.containsKey('avatarUrl'), isFalse);
+    expect(groups.any((g) => g['vipTier'] == 8 && g['svipTier'] == 5), isTrue);
+    expect(groups.any((g) => g['tags'] is List), isTrue);
   });
 
   test('core join payload is a subset of the member create rule fields', () {
