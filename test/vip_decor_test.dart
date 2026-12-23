@@ -63,6 +63,10 @@ void main() {
       expect(VipStyle.frameAsset(t), 'assets/vip/vip-$t-frame.png');
       expect(VipStyle.tagAsset(t), 'assets/vip/vip-$t-tag.png');
       expect(VipStyle.speakingAsset(t), 'assets/vip/vip-$t-speaking.png');
+      expect(VipStyle.bubbleAsset(t), 'assets/vip/vip-$t-bubble.png');
+      expect(VipStyle.micWaveAsset(t), 'assets/vip/vip-$t-micwave.png');
+      expect(File(VipStyle.bubbleAsset(t)).existsSync(), isTrue);
+      expect(File(VipStyle.micWaveAsset(t)).existsSync(), isTrue);
     }
     expect(VipStyle.of(0), isNull);
   });

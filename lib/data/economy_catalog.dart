@@ -980,6 +980,51 @@ class EconomyCatalog {
       perDay: false,
     ),
     StoreItem(
+      id: 'super-admin-frame',
+      name: 'SUPER ADMIN',
+      price: 0,
+      category: 'Frame',
+      icon: Icons.admin_panel_settings,
+      colors: [Color(0xFFB91C1C), Color(0xFFD4AF37)],
+      perDay: false,
+    ),
+    StoreItem(
+      id: 'host-frame',
+      name: 'HOST',
+      price: 0,
+      category: 'Frame',
+      icon: Icons.mic,
+      colors: [Color(0xFFB91C1C), Color(0xFFD4AF37)],
+      perDay: false,
+    ),
+    StoreItem(
+      id: 'admin-frame',
+      name: 'ADMIN',
+      price: 0,
+      category: 'Frame',
+      icon: Icons.shield,
+      colors: [Color(0xFFB91C1C), Color(0xFFD4AF37)],
+      perDay: false,
+    ),
+    StoreItem(
+      id: 'agency-frame',
+      name: 'AGENCY',
+      price: 0,
+      category: 'Frame',
+      icon: Icons.groups,
+      colors: [Color(0xFFB91C1C), Color(0xFFD4AF37)],
+      perDay: false,
+    ),
+    StoreItem(
+      id: 'bd-frame',
+      name: 'BD',
+      price: 0,
+      category: 'Frame',
+      icon: Icons.business_center,
+      colors: [Color(0xFFB91C1C), Color(0xFFD4AF37)],
+      perDay: false,
+    ),
+    StoreItem(
       id: 'fire-wave',
       name: 'Phoenix Wave',
       price: 1600,
@@ -1107,6 +1152,11 @@ class EconomyCatalog {
             item.id != 'owner-frame' &&
             item.id != 'assistant-frame' &&
             item.id != 'coin-seller-frame' &&
+            item.id != 'super-admin-frame' &&
+            item.id != 'host-frame' &&
+            item.id != 'admin-frame' &&
+            item.id != 'agency-frame' &&
+            item.id != 'bd-frame' &&
             !item.id.startsWith('official-'),
       )
       .toList();

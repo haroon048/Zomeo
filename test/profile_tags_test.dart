@@ -25,7 +25,7 @@ void main() {
         ),
       ),
     );
-    for (final t in ['LV 18', 'Agent', 'Sweet Family']) {
+    for (final t in ['Agent', 'Sweet Family']) {
       expect(find.text(t), findsOneWidget, reason: t);
     }
     // Exact supplied artwork tags render as images, not text pills.
@@ -214,6 +214,8 @@ void main() {
   testWidgets('receiver level exact artwork mapping and fallback', (
     tester,
   ) async {
+    expect(CharmPill.assetFor(1), 'assets/tags/receiver-level-1.png');
+    expect(CharmPill.assetFor(9), 'assets/tags/receiver-level-9.png');
     expect(CharmPill.assetFor(10), 'assets/tags/receiver-level-10.png');
     expect(CharmPill.assetFor(35), 'assets/tags/receiver-level-35.png');
     expect(CharmPill.assetFor(39), 'assets/tags/receiver-level-39.png');
@@ -221,7 +223,7 @@ void main() {
     expect(CharmPill.assetFor(47), 'assets/tags/receiver-level-47.png');
     expect(CharmPill.assetFor(70), 'assets/tags/receiver-level-70.png');
     // Not supplied: never show a wrong-number exact tag.
-    for (final missing in [1, 9, 36, 37, 38, 46, 71]) {
+    for (final missing in [0, 36, 37, 38, 46, 71]) {
       expect(CharmPill.assetFor(missing), isNull, reason: '$missing');
     }
     await tester.pumpWidget(
@@ -243,6 +245,37 @@ void main() {
     expect(find.text('36'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+  test('sender LV exact artwork mapping and missing levels', () {
+    for (final lv in [1, 13, 15, 25, 31, 33, 55, 57, 64, 70]) {
+      expect(LevelPill.assetFor(lv), 'assets/tags/sender-level-$lv.png');
+      expect(File('assets/tags/sender-level-$lv.png').existsSync(), isTrue);
+    }
+    // Not supplied: never show a wrong-number exact tag.
+    for (final missing in [0, 14, 32, 56, 71]) {
+      expect(LevelPill.assetFor(missing), isNull, reason: '$missing');
+    }
+    for (var lv = 1; lv <= 9; lv++) {
+      expect(File('assets/tags/receiver-level-$lv.png').existsSync(), isTrue);
+    }
+  });
+
+  test('official role frames are panel grant only', () {
+    final storeFrames = EconomyCatalog.storeItemsFor('Frame').map((e) => e.id);
+    final rules = File('firestore.rules').readAsStringSync();
+    for (final id in [
+      'super-admin-frame',
+      'host-frame',
+      'admin-frame',
+      'agency-frame',
+      'bd-frame',
+    ]) {
+      expect(storeFrames, isNot(contains(id)), reason: id);
+      expect(EconomyCatalog.storeItemById(id), isNotNull, reason: id);
+      expect(File('assets/frames/$id.png').existsSync(), isTrue, reason: id);
+      expect(rules, contains("'$id': 0"), reason: id);
+    }
+  });
+
   testWidgets('premium medal and family use exact artwork', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(

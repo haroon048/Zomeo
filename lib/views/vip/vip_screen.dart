@@ -576,28 +576,38 @@ class _VipScreenState extends State<VipScreen>
       ),
       (
         'Bubble',
-        Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(
-                color: theme.panel,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: theme.accent, width: 1.4),
+        _svip
+            ? Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: theme.panel,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: theme.accent, width: 1.4),
+                    ),
+                    child: Text(
+                      'Hello~!',
+                      style: AppTheme.body(
+                        13,
+                        weight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                  Positioned(top: -9, right: -8, child: _tierTag(0.85)),
+                ],
+              )
+            : Image.asset(
+                VipStyle.bubbleAsset(_tier),
+                width: 92,
+                fit: BoxFit.contain,
+                filterQuality: FilterQuality.high,
               ),
-              child: Text(
-                'Hello~!',
-                style: AppTheme.body(
-                  13,
-                  weight: FontWeight.w800,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-            Positioned(top: -9, right: -8, child: _tierTag(0.85)),
-          ],
-        ),
       ),
       (
         'Mic Wave',
@@ -609,12 +619,12 @@ class _VipScreenState extends State<VipScreen>
                 level: 0.8,
                 size: 42,
               )
-            : VipMicEffect(
-                tier: _tier,
-                speaking: true,
-                muted: false,
-                level: 0.8,
-                size: 42,
+            : Image.asset(
+                VipStyle.micWaveAsset(_tier),
+                width: 64,
+                height: 64,
+                fit: BoxFit.contain,
+                filterQuality: FilterQuality.high,
               ),
       ),
     ];

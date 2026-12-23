@@ -29,6 +29,9 @@ class VipStyle {
   static String frameAsset(int tier) => 'assets/vip/vip-$tier-frame.png';
   static String tagAsset(int tier) => 'assets/vip/vip-$tier-tag.png';
   static String speakingAsset(int tier) => 'assets/vip/vip-$tier-speaking.png';
+  // Exact supplied VIP1-8 chat-bubble and mic-wave designs.
+  static String bubbleAsset(int tier) => 'assets/vip/vip-$tier-bubble.png';
+  static String micWaveAsset(int tier) => 'assets/vip/vip-$tier-micwave.png';
   static String label(int tier) => 'VIP $tier';
 
   /// Measured hole geometry per tier: (holeCx, holeCy, ringInnerD)
@@ -48,7 +51,6 @@ class VipStyle {
   static (double, double, double)? frameGeometry(int tier) =>
       tier >= 1 && tier <= 8 ? _geometry[tier - 1] : null;
 }
-
 
 /// Professional VIP/SVIP chat-bubble decoration: one exact tier
 /// identity everywhere (room chat + private chat). SVIP is royal
@@ -84,7 +86,9 @@ class VipBubbleStyle {
       ),
       borderRadius: BorderRadius.circular(radius),
       border: Border.all(
-        color: border.withValues(alpha: isGift || svipTier >= 1 || vip != null ? 0.95 : 0.55),
+        color: border.withValues(
+          alpha: isGift || svipTier >= 1 || vip != null ? 0.95 : 0.55,
+        ),
         width: isGift || svipTier >= 1 ? 1.8 : 1.2,
       ),
       boxShadow: [

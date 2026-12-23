@@ -403,6 +403,12 @@ class AnimatedDecorationFrame extends StatelessWidget {
     'official-frame': (0.500, 0.507, 0.329, 0.8603),
     'assistant-frame': (0.498, 0.476, 0.325, 0.9153),
     'coin-seller-frame': (0.499, 0.502, 0.346, 0.8825),
+    // Exact supplied red/gold role frames (Official panel grant).
+    'super-admin-frame': (0.500, 0.425, 0.277, 0.896),
+    'host-frame': (0.500, 0.425, 0.277, 0.896),
+    'admin-frame': (0.500, 0.425, 0.277, 0.896),
+    'agency-frame': (0.500, 0.425, 0.277, 0.896),
+    'bd-frame': (0.500, 0.425, 0.277, 0.896),
   };
 
   static bool isSuppliedFrame(String id) => _geometry.containsKey(id);

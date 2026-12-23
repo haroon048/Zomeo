@@ -450,30 +450,66 @@ class BadgePill extends StatelessWidget {
   }
 }
 
-/// Sender (wealth) level: the star pill. No exact sender artwork
-/// was supplied, so this stays the drawn pill.
+/// Sender (wealth) level: exact supplied LV artwork, as-it-is
+/// with only the white background removed. Supplied levels are
+/// 1-13, 15-31, 33-55 and 57-70 (14, 32 and 56 were not sent);
+/// any other level keeps the drawn pill instead of showing a
+/// wrong number.
 class LevelPill extends StatelessWidget {
   final int level;
   final bool compact;
   const LevelPill({super.key, required this.level, this.compact = false});
 
+  static bool hasExactArtwork(int level) =>
+      (level >= 1 && level <= 13) ||
+      (level >= 15 && level <= 31) ||
+      (level >= 33 && level <= 55) ||
+      (level >= 57 && level <= 70);
+
+  static String? assetFor(int level) =>
+      hasExactArtwork(level) ? 'assets/tags/sender-level-$level.png' : null;
+
   @override
-  Widget build(BuildContext context) => Semantics(
-    label: 'Sender level $level',
-    child: ExcludeSemantics(
-      child: BadgePill(
-        icon: Icons.star,
-        label: 'LV $level',
-        compact: compact,
-        colors: const [Color(0xFF18C8A8), Color(0xFF067A6B)],
+  Widget build(BuildContext context) {
+    final asset = assetFor(level);
+    if (asset == null) {
+      return Semantics(
+        label: 'Sender level $level',
+        child: ExcludeSemantics(
+          child: BadgePill(
+            icon: Icons.star,
+            label: 'LV $level',
+            compact: compact,
+            colors: const [Color(0xFF18C8A8), Color(0xFF067A6B)],
+          ),
+        ),
+      );
+    }
+    return TagGlow(
+      seed: level,
+      child: Semantics(
+        label: 'Sender level $level',
+        child: Image.asset(
+          asset,
+          height: compact ? 18 : 23,
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.high,
+          errorBuilder: (_, _, _) => BadgePill(
+            icon: Icons.star,
+            label: 'LV $level',
+            compact: compact,
+            colors: const [Color(0xFF18C8A8), Color(0xFF067A6B)],
+          ),
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// Receiver (charm) level: exact supplied heart artwork, as-it-is
 /// with only the white background removed. Supplied levels are
-/// 10-35, 39-45 and 47-70; any other level keeps the drawn heart
+/// 1-35, 39-45 and 47-70 (36, 37, 38 and 46 were not sent);
+/// any other level keeps the drawn heart
 /// pill instead of showing a wrong number.
 class CharmPill extends StatelessWidget {
   final int value;
@@ -481,7 +517,7 @@ class CharmPill extends StatelessWidget {
   const CharmPill({super.key, required this.value, this.compact = false});
 
   static bool hasExactArtwork(int level) =>
-      (level >= 10 && level <= 35) ||
+      (level >= 1 && level <= 35) ||
       (level >= 39 && level <= 45) ||
       (level >= 47 && level <= 70);
 
