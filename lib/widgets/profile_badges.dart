@@ -307,32 +307,79 @@ class BadgePill extends StatelessWidget {
   }
 }
 
+/// Sender (wealth) level: the star pill. No exact sender artwork
+/// was supplied, so this stays the drawn pill.
 class LevelPill extends StatelessWidget {
   final int level;
   final bool compact;
   const LevelPill({super.key, required this.level, this.compact = false});
 
   @override
-  Widget build(BuildContext context) => BadgePill(
-    icon: Icons.star,
-    label: '$level',
-    compact: compact,
-    colors: const [Color(0xFF18C8A8), Color(0xFF067A6B)],
+  Widget build(BuildContext context) => Semantics(
+    label: 'Sender level $level',
+    child: ExcludeSemantics(
+      child: BadgePill(
+        icon: Icons.star,
+        label: '$level',
+        compact: compact,
+        colors: const [Color(0xFF18C8A8), Color(0xFF067A6B)],
+      ),
+    ),
   );
 }
 
+/// Receiver (charm) level: exact supplied heart artwork, as-it-is
+/// with only the white background removed. Supplied levels are
+/// 10-35, 39-45 and 47-70; any other level keeps the drawn heart
+/// pill instead of showing a wrong number.
 class CharmPill extends StatelessWidget {
   final int value;
   final bool compact;
   const CharmPill({super.key, required this.value, this.compact = false});
 
+  static bool hasExactArtwork(int level) =>
+      (level >= 10 && level <= 35) ||
+      (level >= 39 && level <= 45) ||
+      (level >= 47 && level <= 70);
+
+  static String? assetFor(int level) =>
+      hasExactArtwork(level) ? 'assets/tags/receiver-level-$level.png' : null;
+
   @override
-  Widget build(BuildContext context) => BadgePill(
-    icon: Icons.favorite,
-    label: '$value',
-    compact: compact,
-    colors: const [Color(0xFFFF9E57), Color(0xFFD95D0F)],
-  );
+  Widget build(BuildContext context) {
+    final asset = assetFor(value);
+    if (asset == null) {
+      return Semantics(
+        label: 'Receiver level $value',
+        child: ExcludeSemantics(
+          child: BadgePill(
+            icon: Icons.favorite,
+            label: '$value',
+            compact: compact,
+            colors: const [Color(0xFFFF9E57), Color(0xFFD95D0F)],
+          ),
+        ),
+      );
+    }
+    return TagGlow(
+      seed: value,
+      child: Semantics(
+        label: 'Receiver level $value',
+        child: Image.asset(
+          asset,
+          height: compact ? 17 : 22,
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.high,
+          errorBuilder: (_, _, _) => BadgePill(
+            icon: Icons.favorite,
+            label: '$value',
+            compact: compact,
+            colors: const [Color(0xFFFF9E57), Color(0xFFD95D0F)],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class SvipPill extends StatelessWidget {
@@ -604,8 +651,9 @@ class ProfileTags extends StatelessWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       alignment: alignment,
       children: [
-        // Screenshot order: SVIP/VIP tag first, then level and
-        // sending/charm level, then family and role badges.
+        // Screenshot order: SVIP/VIP tag first, then sender level
+        // (star) and receiver/charm level (heart), then family
+        // and role badges.
         if (showTierTag && SvipDecor.isValid(svipTier)) SvipTag(tier: svipTier),
         if (showTierTag && vipTier >= 1 && vipTier <= 8)
           vipTag ?? VipTag(tier: vipTier),

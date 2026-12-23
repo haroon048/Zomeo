@@ -25,13 +25,15 @@ void main() {
         ),
       ),
     );
-    for (final t in ['18', '29', 'Agent', 'Sweet Family']) {
+    for (final t in ['18', 'Agent', 'Sweet Family']) {
       expect(find.text(t), findsOneWidget, reason: t);
     }
     // Exact supplied artwork tags render as images, not text pills.
     for (final t in ['BD', 'Admin', 'Host', 'Agency', 'CS', 'Owner']) {
       expect(find.bySemanticsLabel(t), findsOneWidget, reason: t);
     }
+    expect(find.bySemanticsLabel('Sender level 18'), findsOneWidget);
+    expect(find.bySemanticsLabel('Receiver level 29'), findsOneWidget);
     expect(find.byType(SvipBadge), findsOneWidget);
   });
 
@@ -207,5 +209,38 @@ void main() {
     final rules = File('firestore.rules').readAsStringSync();
     expect(rules, contains("'coin-seller-frame': 0"));
     expect(rules, contains("'coin-seller-frame': 'COIN SELLER'"));
+  });
+
+  testWidgets('receiver level exact artwork mapping and fallback', (
+    tester,
+  ) async {
+    expect(CharmPill.assetFor(10), 'assets/tags/receiver-level-10.png');
+    expect(CharmPill.assetFor(35), 'assets/tags/receiver-level-35.png');
+    expect(CharmPill.assetFor(39), 'assets/tags/receiver-level-39.png');
+    expect(CharmPill.assetFor(45), 'assets/tags/receiver-level-45.png');
+    expect(CharmPill.assetFor(47), 'assets/tags/receiver-level-47.png');
+    expect(CharmPill.assetFor(70), 'assets/tags/receiver-level-70.png');
+    // Not supplied: never show a wrong-number exact tag.
+    for (final missing in [1, 9, 36, 37, 38, 46, 71]) {
+      expect(CharmPill.assetFor(missing), isNull, reason: '$missing');
+    }
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Row(
+            children: [
+              LevelPill(level: 29),
+              CharmPill(value: 29),
+              CharmPill(value: 36),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(find.bySemanticsLabel('Sender level 29'), findsOneWidget);
+    expect(find.bySemanticsLabel('Receiver level 29'), findsOneWidget);
+    expect(find.bySemanticsLabel('Receiver level 36'), findsOneWidget);
+    expect(find.text('36'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
