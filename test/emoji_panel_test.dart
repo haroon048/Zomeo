@@ -45,10 +45,12 @@ void main() {
     expect(pick, contains('sendEmojiReaction'));
     expect(pick, isNot(contains('Navigator.of(context).pop()')));
 
-    // Seat: emoji fills the frame DP, no white circle behind it.
+    // Seat: emoji fits the mic-seat DP circle (not wider than
+    // the seat, frame ring stays visible), no white circle.
     expect(room, contains('size: circleD'));
-    expect(room, contains('fontSize: widget.size * 1.5'));
-    expect(room, contains('maxWidth: widget.size * 1.7'));
+    expect(room, contains('fontSize: widget.size * 1.06'));
+    expect(room, contains('maxWidth: widget.size * 1.06'));
+    expect(room, isNot(contains('fontSize: widget.size * 1.5')));
 
     // Chat card: emoji-only message renders big.
     expect(room, contains('EmojiReactions.isEmojiOnly(m.text)'));
