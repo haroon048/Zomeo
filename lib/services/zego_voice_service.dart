@@ -40,13 +40,15 @@ class ZegoVoiceService {
   bool get speakerOn => _speakerOn;
   bool get isPublishing => _publishing && !_localMuted;
 
+  String? _lastError;
   String get diagnostic {
     final seat = _localSeated ? 'seat yes' : 'listener';
     final mic = _localMuted ? 'mic muted' : 'mic open';
     final login = _loggedIn ? 'room joined' : 'room not joined';
     final publish = _publishing ? 'publishing' : 'not publishing';
     return '${ZegoConfig.buildDiagnostic}, $login, $seat, $mic, '
-        '$publish, streams ${_remoteStreams.length} remote';
+        '$publish, streams ${_remoteStreams.length} remote'
+        '${_lastError == null ? '' : ', last error $_lastError'}';
   }
 
   /// Seated publishers for Zego: muted seated users still publish a
@@ -60,11 +62,12 @@ class ZegoVoiceService {
             .map((member) => member.uid)
             .toList()
           ..sort();
-    return seated.take(VoiceService.maxPublishers).toSet();
+    return seated.take(15).toSet();
   }
 
   void _setStatus(VoiceStatus status, [String? error]) {
     _status = status;
+    if (error != null) _lastError = error;
     onStatus?.call(status, error);
   }
 
@@ -105,11 +108,22 @@ class ZegoVoiceService {
       _bindCallbacks(generation);
       final engine = ZegoExpressEngine.instance;
       await engine.enableCamera(false);
-      final result = await engine.loginRoom(
+      var result = await engine.loginRoom(
         ZegoConfig.roomIdFor(roomId),
         ZegoUser(ZegoConfig.sanitizeId(myUid), myUid),
         config: ZegoRoomConfig.defaultConfig()..isUserStatusNotify = true,
       );
+      for (var attempt = 0;
+          result.errorCode != 0 && attempt < 2 && generation == _generation;
+          attempt++) {
+        await Future<void>.delayed(const Duration(seconds: 2));
+        if (generation != _generation) return false;
+        result = await engine.loginRoom(
+          ZegoConfig.roomIdFor(roomId),
+          ZegoUser(ZegoConfig.sanitizeId(myUid), myUid),
+          config: ZegoRoomConfig.defaultConfig()..isUserStatusNotify = true,
+        );
+      }
       if (generation != _generation) return false;
       if (result.errorCode != 0) {
         _setStatus(VoiceStatus.error, 'Zego login ${result.errorCode}');
@@ -134,7 +148,7 @@ class ZegoVoiceService {
   void _bindCallbacks(int generation) {
     ZegoExpressEngine.onRoomStreamUpdate =
         (roomID, updateType, streamList, extendedData) {
-          if (generation != _generation || !_loggedIn) return;
+          if (generation != _generation) return;
           for (final stream in streamList) {
             if (stream.user.userID == ZegoConfig.sanitizeId(_myUid ?? '')) {
               continue;
@@ -176,7 +190,7 @@ class ZegoVoiceService {
         };
     ZegoExpressEngine.onPlayerStateUpdate =
         (streamID, state, errorCode, extendedData) {
-          if (generation != _generation || !_loggedIn) return;
+          if (generation != _generation) return;
           if (state == ZegoPlayerState.NoPlay &&
               errorCode != 0 &&
               _remoteStreams.containsKey(streamID)) {
@@ -192,7 +206,7 @@ class ZegoVoiceService {
         };
     ZegoExpressEngine.onRoomStateUpdate =
         (roomID, state, errorCode, extendedData) {
-          if (generation != _generation || !_loggedIn) return;
+          if (generation != _generation) return;
           if (state == ZegoRoomState.Disconnected && errorCode != 0) {
             _setStatus(VoiceStatus.error, 'Zego room $errorCode');
           } else if (state == ZegoRoomState.Connected) {
@@ -231,13 +245,15 @@ class ZegoVoiceService {
   }) async {
     _localSeated = localSeated;
     _localMuted = localMuted;
-    _localAllowed =
-        _myUid != null && allowedPublishers(members).contains(_myUid);
+    // Local user seated means publish: own member doc may lag
+    // (online flag / seat not yet mirrored), and gating on it left
+    // the mic silent with no error. Zego handles all 15 seats.
+    _localAllowed = localSeated && _myUid != null;
     if (!_loggedIn) return true;
     if (requestPermission && localSeated) {
       final permission = await Permission.microphone.request();
       if (!permission.isGranted) {
-        _setStatus(VoiceStatus.permissionDenied);
+        _setStatus(VoiceStatus.permissionDenied, 'Microphone permission denied');
         return false;
       }
     }

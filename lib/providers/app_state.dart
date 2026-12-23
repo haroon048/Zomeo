@@ -62,6 +62,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     };
     voiceService.onSpeakingLevels = (levels) {
       if (_disposed) return;
+      voiceDiagnostic = voiceService.diagnostic;
       // Quantize levels: glow only needs coarse steps, and notifying on
       // every 250ms stats poll rebuilt the whole room 8x per second.
       final quantized = {

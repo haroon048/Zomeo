@@ -49,6 +49,7 @@ class HybridVoiceService {
   bool _usingZego = false;
   String? _lastZegoError;
   bool _fellBack = false;
+  int _generation = 0;
   String? _roomId;
   String? _myUid;
   List<RoomMember> _lastMembers = [];
@@ -61,7 +62,11 @@ class HybridVoiceService {
   String? get roomId => _roomId;
   bool get speakerOn => _usingZego ? _zego.speakerOn : _webrtc.speakerOn;
   String get diagnostic {
-    if (_usingZego) return _zego.diagnostic;
+    if (_usingZego) {
+      return _lastZegoError == null
+          ? _zego.diagnostic
+          : '${_zego.diagnostic}; earlier Zego error $_lastZegoError';
+    }
     final zegoNote = _lastZegoError != null
         ? 'Zego failed ($_lastZegoError), WebRTC fallback'
         : ZegoConfig.buildDiagnostic;
@@ -69,12 +74,14 @@ class HybridVoiceService {
   }
 
   Future<void> start(String roomId, String myUid) async {
+    final generation = ++_generation;
     _roomId = roomId;
     _myUid = myUid;
     _fellBack = false;
     if (_preferZego) {
       _usingZego = true;
       final ok = await _zego.start(roomId, myUid);
+      if (generation != _generation) return;
       if (ok) {
         if (_lastMembers.isNotEmpty) {
           await _zego.updateMembers(
@@ -150,6 +157,7 @@ class HybridVoiceService {
   }
 
   Future<void> stop() async {
+    _generation++;
     _roomId = null;
     _myUid = null;
     _lastMembers = [];
