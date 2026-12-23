@@ -1,0 +1,54 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:zomeo/providers/app_state.dart';
+import 'package:zomeo/theme/app_theme.dart';
+import 'package:zomeo/views/level/level_screen.dart';
+
+void main() {
+  test('exact supplied level badge artwork is installed', () {
+    for (final name in [
+      'top-gifter',
+      'voice-star',
+      'fan-favorite',
+      'room-legend',
+    ]) {
+      final file = File('assets/cards/level-badge-$name.jpg');
+      expect(file.existsSync(), isTrue, reason: name);
+      expect(file.lengthSync(), greaterThan(30000), reason: name);
+    }
+  });
+
+  testWidgets('level screen shows exact badges and perks', (tester) async {
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>(
+        create: (_) => AppState(),
+        child: MaterialApp(
+          theme: AppTheme.theme,
+          home: const LevelScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Level and badges'), findsOneWidget);
+    expect(find.text('Badges'), findsOneWidget);
+    expect(find.text('Perks'), findsOneWidget);
+    expect(find.byIcon(Icons.lock), findsNWidgets(2));
+    final assets = tester
+        .widgetList<Image>(find.byType(Image))
+        .map((image) => image.image)
+        .whereType<AssetImage>()
+        .map((image) => image.assetName)
+        .where((name) => name.contains('level-badge-'))
+        .toList();
+    expect(assets, [
+      'assets/cards/level-badge-top-gifter.jpg',
+      'assets/cards/level-badge-voice-star.jpg',
+      'assets/cards/level-badge-fan-favorite.jpg',
+      'assets/cards/level-badge-room-legend.jpg',
+    ]);
+  });
+}
