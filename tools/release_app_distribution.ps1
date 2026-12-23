@@ -46,16 +46,24 @@ function Assert-LastExit([string]$Step) {
 # so stop BEFORE bumping the version or building the APK.
 if (-not $Testers -and $Groups) {
   $groupList = firebase appdistribution:groups:list --project $projectId 2>&1 | Out-String
-  if ($LASTEXITCODE -ne 0) {
-    Write-Host $groupList
-    throw "firebase appdistribution:groups:list failed (exit code $LASTEXITCODE). Nothing was distributed."
-  }
+  $groupExit = $LASTEXITCODE
+  # firebase-tools can print the full group table and "Groups listed
+  # successfully" and THEN crash with "An unexpected error has occurred"
+  # (exit code 2). The alias appearing in that table is the proof this
+  # preflight needs, so a non-zero exit alone must not stop the release.
+  # Only fail when an alias is missing from the output.
   foreach ($alias in ($Groups -split ",")) {
     $alias = $alias.Trim()
     if ($alias -and $groupList -notmatch "(?m)(^|[\s|])$([regex]::Escape($alias))([\s|]|$)") {
       Write-Host $groupList
+      if ($groupExit -ne 0) {
+        throw "firebase appdistribution:groups:list failed (exit code $groupExit) and group alias '$alias' was not in its output. Nothing was distributed. Version was NOT bumped."
+      }
       throw "Tester group alias '$alias' not found in project $projectId. Create the 'Zomeo Testers' group (alias zomeo-testers) in Firebase Console > App Distribution > Testers and Groups, add the tester emails to it, then run again. Version was NOT bumped."
     }
+  }
+  if ($groupExit -ne 0) {
+    Write-Host "Note: firebase groups:list exited with code $groupExit after listing the group; continuing because '$Groups' was in its output."
   }
   Write-Host "Tester group OK: $Groups"
 }
@@ -98,6 +106,18 @@ $argsList = @("appdistribution:distribute", $apk, "--app", $appId,
               "--release-notes-file", "distribution/release-notes.txt")
 if ($Testers) { $argsList += @("--testers", $Testers) }
 elseif ($Groups) { $argsList += @("--groups", $Groups) }
-firebase @argsList
-Assert-LastExit "firebase appdistribution:distribute"
+# Same firebase-tools crash-after-success as groups:list above: if the
+# output already says the release was distributed successfully, a
+# non-zero exit code afterwards does not mean nothing was distributed.
+$distLines = @()
+firebase @argsList 2>&1 | Tee-Object -Variable distLines
+$distExit = $LASTEXITCODE
+if ($distExit -ne 0) {
+  $distText = $distLines | Out-String
+  if ($distText -match "distributed[^\r\n]*successfully") {
+    Write-Host "Note: firebase distribute exited with code $distExit after reporting success; treating the release as distributed."
+  } else {
+    throw "firebase appdistribution:distribute failed (exit code $distExit). Nothing was distributed."
+  }
+}
 Write-Host "Done. Release sent to group '$Groups'. Testers in that group get the email / in-app update."
