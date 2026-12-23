@@ -8,6 +8,7 @@ import 'package:zomeo/models/room_model.dart';
 import 'package:zomeo/providers/app_state.dart';
 import 'package:zomeo/theme/app_theme.dart';
 import 'package:zomeo/views/room/room_screen.dart';
+import 'package:zomeo/widgets/golden_id_badge.dart';
 import 'package:zomeo/widgets/profile_badges.dart';
 
 void main() {
@@ -87,12 +88,12 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Farhan').first);
     await tester.pump(const Duration(milliseconds: 400));
-    // Reference card: wings backdrop, ID pill + number, tag row,
-    // Follow/Mention/Chat/Profile/Gift, icon-only moderation row,
-    // speaker + report side buttons.
+    // Reference card: wings backdrop, new royal ID chip with the
+    // real number, tag row, Follow/Mention/Chat/Profile/Gift,
+    // icon-only moderation row, speaker + report side buttons.
     expect(find.byType(GoldenWingsBackdrop), findsOneWidget);
     expect(find.byType(GlowingGoldCard), findsOneWidget);
-    expect(find.text('ID'), findsOneWidget);
+    expect(find.byType(RoyalIdBadge), findsOneWidget);
     expect(find.text('10425585'), findsOneWidget);
     expect(find.text('Follow'), findsOneWidget);
     expect(find.text('Mention'), findsOneWidget);

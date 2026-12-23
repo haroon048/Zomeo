@@ -4884,6 +4884,8 @@ class _RoomScreenState extends State<RoomScreen> {
     if (isRoomHost && targetRank < 50) targetRank = 50;
     final displayId = (member?.zomeoId ?? '').isNotEmpty
         ? member!.zomeoId
+        : user.zomeoId.isNotEmpty
+        ? user.zomeoId
         : (user.id > 0 ? '${user.id}' : '');
     showModalBottomSheet(
       context: context,
@@ -5005,37 +5007,34 @@ class _RoomScreenState extends State<RoomScreen> {
                               ),
                             ),
                             if (liveDisplayId.isNotEmpty) ...[
-                              const SizedBox(height: 5),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 2,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFF8E87A0),
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                    child: Text(
-                                      'ID',
-                                      style: AppTheme.body(
-                                        11,
-                                        weight: FontWeight.w800,
-                                        color: Colors.white,
-                                      ).copyWith(fontStyle: FontStyle.italic),
-                                    ),
+                              const SizedBox(height: 7),
+                              // New royal red/gold ID chip (same exact
+                              // supplied plate as Me / public profile)
+                              // with the real dynamic ID; tap copies.
+                              Semantics(
+                                button: true,
+                                label: 'ID $liveDisplayId, tap to copy',
+                                child: InkWell(
+                                  onTap: () async {
+                                    await Clipboard.setData(
+                                      ClipboardData(text: liveDisplayId),
+                                    );
+                                    if (sheetContext.mounted) {
+                                      ScaffoldMessenger.of(
+                                        sheetContext,
+                                      ).showSnackBar(
+                                        const SnackBar(
+                                          content: Text('ID copied'),
+                                        ),
+                                      );
+                                    }
+                                  },
+                                  borderRadius: BorderRadius.circular(999),
+                                  child: RoyalIdBadge(
+                                    id: liveDisplayId,
+                                    width: 196,
                                   ),
-                                  const SizedBox(width: 7),
-                                  Text(
-                                    liveDisplayId,
-                                    style: AppTheme.display(
-                                      18,
-                                      color: const Color(0xFFFFE9A8),
-                                    ),
-                                  ),
-                                ],
+                                ),
                               ),
                             ],
                             const SizedBox(height: 9),
