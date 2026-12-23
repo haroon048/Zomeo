@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
 
 import '../models/relationship_model.dart';
 import '../models/user_profile.dart';
@@ -9,6 +10,8 @@ class RelationshipService {
   final FirebaseFirestore? _firestore;
 
   FirebaseFirestore get firestore => _firestore ?? FirebaseFirestore.instance;
+
+  bool get isReady => _firestore != null || Firebase.apps.isNotEmpty;
 
   CollectionReference<Map<String, dynamic>> get _relationships =>
       firestore.collection('relationships');
@@ -39,20 +42,45 @@ class RelationshipService {
   }
 
   Stream<Set<String>> activeCpUidsStream() {
-    return _relationships.where('type', isEqualTo: 'cp').limit(200).snapshots().map((
-      snapshot,
-    ) {
-      final uids = <String>{};
-      for (final doc in snapshot.docs) {
-        final record = RelationshipRecord.fromMap(doc.id, doc.data());
-        if (record.isActive) uids.addAll(record.members);
-      }
-      return uids;
-    });
+    return _relationships
+        .where('type', isEqualTo: 'cp')
+        .limit(200)
+        .snapshots()
+        .map((snapshot) {
+          final uids = <String>{};
+          for (final doc in snapshot.docs) {
+            final record = RelationshipRecord.fromMap(doc.id, doc.data());
+            if (record.isActive) uids.addAll(record.members);
+          }
+          return uids;
+        });
+  }
+
+  Stream<List<RelationshipRecord>> cpRankingStream() {
+    if (!isReady) return Stream.value(const []);
+    return _relationships
+        .where('type', isEqualTo: 'cp')
+        .limit(200)
+        .snapshots()
+        .map((snapshot) {
+          final records = snapshot.docs
+              .map((doc) => RelationshipRecord.fromMap(doc.id, doc.data()))
+              .where((record) => record.isActive && record.members.length >= 2)
+              .toList();
+          records.sort((a, b) {
+            final aDate = a.acceptedAt ?? a.createdAt;
+            final bDate = b.acceptedAt ?? b.createdAt;
+            if (aDate == null && bDate == null) return 0;
+            if (aDate == null) return 1;
+            if (bDate == null) return -1;
+            return aDate.compareTo(bDate);
+          });
+          return records;
+        });
   }
 
   Stream<UserProfile?> profileStream(String uid) {
-    if (uid.isEmpty) return Stream.value(null);
+    if (uid.isEmpty || !isReady) return Stream.value(null);
     return firestore.collection('users').doc(uid).snapshots().map((doc) {
       final data = doc.data();
       return data == null ? null : UserProfile.fromMap(doc.id, data);

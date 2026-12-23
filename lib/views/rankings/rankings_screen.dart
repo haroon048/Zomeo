@@ -6,6 +6,7 @@ import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/pro_widgets.dart';
 import '../../widgets/vip_decor.dart';
+import '../../models/relationship_model.dart';
 import '../../models/user_profile.dart';
 import '../../services/relationship_service.dart';
 import '../../widgets/golden_id_badge.dart';
@@ -107,7 +108,20 @@ class RankingsScreen extends StatelessWidget {
 
   Widget _body(BuildContext context, AppState state) {
     if (state.rankTab == 'CP') {
-      return _empty('CP rankings are not live yet.');
+      return StreamBuilder<List<RelationshipRecord>>(
+        stream: RelationshipService().cpRankingStream(),
+        builder: (context, snapshot) {
+          if (snapshot.hasError) return _empty('Rankings could not load.');
+          if (!snapshot.hasData) return _loading();
+          final couples = snapshot.data!;
+          if (couples.isEmpty) return _empty('No CP couples yet.');
+          return ListView.builder(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
+            itemCount: couples.length,
+            itemBuilder: (_, index) => _cpRow(context, index, couples[index]),
+          );
+        },
+      );
     }
     if (state.rankTab == 'Rooms') {
       return StreamBuilder<List<RoomModel>>(
@@ -126,6 +140,8 @@ class RankingsScreen extends StatelessWidget {
               rooms[index].title,
               rooms[index].hostName,
               rooms[index].coins,
+              imageUrl: rooms[index].coverUrl,
+              uid: rooms[index].hostUid,
             ),
           );
         },
@@ -164,6 +180,138 @@ class RankingsScreen extends StatelessWidget {
     );
   }
 
+  Widget _cpRow(BuildContext context, int index, RelationshipRecord couple) {
+    final top = index < 3;
+    return ProCard(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              gradient: top ? AppTheme.goldGradient : null,
+              color: top ? null : AppTheme.card2,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: top ? Colors.white : AppTheme.line,
+                width: 1.5,
+              ),
+            ),
+            child: Text(
+              '${index + 1}',
+              style: AppTheme.display(
+                16,
+                color: top ? AppTheme.darkText : AppTheme.muted,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          _cpAvatar(couple.members.firstOrNull ?? ''),
+          Transform.translate(
+            offset: const Offset(-10, 0),
+            child: _cpAvatar(
+              couple.members.length > 1 ? couple.members[1] : '',
+            ),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _cpNames(couple),
+                const SizedBox(height: 2),
+                Text(
+                  '${couple.daysAt(DateTime.now())} days together',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.body(
+                    12,
+                    weight: FontWeight.w600,
+                    color: AppTheme.muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Icon(Icons.favorite, color: AppTheme.pink, size: 20),
+        ],
+      ),
+    );
+  }
+
+  Widget _cpAvatar(String uid) {
+    return StreamBuilder<UserProfile?>(
+      stream: RelationshipService().profileStream(uid),
+      builder: (context, snapshot) {
+        final profile = snapshot.data;
+        final url = profile?.avatarUrl ?? '';
+        final initial = profile?.nickname.trim().isNotEmpty == true
+            ? profile!.nickname.trim().substring(0, 1).toUpperCase()
+            : '?';
+        return Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: AppTheme.gold2, width: 2),
+          ),
+          child: ClipOval(
+            child: url.isEmpty
+                ? Container(
+                    color: AppTheme.card2,
+                    alignment: Alignment.center,
+                    child: Text(
+                      initial,
+                      style: AppTheme.display(15, color: AppTheme.gold2),
+                    ),
+                  )
+                : Image.network(
+                    url,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => Container(
+                      color: AppTheme.card2,
+                      alignment: Alignment.center,
+                      child: Text(
+                        initial,
+                        style: AppTheme.display(15, color: AppTheme.gold2),
+                      ),
+                    ),
+                  ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _cpNames(RelationshipRecord couple) {
+    final firstUid = couple.members.firstOrNull ?? '';
+    final secondUid = couple.members.length > 1 ? couple.members[1] : '';
+    return StreamBuilder<UserProfile?>(
+      stream: RelationshipService().profileStream(firstUid),
+      builder: (context, firstSnapshot) {
+        return StreamBuilder<UserProfile?>(
+          stream: RelationshipService().profileStream(secondUid),
+          builder: (context, secondSnapshot) {
+            final names = [
+              if (firstSnapshot.data?.nickname.isNotEmpty == true)
+                firstSnapshot.data!.nickname,
+              if (secondSnapshot.data?.nickname.isNotEmpty == true)
+                secondSnapshot.data!.nickname,
+            ];
+            return Text(
+              names.isEmpty ? 'Loading…' : names.join(' & '),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTheme.body(15, weight: FontWeight.w800),
+            );
+          },
+        );
+      },
+    );
+  }
+
   Widget _loading() => const ProLoading(label: 'Loading rankings…');
 
   Widget _empty(String text) {
@@ -178,6 +326,7 @@ class RankingsScreen extends StatelessWidget {
     int value, {
     int vipTier = 0,
     String uid = '',
+    String imageUrl = '',
   }) {
     final state = context.read<AppState>();
     final top = index < 3;
@@ -215,6 +364,35 @@ class RankingsScreen extends StatelessWidget {
               ),
             ),
           ),
+          if (imageUrl.isNotEmpty || uid.isNotEmpty) ...[
+            const SizedBox(width: 12),
+            if (imageUrl.isNotEmpty)
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: AppTheme.gold2, width: 2),
+                ),
+                child: ClipOval(
+                  child: Image.network(
+                    imageUrl,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => Container(
+                      color: AppTheme.card2,
+                      alignment: Alignment.center,
+                      child: const Icon(
+                        Icons.meeting_room,
+                        color: AppTheme.gold2,
+                        size: 20,
+                      ),
+                    ),
+                  ),
+                ),
+              )
+            else
+              _cpAvatar(uid),
+          ],
           const SizedBox(width: 12),
           Expanded(
             child: Column(

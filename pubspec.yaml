@@ -41,6 +41,7 @@ flutter:
     - assets/tags/
     - assets/cards/
     - assets/theme/
+    - assets/ranking/
   fonts:
     - family: Baloo2
       fonts:

@@ -11,7 +11,10 @@ import '../../widgets/app_logo.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../widgets/gold_button.dart';
 import '../../widgets/pro_widgets.dart';
+import '../../widgets/ranking_card.dart';
 import '../../widgets/room_card.dart';
+import '../../models/relationship_model.dart';
+import '../../services/relationship_service.dart';
 import '../messages/notifications_screen.dart';
 import '../rankings/family_ranking_screen.dart';
 import '../rankings/rankings_screen.dart';
@@ -404,19 +407,27 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _rankingCards(AppState state) {
     final rooms = [...state.homeRoomList()]
       ..sort((a, b) => b.coins.compareTo(a.coins));
-    final topRoom = rooms.firstOrNull;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
-            child: _rankingCard(
+            child: RankingCard(
               title: 'Room ranking',
-              subtitle: topRoom == null
-                  ? 'No rooms yet'
-                  : '${topRoom.title}\n${state.formatNumber(topRoom.coins)} gift coins',
-              icon: Icons.meeting_room,
+              asset: RankingCard.roomAsset,
+              emptyText: 'No rooms yet',
+              entries: rooms
+                  .take(3)
+                  .map(
+                    (room) => RankingEntry(
+                      name: room.title,
+                      detail: '${state.formatNumber(room.coins)} coins',
+                      imageUrl: room.coverUrl,
+                      uids: [room.hostUid],
+                    ),
+                  )
+                  .toList(),
               onTap: () {
                 state.setRankTab('Rooms');
                 Navigator.of(context).push(
@@ -427,14 +438,33 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: _rankingCard(
-              title: 'CP ranking',
-              subtitle: 'CP rankings\nTop couples',
-              icon: Icons.favorite,
-              onTap: () {
-                state.setRankTab('CP');
-                Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const RankingsScreen()),
+            child: StreamBuilder<List<RelationshipRecord>>(
+              stream: RelationshipService().cpRankingStream(),
+              builder: (context, snapshot) {
+                final couples = snapshot.data ?? const <RelationshipRecord>[];
+                return RankingCard(
+                  title: 'CP ranking',
+                  asset: RankingCard.cpAsset,
+                  emptyText: snapshot.hasError
+                      ? 'Could not load'
+                      : !snapshot.hasData
+                      ? 'Loading...'
+                      : 'No CP yet',
+                  entries: couples
+                      .take(3)
+                      .map(
+                        (couple) => RankingEntry(
+                          detail: '${couple.daysAt(DateTime.now())} days',
+                          uids: couple.members.take(2).toList(),
+                        ),
+                      )
+                      .toList(),
+                  onTap: () {
+                    state.setRankTab('CP');
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const RankingsScreen()),
+                    );
+                  },
                 );
               },
             ),
@@ -448,17 +478,32 @@ class _HomeScreenState extends State<HomeScreen> {
                 return StreamBuilder<List<GroupMember>>(
                   stream: state.phase2Service.familyMembersStream(),
                   builder: (context, memberSnapshot) {
-                    final members = memberSnapshot.data;
-                    return _rankingCard(
+                    final members =
+                        memberSnapshot.data ?? const <GroupMember>[];
+                    return RankingCard(
                       title: 'Family ranking',
-                      subtitle: familySnapshot.hasError
+                      asset: RankingCard.familyAsset,
+                      emptyText: familySnapshot.hasError
                           ? 'Could not load'
                           : !familySnapshot.hasData
                           ? 'Loading...'
                           : family == null
                           ? 'No family yet'
-                          : '${family.name}\n${members?.length ?? 0} members',
-                      icon: Icons.family_restroom,
+                          : 'No members yet',
+                      entries: family == null
+                          ? const []
+                          : members
+                                .take(3)
+                                .map(
+                                  (member) => RankingEntry(
+                                    name: member.nickname,
+                                    detail:
+                                        '${family.name} • ${member.checkInCount} check-ins',
+                                    imageUrl: member.avatarUrl,
+                                    uids: [member.uid],
+                                  ),
+                                )
+                                .toList(),
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute(
                           builder: (_) => const FamilyRankingScreen(),
@@ -472,164 +517,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-    );
-  }
-
-  Widget _rankingCard({
-    required String title,
-    required String subtitle,
-    required IconData icon,
-    required VoidCallback onTap,
-  }) {
-    final radius = BorderRadius.circular(16);
-    return Material(
-      color: Colors.transparent,
-      borderRadius: radius,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: radius,
-        child: Ink(
-          height: 180,
-          padding: const EdgeInsets.fromLTRB(6, 10, 6, 8),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xFF5C0E18), Color(0xFFB4001E), Color(0xFF3D060D)],
-            ),
-            borderRadius: radius,
-            border: Border.all(color: AppTheme.gold2, width: 1.6),
-            boxShadow: [
-              BoxShadow(
-                color: AppTheme.festiveRed.withValues(alpha: 0.4),
-                blurRadius: 16,
-                offset: const Offset(0, 7),
-              ),
-            ],
-          ),
-          child: Column(
-            children: [
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  style: AppTheme.display(14, color: AppTheme.gold2),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Stack(
-                clipBehavior: Clip.none,
-                alignment: Alignment.center,
-                children: [
-                  Positioned(
-                    left: -22,
-                    bottom: -6,
-                    child: _rankCircle('TOP 3', 30),
-                  ),
-                  Positioned(
-                    right: -22,
-                    bottom: -6,
-                    child: _rankCircle('TOP 2', 30),
-                  ),
-                  Container(
-                    width: 54,
-                    height: 54,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: const RadialGradient(
-                        colors: [Color(0xFF7A0E18), Color(0xFF2B0B10)],
-                      ),
-                      border: Border.all(color: AppTheme.gold2, width: 2.4),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppTheme.gold2.withValues(alpha: 0.55),
-                          blurRadius: 16,
-                        ),
-                      ],
-                    ),
-                    child: Icon(icon, size: 27, color: AppTheme.gold2),
-                  ),
-                  const Positioned(
-                    top: -13,
-                    child: Icon(
-                      Icons.workspace_premium,
-                      size: 20,
-                      color: AppTheme.gold2,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  gradient: AppTheme.goldGradient,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  'TOP 1',
-                  style: AppTheme.body(
-                    9,
-                    weight: FontWeight.w800,
-                    color: AppTheme.darkText,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Expanded(
-                child: Text(
-                  subtitle,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: AppTheme.body(
-                    10,
-                    weight: FontWeight.w700,
-                    color: Colors.white.withValues(alpha: 0.94),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _rankCircle(String label, double size) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: const Color(0xFF2B0B10),
-            border: Border.all(
-              color: AppTheme.gold.withValues(alpha: 0.8),
-              width: 1.6,
-            ),
-          ),
-        ),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-          decoration: BoxDecoration(
-            color: AppTheme.gold.withValues(alpha: 0.9),
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: Text(
-            label,
-            style: AppTheme.body(
-              7,
-              weight: FontWeight.w800,
-              color: AppTheme.darkText,
-            ),
-          ),
-        ),
-      ],
     );
   }
 

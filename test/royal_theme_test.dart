@@ -73,9 +73,9 @@ void main() {
     expect(find.text('SVIP'), findsOneWidget);
     expect(find.text('Search rooms, users...'), findsOneWidget);
     expect(find.text('Go'), findsOneWidget);
-    expect(find.text('Room ranking'), findsOneWidget);
-    expect(find.text('CP ranking'), findsOneWidget);
-    expect(find.text('Family ranking'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Room ranking')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('CP ranking')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Family ranking')), findsOneWidget);
     expect(find.text('Global Room'), findsOneWidget);
     expect(find.text('Pakistan'), findsOneWidget);
     expect(find.text('Bangladesh'), findsOneWidget);
