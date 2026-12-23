@@ -4272,8 +4272,8 @@ class _RoomScreenState extends State<RoomScreen> {
           bool divider = true,
         }) {
           final color = enabled
-              ? const Color(0xFF25213A)
-              : const Color(0xFF9A96AD);
+              ? AppTheme.text
+              : AppTheme.muted.withValues(alpha: 0.55);
           return Material(
             color: Colors.transparent,
             child: InkWell(
@@ -4315,10 +4315,16 @@ class _RoomScreenState extends State<RoomScreen> {
               top: top,
               width: popupWidth,
               child: Material(
-                color: AppTheme.card,
+                color: AppTheme.card2,
                 elevation: 14,
                 shadowColor: Colors.black.withValues(alpha: 0.35),
-                borderRadius: BorderRadius.circular(12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: BorderSide(
+                    color: AppTheme.gold.withValues(alpha: 0.75),
+                    width: 1.2,
+                  ),
+                ),
                 clipBehavior: Clip.antiAlias,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
