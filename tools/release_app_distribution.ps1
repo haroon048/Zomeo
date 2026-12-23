@@ -41,12 +41,74 @@ function Assert-LastExit([string]$Step) {
   }
 }
 
+# Run firebase with stdout/stderr redirected to files instead of through
+# the PowerShell pipeline. The groups table is drawn with Unicode box
+# characters; piping it through Windows PowerShell 5.1 mangles the
+# encoding (the alias ends up interleaved with NUL/garbled bytes), so
+# matching the group alias in the captured text failed even though the
+# table on screen clearly showed it. Reading the raw bytes and decoding
+# UTF-8/UTF-16 ourselves keeps the ASCII alias intact.
+function Invoke-FirebaseCaptured([string[]]$FirebaseArgs) {
+  $outFile = [System.IO.Path]::GetTempFileName()
+  $errFile = [System.IO.Path]::GetTempFileName()
+  $oldForceColor = $env:FORCE_COLOR
+  $oldNoColor = $env:NO_COLOR
+  try {
+    $env:FORCE_COLOR = "0"
+    $env:NO_COLOR = "1"
+    $proc = Start-Process -FilePath "firebase" -ArgumentList $FirebaseArgs `
+      -NoNewWindow -Wait -PassThru `
+      -RedirectStandardOutput $outFile -RedirectStandardError $errFile
+    $text = ""
+    foreach ($file in @($outFile, $errFile)) {
+      $bytes = [System.IO.File]::ReadAllBytes($file)
+      if ($bytes.Length -eq 0) { continue }
+      $nulCount = 0
+      foreach ($b in $bytes) { if ($b -eq 0) { $nulCount++ } }
+      if ($nulCount -gt ($bytes.Length / 4)) {
+        $text += [System.Text.Encoding]::Unicode.GetString($bytes)
+      } else {
+        $text += [System.Text.Encoding]::UTF8.GetString($bytes)
+      }
+      $text += "`n"
+    }
+    # Strip NULs and ANSI colour escapes, then blank out every remaining
+    # non-ASCII character (box-drawing table borders) so plain ASCII
+    # matching of the alias / success line cannot be broken by encoding.
+    $text = $text -replace "`0", ""
+    $text = $text -replace "$([char]27)\[[0-9;]*m", ""
+    $ascii = $text -replace "[^\x20-\x7E\r\n]", " "
+    return @{ Text = $text; Ascii = $ascii; ExitCode = $proc.ExitCode }
+  } finally {
+    $env:FORCE_COLOR = $oldForceColor
+    $env:NO_COLOR = $oldNoColor
+    Remove-Item $outFile, $errFile -Force -ErrorAction SilentlyContinue
+  }
+}
+
 # Preflight: the group alias must really exist in the Firebase project.
 # Sending to a wrong/empty alias uploads a build nobody is notified about,
 # so stop BEFORE bumping the version or building the APK.
 if (-not $Testers -and $Groups) {
-  $groupList = firebase appdistribution:groups:list --project $projectId 2>&1 | Out-String
-  $groupExit = $LASTEXITCODE
+  $groupResult = Invoke-FirebaseCaptured @("appdistribution:groups:list", "--project", $projectId)
+  $groupExit = $groupResult.ExitCode
+  $groupAscii = $groupResult.Ascii
+  # If the table capture still does not show an alias, retry once with
+  # --json: JSON has no box-drawing table, so there is nothing for the
+  # console encoding to mangle.
+  $missingAlias = $false
+  foreach ($alias in ($Groups -split ",")) {
+    $alias = $alias.Trim()
+    if ($alias -and $groupAscii -notmatch [regex]::Escape($alias)) { $missingAlias = $true }
+  }
+  if ($missingAlias) {
+    $jsonResult = Invoke-FirebaseCaptured @("appdistribution:groups:list", "--project", $projectId, "--json")
+    if ($jsonResult.Ascii -match [regex]::Escape(($Groups -split ",")[0].Trim())) {
+      $groupResult = $jsonResult
+      $groupExit = $jsonResult.ExitCode
+      $groupAscii = $jsonResult.Ascii
+    }
+  }
   # firebase-tools can print the full group table and "Groups listed
   # successfully" and THEN crash with "An unexpected error has occurred"
   # (exit code 2). The alias appearing in that table is the proof this
@@ -54,8 +116,8 @@ if (-not $Testers -and $Groups) {
   # Only fail when an alias is missing from the output.
   foreach ($alias in ($Groups -split ",")) {
     $alias = $alias.Trim()
-    if ($alias -and $groupList -notmatch "(?m)(^|[\s|])$([regex]::Escape($alias))([\s|]|$)") {
-      Write-Host $groupList
+    if ($alias -and $groupAscii -notmatch [regex]::Escape($alias)) {
+      Write-Host $groupResult.Text
       if ($groupExit -ne 0) {
         throw "firebase appdistribution:groups:list failed (exit code $groupExit) and group alias '$alias' was not in its output. Nothing was distributed. Version was NOT bumped."
       }
@@ -109,12 +171,11 @@ elseif ($Groups) { $argsList += @("--groups", $Groups) }
 # Same firebase-tools crash-after-success as groups:list above: if the
 # output already says the release was distributed successfully, a
 # non-zero exit code afterwards does not mean nothing was distributed.
-$distLines = @()
-firebase @argsList 2>&1 | Tee-Object -Variable distLines
-$distExit = $LASTEXITCODE
+$distResult = Invoke-FirebaseCaptured $argsList
+Write-Host $distResult.Text
+$distExit = $distResult.ExitCode
 if ($distExit -ne 0) {
-  $distText = $distLines | Out-String
-  if ($distText -match "distributed[^\r\n]*successfully") {
+  if ($distResult.Ascii -match "distributed[^\r\n]*successfully") {
     Write-Host "Note: firebase distribute exited with code $distExit after reporting success; treating the release as distributed."
   } else {
     throw "firebase appdistribution:distribute failed (exit code $distExit). Nothing was distributed."
