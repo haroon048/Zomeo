@@ -4653,7 +4653,7 @@ class _RoomScreenState extends State<RoomScreen> {
                   context,
                 ).showSnackBar(SnackBar(content: Text(reason))),
           child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 10),
+            padding: const EdgeInsets.symmetric(vertical: 8),
             decoration: BoxDecoration(
               border: divider
                   ? Border(
@@ -4663,12 +4663,43 @@ class _RoomScreenState extends State<RoomScreen> {
                     )
                   : null,
             ),
-            child: Icon(
-              icon,
-              size: 24,
-              color: enabled
-                  ? const Color(0xFF4E342E)
-                  : const Color(0xFF9E9E9E).withValues(alpha: 0.55),
+            child: Center(
+              child: Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF4A0E16), Color(0xFF2B0B10)],
+                  ),
+                  border: Border.all(
+                    color: enabled
+                        ? const Color(0xFFD9A514).withValues(alpha: 0.85)
+                        : AppTheme.muted.withValues(alpha: 0.35),
+                    width: 1.2,
+                  ),
+                  boxShadow: enabled
+                      ? [
+                          BoxShadow(
+                            color: const Color(
+                              0xFFB4001E,
+                            ).withValues(alpha: 0.4),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ]
+                      : null,
+                ),
+                child: Icon(
+                  icon,
+                  size: 20,
+                  color: enabled
+                      ? const Color(0xFFFFD76A)
+                      : AppTheme.muted.withValues(alpha: 0.45),
+                ),
+              ),
             ),
           ),
         ),
@@ -4680,12 +4711,16 @@ class _RoomScreenState extends State<RoomScreen> {
     return Padding(
       padding: const EdgeInsets.only(left: 8),
       child: Material(
-        color: const Color(0xFF8D6E63).withValues(alpha: 0.45),
-        shape: const CircleBorder(),
+        color: const Color(0xFF4A0E16),
+        shape: const CircleBorder(
+          side: BorderSide(color: Color(0xFFD9A514), width: 1.2),
+        ),
+        elevation: 4,
+        shadowColor: const Color(0xFFB4001E).withValues(alpha: 0.5),
         child: IconButton(
           tooltip: tooltip,
           visualDensity: VisualDensity.compact,
-          icon: Icon(icon, size: 21, color: Colors.white),
+          icon: Icon(icon, size: 21, color: const Color(0xFFFFD76A)),
           onPressed: onTap,
         ),
       ),
@@ -4811,37 +4846,77 @@ class _RoomScreenState extends State<RoomScreen> {
   Widget _popupAction(
     IconData icon,
     String label,
-    Color color,
-    VoidCallback? onTap,
-  ) {
+    VoidCallback? onTap, {
+    bool highlighted = false,
+  }) {
+    final enabled = onTap != null;
     return Expanded(
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                size: 29,
-                color: onTap == null ? color.withValues(alpha: 0.35) : color,
-              ),
-              const SizedBox(height: 3),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  style: AppTheme.body(
-                    11.5,
-                    weight: FontWeight.w700,
-                    color: const Color(0xFF5D4037),
+        borderRadius: BorderRadius.circular(16),
+        child: Opacity(
+          opacity: enabled ? 1 : 0.38,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: highlighted
+                        ? const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [Color(0xFFFFD76A), Color(0xFFD9A514)],
+                          )
+                        : const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [Color(0xFFE51B23), Color(0xFF7A0E18)],
+                          ),
+                    border: Border.all(
+                      color: const Color(0xFFFFD76A),
+                      width: 1.6,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: (highlighted
+                                ? const Color(0xFFD9A514)
+                                : const Color(0xFFB4001E))
+                            .withValues(alpha: 0.55),
+                        blurRadius: 12,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: Icon(
+                    icon,
+                    size: 24,
+                    color: highlighted
+                        ? const Color(0xFF7A0E18)
+                        : const Color(0xFFFFE9A8),
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 5),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: AppTheme.body(
+                      11.5,
+                      weight: FontWeight.w800,
+                      color: highlighted
+                          ? const Color(0xFFFFD76A)
+                          : AppTheme.text,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -5095,9 +5170,6 @@ class _RoomScreenState extends State<RoomScreen> {
                                 _popupAction(
                                   Icons.favorite,
                                   following ? 'Followed' : 'Follow',
-                                  following
-                                      ? const Color(0xFFB0BEC5)
-                                      : const Color(0xFFFF2E88),
                                   isSelf || user.uid.isEmpty
                                       ? null
                                       : () async {
@@ -5106,11 +5178,11 @@ class _RoomScreenState extends State<RoomScreen> {
                                             setSheetState(() {});
                                           }
                                         },
+                                  highlighted: following,
                                 ),
                                 _popupAction(
                                   Icons.alternate_email,
                                   'Mention',
-                                  const Color(0xFF00BFA5),
                                   () {
                                     Navigator.of(sheetContext).pop();
                                     setState(() {
@@ -5130,7 +5202,6 @@ class _RoomScreenState extends State<RoomScreen> {
                                 _popupAction(
                                   Icons.chat_bubble,
                                   'Chat',
-                                  const Color(0xFF43A047),
                                   isSelf || user.uid.isEmpty
                                       ? null
                                       : () {
@@ -5164,7 +5235,6 @@ class _RoomScreenState extends State<RoomScreen> {
                                 _popupAction(
                                   Icons.description,
                                   'Profile',
-                                  const Color(0xFF42A5F5),
                                   () {
                                     Navigator.of(sheetContext).pop();
                                     Navigator.of(context).push(
@@ -5200,7 +5270,6 @@ class _RoomScreenState extends State<RoomScreen> {
                                 _popupAction(
                                   Icons.card_giftcard,
                                   'Gift',
-                                  const Color(0xFFFF5722),
                                   user.uid.isEmpty
                                       ? null
                                       : () {
@@ -5219,6 +5288,7 @@ class _RoomScreenState extends State<RoomScreen> {
                                             ),
                                           );
                                         },
+                                  highlighted: true,
                                 ),
                               ],
                             ),
