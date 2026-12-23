@@ -10,6 +10,7 @@ import '../../providers/app_state.dart';
 import '../../services/cloudinary_service.dart';
 import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/vip_decor.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../widgets/pro_widgets.dart';
 import '../profile/user_profile_screen.dart';
@@ -525,21 +526,10 @@ class _ChatScreenState extends State<ChatScreen> {
       padding: hasImage
           ? EdgeInsets.zero
           : const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: mine
-            ? AppTheme.deepRed.withValues(alpha: 0.92)
-            : AppTheme.card.withValues(alpha: 0.88),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: AppTheme.gold.withValues(alpha: mine ? 0.65 : 0.4),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.35),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+      decoration: VipBubbleStyle.decoration(
+        vipTier: mine ? state.vipTier : widget.profile.vipTier,
+        svipTier: mine ? state.svipTier : widget.profile.svipTier,
+        radius: 18,
       ),
       child: hasImage
           ? ClipRRect(

@@ -48,11 +48,11 @@ class BottomNav extends StatelessWidget {
           ),
           child: Row(
             children: [
-              _item(0, 'Home', Icons.home),
-              _item(1, 'Game', Icons.sports_esports),
-              _item(2, 'Create', Icons.public, action: true),
-              _item(3, 'Message', Icons.mail_outline),
-              _item(4, 'Me', Icons.person_outline),
+              _item(0, 'Home', Icons.home_rounded),
+              _item(1, 'Game', Icons.sports_esports_rounded),
+              _item(2, 'Create', Icons.add_rounded, action: true),
+              _item(3, 'Message', Icons.mail_rounded),
+              _item(4, 'Me', Icons.person_rounded),
             ],
           ),
         ),
@@ -62,6 +62,7 @@ class BottomNav extends StatelessWidget {
 
   Widget _item(int i, String label, IconData icon, {bool action = false}) {
     final selected = !action && index == i;
+    final raised = selected || action;
     final color = selected ? AppTheme.gold2 : AppTheme.muted;
     return Expanded(
       child: Semantics(
@@ -83,14 +84,14 @@ class BottomNav extends StatelessWidget {
                     AnimatedContainer(
                       duration: const Duration(milliseconds: 220),
                       curve: Curves.easeOutBack,
-                      width: selected ? 46 : 38,
-                      height: selected ? 46 : 38,
+                      width: raised ? 46 : 38,
+                      height: raised ? 46 : 38,
                       transform: Matrix4.translationValues(
                         0,
-                        selected ? -10 : 0,
+                        raised ? -10 : 0,
                         0,
                       ),
-                      decoration: selected
+                      decoration: raised
                           ? BoxDecoration(
                               gradient: AppTheme.goldGradient,
                               shape: BoxShape.circle,
@@ -109,8 +110,8 @@ class BottomNav extends StatelessWidget {
                       alignment: Alignment.center,
                       child: Icon(
                         icon,
-                        size: selected ? 26 : 24,
-                        color: selected ? AppTheme.darkText : color,
+                        size: action ? 30 : selected ? 26 : 24,
+                        color: raised ? AppTheme.darkText : color,
                       ),
                     ),
                     if (i == 3 && unread > 0)
@@ -156,7 +157,7 @@ class BottomNav extends StatelessWidget {
                   style: AppTheme.body(
                     10,
                     weight: selected ? FontWeight.w800 : FontWeight.w700,
-                    color: selected ? AppTheme.gold2 : AppTheme.muted,
+                    color: raised ? AppTheme.gold2 : AppTheme.muted,
                   ),
                 ),
               ),

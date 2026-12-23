@@ -320,7 +320,7 @@ class LevelPill extends StatelessWidget {
     child: ExcludeSemantics(
       child: BadgePill(
         icon: Icons.star,
-        label: '$level',
+        label: 'LV $level',
         compact: compact,
         colors: const [Color(0xFF18C8A8), Color(0xFF067A6B)],
       ),
@@ -367,7 +367,7 @@ class CharmPill extends StatelessWidget {
         label: 'Receiver level $value',
         child: Image.asset(
           asset,
-          height: compact ? 17 : 22,
+          height: compact ? 18 : 23,
           fit: BoxFit.contain,
           filterQuality: FilterQuality.high,
           errorBuilder: (_, _, _) => BadgePill(

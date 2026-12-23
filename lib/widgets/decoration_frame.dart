@@ -407,6 +407,10 @@ class AnimatedDecorationFrame extends StatelessWidget {
 
   static bool isSuppliedFrame(String id) => _geometry.containsKey(id);
 
+  /// Exact supplied OFFICIAL frame (panel-grant only, never Store).
+  static bool isOfficialFrame(String id) => id == 'official-frame';
+  static String assetFor(String id) => 'assets/frames/$id.png';
+
   @override
   Widget build(BuildContext context) {
     // Constraint-safe centre: the reserved box is size*1.62, but

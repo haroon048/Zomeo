@@ -49,6 +49,55 @@ class VipStyle {
       tier >= 1 && tier <= 8 ? _geometry[tier - 1] : null;
 }
 
+
+/// Professional VIP/SVIP chat-bubble decoration: one exact tier
+/// identity everywhere (room chat + private chat). SVIP is royal
+/// red/gold, VIP uses that tier's exact style colours, gift keeps
+/// gold, and a normal user keeps the deep maroon Mini Voice Party
+/// bubble. No random purple palette per sender.
+class VipBubbleStyle {
+  static BoxDecoration decoration({
+    required int vipTier,
+    required int svipTier,
+    bool isGift = false,
+    double radius = 14,
+  }) {
+    final vip = VipStyle.of(vipTier);
+    final colors = isGift
+        ? const [Color(0xFF9A6A00), Color(0xFF5C3A00)]
+        : svipTier >= 1 && svipTier <= 5
+        ? const [Color(0xE65A0E18), Color(0xE62B050B)]
+        : vip != null
+        ? [
+            Color.lerp(vip.dark, vip.main, 0.55)!.withValues(alpha: 0.92),
+            vip.dark.withValues(alpha: 0.94),
+          ]
+        : const [Color(0xD93A0D16), Color(0xD921050A)];
+    final border = isGift || svipTier >= 1
+        ? const Color(0xFFFFD54F)
+        : vip?.light ?? const Color(0xFFD4AF37);
+    return BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: colors,
+      ),
+      borderRadius: BorderRadius.circular(radius),
+      border: Border.all(
+        color: border.withValues(alpha: isGift || svipTier >= 1 || vip != null ? 0.95 : 0.55),
+        width: isGift || svipTier >= 1 ? 1.8 : 1.2,
+      ),
+      boxShadow: [
+        BoxShadow(
+          color: border.withValues(alpha: 0.30),
+          blurRadius: 10,
+          offset: const Offset(0, 3),
+        ),
+      ],
+    );
+  }
+}
+
 /// Small premium VIP pill shown next to names (chat, leaderboard,
 /// search, members, gift panel). Hidden for non-VIP.
 class VipBadge extends StatelessWidget {

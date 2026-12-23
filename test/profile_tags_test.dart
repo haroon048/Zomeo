@@ -25,7 +25,7 @@ void main() {
         ),
       ),
     );
-    for (final t in ['18', 'Agent', 'Sweet Family']) {
+    for (final t in ['LV 18', 'Agent', 'Sweet Family']) {
       expect(find.text(t), findsOneWidget, reason: t);
     }
     // Exact supplied artwork tags render as images, not text pills.

@@ -1585,17 +1585,6 @@ class _RoomScreenState extends State<RoomScreen> {
         state.currentRoom != null &&
         m.senderUid.isNotEmpty &&
         m.senderUid == state.currentRoom!.hostUid;
-    // Ayome-style chat cards: deep maroon/burgundy with a gold
-    // border, tags row under the name, message below.
-    const palettes = [
-      [Color(0xB34C2A85), Color(0xB32E1A5E)],
-      [Color(0xB33B2A7A), Color(0xB3241852)],
-      [Color(0xB3552A7A), Color(0xB3361A52)],
-      [Color(0xB32A3A7A), Color(0xB31C2452)],
-    ];
-    final colors = m.isGift
-        ? const [Color(0xFF8A5A00), Color(0xFF5C3A00)]
-        : palettes[m.sender.hashCode.abs() % palettes.length];
     final isSelfMsg = m.senderUid.isNotEmpty && m.senderUid == state.authUid;
     final avatarUrl = isSelfMsg && (state.myProfile?.avatarUrl ?? '').isNotEmpty
         ? state.myProfile!.avatarUrl
@@ -1673,30 +1662,11 @@ class _RoomScreenState extends State<RoomScreen> {
             child: Container(
               margin: const EdgeInsets.only(bottom: 6),
               padding: const EdgeInsets.fromLTRB(9, 7, 11, 8),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: colors,
-                ),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: m.isGift
-                      ? const Color(0xFFD4AF37)
-                      : Colors.white.withValues(alpha: 0.22),
-                  width: m.isGift ? 1.8 : 1.0,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color:
-                        (m.isGift
-                                ? const Color(0xFFD4AF37)
-                                : const Color(0xFF7B5CFF))
-                            .withValues(alpha: 0.30),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
+              decoration: VipBubbleStyle.decoration(
+                vipTier: vipTier,
+                svipTier: svipTier,
+                isGift: m.isGift,
+                radius: 12,
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -1782,6 +1752,7 @@ class _RoomScreenState extends State<RoomScreen> {
                         // below.
                         ProfileTags(
                           level: member?.level ?? m.level,
+                          charm: isSelfMsg ? state.fansCount : 0,
                           vipTier: vipTier,
                           svipTier: svipTier,
                           tags: roleTags,
