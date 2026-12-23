@@ -80,7 +80,17 @@ if ($SkipBump -or $NoBump) {
 
 flutter pub get
 Assert-LastExit "flutter pub get"
-flutter build apk --release
+# Zego voice testing credentials come from the environment, never
+# from the repo: set ZEGO_APP_ID and ZEGO_APP_SIGN before running.
+$buildArgs = @("build", "apk", "--release")
+if ($env:ZEGO_APP_ID -and $env:ZEGO_APP_SIGN) {
+  $buildArgs += "--dart-define=ZEGO_APP_ID=$env:ZEGO_APP_ID"
+  $buildArgs += "--dart-define=ZEGO_APP_SIGN=$env:ZEGO_APP_SIGN"
+  Write-Host "Zego voice enabled in this build."
+} else {
+  Write-Host "Zego credentials not set; build will use WebRTC voice."
+}
+flutter @buildArgs
 Assert-LastExit "flutter build apk --release"
 
 $apk = "build/app/outputs/flutter-apk/app-release.apk"

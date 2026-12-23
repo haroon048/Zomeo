@@ -27,6 +27,7 @@ import '../services/room_service.dart';
 import '../services/profile_stats_service.dart';
 import '../services/social_service.dart';
 import '../services/phase2_service.dart';
+import '../services/hybrid_voice_service.dart';
 import '../services/voice_service.dart';
 import '../services/room_music_service.dart';
 import '../services/economy_service.dart';
@@ -252,7 +253,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   final RoomService roomService = RoomService();
   final SocialService socialService = SocialService();
   final Phase2Service phase2Service = Phase2Service();
-  final VoiceService voiceService = VoiceService();
+  // Zego while testing when configured, WebRTC fallback otherwise.
+  final HybridVoiceService voiceService = HybridVoiceService();
   final RoomMusicService roomMusicService = RoomMusicService();
   final EconomyService economyService = EconomyService();
   final Phase5Service phase5Service = Phase5Service();
