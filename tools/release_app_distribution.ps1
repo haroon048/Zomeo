@@ -82,11 +82,28 @@ if ((-not $zegoAppId -or $zegoAppSign.Length -ne 64) -and -not $AllowWebRtc) {
   if (-not $zegoAppId) {
     $enteredId = Read-Host "Zego AppID (Enter for 1216055125)"
     $zegoAppId = Clean-ZegoValue $enteredId
-    if (-not $zegoAppId) { $zegoAppId = "1216055125" }
+    if ($zegoAppId -match "\d+") { $zegoAppId = $Matches[0] }
+    if (-not $zegoAppId -or $zegoAppId -notmatch "^\d+$") { $zegoAppId = "1216055125" }
   }
   if ($zegoAppSign.Length -ne 64) {
-    $secureSign = Read-Host "Zego AppSign (paste from ZEGOCLOUD console, hidden)" -AsSecureString
-    $zegoAppSign = Clean-ZegoValue ([System.Net.NetworkCredential]::new("", $secureSign).Password)
+    # Visible prompt on purpose: the hidden -AsSecureString prompt
+    # breaks paste in the VS Code terminal (Ctrl+V arrives as a
+    # literal "^V" and right-click paste lands as a single "*"),
+    # so the AppSign never actually got entered. A normal Read-Host
+    # accepts paste; the value shows on screen while typing, which
+    # is fine on Haroon's own PC and it is saved only to the
+    # gitignored tools/zego.local.env.
+    for ($attempt = 1; $attempt -le 3 -and $zegoAppSign.Length -ne 64; $attempt++) {
+      $enteredSign = Read-Host "Zego AppSign (right-click to paste, visible)"
+      $enteredSign = Clean-ZegoValue $enteredSign
+      # If extra characters came along with the paste, keep the
+      # 64-character hex AppSign itself.
+      if ($enteredSign -match "[0-9a-fA-F]{64}") { $enteredSign = $Matches[0] }
+      $zegoAppSign = $enteredSign
+      if ($zegoAppSign.Length -ne 64) {
+        Write-Host "AppSign length is $($zegoAppSign.Length), must be 64. Copy it again from ZEGOCLOUD console and right-click to paste." -ForegroundColor Yellow
+      }
+    }
   }
   if ($zegoAppId -match "^\d+$" -and $zegoAppSign.Length -eq 64) {
     Set-Content $zegoLocalFile "ZEGO_APP_ID=$zegoAppId`nZEGO_APP_SIGN=$zegoAppSign`n" -Encoding ASCII
