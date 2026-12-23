@@ -31,6 +31,13 @@ class VipStyle {
   static String speakingAsset(int tier) => 'assets/vip/vip-$tier-speaking.png';
   // Exact supplied VIP1-8 chat-bubble and mic-wave designs.
   static String bubbleAsset(int tier) => 'assets/vip/vip-$tier-bubble.png';
+  // Crown and VIP badge cut from the exact supplied bubble art,
+  // so the live chat bubble carries the same design (the full
+  // art has "Hello-!" baked in and cannot sit behind real text).
+  static String bubbleCrownAsset(int tier) =>
+      'assets/vip/vip-$tier-bubble-crown.png';
+  static String bubbleBadgeAsset(int tier) =>
+      'assets/vip/vip-$tier-bubble-badge.png';
   static String micWaveAsset(int tier) => 'assets/vip/vip-$tier-micwave.png';
   static String label(int tier) => 'VIP $tier';
 
@@ -96,6 +103,63 @@ class VipBubbleStyle {
           color: border.withValues(alpha: 0.30),
           blurRadius: 10,
           offset: const Offset(0, 3),
+        ),
+      ],
+    );
+  }
+}
+
+/// Live VIP chat bubble: the tier gradient bubble with the exact
+/// supplied bubble design on it -- crown on the top-left corner
+/// and the VIP badge on the bottom-right corner, like the
+/// artwork. Non-VIP (and SVIP/gift) bubbles pass through plain.
+class VipBubble extends StatelessWidget {
+  final int vipTier;
+  final int svipTier;
+  final bool isGift;
+  final Widget child;
+  const VipBubble({
+    super.key,
+    required this.vipTier,
+    this.svipTier = 0,
+    this.isGift = false,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (isGift || svipTier >= 1 || VipStyle.of(vipTier) == null) {
+      return child;
+    }
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        child,
+        Positioned(
+          top: -13,
+          left: 4,
+          child: IgnorePointer(
+            child: Image.asset(
+              VipStyle.bubbleCrownAsset(vipTier),
+              width: 34,
+              fit: BoxFit.contain,
+              filterQuality: FilterQuality.high,
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            ),
+          ),
+        ),
+        Positioned(
+          bottom: -9,
+          right: -4,
+          child: IgnorePointer(
+            child: Image.asset(
+              VipStyle.bubbleBadgeAsset(vipTier),
+              width: 46,
+              fit: BoxFit.contain,
+              filterQuality: FilterQuality.high,
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            ),
+          ),
         ),
       ],
     );
@@ -248,8 +312,13 @@ class _VipFrameOverlayState extends State<VipFrameOverlay>
         : widget.profileMode
         ? boxW
         : size / ringD;
+    // Seat DP fit (Haroon photo 24 Dec, VIP8 seat): the capped
+    // art made the hole 0.86x the mic circle, so the DP sat
+    // small inside the frame next to full-size seats. DP is
+    // the full mic circle again; the frame ring sits on its
+    // border and the face shows through the hole full-size.
     final avatarD = widget.seatMode
-        ? artW * ringD
+        ? size * 0.98
         : widget.profileMode
         ? artW * ringD * 1.02
         : artW * ringD * 1.22;
@@ -800,8 +869,13 @@ class _SvipFrameOverlayState extends State<SvipFrameOverlay>
         : widget.profileMode
         ? boxW
         : size / ringD;
+    // Seat DP fit (Haroon photo 24 Dec, VIP8 seat): the capped
+    // art made the hole 0.86x the mic circle, so the DP sat
+    // small inside the frame next to full-size seats. DP is
+    // the full mic circle again; the frame ring sits on its
+    // border and the face shows through the hole full-size.
     final avatarD = widget.seatMode
-        ? artW * ringD
+        ? size * 0.98
         : widget.profileMode
         ? artW * ringD * 1.02
         : artW * ringD * 1.22;

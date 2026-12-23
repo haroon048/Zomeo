@@ -519,34 +519,41 @@ class _ChatScreenState extends State<ChatScreen> {
       size: 42,
     );
     final hasImage = CloudinaryService.isValidAvatarUrl(message.imageUrl);
-    final content = Container(
-      constraints: BoxConstraints(
-        maxWidth: MediaQuery.of(context).size.width * 0.68,
-      ),
-      padding: hasImage
-          ? EdgeInsets.zero
-          : const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: VipBubbleStyle.decoration(
-        vipTier: mine ? state.vipTier : widget.profile.vipTier,
-        svipTier: mine ? state.svipTier : widget.profile.svipTier,
-        radius: 18,
-      ),
-      child: hasImage
-          ? ClipRRect(
-              borderRadius: BorderRadius.circular(18),
-              child: Image.network(
-                message.imageUrl,
-                width: 210,
-                fit: BoxFit.cover,
-                cacheWidth: 640,
-                errorBuilder: (_, _, _) => const SizedBox(
+    final content = VipBubble(
+      vipTier: mine ? state.vipTier : widget.profile.vipTier,
+      svipTier: mine ? state.svipTier : widget.profile.svipTier,
+      child: Container(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.of(context).size.width * 0.68,
+        ),
+        padding: hasImage
+            ? EdgeInsets.zero
+            : const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: VipBubbleStyle.decoration(
+          vipTier: mine ? state.vipTier : widget.profile.vipTier,
+          svipTier: mine ? state.svipTier : widget.profile.svipTier,
+          radius: 18,
+        ),
+        child: hasImage
+            ? ClipRRect(
+                borderRadius: BorderRadius.circular(18),
+                child: Image.network(
+                  message.imageUrl,
                   width: 210,
-                  height: 140,
-                  child: Icon(Icons.broken_image_outlined),
+                  fit: BoxFit.cover,
+                  cacheWidth: 640,
+                  errorBuilder: (_, _, _) => const SizedBox(
+                    width: 210,
+                    height: 140,
+                    child: Icon(Icons.broken_image_outlined),
+                  ),
                 ),
+              )
+            : Text(
+                message.text,
+                style: AppTheme.body(16, color: AppTheme.text),
               ),
-            )
-          : Text(message.text, style: AppTheme.body(16, color: AppTheme.text)),
+      ),
     );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),

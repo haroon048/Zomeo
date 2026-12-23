@@ -1357,34 +1357,33 @@ class _RoomScreenState extends State<RoomScreen> {
                       ),
                     )
                   else if (state.giftFlyText != null)
+                    // No giant gift-box icon in the centre (Haroon
+                    // photo 24 Dec): the real gift art already
+                    // shows in the centre popup and flies to the
+                    // mic. This is only a small text pill now.
                     Center(
                       child: IgnorePointer(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.card_giftcard,
-                              size: 110,
-                              color: Color(0xFFFFD54F),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 7,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.55),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: const Color(0xFFFFD54F),
+                              width: 1.2,
                             ),
-                            const SizedBox(height: 4),
-                            Text(
-                              state.giftFlyText!,
-                              style:
-                                  AppTheme.body(
-                                    14,
-                                    weight: FontWeight.w800,
-                                    color: Colors.white,
-                                  ).copyWith(
-                                    shadows: const [
-                                      Shadow(
-                                        color: Colors.black87,
-                                        blurRadius: 6,
-                                      ),
-                                    ],
-                                  ),
+                          ),
+                          child: Text(
+                            state.giftFlyText!,
+                            style: AppTheme.body(
+                              14,
+                              weight: FontWeight.w800,
+                              color: Colors.white,
                             ),
-                          ],
+                          ),
                         ),
                       ),
                     ),
@@ -1733,7 +1732,11 @@ class _RoomScreenState extends State<RoomScreen> {
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: m.senderUid.isEmpty ? null : openProfile,
-            child: Container(
+            child: VipBubble(
+              vipTier: vipTier,
+              svipTier: svipTier,
+              isGift: m.isGift,
+              child: Container(
               margin: const EdgeInsets.only(bottom: 6),
               padding: const EdgeInsets.fromLTRB(9, 7, 11, 8),
               decoration: VipBubbleStyle.decoration(
@@ -1918,6 +1921,7 @@ class _RoomScreenState extends State<RoomScreen> {
                     ),
                   ),
                 ],
+              ),
               ),
             ),
           ),
@@ -7733,13 +7737,11 @@ class _GiftCentrePopupState extends State<_GiftCentrePopup>
               final t = Curves.easeInOut.transform(_pulse.value);
               return Transform.scale(
                 scale: 1 + 0.045 * t,
+                // Only the actual gift art, never a generic
+                // gift-box icon (Haroon photo 24 Dec).
                 child: item != null
                     ? GiftArt(gift: item, size: 190)
-                    : const Icon(
-                        Icons.card_giftcard,
-                        size: 150,
-                        color: Color(0xFFFFD54F),
-                      ),
+                    : const SizedBox.shrink(),
               );
             },
           ),

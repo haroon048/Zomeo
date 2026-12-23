@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- No splash logo (Haroon, 24 Dec): plain app background only,
+     the app opens straight into Home/Login. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item>
-        <bitmap android:src="@drawable/splash_bg" android:gravity="fill" />
-    </item>
-    <item android:gravity="center" android:width="168dp" android:height="168dp" android:top="-70dp">
-        <bitmap android:src="@drawable/app_logo" android:gravity="fill" />
-    </item>
+    <item android:drawable="@drawable/launch_bg" />
 </layer-list>

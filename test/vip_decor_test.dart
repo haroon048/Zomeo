@@ -232,11 +232,11 @@ void main() {
     // edge-seat shift pushing seat 11 into 12.
     expect(seatBox.width, lessThan((390 - 12) / 5 - 5));
     expect(source, isNot(contains('i % 5 == 0 ? 7')));
-    // SVIP5 DP = frame hole: art capped at 48*1.46/0.82, hole
-    // 0.508 of it = ~43.4, still big/clear (0.90x circle).
+    // Seat DP fit (Haroon photo 24 Dec): DP is the full mic
+    // circle (0.98x), frame ring on its border, face full-size
+    // through the hole instead of sitting small inside it.
     final dp = tester.getSize(find.byType(FittedBox).first);
-    expect(dp.width, closeTo(48 * 1.46 / 0.82 * 0.508, 0.5));
-    expect(dp.width, greaterThan(48 * 0.85));
+    expect(dp.width, closeTo(48 * 0.98, 0.5));
     // Equipped store frame wins on the seat, same window.
     final seated = AppUser(
       id: 1,
@@ -641,10 +641,10 @@ void main() {
   testWidgets('profile/Me DP no extra zoom, face stays in hole', (
     tester,
   ) async {
-    // Haroon profile + Me photos 22 Dec: VIP8 hole mein sirf
-    // chin/chest dikh raha tha. Cloudinary face thumbnail ke
-    // upar framed 1.5x zoom dobara lag raha tha. Profile mode
-    // scale 1.0, seat/chat zoom waisa hi.
+    // Haroon photos 22 + 24 Dec: VIP8 hole mein sirf
+    // chin/chest dikh raha tha, seat par sar crown se cut tha.
+    // Cloudinary face thumbnail ke upar 1.5x zoom dobara lag
+    // raha tha. Ab har jagah scale 1.0, poora face fit.
     final user = AppUser(
       id: 1,
       name: 'Farhan',
@@ -655,7 +655,7 @@ void main() {
       avatarUrl:
           'https://res.cloudinary.com/lvjjcyef/image/upload/v1/zomeo/profiles/u/dp.jpg',
     );
-    for (final (profile, want) in [(true, 1.0), (false, 1.5)]) {
+    for (final (profile, want) in [(true, 1.0), (false, 1.0)]) {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(

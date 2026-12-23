@@ -604,9 +604,13 @@ class _VipScreenState extends State<VipScreen>
               )
             : Image.asset(
                 VipStyle.bubbleAsset(_tier),
-                width: 92,
+                // Exact supplied bubble art, big enough to read
+                // the crown and VIP badge in the card (Haroon
+                // photo 24 Dec: preview was a tiny generic pill).
+                width: 104,
                 fit: BoxFit.contain,
                 filterQuality: FilterQuality.high,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
               ),
       ),
       (
