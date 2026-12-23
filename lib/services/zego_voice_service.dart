@@ -84,7 +84,8 @@ class ZegoVoiceService {
 
   /// Returns false when Zego cannot be used (not configured, login
   /// rejected, SDK error) so the caller can fall back to WebRTC.
-  Future<bool> start(String roomId, String myUid) async {
+  Future<bool> start(String roomId, String myUid,
+      {bool isRetry = false}) async {
     if (!ZegoConfig.isConfigured || roomId.isEmpty || myUid.isEmpty) {
       return false;
     }
@@ -126,11 +127,19 @@ class ZegoVoiceService {
       }
       if (generation != _generation) return false;
       if (result.errorCode != 0) {
-        _setStatus(VoiceStatus.error, 'Zego login ${result.errorCode}');
+        _lastError = 'Zego login ${result.errorCode}';
         await stop();
+        if (!isRetry) {
+          // A stale native engine/session can reject every login;
+          // one fresh-engine retry before giving up to WebRTC.
+          await _resetEngine();
+          return await start(roomId, myUid, isRetry: true);
+        }
+        _setStatus(VoiceStatus.error, _lastError);
         return false;
       }
       _loggedIn = true;
+      _lastError = null;
       await engine.setAudioRouteToSpeaker(_speakerOn);
       await engine.startSoundLevelMonitor(
         config: ZegoSoundLevelConfig(250, true),
@@ -139,8 +148,18 @@ class ZegoVoiceService {
       await _syncPublish();
       return true;
     } catch (error) {
-      _setStatus(VoiceStatus.error, 'Zego unavailable');
+      // Keep the real exception for the Settings sound log instead
+      // of a bare 'Zego unavailable' that hides the cause.
+      final detail = '$error';
+      _lastError =
+          'Zego unavailable: ${detail.length > 140 ? detail.substring(0, 140) : detail}';
+      final stillCurrent = generation == _generation;
       await stop();
+      if (!isRetry && stillCurrent) {
+        await _resetEngine();
+        return await start(roomId, myUid, isRetry: true);
+      }
+      _setStatus(VoiceStatus.error, _lastError);
       return false;
     }
   }
@@ -323,6 +342,14 @@ class ZegoVoiceService {
       await engine.logoutRoom();
     } catch (_) {}
     _setStatus(VoiceStatus.idle);
+  }
+
+  Future<void> _resetEngine() async {
+    if (!_engineCreated) return;
+    _engineCreated = false;
+    try {
+      await ZegoExpressEngine.destroyEngine();
+    } catch (_) {}
   }
 
   void dispose() {

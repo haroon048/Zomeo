@@ -25,7 +25,10 @@ class HybridVoiceService {
       if (!_usingZego) return;
       if (status == VoiceStatus.error) {
         _lastZegoError = error;
-        unawaited(_fallbackToWebRtc());
+        // During the initial start() the return value already
+        // drives the WebRTC fallback. Falling back here too raced
+        // two WebRTC starts against each other and left peers 0.
+        if (_zegoLive) unawaited(_fallbackToWebRtc());
         return;
       }
       onStatus?.call(status, error);
@@ -47,6 +50,7 @@ class HybridVoiceService {
   void Function(Map<String, double> speakingLevels)? onSpeakingLevels;
 
   bool _usingZego = false;
+  bool _zegoLive = false;
   String? _lastZegoError;
   bool _fellBack = false;
   int _generation = 0;
@@ -80,9 +84,11 @@ class HybridVoiceService {
     _fellBack = false;
     if (_preferZego) {
       _usingZego = true;
+      _zegoLive = false;
       final ok = await _zego.start(roomId, myUid);
       if (generation != _generation) return;
       if (ok) {
+        _zegoLive = true;
         if (_lastMembers.isNotEmpty) {
           await _zego.updateMembers(
             _lastMembers,
@@ -96,6 +102,7 @@ class HybridVoiceService {
       _usingZego = false;
       _fellBack = true;
     }
+    if (generation != _generation) return;
     await _webrtc.start(roomId, myUid);
   }
 
@@ -105,6 +112,7 @@ class HybridVoiceService {
     }
     _fellBack = true;
     _usingZego = false;
+    _zegoLive = false;
     await _zego.stop();
     await _webrtc.start(_roomId!, _myUid!);
     if (_lastMembers.isNotEmpty) {
@@ -163,6 +171,7 @@ class HybridVoiceService {
     _lastMembers = [];
     if (_usingZego) {
       _usingZego = false;
+      _zegoLive = false;
       await _zego.stop();
     } else {
       await _webrtc.stop();
