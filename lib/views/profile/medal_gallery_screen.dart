@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/pro_widgets.dart';
+import '../../widgets/profile_badges.dart';
 
 class _Medal {
   final String name;
@@ -199,45 +200,54 @@ class MedalGalleryScreen extends StatelessWidget {
                     child: Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: AppTheme.card,
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: locked
+                              ? const [Color(0xFF3A3236), Color(0xFF211A1E)]
+                              : const [Color(0xFF6E0D1E), Color(0xFF2B0B10)],
+                        ),
                         border: Border.all(
-                          color: locked ? AppTheme.line : AppTheme.gold,
+                          color: locked
+                              ? AppTheme.line
+                              : const Color(0xFFFFD54F),
+                          width: locked ? 1 : 1.6,
                         ),
                         borderRadius: BorderRadius.circular(16),
-                        boxShadow: AppTheme.cardShadow,
+                        boxShadow: locked
+                            ? AppTheme.cardShadow
+                            : [
+                                BoxShadow(
+                                  color: const Color(
+                                    0xFFFFC107,
+                                  ).withValues(alpha: 0.35),
+                                  blurRadius: 14,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
                       ),
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Container(
-                              width: 56,
-                              height: 56,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                gradient: locked
-                                    ? const LinearGradient(
-                                        colors: [
-                                          Color(0xFFB0B0B0),
-                                          Color(0xFF8A8A93),
-                                        ],
-                                      )
-                                    : AppTheme.goldGradient,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                locked ? Icons.lock : m.icon,
-                                size: 26,
-                                color: Colors.white,
-                              ),
+                            PremiumHonorsBadge(
+                              size: 68,
+                              locked: locked,
+                              icon: m.icon,
                             ),
                             const SizedBox(height: 8),
                             Text(
                               m.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: AppTheme.body(12, weight: FontWeight.w700),
+                              style: AppTheme.body(
+                                12,
+                                weight: FontWeight.w800,
+                                color: locked
+                                    ? AppTheme.muted
+                                    : const Color(0xFFFFE9A8),
+                              ),
                             ),
                             const SizedBox(height: 2),
                             Text(
@@ -245,7 +255,9 @@ class MedalGalleryScreen extends StatelessWidget {
                               style: AppTheme.body(
                                 11,
                                 weight: FontWeight.w600,
-                                color: locked ? AppTheme.muted : AppTheme.ok,
+                                color: locked
+                                    ? AppTheme.muted
+                                    : const Color(0xFFFFD54F),
                               ),
                             ),
                           ],

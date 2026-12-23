@@ -14,6 +14,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../widgets/gold_button.dart';
 import '../../widgets/pro_widgets.dart';
+import '../../widgets/profile_badges.dart';
 import '../profile/user_profile_screen.dart';
 import '../rankings/family_ranking_screen.dart';
 
@@ -182,21 +183,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 60,
-                    height: 60,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.16),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: AppTheme.gold2, width: 2),
-                    ),
-                    child: const Icon(
-                      Icons.shield,
-                      size: 34,
-                      color: AppTheme.gold2,
-                    ),
-                  ),
+                  const PremiumFamilyCrest(size: 64),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -213,10 +200,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                         const SizedBox(height: 4),
                         Align(
                           alignment: Alignment.centerLeft,
-                          child: ProPill(
-                            label: 'Clan Lv ${family.level}',
-                            icon: Icons.shield,
-                          ),
+                          child: FamilyPill(name: 'Clan Lv ${family.level}'),
                         ),
                         const SizedBox(height: 6),
                         Text(

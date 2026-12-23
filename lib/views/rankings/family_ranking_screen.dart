@@ -4,6 +4,7 @@ import '../../models/family_model.dart';
 import '../../models/group_member.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/profile_badges.dart';
 
 class FamilyRankingScreen extends StatelessWidget {
   const FamilyRankingScreen({super.key});
@@ -163,11 +164,7 @@ class FamilyRankingScreen extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
-                        Icons.emoji_events,
-                        size: 14,
-                        color: AppTheme.darkText,
-                      ),
+                      const PremiumHonorsBadge(size: 20),
                       const SizedBox(width: 4),
                       Text(
                         'Rewards',
@@ -237,24 +234,7 @@ class FamilyRankingScreen extends StatelessWidget {
                 alignment: Alignment.center,
                 clipBehavior: Clip.none,
                 children: [
-                  Container(
-                    width: 64,
-                    height: 64,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      gradient: AppTheme.goldGradient,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: const Color(0xFFD9A514),
-                        width: 2.5,
-                      ),
-                    ),
-                    child: const Icon(
-                      Icons.family_restroom,
-                      size: 32,
-                      color: AppTheme.darkText,
-                    ),
-                  ),
+                  const PremiumFamilyCrest(size: 72),
                   Positioned(
                     bottom: -6,
                     child: Container(

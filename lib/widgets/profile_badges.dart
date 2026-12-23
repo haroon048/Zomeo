@@ -173,6 +173,149 @@ class _FlagPainter extends CustomPainter {
   bool shouldRepaint(_FlagPainter oldDelegate) => oldDelegate.code != code;
 }
 
+/// Exact supplied premium honors artwork, as-it-is. Used for
+/// medals and badge medallions instead of drawn plain icons.
+class PremiumHonorsBadge extends StatelessWidget {
+  final double size;
+  final bool locked;
+  final IconData? icon;
+  const PremiumHonorsBadge({
+    super.key,
+    this.size = 56,
+    this.locked = false,
+    this.icon,
+  });
+  @override
+  Widget build(BuildContext context) {
+    Widget art = Image.asset(
+      'assets/relationship/honors_badge.png',
+      width: size,
+      height: size * 0.78,
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.high,
+      errorBuilder: (_, _, _) =>
+          Icon(Icons.workspace_premium, size: size * 0.7, color: AppTheme.gold),
+    );
+    if (locked)
+      art = ColorFiltered(
+        colorFilter: const ColorFilter.matrix([
+          0.35,
+          0.35,
+          0.35,
+          0,
+          0,
+          0.35,
+          0.35,
+          0.35,
+          0,
+          0,
+          0.35,
+          0.35,
+          0.35,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0.72,
+          0,
+        ]),
+        child: art,
+      );
+    return Semantics(
+      label: locked ? 'Locked premium medal' : 'Premium medal',
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: Stack(
+          alignment: Alignment.center,
+          clipBehavior: Clip.none,
+          children: [
+            if (!locked)
+              Container(
+                width: size * 0.92,
+                height: size * 0.92,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFFFFC107).withValues(alpha: 0.55),
+                      blurRadius: size * 0.28,
+                      spreadRadius: 1,
+                    ),
+                  ],
+                ),
+              ),
+            art,
+            if (icon != null)
+              Positioned(
+                bottom: size * 0.08,
+                child: Container(
+                  padding: EdgeInsets.all(size * 0.07),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF7A0E1E), Color(0xFFB4001E)],
+                    ),
+                    border: Border.all(
+                      color: const Color(0xFFFFD54F),
+                      width: 1.2,
+                    ),
+                  ),
+                  child: Icon(
+                    locked ? Icons.lock : icon,
+                    size: size * 0.24,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Exact supplied family-crown artwork, as-it-is, in a gold crest.
+class PremiumFamilyCrest extends StatelessWidget {
+  final double size;
+  const PremiumFamilyCrest({super.key, this.size = 56});
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'Family crest',
+    child: Container(
+      width: size,
+      height: size,
+      padding: EdgeInsets.all(size * 0.08),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: const RadialGradient(
+          colors: [Color(0xFF7A0E1E), Color(0xFF2B0B10)],
+        ),
+        border: Border.all(color: const Color(0xFFFFD54F), width: 2),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFFFFC107).withValues(alpha: 0.45),
+            blurRadius: 12,
+          ),
+        ],
+      ),
+      child: ClipOval(
+        child: Image.asset(
+          'assets/gifts/family-crown.webp',
+          fit: BoxFit.cover,
+          filterQuality: FilterQuality.high,
+          errorBuilder: (_, _, _) => Icon(
+            Icons.family_restroom,
+            size: size * 0.55,
+            color: AppTheme.gold2,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 class BadgePill extends StatelessWidget {
   final IconData? icon;
   final String label;
@@ -407,11 +550,59 @@ class FamilyPill extends StatelessWidget {
   const FamilyPill({super.key, required this.name, this.compact = false});
 
   @override
-  Widget build(BuildContext context) => BadgePill(
-    icon: Icons.shield,
-    label: name,
-    compact: compact,
-    colors: const [Color(0xFF12B981), Color(0xFF0B6E99)],
+  Widget build(BuildContext context) => TagGlow(
+    seed: name.hashCode,
+    child: Container(
+      padding: EdgeInsets.fromLTRB(
+        2,
+        compact ? 1 : 2,
+        compact ? 6 : 8,
+        compact ? 1 : 2,
+      ),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF8E1024), Color(0xFF4A0E16), Color(0xFFB4001E)],
+        ),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: const Color(0xFFFFD54F), width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFFFFC107).withValues(alpha: 0.45),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          PremiumFamilyCrest(size: compact ? 16 : 21),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style:
+                  AppTheme.body(
+                    compact ? 8.5 : 10,
+                    weight: FontWeight.w900,
+                    color: const Color(0xFFFFE9A8),
+                  ).copyWith(
+                    fontStyle: FontStyle.italic,
+                    shadows: const [
+                      Shadow(
+                        color: Color(0x99000000),
+                        offset: Offset(0, 1),
+                        blurRadius: 3,
+                      ),
+                    ],
+                  ),
+            ),
+          ),
+        ],
+      ),
+    ),
   );
 }
 

@@ -243,4 +243,23 @@ void main() {
     expect(find.text('36'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+  testWidgets('premium medal and family use exact artwork', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              PremiumHonorsBadge(size: 68, icon: Icons.star),
+              PremiumHonorsBadge(size: 68, locked: true, icon: Icons.star),
+              FamilyPill(name: 'Sweet Family'),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(PremiumHonorsBadge), findsNWidgets(2));
+    expect(find.byType(PremiumFamilyCrest), findsOneWidget);
+    expect(find.text('Sweet Family'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
