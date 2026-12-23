@@ -65,9 +65,18 @@ function Invoke-FirebaseCaptured([string[]]$FirebaseArgs) {
   try {
     $env:FORCE_COLOR = "0"
     $env:NO_COLOR = "1"
-    $proc = Start-Process -FilePath "firebase" -ArgumentList $FirebaseArgs `
-      -NoNewWindow -Wait -PassThru `
-      -RedirectStandardOutput $outFile -RedirectStandardError $errFile
+    # Run through cmd.exe directly, NOT Start-Process: on Windows the
+    # npm-installed "firebase" resolves to a firebase.ps1 shim, which
+    # Start-Process cannot launch (it fails with a StartProcessCommand
+    # error and a null exit code, so distribute never even starts).
+    # cmd.exe resolves the firebase.cmd shim correctly. Redirection is
+    # done by cmd itself so output still lands in the temp files.
+    $quotedArgs = ($FirebaseArgs | ForEach-Object {
+      '"' + ($_ -replace '"', '\"') + '"'
+    }) -join " "
+    $cmdLine = "firebase $quotedArgs > `"$outFile`" 2> `"$errFile`""
+    & cmd.exe /c $cmdLine
+    $firebaseExitCode = $LASTEXITCODE
     $text = ""
     foreach ($file in @($outFile, $errFile)) {
       $bytes = [System.IO.File]::ReadAllBytes($file)
@@ -87,7 +96,7 @@ function Invoke-FirebaseCaptured([string[]]$FirebaseArgs) {
     $text = $text -replace "`0", ""
     $text = $text -replace "$([char]27)\[[0-9;]*m", ""
     $ascii = $text -replace "[^\x20-\x7E\r\n]", " "
-    return @{ Text = $text; Ascii = $ascii; ExitCode = $proc.ExitCode }
+    return @{ Text = $text; Ascii = $ascii; ExitCode = $firebaseExitCode }
   } finally {
     $env:FORCE_COLOR = $oldForceColor
     $env:NO_COLOR = $oldNoColor
