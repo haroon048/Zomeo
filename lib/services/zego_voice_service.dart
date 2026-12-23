@@ -33,6 +33,7 @@ class ZegoVoiceService {
   final Map<String, String> _remoteStreams = {};
   final Map<String, double> _levels = {};
   int _generation = 0;
+  int _publishRetries = 0;
 
   VoiceStatus get status => _status;
   String? get roomId => _roomId;
@@ -42,7 +43,24 @@ class ZegoVoiceService {
   String get diagnostic {
     final seat = _localSeated ? 'seat yes' : 'listener';
     final mic = _localMuted ? 'mic muted' : 'mic open';
-    return 'Zego, $seat, $mic, streams ${_remoteStreams.length} remote';
+    final login = _loggedIn ? 'room joined' : 'room not joined';
+    final publish = _publishing ? 'publishing' : 'not publishing';
+    return '${ZegoConfig.buildDiagnostic}, $login, $seat, $mic, '
+        '$publish, streams ${_remoteStreams.length} remote';
+  }
+
+  /// Seated publishers for Zego: muted seated users still publish a
+  /// muted stream so unmute is instant. The WebRTC list excludes
+  /// muted members, which meant a user who sat down muted never
+  /// published at all and unmuting raced stale member data.
+  static Set<String> allowedPublishers(List<RoomMember> members) {
+    final seated =
+        members
+            .where((member) => member.online && member.seatIndex >= 0)
+            .map((member) => member.uid)
+            .toList()
+          ..sort();
+    return seated.take(VoiceService.maxPublishers).toSet();
   }
 
   void _setStatus(VoiceStatus status, [String? error]) {
@@ -79,7 +97,7 @@ class ZegoVoiceService {
           ZegoEngineProfile(
             ZegoConfig.appId,
             ZegoScenario.HighQualityChatroom,
-            appSign: ZegoConfig.appSign,
+            appSign: ZegoConfig.appSignValue,
           ),
         );
         _engineCreated = true;
@@ -139,9 +157,37 @@ class ZegoVoiceService {
     ZegoExpressEngine.onPublisherStateUpdate =
         (streamID, state, errorCode, extendedData) {
           if (generation != _generation) return;
-          if (state == ZegoPublisherState.NoPublish && errorCode != 0) {
+          if (state == ZegoPublisherState.Publishing) {
+            _publishRetries = 0;
+          } else if (state == ZegoPublisherState.NoPublish &&
+              errorCode != 0) {
             _publishing = false;
-            _setStatus(VoiceStatus.error, 'Zego publish $errorCode');
+            if (_loggedIn && _localSeated && _publishRetries < 3) {
+              _publishRetries++;
+              Future<void>.delayed(const Duration(seconds: 2), () {
+                if (generation == _generation && _loggedIn) {
+                  unawaited(_syncPublish());
+                }
+              });
+            } else {
+              _setStatus(VoiceStatus.error, 'Zego publish $errorCode');
+            }
+          }
+        };
+    ZegoExpressEngine.onPlayerStateUpdate =
+        (streamID, state, errorCode, extendedData) {
+          if (generation != _generation || !_loggedIn) return;
+          if (state == ZegoPlayerState.NoPlay &&
+              errorCode != 0 &&
+              _remoteStreams.containsKey(streamID)) {
+            Future<void>.delayed(const Duration(seconds: 2), () {
+              if (generation == _generation &&
+                  _remoteStreams.containsKey(streamID)) {
+                unawaited(
+                  ZegoExpressEngine.instance.startPlayingStream(streamID),
+                );
+              }
+            });
           }
         };
     ZegoExpressEngine.onRoomStateUpdate =
@@ -186,10 +232,9 @@ class ZegoVoiceService {
     _localSeated = localSeated;
     _localMuted = localMuted;
     _localAllowed =
-        _myUid != null &&
-        VoiceService.allowedPublishers(members).contains(_myUid);
+        _myUid != null && allowedPublishers(members).contains(_myUid);
     if (!_loggedIn) return true;
-    if (requestPermission && localSeated && !localMuted) {
+    if (requestPermission && localSeated) {
       final permission = await Permission.microphone.request();
       if (!permission.isGranted) {
         _setStatus(VoiceStatus.permissionDenied);
@@ -208,8 +253,9 @@ class ZegoVoiceService {
     try {
       if (shouldPublish && !_publishing) {
         await engine.enableCamera(false);
-        await engine.muteMicrophone(_localMuted);
+        await engine.enableAudioCaptureDevice(true);
         await engine.startPublishingStream(ZegoConfig.streamIdFor(_myUid!));
+        await engine.muteMicrophone(_localMuted);
         _publishing = true;
       } else if (!shouldPublish && _publishing) {
         await engine.stopPublishingStream();
@@ -269,6 +315,7 @@ class ZegoVoiceService {
       _engineCreated = false;
       ZegoExpressEngine.onRoomStreamUpdate = null;
       ZegoExpressEngine.onPublisherStateUpdate = null;
+      ZegoExpressEngine.onPlayerStateUpdate = null;
       ZegoExpressEngine.onRoomStateUpdate = null;
       ZegoExpressEngine.onCapturedSoundLevelUpdate = null;
       ZegoExpressEngine.onRemoteSoundLevelUpdate = null;

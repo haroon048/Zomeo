@@ -29,7 +29,8 @@ param(
   [switch]$SkipBump,
   [switch]$NoBump,
   [switch]$SkipPreflight,
-  [switch]$CheckGroup
+  [switch]$CheckGroup,
+  [switch]$AllowWebRtc
 )
 # Native commands (firebase/flutter/python) write progress/spinners to
 # stderr. With "Stop", Windows PowerShell 5.1 turns that stderr into a
@@ -49,6 +50,69 @@ function Assert-LastExit([string]$Step) {
     throw "$Step failed (exit code $LASTEXITCODE). Nothing was distributed."
   }
 }
+
+# --- Zego credentials check (runs BEFORE version bump/build) ---
+# $env:ZEGO_APP_ID / $env:ZEGO_APP_SIGN only live in the terminal
+# where they were set. Running the release from another terminal
+# used to build silently WITHOUT Zego, so the app fell back to
+# WebRTC and voice stayed dead. Now: env first, then the saved
+# local file tools/zego.local.env (gitignored, never committed);
+# if both are missing, ask once and save to that file. The check
+# result is always printed, and a build without valid Zego
+# credentials stops here instead of wasting a full build.
+# Pass -AllowWebRtc to intentionally build without Zego.
+$zegoLocalFile = Join-Path $PSScriptRoot "zego.local.env"
+function Clean-ZegoValue([string]$Value) {
+  if (-not $Value) { return "" }
+  return $Value.Trim().Trim('"').Trim("'").Trim()
+}
+$zegoAppId = Clean-ZegoValue $env:ZEGO_APP_ID
+$zegoAppSign = Clean-ZegoValue $env:ZEGO_APP_SIGN
+$zegoSource = "environment variables"
+if ((-not $zegoAppId -or -not $zegoAppSign) -and (Test-Path $zegoLocalFile)) {
+  foreach ($line in (Get-Content $zegoLocalFile)) {
+    if ($line -match "^\s*ZEGO_APP_ID\s*=\s*(.+)$") { $zegoAppId = Clean-ZegoValue $Matches[1] }
+    if ($line -match "^\s*ZEGO_APP_SIGN\s*=\s*(.+)$") { $zegoAppSign = Clean-ZegoValue $Matches[1] }
+  }
+  $zegoSource = "tools/zego.local.env"
+}
+if ((-not $zegoAppId -or $zegoAppSign.Length -ne 64) -and -not $AllowWebRtc) {
+  Write-Host ""
+  Write-Host "Zego credentials missing or invalid - one-time setup:" -ForegroundColor Yellow
+  if (-not $zegoAppId) {
+    $enteredId = Read-Host "Zego AppID (Enter for 1216055125)"
+    $zegoAppId = Clean-ZegoValue $enteredId
+    if (-not $zegoAppId) { $zegoAppId = "1216055125" }
+  }
+  if ($zegoAppSign.Length -ne 64) {
+    $secureSign = Read-Host "Zego AppSign (paste from ZEGOCLOUD console, hidden)" -AsSecureString
+    $zegoAppSign = Clean-ZegoValue ([System.Net.NetworkCredential]::new("", $secureSign).Password)
+  }
+  if ($zegoAppId -match "^\d+$" -and $zegoAppSign.Length -eq 64) {
+    Set-Content $zegoLocalFile "ZEGO_APP_ID=$zegoAppId`nZEGO_APP_SIGN=$zegoAppSign`n" -Encoding ASCII
+    $zegoSource = "tools/zego.local.env (just saved)"
+    Write-Host "Saved to tools/zego.local.env (gitignored, never committed). Next releases pick it up automatically."
+  }
+}
+$zegoOk = ($zegoAppId -match "^\d+$") -and ($zegoAppSign.Length -eq 64)
+Write-Host ""
+if ($zegoOk) {
+  Write-Host "==================================================" -ForegroundColor Green
+  Write-Host " ZEGO VOICE: ON  (AppID $zegoAppId, AppSign 64 chars)" -ForegroundColor Green
+  Write-Host " Credentials source: $zegoSource" -ForegroundColor Green
+  Write-Host "==================================================" -ForegroundColor Green
+} elseif ($AllowWebRtc) {
+  Write-Host "==================================================" -ForegroundColor Yellow
+  Write-Host " ZEGO VOICE: OFF (-AllowWebRtc) - WebRTC build" -ForegroundColor Yellow
+  Write-Host "==================================================" -ForegroundColor Yellow
+} else {
+  Write-Host "==================================================" -ForegroundColor Red
+  Write-Host " ZEGO VOICE: OFF - credentials invalid" -ForegroundColor Red
+  Write-Host " AppID: '$zegoAppId'  AppSign length: $($zegoAppSign.Length) (must be 64)" -ForegroundColor Red
+  Write-Host "==================================================" -ForegroundColor Red
+  throw "Zego credentials missing/invalid. Build stopped before version bump so a silent WebRTC build cannot ship. Set ZEGO_APP_ID/ZEGO_APP_SIGN or delete tools/zego.local.env and run again to re-enter them."
+}
+Write-Host ""
 
 # Run firebase with stdout/stderr redirected to files instead of through
 # the PowerShell pipeline. The groups table is drawn with Unicode box
@@ -170,15 +234,15 @@ if ($SkipBump -or $NoBump) {
 
 flutter pub get
 Assert-LastExit "flutter pub get"
-# Zego voice testing credentials come from the environment, never
-# from the repo: set ZEGO_APP_ID and ZEGO_APP_SIGN before running.
+# Zego credentials were resolved and printed at the top of this
+# script (env or tools/zego.local.env); pass them into the build.
 $buildArgs = @("build", "apk", "--release")
-if ($env:ZEGO_APP_ID -and $env:ZEGO_APP_SIGN) {
-  $buildArgs += "--dart-define=ZEGO_APP_ID=$env:ZEGO_APP_ID"
-  $buildArgs += "--dart-define=ZEGO_APP_SIGN=$env:ZEGO_APP_SIGN"
-  Write-Host "Zego voice enabled in this build."
+if ($zegoOk) {
+  $buildArgs += "--dart-define=ZEGO_APP_ID=$zegoAppId"
+  $buildArgs += "--dart-define=ZEGO_APP_SIGN=$zegoAppSign"
+  Write-Host "Zego voice enabled in this build (AppID $zegoAppId)."
 } else {
-  Write-Host "Zego credentials not set; build will use WebRTC voice."
+  Write-Host "Zego OFF for this build (-AllowWebRtc); WebRTC voice."
 }
 flutter @buildArgs
 Assert-LastExit "flutter build apk --release"

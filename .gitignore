@@ -24,3 +24,6 @@ android/key.properties
 .env
 .env.*
 !.env.example
+
+# Zego local credentials (never commit)
+tools/zego.local.env

@@ -24,8 +24,23 @@ class ZegoConfig {
     defaultValue: true,
   );
 
+  /// AppSign with stray whitespace/quotes from the build environment
+  /// removed. A pasted value with a trailing space or surrounding
+  /// quotes used to fail the length check silently, so the build
+  /// quietly fell back to WebRTC and voice stayed dead.
+  static String get appSignValue =>
+      appSign.trim().replaceAll(RegExp(r'^"|"$'), '').trim();
+
   static bool get isConfigured =>
-      voiceEnabled && appId > 0 && appSign.length == 64;
+      voiceEnabled && appId > 0 && appSignValue.length == 64;
+
+  /// One-line build check for the sound-log diagnostic: proves
+  /// whether this APK actually carries Zego credentials.
+  static String get buildDiagnostic => isConfigured
+      ? 'Zego configured (AppID $appId)'
+      : 'Zego NOT configured in this build '
+            '(AppID $appId, AppSign ${appSignValue.length} chars) - '
+            'WebRTC fallback';
 
   /// Zego room/stream IDs only allow letters, digits, '-' and '_'.
   static String sanitizeId(String raw) {

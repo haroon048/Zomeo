@@ -24,6 +24,7 @@ class HybridVoiceService {
     _zego.onStatus = (status, error) {
       if (!_usingZego) return;
       if (status == VoiceStatus.error) {
+        _lastZegoError = error;
         unawaited(_fallbackToWebRtc());
         return;
       }
@@ -46,6 +47,7 @@ class HybridVoiceService {
   void Function(Map<String, double> speakingLevels)? onSpeakingLevels;
 
   bool _usingZego = false;
+  String? _lastZegoError;
   bool _fellBack = false;
   String? _roomId;
   String? _myUid;
@@ -58,7 +60,13 @@ class HybridVoiceService {
   VoiceStatus get status => _usingZego ? _zego.status : _webrtc.status;
   String? get roomId => _roomId;
   bool get speakerOn => _usingZego ? _zego.speakerOn : _webrtc.speakerOn;
-  String get diagnostic => _usingZego ? _zego.diagnostic : _webrtc.diagnostic;
+  String get diagnostic {
+    if (_usingZego) return _zego.diagnostic;
+    final zegoNote = _lastZegoError != null
+        ? 'Zego failed ($_lastZegoError), WebRTC fallback'
+        : ZegoConfig.buildDiagnostic;
+    return '$zegoNote; ${_webrtc.diagnostic}';
+  }
 
   Future<void> start(String roomId, String myUid) async {
     _roomId = roomId;

@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zomeo/core/zego_config.dart';
+import 'package:zomeo/models/room_member.dart';
 import 'package:zomeo/services/hybrid_voice_service.dart';
 import 'package:zomeo/services/voice_service.dart';
+import 'package:zomeo/services/zego_voice_service.dart';
 
 void main() {
   group('ZegoConfig', () {
@@ -16,6 +18,36 @@ void main() {
       expect(ZegoConfig.streamIdFor('uid-1_2'), 'zomeo_uid-1_2_mic');
       expect(ZegoConfig.sanitizeId(''), 'zomeo');
       expect(ZegoConfig.sanitizeId('a b@c'), 'a_b_c');
+    });
+  });
+
+  group('ZegoVoiceService.allowedPublishers', () {
+    test('seated muted users still publish (unmute stays instant)', () {
+      final members = [
+        RoomMember(
+          uid: 'a',
+          nickname: 'A', country: '', level: 1, role: 'member',
+          seatIndex: 0,
+          muted: true,
+          online: true,
+        ),
+        RoomMember(
+          uid: 'b',
+          nickname: 'B', country: '', level: 1, role: 'member',
+          seatIndex: 1,
+          muted: false,
+          online: true,
+        ),
+        RoomMember(uid: 'c', nickname: 'C', country: '', level: 1, role: 'member', seatIndex: -1, muted: true, online: true),
+        RoomMember(
+          uid: 'd',
+          nickname: 'D', country: '', level: 1, role: 'member',
+          seatIndex: 2,
+          muted: false,
+          online: false,
+        ),
+      ];
+      expect(ZegoVoiceService.allowedPublishers(members), {'a', 'b'});
     });
   });
 
