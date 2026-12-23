@@ -10,6 +10,7 @@ import '../../data/emoji_reactions.dart';
 import '../../models/app_user.dart';
 import '../../models/chat_message.dart';
 import '../../models/global_gift_banner.dart';
+import '../../models/gift_model.dart';
 import '../../models/room_member.dart';
 import '../../models/room_model.dart';
 import '../../models/private_chat.dart';
@@ -56,6 +57,10 @@ class _RoomScreenState extends State<RoomScreen> {
   bool _showMusicBar = false;
   int _lastChatCount = -1;
   String _chatTab = 'All';
+  // Seat positions for the gift-combo fly animation (sender mic
+  // to recipient mic), measured from the real seat widgets.
+  final _stackKey = GlobalKey();
+  final _seatKeys = List.generate(15, (_) => GlobalKey());
   String? _entranceName;
   String? _entranceVehicleId;
   String? _entranceMicWaveId;
@@ -604,6 +609,7 @@ class _RoomScreenState extends State<RoomScreen> {
             ),
             child: SafeArea(
               child: Stack(
+                key: _stackKey,
                 children: [
                   const Positioned.fill(child: _StageBackdrop()),
                   Column(
@@ -1240,8 +1246,10 @@ class _RoomScreenState extends State<RoomScreen> {
                                       childAspectRatio: 0.87,
                                     ),
                                 itemCount: 15,
-                                itemBuilder: (_, i) =>
-                                    _seat(context, state, i, cpUids),
+                                itemBuilder: (_, i) => KeyedSubtree(
+                                  key: _seatKeys[i],
+                                  child: _seat(context, state, i, cpUids),
+                                ),
                               ),
                             );
                             // Fixed grid height from width alone, from
@@ -1380,6 +1388,72 @@ class _RoomScreenState extends State<RoomScreen> {
                         ),
                       ),
                     ),
+                  // Gift combo: gifts fly mic-to-mic on every tap,
+                  // milestone numbers flash in the centre, the blue
+                  // banner counts xN with the running +coins total
+                  // and the pink Combo button re-sends instantly.
+                  for (final fly in state.giftComboFlies)
+                    _GiftComboFly(
+                      key: ValueKey('combofly_${fly.id}'),
+                      gift: fly.gift,
+                      start: _seatCenter(fly.senderSeat, sender: true),
+                      end: _seatCenter(fly.recipientSeat),
+                      onDone: () => state.removeGiftComboFly(fly.id),
+                    ),
+                  if (state.giftComboMilestone != null)
+                    Center(
+                      child: IgnorePointer(
+                        child: _ComboMilestone(
+                          key: ValueKey(
+                            'combomilestone_${state.giftComboMilestone}',
+                          ),
+                          count: state.giftComboMilestone!,
+                        ),
+                      ),
+                    ),
+                  if (state.giftComboNotice != null)
+                    Positioned(
+                      left: 16,
+                      right: 16,
+                      bottom: 190,
+                      child: IgnorePointer(
+                        child: Center(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.75),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(color: AppTheme.err),
+                            ),
+                            child: Text(
+                              state.giftComboNotice!,
+                              textAlign: TextAlign.center,
+                              style: AppTheme.body(
+                                12,
+                                weight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (state.giftComboActive) ...[
+                    Positioned(
+                      left: 10,
+                      right: 104,
+                      bottom: 96,
+                      child: IgnorePointer(child: _comboBanner(state)),
+                    ),
+                    Positioned(
+                      right: 14,
+                      bottom: 88,
+                      child: _comboButton(context, state),
+                    ),
+                  ],
                   // VIP supplied entry video first: full screen
                   // for everyone, never the card/car/entry behind
                   // it. Then equipped car entry (moving, full
@@ -2345,6 +2419,180 @@ class _RoomScreenState extends State<RoomScreen> {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  /// Centre of a mic seat in stack coordinates for the combo fly
+  /// animation. Not seated: sender flies from the Combo button
+  /// corner, recipient lands mid-screen.
+  Offset _seatCenter(int seat, {bool sender = false}) {
+    final size = MediaQuery.sizeOf(context);
+    try {
+      final stackBox =
+          _stackKey.currentContext?.findRenderObject() as RenderBox?;
+      if (seat >= 0 && seat < _seatKeys.length && stackBox != null) {
+        final box =
+            _seatKeys[seat].currentContext?.findRenderObject() as RenderBox?;
+        if (box != null && box.hasSize) {
+          final topLeft = box.localToGlobal(Offset.zero, ancestor: stackBox);
+          // Seat circle sits in the upper part of the cell.
+          return topLeft + Offset(box.size.width / 2, box.size.width * 0.42);
+        }
+      }
+    } catch (_) {}
+    return sender
+        ? Offset(size.width - 53, size.height - 170)
+        : Offset(size.width / 2, size.height * 0.32);
+  }
+
+  /// Blue combo banner: sender DP/name, recipient, gift, xN and
+  /// the running total in the red +coins box.
+  Widget _comboBanner(AppState state) {
+    final gift = state.giftComboGift!;
+    final recipients = state.giftComboRecipients;
+    final toName = recipients.isEmpty
+        ? ''
+        : recipients.length == 1
+        ? recipients.first.name
+        : '${recipients.first.name} +${recipients.length - 1}';
+    final avatar = state.myProfile?.avatarUrl ?? '';
+    return Container(
+      padding: const EdgeInsets.fromLTRB(6, 5, 8, 5),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xE61D4ED8), Color(0xE60EA5E9)],
+        ),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: Colors.white70, width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0EA5E9).withValues(alpha: 0.55),
+            blurRadius: 14,
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CircleAvatar(
+            radius: 17,
+            backgroundColor: Colors.white24,
+            backgroundImage: CloudinaryService.isValidAvatarUrl(avatar)
+                ? NetworkImage(avatar)
+                : null,
+            child: CloudinaryService.isValidAvatarUrl(avatar)
+                ? null
+                : const Icon(Icons.person, size: 18, color: Colors.white),
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  state.myProfile?.nickname ?? state.me.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.body(
+                    12,
+                    weight: FontWeight.w800,
+                    color: Colors.white,
+                  ),
+                ),
+                Text(
+                  'to $toName',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.body(11, color: Colors.white70),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 4),
+          GiftArt(gift: gift, size: 34),
+          Text(
+            'x${state.giftComboCount}',
+            style: AppTheme.body(
+              17,
+              weight: FontWeight.w900,
+              color: const Color(0xFFFFE082),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+            decoration: BoxDecoration(
+              color: const Color(0xFFDC2626),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Text(
+              '+${state.formatNumber(state.giftComboTotalCoins)}',
+              style: AppTheme.body(
+                12,
+                weight: FontWeight.w900,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Big pink Combo button: every tap re-sends the same gift at
+  /// once, no panel. Balance is checked per tap in AppState.
+  Widget _comboButton(BuildContext context, AppState state) {
+    return GestureDetector(
+      onTap: () {
+        final error = state.tapGiftCombo();
+        if (error != null && context.mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(error)));
+        }
+      },
+      child: Container(
+        width: 78,
+        height: 78,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: const RadialGradient(
+            center: Alignment(-0.35, -0.4),
+            colors: [Color(0xFFFF8FAB), Color(0xFFFF2E88), Color(0xFFC2185B)],
+          ),
+          border: Border.all(color: Colors.white, width: 2.4),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFFFF2E88).withValues(alpha: 0.65),
+              blurRadius: 18,
+              spreadRadius: 1,
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            GiftArt(gift: state.giftComboGift!, size: 30),
+            Text(
+              'Combo',
+              style: AppTheme.body(
+                13,
+                weight: FontWeight.w900,
+                color: Colors.white,
+              ),
+            ),
+            Text(
+              'x${state.giftComboCount}',
+              style: AppTheme.body(
+                11,
+                weight: FontWeight.w800,
+                color: const Color(0xFFFFE082),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -7607,6 +7855,114 @@ class _GlobalGiftMarqueeState extends State<_GlobalGiftMarquee>
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Gift flying from the sender's mic to the recipient's mic on
+/// every combo tap: curved path, wiggling as it goes, growing
+/// then settling on the recipient seat.
+class _GiftComboFly extends StatefulWidget {
+  final GiftModel gift;
+  final Offset start;
+  final Offset end;
+  final VoidCallback onDone;
+  const _GiftComboFly({
+    super.key,
+    required this.gift,
+    required this.start,
+    required this.end,
+    required this.onDone,
+  });
+
+  @override
+  State<_GiftComboFly> createState() => _GiftComboFlyState();
+}
+
+class _GiftComboFlyState extends State<_GiftComboFly>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 720),
+  );
+  bool _done = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _c.addStatusListener((status) {
+      if (status == AnimationStatus.completed && !_done) {
+        _done = true;
+        widget.onDone();
+      }
+    });
+    _c.forward();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (_, _) {
+        final t = Curves.easeInOut.transform(_c.value);
+        final pos = Offset.lerp(widget.start, widget.end, t)!;
+        final arc = -72 * sin(pi * t);
+        final wiggle = sin(t * pi * 6) * 11 * (1 - t);
+        final scale = 0.65 + 0.75 * sin(pi * (0.15 + 0.7 * t));
+        return Positioned(
+          left: pos.dx + wiggle - 30,
+          top: pos.dy + arc - 30,
+          child: IgnorePointer(
+            child: Transform.rotate(
+              angle: sin(t * pi * 5) * 0.32,
+              child: Transform.scale(
+                scale: scale,
+                child: GiftArt(gift: widget.gift, size: 60),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Big milestone number flashing centre-screen at combo x10
+/// (green), x20 (gold), x30/x50 (blue), like the reference video.
+class _ComboMilestone extends StatelessWidget {
+  final int count;
+  const _ComboMilestone({super.key, required this.count});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = switch (count) {
+      10 => const Color(0xFF22C55E),
+      20 => const Color(0xFFFFC107),
+      _ => const Color(0xFF38BDF8),
+    };
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.4, end: 1),
+      duration: const Duration(milliseconds: 420),
+      curve: Curves.elasticOut,
+      builder: (_, scale, child) => Transform.scale(scale: scale, child: child),
+      child: Text(
+        '$count',
+        style: TextStyle(
+          fontSize: 110,
+          fontWeight: FontWeight.w900,
+          color: color,
+          shadows: [
+            Shadow(color: color.withValues(alpha: 0.8), blurRadius: 34),
+            const Shadow(color: Colors.black87, blurRadius: 10),
+          ],
         ),
       ),
     );

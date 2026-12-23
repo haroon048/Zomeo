@@ -41,6 +41,22 @@ import 'package:image_picker/image_picker.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 
+/// One gift flying from the sender's mic to the recipient's mic
+/// during a combo. Seats are mic indexes (-1 = not seated, the
+/// room screen flies it from the bottom of the screen instead).
+class GiftComboFly {
+  final int id;
+  final GiftModel gift;
+  final int senderSeat;
+  final int recipientSeat;
+  const GiftComboFly({
+    required this.id,
+    required this.gift,
+    required this.senderSeat,
+    required this.recipientSeat,
+  });
+}
+
 class AppState extends ChangeNotifier with WidgetsBindingObserver {
   AppState() {
     WidgetsBinding.instance.addObserver(this);
@@ -434,6 +450,167 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   ChatMessage? giftPopupMessage;
   int giftPopupCounter = 0;
   Timer? _giftPopupTimer;
+  // Ayome-style gift combo: after Send the panel closes and a pink
+  // Combo button stays in the room. Every tap re-sends the same
+  // gift to the same people at once (optimistic chat line, seat
+  // total, popup and a gift flying mic-to-mic), the blue banner
+  // counts x2, x3... with the running +coins total, and milestone
+  // numbers flash in the centre. Idle for a few seconds, leaving
+  // the room, or running out of coins ends the combo.
+  GiftModel? giftComboGift;
+  List<({String uid, String name})> giftComboRecipients = const [];
+  int giftComboQuantity = 1;
+  int giftComboCount = 0;
+  int giftComboTotalCoins = 0;
+  int? giftComboMilestone;
+  String? giftComboNotice;
+  final List<GiftComboFly> giftComboFlies = [];
+  Timer? _giftComboTimer;
+  Timer? _giftComboMilestoneTimer;
+  Timer? _giftComboNoticeTimer;
+  int _giftComboReservedCoins = 0;
+  int _giftComboFlyId = 0;
+
+  bool get giftComboActive => giftComboGift != null && giftComboCount > 0;
+  int get giftComboTapCost =>
+      (giftComboGift?.price ?? 0) *
+      giftComboQuantity *
+      giftComboRecipients.length;
+
+  void _armGiftComboTimer() {
+    _giftComboTimer?.cancel();
+    _giftComboTimer = Timer(const Duration(seconds: 6), endGiftCombo);
+  }
+
+  void _addGiftComboFlies() {
+    final gift = giftComboGift;
+    if (gift == null) return;
+    for (final r in giftComboRecipients) {
+      final seat = roomMembers
+          .where((m) => m.uid == r.uid)
+          .map((m) => m.seatIndex)
+          .firstOrNull;
+      giftComboFlies.add(
+        GiftComboFly(
+          id: ++_giftComboFlyId,
+          gift: gift,
+          senderSeat: micIndex,
+          recipientSeat: seat ?? -1,
+        ),
+      );
+    }
+    if (giftComboFlies.length > 24) {
+      giftComboFlies.removeRange(0, giftComboFlies.length - 24);
+    }
+  }
+
+  void removeGiftComboFly(int id) {
+    giftComboFlies.removeWhere((f) => f.id == id);
+  }
+
+  void _showGiftComboMilestone() {
+    final c = giftComboCount;
+    if (!(c == 10 ||
+        c == 20 ||
+        c == 30 ||
+        c == 50 ||
+        (c > 50 && c % 50 == 0))) {
+      return;
+    }
+    giftComboMilestone = c;
+    _giftComboMilestoneTimer?.cancel();
+    _giftComboMilestoneTimer = Timer(const Duration(milliseconds: 1100), () {
+      giftComboMilestone = null;
+      notifyListeners();
+    });
+  }
+
+  void _showGiftComboNotice(String text) {
+    giftComboNotice = text;
+    _giftComboNoticeTimer?.cancel();
+    _giftComboNoticeTimer = Timer(const Duration(seconds: 3), () {
+      giftComboNotice = null;
+      notifyListeners();
+    });
+    notifyListeners();
+  }
+
+  /// Start (or restart) the combo from a fresh Send in the room.
+  void startGiftCombo(
+    List<({String uid, String name})> recipients, {
+    required GiftModel gift,
+    required int quantity,
+  }) {
+    giftComboGift = gift;
+    giftComboRecipients = List.of(recipients);
+    giftComboQuantity = quantity;
+    giftComboCount = 1;
+    giftComboTotalCoins = gift.price * quantity * recipients.length;
+    giftComboMilestone = null;
+    _giftComboReservedCoins += giftComboTotalCoins;
+    _addGiftComboFlies();
+    _armGiftComboTimer();
+    notifyListeners();
+  }
+
+  void endGiftCombo() {
+    if (!giftComboActive && giftComboFlies.isEmpty) return;
+    _giftComboTimer?.cancel();
+    giftComboGift = null;
+    giftComboRecipients = const [];
+    giftComboCount = 0;
+    giftComboTotalCoins = 0;
+    giftComboMilestone = null;
+    notifyListeners();
+  }
+
+  /// One Combo tap: same gift, same people, sent instantly without
+  /// reopening the panel. Returns an English error when the combo
+  /// cannot continue (balance checked on every tap, counting coins
+  /// already reserved by taps still in flight).
+  String? tapGiftCombo() {
+    if (!giftComboActive) return null;
+    final cost = giftComboTapCost;
+    final available = coins - _giftComboReservedCoins;
+    if (cost > available) {
+      final need = cost - (available < 0 ? 0 : available);
+      endGiftCombo();
+      return 'Not enough coins for the combo. '
+          'You need ${formatNumber(need)} more.';
+    }
+    // Keep the panel selection on the combo gift so the repeat
+    // send uses exactly it, whatever was selected since.
+    final index = gifts.indexWhere((g) => g.id == giftComboGift!.id);
+    if (index < 0) {
+      endGiftCombo();
+      return 'This gift is not available right now.';
+    }
+    selectedGiftIndex = index;
+    giftQuantity = giftComboQuantity;
+    giftComboCount++;
+    giftComboTotalCoins += cost;
+    _giftComboReservedCoins += cost;
+    _addGiftComboFlies();
+    _showGiftComboMilestone();
+    _armGiftComboTimer();
+    notifyListeners();
+    final targets = List.of(giftComboRecipients);
+    unawaited(
+      sendGiftToMultiple(targets, startCombo: false)
+          .then((_) {})
+          .catchError((Object error) {
+            _showGiftComboNotice(
+              friendlyErrorText('Gift could not be sent', error),
+            );
+          })
+          .whenComplete(() {
+            _giftComboReservedCoins -= cost;
+            if (_giftComboReservedCoins < 0) _giftComboReservedCoins = 0;
+          }),
+    );
+    return null;
+  }
+
   DateTime? _giftPresenceAt;
   String _giftPresenceRoomId = '';
   int _giftPresenceSeat = -2;
@@ -604,6 +781,14 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _optimisticSeatGiftAmounts.clear();
     _giftPopupTimer?.cancel();
     giftPopupMessage = null;
+    _giftComboTimer?.cancel();
+    _giftComboMilestoneTimer?.cancel();
+    giftComboGift = null;
+    giftComboRecipients = const [];
+    giftComboCount = 0;
+    giftComboTotalCoins = 0;
+    giftComboMilestone = null;
+    giftComboFlies.clear();
   }
 
   /// Add this gift to every selected seat's total right now and
@@ -2060,7 +2245,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
                 return ChatMessage(
                   id: doc.id,
                   senderUid: data['senderUid'] as String? ?? '',
-                  sender: data['senderName'] as String? ?? 'Mini Voice Party user',
+                  sender:
+                      data['senderName'] as String? ?? 'Mini Voice Party user',
                   text: data['text'] as String? ?? '',
                   isSystem:
                       data['type'] == 'system' || data['type'] == 'entrance',
@@ -3975,8 +4161,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   /// badge land per recipient. Balance for ALL recipients is
   /// checked first so it never half-sends for lack of coins.
   Future<int> sendGiftToMultiple(
-    List<({String uid, String name})> recipients,
-  ) async {
+    List<({String uid, String name})> recipients, {
+    bool startCombo = true,
+  }) async {
     final seen = <String>{};
     final targets = [
       for (final r in recipients)
@@ -4007,6 +4194,16 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       quantity: giftQuantity,
       token: token,
     );
+    // Fresh Send in a room starts the combo: panel already closed,
+    // pink Combo button + blue x1 banner show at once.
+    final comboCost = total;
+    if (startCombo && currentRoom != null) {
+      startGiftCombo(
+        targets,
+        gift: gifts[selectedGiftIndex!],
+        quantity: giftQuantity,
+      );
+    }
     var sent = 0;
     try {
       for (final r in targets) {
@@ -4031,6 +4228,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         );
       }
       rethrow;
+    } finally {
+      if (startCombo && currentRoom != null) {
+        _giftComboReservedCoins -= comboCost;
+        if (_giftComboReservedCoins < 0) _giftComboReservedCoins = 0;
+      }
     }
     return sent;
   }
@@ -4517,7 +4719,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     isGuest = profile.isAnonymous;
     me = AppUser(
       id: int.tryParse(profile.zomeoId) ?? 0,
-      name: profile.nickname.isEmpty ? 'Mini Voice Party user' : profile.nickname,
+      name: profile.nickname.isEmpty
+          ? 'Mini Voice Party user'
+          : profile.nickname,
       level: profile.level,
       country: profile.country,
       bio: profile.bio,
