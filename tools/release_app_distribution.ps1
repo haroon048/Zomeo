@@ -15,12 +15,21 @@
 # First upload / re-upload of the current version WITHOUT bumping it again:
 #   .\tools\release_app_distribution.ps1 -SkipBump -Notes "Mini Voice Party theme update"
 #   (-NoBump is the same switch.)
+# The tester-group preflight (firebase appdistribution:groups:list) is
+# SKIPPED by default: firebase-tools keeps failing that command on this
+# PC (exit code 1/2, alias missing from captured output) even though the
+# zomeo-testers group exists, which blocked every release before the
+# build even started. The distribute step itself still fails loudly if
+# the group alias is wrong, so nothing is silently sent nowhere.
+# Pass -CheckGroup to run the old preflight check explicitly.
 param(
   [string]$Notes = "Bug fixes and improvements.",
   [string]$Groups = "zomeo-testers",
   [string]$Testers = "",
   [switch]$SkipBump,
-  [switch]$NoBump
+  [switch]$NoBump,
+  [switch]$SkipPreflight,
+  [switch]$CheckGroup
 )
 # Native commands (firebase/flutter/python) write progress/spinners to
 # stderr. With "Stop", Windows PowerShell 5.1 turns that stderr into a
@@ -86,10 +95,10 @@ function Invoke-FirebaseCaptured([string[]]$FirebaseArgs) {
   }
 }
 
-# Preflight: the group alias must really exist in the Firebase project.
-# Sending to a wrong/empty alias uploads a build nobody is notified about,
-# so stop BEFORE bumping the version or building the APK.
-if (-not $Testers -and $Groups) {
+# Preflight (opt-in only, skipped by default - see header): check the
+# group alias really exists in the Firebase project before bumping the
+# version or building the APK. Only runs with -CheckGroup.
+if ($CheckGroup -and -not $SkipPreflight -and -not $Testers -and $Groups) {
   $groupResult = Invoke-FirebaseCaptured @("appdistribution:groups:list", "--project", $projectId)
   $groupExit = $groupResult.ExitCode
   $groupAscii = $groupResult.Ascii
@@ -128,6 +137,8 @@ if (-not $Testers -and $Groups) {
     Write-Host "Note: firebase groups:list exited with code $groupExit after listing the group; continuing because '$Groups' was in its output."
   }
   Write-Host "Tester group OK: $Groups"
+} elseif (-not $Testers -and $Groups) {
+  Write-Host "Skipping tester group preflight (default). Release will go to group '$Groups'; use -CheckGroup to verify it first."
 }
 
 if ($SkipBump -or $NoBump) {
