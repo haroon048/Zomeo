@@ -583,9 +583,26 @@ class Phase5Service {
           : type == 'host'
           ? 'Host'
           : '';
-      if (tag.isNotEmpty && !tags.contains(tag)) {
+      var hostAgencyId = user['hostAgencyId'] as String? ?? '';
+      if (type == 'host' && hostAgencyId.isEmpty) {
+        final invitationCode = (app['invitationCode'] as String? ?? '').trim();
+        if (invitationCode.isNotEmpty) {
+          final agencySnap = await firestore
+              .collection('users')
+              .where('agencyId', isEqualTo: invitationCode)
+              .limit(1)
+              .get();
+          if (agencySnap.docs.isNotEmpty) {
+            hostAgencyId = agencySnap.docs.first.id;
+          }
+        }
+      }
+      if ((tag.isNotEmpty && !tags.contains(tag)) ||
+          hostAgencyId != (user['hostAgencyId'] as String? ?? '')) {
         batch.update(firestore.collection('users').doc(targetUid), {
-          'tags': [...tags, tag],
+          if (tag.isNotEmpty && !tags.contains(tag)) 'tags': [...tags, tag],
+          if (hostAgencyId != (user['hostAgencyId'] as String? ?? ''))
+            'hostAgencyId': hostAgencyId,
           'updatedAt': FieldValue.serverTimestamp(),
         });
       }

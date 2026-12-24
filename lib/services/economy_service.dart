@@ -461,7 +461,11 @@ class EconomyService {
         bio: recipientData['bio'] as String? ?? '',
         isAnonymous: recipientData['isAnonymous'] as bool? ?? false,
       );
+      final hostAgencyId = recipientData['hostAgencyId'] as String? ?? '';
       transaction.set(giftRef, {
+        'agencyOwnerUid': RegExp(r'^[A-Za-z0-9]{20,}$').hasMatch(hostAgencyId)
+            ? hostAgencyId
+            : '',
         'senderUid': sender.uid,
         'senderName': safeSenderName,
         'recipientUid': recipientUid,

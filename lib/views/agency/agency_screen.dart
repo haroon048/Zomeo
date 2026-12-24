@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../models/agency_data.dart';
 import '../../models/app_user.dart';
 import '../../models/application_item.dart';
 import '../../models/user_profile.dart';
 import '../../models/wallet_model.dart';
 import '../../models/withdrawal_request.dart';
 import '../../providers/app_state.dart';
+import '../../services/agency_service.dart';
+import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../widgets/gold_button.dart';
@@ -15,20 +18,18 @@ import '../../widgets/pro_widgets.dart';
 import '../../widgets/profile_badges.dart';
 import '../profile/user_profile_screen.dart';
 import '../settings/settings_screen.dart';
-import '../tasks/tasks_screen.dart';
 import '../wallet/wallet_screen.dart';
 
 /// Agency Center (client reference "My Agency"): agency header
 /// with the exact Agency badge, agency code and member count,
-/// Agency Data / Weekly Tasks tabs, available salary with
-/// Exchange / Withdrawal, host income overview, hosts overview
-/// and the quick actions (host management, invite host, income
-/// details, withdrawal records, host exit records, reward
-/// distribution, disband agency). Layout follows the reference;
-/// colours stay Mini Voice Party red/gold. Every number is real
-/// host/wallet/withdrawal data in beans -- salary is the 10%
-/// commission estimate, never a fake dollar payout, and actions
-/// that are not live yet say so plainly.
+/// Agency Data / Weekly Tasks tabs, claimable 10% salary from
+/// real host gift income, beans-to-coins exchange, withdrawal
+/// requests, host income overview (all time / this month),
+/// hosts overview and quick actions (host management with
+/// add/remove, invite host, income details, withdrawal records,
+/// host exit records, reward distribution from the agency's own
+/// coins, disband/reactivate). Every number and action is real
+/// Firestore data; no fake payout is promised.
 class AgencyScreen extends StatefulWidget {
   const AgencyScreen({super.key});
 
@@ -38,6 +39,43 @@ class AgencyScreen extends StatefulWidget {
 
 class _AgencyScreenState extends State<AgencyScreen> {
   int _tab = 0;
+  int _period = 0;
+  int _reload = 0;
+  bool _busy = false;
+  bool _ensured = false;
+  String _normalizedKey = '';
+  final AgencyService _agency = AgencyService();
+
+  void _refresh() {
+    if (mounted) setState(() => _reload++);
+  }
+
+  Future<void> _run(
+    String success,
+    Future<void> Function() action, {
+    String failure = 'This could not be completed',
+  }) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await action();
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(success)));
+      _refresh();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(friendlyErrorText(failure, error))),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+        _refresh();
+      }
+    }
+  }
 
   bool _isAgency(AppState state, ApplicationItem? application) {
     final profile = state.myProfile;
@@ -141,51 +179,81 @@ class _AgencyScreenState extends State<AgencyScreen> {
     ApplicationItem? application,
   ) {
     final codes = [profile.agencyId.trim(), profile.uid];
-    return StreamBuilder<List<UserProfile>>(
-      stream: state.phase5Service.agencyHostsStream(codes),
-      builder: (context, hostsSnap) {
-        final hosts = hostsSnap.data ?? const <UserProfile>[];
-        final hostUids = hosts.map((h) => h.uid).toList();
-        return FutureBuilder<_AgencyData>(
-          key: ValueKey(hostUids.join(',')),
-          future: _loadData(state, profile, hostUids),
-          builder: (context, dataSnap) {
-            final data = dataSnap.data ?? const _AgencyData.empty();
-            return ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-              children: [
-                _headerCard(
-                  context,
-                  state,
-                  application,
-                  memberCount: hosts.length,
-                ),
-                const SizedBox(height: 14),
-                _tabs(),
-                const SizedBox(height: 14),
-                if (_tab == 1)
-                  _weeklyTasks(context)
-                else ...[
-                  _salaryCard(context, state, data),
-                  const SizedBox(height: 14),
-                  _incomeCard(state, data),
-                  const SizedBox(height: 18),
-                  Text('Hosts Overview', style: AppTheme.display(18)),
-                  const SizedBox(height: 10),
-                  _hostsOverview(hosts, data),
-                  const SizedBox(height: 18),
-                  Text('Quick Actions', style: AppTheme.display(18)),
-                  const SizedBox(height: 6),
-                  _quickActions(context, state, profile, hosts, data),
-                ],
-                if (hostsSnap.hasError || dataSnap.hasError) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    'Some agency data could not load. Publish the latest Firestore rules, then reopen Agency Center.',
-                    style: AppTheme.body(12.5, color: AppTheme.muted),
-                  ),
-                ],
-              ],
+    if (!_ensured) {
+      _ensured = true;
+      final name = (application?.agencyName.trim().isNotEmpty ?? false)
+          ? application!.agencyName.trim()
+          : profile.nickname;
+      _agency.ensureAgency(profile, name).catchError((_) {});
+    }
+    return StreamBuilder<AgencyRecord?>(
+      stream: _agency.agencyStream(profile.uid),
+      builder: (context, agencySnap) {
+        final record = agencySnap.data;
+        return StreamBuilder<List<UserProfile>>(
+          stream: state.phase5Service.agencyHostsStream(codes),
+          builder: (context, hostsSnap) {
+            final hosts = hostsSnap.data ?? const <UserProfile>[];
+            final hostUids = hosts.map((h) => h.uid).toList();
+            final legacyKey = hosts
+                .where(
+                  (h) =>
+                      h.hostAgencyId.isNotEmpty &&
+                      h.hostAgencyId != profile.uid,
+                )
+                .map((h) => h.uid)
+                .join(',');
+            if (legacyKey.isNotEmpty && legacyKey != _normalizedKey) {
+              _normalizedKey = legacyKey;
+              _agency.normalizeHosts(profile, hosts).catchError((_) {});
+            }
+            return FutureBuilder<_AgencyData>(
+              key: ValueKey('${hostUids.join(',')}|$_reload'),
+              future: _loadData(state, profile, hostUids),
+              builder: (context, dataSnap) {
+                final data = dataSnap.data ?? const _AgencyData.empty();
+                if (record != null && !record.isActive) {
+                  return _disbandedView(context, state, profile, application);
+                }
+                return ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                  children: [
+                    _headerCard(
+                      context,
+                      state,
+                      application,
+                      memberCount: hosts.length,
+                      onReward: () =>
+                          _rewardSheet(context, state, profile, hosts),
+                    ),
+                    const SizedBox(height: 14),
+                    _tabs(),
+                    const SizedBox(height: 14),
+                    if (_tab == 1)
+                      _weeklyTasks(context, state, profile, hosts, data)
+                    else ...[
+                      _salaryCard(context, state, profile, hosts, data),
+                      const SizedBox(height: 14),
+                      _incomeCard(state, data),
+                      const SizedBox(height: 18),
+                      Text('Hosts Overview', style: AppTheme.display(18)),
+                      const SizedBox(height: 10),
+                      _hostsOverview(hosts, data),
+                      const SizedBox(height: 18),
+                      Text('Quick Actions', style: AppTheme.display(18)),
+                      const SizedBox(height: 6),
+                      _quickActions(context, state, profile, hosts, data),
+                    ],
+                    if (hostsSnap.hasError || dataSnap.hasError) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        'Some agency data could not load. Publish the latest Firestore rules, then reopen Agency Center.',
+                        style: AppTheme.body(12.5, color: AppTheme.muted),
+                      ),
+                    ],
+                  ],
+                );
+              },
             );
           },
         );
@@ -209,7 +277,68 @@ class _AgencyScreenState extends State<AgencyScreen> {
       // Rules not published yet: host income still shows from
       // wallets; withdrawal totals stay zero until publish.
     }
-    return _AgencyData(wallets: wallets, withdrawals: withdrawals);
+    var gifts = const <AgencyGiftRecord>[];
+    var claimed = const <String, int>{};
+    var weekly = const <String, AgencyWeeklyClaim>{};
+    try {
+      gifts = await _agency.agencyGifts(profile.uid);
+    } catch (_) {}
+    try {
+      claimed = await _agency.hostClaimedBeans(profile.uid);
+    } catch (_) {}
+    try {
+      weekly = await _agency.weeklyClaims(profile.uid);
+    } catch (_) {}
+    return _AgencyData(
+      wallets: wallets,
+      withdrawals: withdrawals,
+      gifts: gifts,
+      claimedByHost: claimed,
+      weeklyClaims: weekly,
+      ownerUid: profile.uid,
+    );
+  }
+
+  Widget _disbandedView(
+    BuildContext context,
+    AppState state,
+    UserProfile profile,
+    ApplicationItem? application,
+  ) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      children: [
+        _headerCard(context, state, application, memberCount: 0),
+        const SizedBox(height: 14),
+        ProCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Agency disbanded', style: AppTheme.display(19)),
+              const SizedBox(height: 6),
+              Text(
+                'This agency was disbanded and its hosts were released. '
+                'You can reactivate the agency; hosts will need to be added again.',
+                style: AppTheme.body(13.5, color: AppTheme.muted),
+              ),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: GoldButton(
+                  label: 'Reactivate agency',
+                  onPressed: _busy
+                      ? null
+                      : () => _run(
+                          'Agency reactivated',
+                          () => _agency.reactivate(profile),
+                        ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _headerCard(
@@ -217,6 +346,7 @@ class _AgencyScreenState extends State<AgencyScreen> {
     AppState state,
     ApplicationItem? application, {
     required int? memberCount,
+    VoidCallback? onReward,
   }) {
     final profile = state.myProfile;
     final code = profile?.agencyId.trim() ?? '';
@@ -314,11 +444,7 @@ class _AgencyScreenState extends State<AgencyScreen> {
               color: Color(0xFFFFD54F),
               size: 30,
             ),
-            onPressed: () => _notLiveSheet(
-              context,
-              'Reward Distribution',
-              'Reward distribution is not live yet. No rewards are sent from here until the payout system opens.',
-            ),
+            onPressed: onReward,
           ),
         ],
       ),
@@ -368,101 +494,220 @@ class _AgencyScreenState extends State<AgencyScreen> {
     );
   }
 
-  Widget _weeklyTasks(BuildContext context) {
+  Widget _weeklyTasks(
+    BuildContext context,
+    AppState state,
+    UserProfile profile,
+    List<UserProfile> hosts,
+    _AgencyData data,
+  ) {
+    final progress = data.weeklyProgress(hosts.length);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ProCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Weekly Tasks', style: AppTheme.display(18)),
+              const SizedBox(height: 6),
+              Text(
+                'Progress is counted from your hosts\' real gift income '
+                'this week (Monday to Sunday, Pakistan time). Each reward '
+                'can be claimed once every 7 days.',
+                style: AppTheme.body(13.5, color: AppTheme.muted),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        for (final task in AgencyWeeklyTask.all) ...[
+          Builder(
+            builder: (context) {
+              final value = progress[task.id] ?? 0;
+              final done = value >= task.target;
+              final claim = data.weeklyClaims[task.id];
+              final claimed = claim?.claimedThisWeek ?? false;
+              return ProCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            task.title,
+                            style: AppTheme.body(15.5, weight: FontWeight.w800),
+                          ),
+                        ),
+                        Text(
+                          '+${task.rewardCoins} coins',
+                          style: AppTheme.body(
+                            13.5,
+                            weight: FontWeight.w800,
+                            color: AppTheme.gold2,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      task.detail,
+                      style: AppTheme.body(13, color: AppTheme.muted),
+                    ),
+                    const SizedBox(height: 10),
+                    LinearProgressIndicator(
+                      value: (value / task.target).clamp(0, 1),
+                      minHeight: 8,
+                      borderRadius: BorderRadius.circular(99),
+                      backgroundColor: AppTheme.card2,
+                      color: AppTheme.gold2,
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${state.formatNumber(value)} / '
+                            '${state.formatNumber(task.target)}'
+                            '${task.isBeans ? ' beans' : ''}',
+                            style: AppTheme.body(
+                              12.5,
+                              weight: FontWeight.w700,
+                              color: AppTheme.muted,
+                            ),
+                          ),
+                        ),
+                        GoldButton(
+                          small: true,
+                          label: claimed
+                              ? 'Claimed'
+                              : done
+                              ? 'Claim reward'
+                              : 'In progress',
+                          onPressed: done && !claimed && !_busy
+                              ? () => _run(
+                                  'Weekly task reward claimed: '
+                                  '+${task.rewardCoins} coins',
+                                  () => _agency.claimWeeklyTask(profile, task),
+                                )
+                              : null,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 12),
+        ],
+      ],
+    );
+  }
+
+  Widget _salaryCard(
+    BuildContext context,
+    AppState state,
+    UserProfile profile,
+    List<UserProfile> hosts,
+    _AgencyData data,
+  ) {
+    final available = data.availableSalaryBeans;
     return ProCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Weekly Tasks', style: AppTheme.display(18)),
-          const SizedBox(height: 6),
-          Text(
-            'Agency weekly tasks are not live yet. Your daily tasks and check-in are in Tasks and check-in.',
-            style: AppTheme.body(13.5, color: AppTheme.muted),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Available Salary >',
+                      style: AppTheme.body(14, weight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 4),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        '${state.formatNumber(available)} beans',
+                        maxLines: 1,
+                        style: AppTheme.display(28),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '10% commission of your hosts\' gift income, '
+                      'minus salary already claimed.',
+                      style: AppTheme.body(11.5, color: AppTheme.muted),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Column(
+                children: [
+                  OutlinedButton(
+                    onPressed: _busy
+                        ? null
+                        : () => _exchangeSheet(context, state, profile),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppTheme.gold2,
+                      side: const BorderSide(color: AppTheme.gold),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                    child: const Text('Exchange'),
+                  ),
+                  const SizedBox(height: 8),
+                  ElevatedButton(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const WalletScreen(initialTab: 1),
+                      ),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.gold2,
+                      foregroundColor: AppTheme.darkText,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                    child: const Text(
+                      'Withdrawal',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
             child: GoldButton(
-              label: 'Open Tasks and check-in',
-              onPressed: () => Navigator.of(
-                context,
-              ).push(MaterialPageRoute(builder: (_) => const TasksScreen())),
+              label: available > 0
+                  ? 'Claim salary to wallet'
+                  : 'No salary to claim yet',
+              onPressed: available > 0 && !_busy
+                  ? () => _run('Salary claimed to your wallet beans', () async {
+                      await _agency.claimSalary(profile, hosts);
+                    })
+                  : null,
             ),
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _salaryCard(BuildContext context, AppState state, _AgencyData data) {
-    return ProCard(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Available Salary >',
-                  style: AppTheme.body(14, weight: FontWeight.w800),
-                ),
-                const SizedBox(height: 4),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    '${state.formatNumber(data.salaryBeans)} beans',
-                    maxLines: 1,
-                    style: AppTheme.display(28),
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Estimate only: 10% of host income. Payout is not live yet.',
-                  style: AppTheme.body(11.5, color: AppTheme.muted),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          Column(
-            children: [
-              OutlinedButton(
-                onPressed: () => _notLiveSheet(
-                  context,
-                  'Exchange',
-                  'Salary exchange is not live yet. Beans stay in host wallets until the payout system opens.',
-                ),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppTheme.gold2,
-                  side: const BorderSide(color: AppTheme.gold),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                ),
-                child: const Text('Exchange'),
-              ),
-              const SizedBox(height: 8),
-              ElevatedButton(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const WalletScreen(initialTab: 1),
-                  ),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.gold2,
-                  foregroundColor: AppTheme.darkText,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                ),
-                child: const Text(
-                  'Withdrawal',
-                  style: TextStyle(fontWeight: FontWeight.w800),
-                ),
-              ),
-            ],
+          const SizedBox(height: 8),
+          Text(
+            'Your wallet: ${state.formatNumber(state.beans)} beans • '
+            '${state.formatNumber(state.coins)} coins. Exchange converts '
+            'beans to coins at 1 bean = 1 coin. Withdrawal sends a real '
+            'request for team review.',
+            style: AppTheme.body(11.5, color: AppTheme.muted),
           ),
         ],
       ),
@@ -502,21 +747,32 @@ class _AgencyScreenState extends State<AgencyScreen> {
         children: [
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: AppTheme.card2,
+              for (var i = 0; i < 2; i++) ...[
+                InkWell(
+                  onTap: () => setState(() => _period = i),
                   borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: AppTheme.line),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _period == i ? AppTheme.gold2 : AppTheme.card2,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: AppTheme.line),
+                    ),
+                    child: Text(
+                      i == 0 ? 'This Month' : 'All Time',
+                      style: AppTheme.body(
+                        12.5,
+                        weight: FontWeight.w800,
+                        color: _period == i ? AppTheme.darkText : AppTheme.text,
+                      ),
+                    ),
+                  ),
                 ),
-                child: Text(
-                  'All Time',
-                  style: AppTheme.body(12.5, weight: FontWeight.w800),
-                ),
-              ),
+                const SizedBox(width: 8),
+              ],
               const Spacer(),
               Flexible(
                 child: Text(
@@ -529,11 +785,30 @@ class _AgencyScreenState extends State<AgencyScreen> {
             ],
           ),
           const SizedBox(height: 8),
-          row('Host Total Income', data.hostIncomeBeans),
-          row('Host Total Withdrawals', data.approvedWithdrawalBeans),
-          row('Pending Withdrawals', data.pendingWithdrawalBeans),
+          row(
+            'Host Total Income',
+            _period == 0 ? data.monthHostIncomeBeans : data.hostIncomeBeans,
+          ),
+          row(
+            'Host Total Withdrawals',
+            _period == 0
+                ? data.monthApprovedWithdrawalBeans
+                : data.approvedWithdrawalBeans,
+          ),
+          row(
+            'Pending Withdrawals',
+            _period == 0
+                ? data.monthPendingWithdrawalBeans
+                : data.pendingWithdrawalBeans,
+          ),
           const Divider(height: 18),
-          row('My Salary (10% estimate)', data.salaryBeans, bold: true),
+          row(
+            'My Salary (10%)',
+            _period == 0 ? data.monthSalaryBeans : data.salaryBeans,
+            bold: true,
+          ),
+          row('Salary already claimed', data.claimedSalaryBeans),
+          row('Available to claim', data.availableSalaryBeans, bold: true),
         ],
       ),
     );
@@ -631,7 +906,14 @@ class _AgencyScreenState extends State<AgencyScreen> {
           action(
             Icons.manage_accounts_outlined,
             'Host Management',
-            () => _hostsSheet(context, state, hosts, data, income: false),
+            () => _hostsSheet(
+              context,
+              state,
+              profile,
+              hosts,
+              data,
+              income: false,
+            ),
           ),
           action(
             Icons.person_add_alt_outlined,
@@ -641,7 +923,8 @@ class _AgencyScreenState extends State<AgencyScreen> {
           action(
             Icons.payments_outlined,
             'Income Details',
-            () => _hostsSheet(context, state, hosts, data, income: true),
+            () =>
+                _hostsSheet(context, state, profile, hosts, data, income: true),
           ),
           action(
             Icons.receipt_long_outlined,
@@ -651,29 +934,26 @@ class _AgencyScreenState extends State<AgencyScreen> {
           action(
             Icons.exit_to_app_outlined,
             'Host Exit Records',
-            () => _notLiveSheet(
+            () => _eventsSheet(
               context,
-              'Host Exit Records',
-              'No host exit records yet. When a host leaves this agency, the record will show here.',
+              state,
+              profile,
+              title: 'Host Exit Records',
+              types: const {'host_exit'},
+              emptyText:
+                  'No host exit records yet. When a host is removed or '
+                  'the agency is disbanded, the record will show here.',
             ),
           ),
           action(
             Icons.card_giftcard_outlined,
             'Reward Distribution',
-            () => _notLiveSheet(
-              context,
-              'Reward Distribution',
-              'Reward distribution is not live yet. No rewards are sent from here until the payout system opens.',
-            ),
+            () => _rewardSheet(context, state, profile, hosts),
           ),
           action(
             Icons.group_off_outlined,
             'Disband Agency',
-            () => _notLiveSheet(
-              context,
-              'Disband Agency',
-              'An agency cannot be disbanded from the app yet. Ask the Global Manager from Feedback & Help; your hosts stay assigned until the team confirms.',
-            ),
+            () => _disbandSheet(context, profile, hosts),
             danger: true,
           ),
         ],
@@ -684,6 +964,7 @@ class _AgencyScreenState extends State<AgencyScreen> {
   void _hostsSheet(
     BuildContext context,
     AppState state,
+    UserProfile profile,
     List<UserProfile> hosts,
     _AgencyData data, {
     required bool income,
@@ -764,17 +1045,37 @@ class _AgencyScreenState extends State<AgencyScreen> {
                         ),
                         subtitle: Text(
                           'ID ${host.zomeoId.isEmpty ? '-' : host.zomeoId} • '
-                          '${host.currentRoomId.isEmpty ? 'Not in a room' : 'Live now'}',
+                          '${host.currentRoomId.isEmpty ? 'Not in a room' : 'Live now'}'
+                          '${income ? '\nGift income ${state.formatNumber(AgencyMath.hostBeansIncome(wallet?.totalGiftReceived ?? 0))} beans • '
+                                    'your commission ${state.formatNumber(AgencyMath.commissionEarnedBeans(wallet?.totalGiftReceived ?? 0))} beans' : ''}',
                           style: AppTheme.body(12, color: AppTheme.muted),
                         ),
-                        trailing: Text(
-                          '${state.formatNumber(wallet?.beans ?? 0)} beans',
-                          style: AppTheme.body(
-                            12.5,
-                            weight: FontWeight.w800,
-                            color: AppTheme.gold2,
-                          ),
-                        ),
+                        trailing: income
+                            ? Text(
+                                '${state.formatNumber(wallet?.beans ?? 0)} beans',
+                                style: AppTheme.body(
+                                  12.5,
+                                  weight: FontWeight.w800,
+                                  color: AppTheme.gold2,
+                                ),
+                              )
+                            : IconButton(
+                                tooltip: 'Remove host',
+                                icon: const Icon(
+                                  Icons.person_remove_outlined,
+                                  color: AppTheme.err,
+                                ),
+                                onPressed: _busy
+                                    ? null
+                                    : () async {
+                                        Navigator.of(sheetContext).pop();
+                                        await _run(
+                                          '${host.nickname} removed from agency',
+                                          () =>
+                                              _agency.removeHost(profile, host),
+                                        );
+                                      },
+                              ),
                         onTap: () {
                           Navigator.of(sheetContext).pop();
                           Navigator.of(context).push(
@@ -799,12 +1100,19 @@ class _AgencyScreenState extends State<AgencyScreen> {
 
   void _inviteSheet(BuildContext context, UserProfile profile) {
     final code = profile.agencyId.trim();
+    final idController = TextEditingController();
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (sheetContext) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 2, 20, 22),
+          padding: EdgeInsets.fromLTRB(
+            20,
+            2,
+            20,
+            22 + MediaQuery.of(sheetContext).viewInsets.bottom,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -813,8 +1121,11 @@ class _AgencyScreenState extends State<AgencyScreen> {
               const SizedBox(height: 8),
               Text(
                 code.isEmpty
-                    ? 'Your agency code is not assigned yet. Ask the Global Manager panel to assign your agency code, then hosts can join with it.'
-                    : 'Share this agency code with the host. The host enters it as the invitation code when applying to be a host.',
+                    ? 'Your agency code is not assigned yet. You can still '
+                          'add a host directly by Mini Voice Party ID below.'
+                    : 'Share this agency code with the host. The host enters '
+                          'it as the invitation code when applying to be a '
+                          'host, or add the host directly by ID below.',
                 style: AppTheme.body(13.5, color: AppTheme.muted),
               ),
               if (code.isNotEmpty) ...[
@@ -833,8 +1144,7 @@ class _AgencyScreenState extends State<AgencyScreen> {
                     onPressed: () async {
                       await Clipboard.setData(ClipboardData(text: code));
                       if (sheetContext.mounted) {
-                        Navigator.of(sheetContext).pop();
-                        ScaffoldMessenger.of(context).showSnackBar(
+                        ScaffoldMessenger.of(sheetContext).showSnackBar(
                           const SnackBar(content: Text('Agency code copied')),
                         );
                       }
@@ -842,11 +1152,41 @@ class _AgencyScreenState extends State<AgencyScreen> {
                   ),
                 ),
               ],
+              const SizedBox(height: 18),
+              Text(
+                'Add host by ID',
+                style: AppTheme.body(15, weight: FontWeight.w800),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: idController,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Host Mini Voice Party ID',
+                  hintText: 'For example 1001',
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: GoldButton(
+                  label: 'Add host to my agency',
+                  onPressed: _busy
+                      ? null
+                      : () async {
+                          final id = idController.text;
+                          Navigator.of(sheetContext).pop();
+                          await _run('Host added to your agency', () async {
+                            await _agency.addHostById(profile, id);
+                          });
+                        },
+                ),
+              ),
             ],
           ),
         ),
       ),
-    );
+    ).whenComplete(idController.dispose);
   }
 
   void _withdrawalsSheet(
@@ -915,7 +1255,238 @@ class _AgencyScreenState extends State<AgencyScreen> {
     );
   }
 
-  void _notLiveSheet(BuildContext context, String title, String message) {
+  void _amountSheet({
+    required BuildContext context,
+    required String title,
+    required String detail,
+    required String label,
+    required String buttonLabel,
+    required Future<void> Function(int amount) onSubmit,
+    required String success,
+  }) {
+    final controller = TextEditingController();
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            2,
+            20,
+            22 + MediaQuery.of(sheetContext).viewInsets.bottom,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: AppTheme.display(19)),
+              const SizedBox(height: 8),
+              Text(detail, style: AppTheme.body(13.5, color: AppTheme.muted)),
+              const SizedBox(height: 14),
+              TextField(
+                controller: controller,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(labelText: label),
+              ),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: GoldButton(
+                  label: buttonLabel,
+                  onPressed: _busy
+                      ? null
+                      : () async {
+                          final amount =
+                              int.tryParse(controller.text.trim()) ?? 0;
+                          Navigator.of(sheetContext).pop();
+                          await _run(success, () => onSubmit(amount));
+                        },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ).whenComplete(controller.dispose);
+  }
+
+  void _exchangeSheet(
+    BuildContext context,
+    AppState state,
+    UserProfile profile,
+  ) {
+    _amountSheet(
+      context: context,
+      title: 'Exchange',
+      detail:
+          'Convert your wallet beans to coins at 1 bean = 1 coin. '
+          'You have ${state.formatNumber(state.beans)} beans and '
+          '${state.formatNumber(state.coins)} coins.',
+      label: 'Beans to exchange',
+      buttonLabel: 'Exchange to coins',
+      success: 'Beans exchanged to coins',
+      onSubmit: (amount) => _agency.exchangeBeans(profile, amount),
+    );
+  }
+
+  void _rewardSheet(
+    BuildContext context,
+    AppState state,
+    UserProfile profile,
+    List<UserProfile> hosts,
+  ) {
+    if (hosts.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Add a host first, then send a reward.')),
+      );
+      return;
+    }
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 2, 20, 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Reward Distribution', style: AppTheme.display(19)),
+              const SizedBox(height: 6),
+              Text(
+                'Send reward coins from your own wallet '
+                '(${state.formatNumber(state.coins)} coins) to a host. '
+                'The host gets a notification and a wallet record.',
+                style: AppTheme.body(13.5, color: AppTheme.muted),
+              ),
+              const SizedBox(height: 10),
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: hosts.length,
+                  separatorBuilder: (_, _) => const Divider(height: 1),
+                  itemBuilder: (_, i) {
+                    final host = hosts[i];
+                    return ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        host.nickname,
+                        style: AppTheme.body(14.5, weight: FontWeight.w800),
+                      ),
+                      subtitle: Text(
+                        'ID ${host.zomeoId.isEmpty ? '-' : host.zomeoId}',
+                        style: AppTheme.body(12, color: AppTheme.muted),
+                      ),
+                      trailing: const Icon(
+                        Icons.card_giftcard_outlined,
+                        color: AppTheme.gold2,
+                      ),
+                      onTap: () {
+                        Navigator.of(sheetContext).pop();
+                        _amountSheet(
+                          context: context,
+                          title: 'Reward ${host.nickname}',
+                          detail:
+                              'Coins will be deducted from your wallet and '
+                              'added to ${host.nickname}\'s wallet.',
+                          label: 'Reward coins',
+                          buttonLabel: 'Send reward',
+                          success: 'Reward sent to ${host.nickname}',
+                          onSubmit: (amount) =>
+                              _agency.sendReward(profile, host, amount),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _eventsSheet(
+    BuildContext context,
+    AppState state,
+    UserProfile profile, {
+    required String title,
+    required Set<String> types,
+    required String emptyText,
+  }) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 2, 20, 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: AppTheme.display(19)),
+              const SizedBox(height: 10),
+              StreamBuilder<List<AgencyEvent>>(
+                stream: _agency.eventsStream(profile.uid),
+                builder: (context, snapshot) {
+                  final items = (snapshot.data ?? const <AgencyEvent>[])
+                      .where((e) => types.contains(e.type))
+                      .toList();
+                  if (items.isEmpty) {
+                    return Text(
+                      emptyText,
+                      style: AppTheme.body(13.5, color: AppTheme.muted),
+                    );
+                  }
+                  return Flexible(
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: items.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (_, i) {
+                        final item = items[i];
+                        final date = item.createdAt;
+                        return ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const ProIconBadge(
+                            icon: Icons.exit_to_app_outlined,
+                            size: 40,
+                          ),
+                          title: Text(
+                            item.targetName.isEmpty ? 'Host' : item.targetName,
+                            style: AppTheme.body(14.5, weight: FontWeight.w800),
+                          ),
+                          subtitle: Text(
+                            [
+                              if (item.note.isNotEmpty) item.note,
+                              if (date != null)
+                                '${date.day}/${date.month}/${date.year}',
+                            ].join(' • '),
+                            style: AppTheme.body(12, color: AppTheme.muted),
+                          ),
+                        );
+                      },
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _disbandSheet(
+    BuildContext context,
+    UserProfile profile,
+    List<UserProfile> hosts,
+  ) {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -926,14 +1497,37 @@ class _AgencyScreenState extends State<AgencyScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: AppTheme.display(19)),
+              Text('Disband Agency', style: AppTheme.display(19)),
               const SizedBox(height: 8),
-              Text(message, style: AppTheme.body(13.5, color: AppTheme.muted)),
+              Text(
+                'All ${hosts.length} host(s) will be released from this '
+                'agency and host exit records will be saved. Claimed '
+                'salary and your wallet stay with you. You can reactivate '
+                'the agency later, but hosts must be added again.',
+                style: AppTheme.body(13.5, color: AppTheme.muted),
+              ),
               const SizedBox(height: 14),
               SizedBox(
                 width: double.infinity,
                 child: GoldButton(
-                  label: 'Got it',
+                  label: 'Disband agency',
+                  onPressed: _busy
+                      ? null
+                      : () async {
+                          Navigator.of(sheetContext).pop();
+                          await _run(
+                            'Agency disbanded',
+                            () => _agency.disband(profile, hosts),
+                          );
+                        },
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: GoldButton(
+                  label: 'Cancel',
+                  ghost: true,
                   onPressed: () => Navigator.of(sheetContext).pop(),
                 ),
               ),
@@ -948,26 +1542,104 @@ class _AgencyScreenState extends State<AgencyScreen> {
 class _AgencyData {
   final Map<String, WalletModel> wallets;
   final List<WithdrawalRequest> withdrawals;
+  final List<AgencyGiftRecord> gifts;
+  final Map<String, int> claimedByHost;
+  final Map<String, AgencyWeeklyClaim> weeklyClaims;
+  final String ownerUid;
 
-  const _AgencyData({required this.wallets, required this.withdrawals});
+  const _AgencyData({
+    required this.wallets,
+    required this.withdrawals,
+    this.gifts = const [],
+    this.claimedByHost = const {},
+    this.weeklyClaims = const {},
+    this.ownerUid = '',
+  });
 
-  const _AgencyData.empty() : wallets = const {}, withdrawals = const [];
+  const _AgencyData.empty()
+    : wallets = const {},
+      withdrawals = const [],
+      gifts = const [],
+      claimedByHost = const {},
+      weeklyClaims = const {},
+      ownerUid = '';
 
-  int get _hostBeans =>
-      wallets.values.fold(0, (sum, wallet) => sum + wallet.beans);
+  int get hostIncomeBeans => wallets.values.fold(
+    0,
+    (sum, wallet) => sum + AgencyMath.hostBeansIncome(wallet.totalGiftReceived),
+  );
+
+  int get salaryBeans => wallets.values.fold(
+    0,
+    (sum, wallet) =>
+        sum + AgencyMath.commissionEarnedBeans(wallet.totalGiftReceived),
+  );
+
+  int get claimedSalaryBeans =>
+      claimedByHost.values.fold(0, (sum, value) => sum + value);
+
+  int get availableSalaryBeans {
+    var total = 0;
+    for (final entry in wallets.entries) {
+      final earned = AgencyMath.commissionEarnedBeans(
+        entry.value.totalGiftReceived,
+      );
+      final claimed = claimedByHost[entry.key] ?? 0;
+      if (earned > claimed) total += earned - claimed;
+    }
+    return total;
+  }
+
+  List<AgencyGiftRecord> get _monthGifts {
+    final start = AgencyMath.monthStartPkt(DateTime.now().toUtc());
+    return gifts
+        .where((g) => g.createdAt != null && !g.createdAt!.isBefore(start))
+        .toList();
+  }
+
+  int get monthHostIncomeBeans =>
+      _monthGifts.fold(0, (sum, g) => sum + g.beansEarned);
+
+  int get monthSalaryBeans => (monthHostIncomeBeans * 10) ~/ 100;
+
+  bool _inMonth(DateTime? date) {
+    if (date == null) return false;
+    return !date.isBefore(AgencyMath.monthStartPkt(DateTime.now().toUtc()));
+  }
 
   int get approvedWithdrawalBeans => withdrawals
-      .where((w) => w.status == 'approved')
+      .where((w) => w.status == 'approved' && w.uid != ownerUid)
       .fold(0, (sum, w) => sum + w.beansAmount);
 
   int get pendingWithdrawalBeans => withdrawals
-      .where((w) => w.status == 'pending')
+      .where((w) => w.status == 'pending' && w.uid != ownerUid)
       .fold(0, (sum, w) => sum + w.beansAmount);
 
-  /// Beans hosts earned and still hold, plus beans already held
-  /// for or paid out through withdrawal requests.
-  int get hostIncomeBeans =>
-      _hostBeans + approvedWithdrawalBeans + pendingWithdrawalBeans;
+  int get monthApprovedWithdrawalBeans => withdrawals
+      .where(
+        (w) =>
+            w.status == 'approved' &&
+            w.uid != ownerUid &&
+            _inMonth(w.createdAt),
+      )
+      .fold(0, (sum, w) => sum + w.beansAmount);
 
-  int get salaryBeans => (hostIncomeBeans * 0.1).round();
+  int get monthPendingWithdrawalBeans => withdrawals
+      .where(
+        (w) =>
+            w.status == 'pending' && w.uid != ownerUid && _inMonth(w.createdAt),
+      )
+      .fold(0, (sum, w) => sum + w.beansAmount);
+
+  Map<String, int> weeklyProgress(int hostCount) {
+    final start = AgencyMath.weekStartPkt(DateTime.now().toUtc());
+    final week = gifts
+        .where((g) => g.createdAt != null && !g.createdAt!.isBefore(start))
+        .toList();
+    return {
+      'weekly_host_income': week.fold(0, (sum, g) => sum + g.beansEarned),
+      'weekly_gift_hosts': week.map((g) => g.recipientUid).toSet().length,
+      'weekly_team_size': hostCount,
+    };
+  }
 }

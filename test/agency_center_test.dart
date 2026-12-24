@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:zomeo/models/agency_data.dart';
 import 'package:zomeo/models/user_profile.dart';
 import 'package:zomeo/providers/app_state.dart';
 import 'package:zomeo/views/agency/agency_screen.dart';
@@ -46,6 +47,9 @@ void main() {
     expect(find.text('Agency Data'), findsOneWidget);
     expect(find.text('Weekly Tasks'), findsOneWidget);
     expect(find.text('Available Salary >'), findsOneWidget);
+    expect(find.text('This Month'), findsOneWidget);
+    expect(find.text('All Time'), findsOneWidget);
+    expect(find.text('No salary to claim yet'), findsOneWidget);
     expect(find.text('Exchange'), findsOneWidget);
     expect(find.text('Withdrawal'), findsOneWidget);
     expect(find.text('Host Total Income'), findsOneWidget);
@@ -62,6 +66,41 @@ void main() {
     expect(find.text('Reward Distribution'), findsOneWidget);
     expect(find.text('Disband Agency'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  test('agency salary math is real commission of host gift income', () {
+    expect(AgencyMath.hostBeansIncome(10000), 7000);
+    expect(AgencyMath.commissionEarnedBeans(10000), 700);
+    expect(AgencyMath.commissionEarnedBeans(0), 0);
+    final monday = AgencyMath.weekStartPkt(DateTime.utc(2026, 12, 24, 10));
+    expect(monday, DateTime.utc(2026, 12, 20, 19));
+    final month = AgencyMath.monthStartPkt(DateTime.utc(2026, 12, 24, 10));
+    expect(month, DateTime.utc(2026, 11, 30, 19));
+    expect(AgencyWeeklyTask.all.length, 3);
+  });
+
+  test('agency center has no not-live placeholders', () {
+    final screen = File(
+      'lib/views/agency/agency_screen.dart',
+    ).readAsStringSync();
+    expect(screen.contains('not live yet'), isFalse);
+    expect(screen.contains('estimate'), isFalse);
+    expect(screen.contains('Claim salary to wallet'), isTrue);
+    expect(screen.contains('Add host to my agency'), isTrue);
+    expect(screen.contains('Reward Distribution'), isTrue);
+    final rules = File('firestore.rules').readAsStringSync();
+    for (final needle in [
+      'match /agencies/{ownerUid}',
+      'match /agencyEvents/{eventId}',
+      'match /agencyWeeklyClaims/{claimId}',
+      'agency_salary',
+      'agency_exchange',
+      'agency_reward_received',
+      'agency_weekly_reward',
+      'agencyCommissionCap',
+    ]) {
+      expect(rules.contains(needle), isTrue, reason: needle);
+    }
   });
 
   test('added wings and fake badges stay removed', () {

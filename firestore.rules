@@ -151,9 +151,27 @@ service cloud.firestore {
     // Agency Center: an agency manager may read withdrawal
     // records of hosts assigned to their agency (hostAgencyId
     // holds the agency code or the agency owner's uid).
+    function isAgencyOwner() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && (
+          'Agency' in profileData(request.auth.uid).get('tags', [])
+          || (
+            exists(/databases/$(database)/documents/adminUsers/$(request.auth.uid))
+            && managerData().get('role','') in ['agency','superadmin','globalmanager']
+          )
+        );
+    }
     function isAgencyManagerOfHost(hostUid) {
-      return isManager()
-        && managerData().get('role','') in ['agency','superadmin','globalmanager']
+      return (
+          (isManager()
+            && managerData().get('role','') in ['agency','superadmin','globalmanager'])
+          || (
+            signedIn()
+            && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+            && 'Agency' in profileData(request.auth.uid).get('tags', [])
+          )
+        )
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && exists(/databases/$(database)/documents/users/$(hostUid))
         && (
@@ -164,6 +182,25 @@ service cloud.firestore {
               == profileData(request.auth.uid).get('agencyId','')
           )
         );
+    }
+
+    function agencyCommissionCap(hostUid) {
+      let total = exists(walletPath(hostUid))
+        ? get(walletPath(hostUid)).data.get('totalGiftReceived', 0)
+        : 0;
+      return math.floor(math.floor(total * 70 / 100) * 10 / 100);
+    }
+    function agencyWeeklyReward(taskId) {
+      return taskId == 'weekly_host_income' ? 500
+        : taskId == 'weekly_gift_hosts' ? 500
+        : taskId == 'weekly_team_size' ? 1000
+        : 0;
+    }
+    function agencyClaimPath(ownerUid, hostUid) {
+      return /databases/$(database)/documents/agencies/$(ownerUid)/hostClaims/$(hostUid);
+    }
+    function agencyEventPath(eventId) {
+      return /databases/$(database)/documents/agencyEvents/$(eventId);
     }
 
     // Room moderation hierarchy (mirrors RoomModeration in the app):
@@ -670,6 +707,28 @@ service cloud.firestore {
           || (request.resource.data.zomeoId.matches('^[1-9][0-9]{3,11}$')
             && existsAfter(/databases/$(database)/documents/zomeoIds/$(request.resource.data.zomeoId))
             && getAfter(/databases/$(database)/documents/zomeoIds/$(request.resource.data.zomeoId)).data.uid == uid));
+
+      // Agency Center: agency owner adds a host by ID, removes a
+      // host, or normalizes a legacy agency-code assignment to
+      // the agency owner's uid. Nothing else on the profile.
+      allow update: if isAgencyOwner()
+        && uid != request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hostAgencyId','tags','updatedAt'])
+        && (
+          (
+            isAgencyManagerOfHost(uid)
+            && request.resource.data.get('hostAgencyId','') in ['', request.auth.uid]
+            && request.resource.data.get('tags', []) == resource.data.get('tags', [])
+          )
+          || (
+            resource.data.get('hostAgencyId','') == ''
+            && request.resource.data.get('hostAgencyId','') == request.auth.uid
+            && request.resource.data.get('tags', []) is list
+            && request.resource.data.get('tags', []).hasAll(resource.data.get('tags', []))
+            && request.resource.data.get('tags', []).size() <= resource.data.get('tags', []).size() + 1
+            && 'Host' in request.resource.data.get('tags', [])
+          )
+        );
 
       allow update: if isGlobalManager()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['vipTier','svipTier','equippedFrameId','equippedSeatFrameId','equippedMicWaveId','equippedVehicleId','equippedEntryId','goldenId','updatedAt'])
@@ -1502,7 +1561,7 @@ service cloud.firestore {
         && request.resource.data.type in [
           'follow', 'moment_like', 'moment_comment', 'private_message',
           'family_join', 'family_summon', 'gift_received', 'support_reply',
-          'relationship_request', 'relationship_accepted'
+          'relationship_request', 'relationship_accepted', 'agency_reward'
         ]
         && request.resource.data.title is string
         && request.resource.data.title.size() >= 1
@@ -2123,6 +2182,51 @@ service cloud.firestore {
             && getAfter(/databases/$(database)/documents/withdrawalRequests/$(request.resource.data.lastTransactionId)).data.status == 'pending'
           )
           || (
+            // Agency salary claim / weekly task reward / exchange /
+            // reward sent: own wallet, exact ledger amounts.
+            isSelf(uid)
+            && isAgencyOwner()
+            && newLedger(request.resource.data.lastTransactionId)
+            && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.uid == uid
+            && (
+              (
+                getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.type in ['agency_salary', 'agency_weekly_reward']
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['coins', 'beans', 'lastTransactionId', 'updatedAt'])
+                && request.resource.data.coins == resource.data.get('coins', 0)
+                  + getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.amountCoins
+                && request.resource.data.beans == resource.data.get('beans', 0)
+                  + getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.amountBeans
+              )
+              || (
+                getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.type == 'agency_exchange'
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['coins', 'beans', 'lastTransactionId', 'updatedAt'])
+                && request.resource.data.coins == resource.data.get('coins', 0)
+                  + getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.amountCoins
+                && request.resource.data.beans == resource.data.get('beans', 0)
+                  + getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.amountBeans
+                && request.resource.data.beans >= 0
+              )
+              || (
+                getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.type == 'agency_reward_sent'
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['coins', 'lastTransactionId', 'updatedAt'])
+                && request.resource.data.coins == resource.data.get('coins', 0)
+                  + getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.amountCoins
+                && request.resource.data.coins >= 0
+              )
+            )
+          )
+          || (
+            // Agency reward received by an assigned host.
+            uid != request.auth.uid
+            && isAgencyManagerOfHost(uid)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['coins', 'lastTransactionId', 'updatedAt'])
+            && newLedger(request.resource.data.lastTransactionId)
+            && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.uid == uid
+            && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.type == 'agency_reward_received'
+            && request.resource.data.coins == resource.data.get('coins', 0)
+              + getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.amountCoins
+          )
+          || (
             isAdmin()
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
               'beans', 'lastTransactionId', 'updatedAt'
@@ -2191,16 +2295,25 @@ service cloud.firestore {
       allow get: if isGlobalManager() || (signedIn()
         && (resource == null
           || resource.data.senderUid == request.auth.uid
-          || resource.data.recipientUid == request.auth.uid));
+          || resource.data.recipientUid == request.auth.uid
+          || resource.data.get('agencyOwnerUid', '') == request.auth.uid));
       allow list: if isGlobalManager() || (signedIn()
         && (resource.data.senderUid == request.auth.uid
-          || resource.data.recipientUid == request.auth.uid));
+          || resource.data.recipientUid == request.auth.uid
+          || resource.data.get('agencyOwnerUid', '') == request.auth.uid));
       allow create: if notSuspended()
         && request.resource.data.keys().hasOnly([
+          'agencyOwnerUid',
           'senderUid', 'senderName', 'recipientUid', 'recipientName',
           'roomId', 'giftId', 'giftName', 'unitPrice', 'quantity',
           'totalCoins', 'beansEarned', 'rebateCoins', 'status', 'createdAt'
         ])
+        && request.resource.data.get('agencyOwnerUid', '') is string
+        && (
+          profileData(request.resource.data.recipientUid).get('hostAgencyId', '').matches('^[A-Za-z0-9]{20,}$')
+            ? request.resource.data.get('agencyOwnerUid', '') == profileData(request.resource.data.recipientUid).get('hostAgencyId', '')
+            : request.resource.data.get('agencyOwnerUid', '') == ''
+        )
         && request.resource.data.senderUid == request.auth.uid
         && request.resource.data.senderName == profileData(request.auth.uid).nickname
         && exists(/databases/$(database)/documents/users/$(request.resource.data.recipientUid))
@@ -2324,6 +2437,86 @@ service cloud.firestore {
             && getAfter(/databases/$(database)/documents/withdrawalRequests/$(request.resource.data.relatedId)).data.status == 'rejected'
             && getAfter(/databases/$(database)/documents/withdrawalRequests/$(request.resource.data.relatedId)).data.beansAmount == request.resource.data.amountBeans
           )
+          || (
+            request.resource.data.type == 'agency_salary'
+            && isSelf(request.resource.data.uid)
+            && isAgencyOwner()
+            && isAgencyManagerOfHost(request.resource.data.relatedId)
+            && request.resource.data.amountCoins == 0
+            && request.resource.data.amountBeans >= 1
+            && request.resource.data.amountBeans <= 10000000
+            && existsAfter(agencyClaimPath(request.auth.uid, request.resource.data.relatedId))
+            && getAfter(agencyClaimPath(request.auth.uid, request.resource.data.relatedId)).data.lastTransactionId == ledgerId
+            && getAfter(agencyClaimPath(request.auth.uid, request.resource.data.relatedId)).data.claimedBeans
+              - (exists(agencyClaimPath(request.auth.uid, request.resource.data.relatedId))
+                ? get(agencyClaimPath(request.auth.uid, request.resource.data.relatedId)).data.get('claimedBeans', 0)
+                : 0)
+              == request.resource.data.amountBeans
+            && getAfter(agencyClaimPath(request.auth.uid, request.resource.data.relatedId)).data.claimedBeans
+              <= agencyCommissionCap(request.resource.data.relatedId)
+            && getAfter(walletPath(request.auth.uid)).data.get('lastTransactionId', '') == ledgerId
+            && existsAfter(agencyEventPath(ledgerId))
+            && getAfter(agencyEventPath(ledgerId)).data.type == 'salary_claim'
+            && getAfter(agencyEventPath(ledgerId)).data.amountBeans == request.resource.data.amountBeans
+          )
+          || (
+            request.resource.data.type == 'agency_exchange'
+            && isSelf(request.resource.data.uid)
+            && isAgencyOwner()
+            && request.resource.data.relatedId == ledgerId
+            && request.resource.data.amountCoins >= 1
+            && request.resource.data.amountCoins <= 10000000
+            && request.resource.data.amountBeans == -request.resource.data.amountCoins
+            && getAfter(walletPath(request.auth.uid)).data.get('lastTransactionId', '') == ledgerId
+            && existsAfter(agencyEventPath(ledgerId))
+            && getAfter(agencyEventPath(ledgerId)).data.type == 'exchange'
+            && getAfter(agencyEventPath(ledgerId)).data.amountCoins == request.resource.data.amountCoins
+          )
+          || (
+            request.resource.data.type == 'agency_reward_sent'
+            && isSelf(request.resource.data.uid)
+            && isAgencyOwner()
+            && ledgerId == request.resource.data.relatedId + '_sender'
+            && request.resource.data.amountCoins <= -1
+            && request.resource.data.amountCoins >= -10000000
+            && request.resource.data.amountBeans == 0
+            && existsAfter(agencyEventPath(request.resource.data.relatedId))
+            && getAfter(agencyEventPath(request.resource.data.relatedId)).data.type == 'reward'
+            && getAfter(agencyEventPath(request.resource.data.relatedId)).data.actorUid == request.auth.uid
+            && getAfter(agencyEventPath(request.resource.data.relatedId)).data.amountCoins == -request.resource.data.amountCoins
+            && isAgencyManagerOfHost(getAfter(agencyEventPath(request.resource.data.relatedId)).data.targetUid)
+            && getAfter(walletPath(request.auth.uid)).data.get('lastTransactionId', '') == ledgerId
+          )
+          || (
+            request.resource.data.type == 'agency_reward_received'
+            && request.resource.data.uid != request.auth.uid
+            && isAgencyManagerOfHost(request.resource.data.uid)
+            && ledgerId == request.resource.data.relatedId + '_recipient'
+            && request.resource.data.amountCoins >= 1
+            && request.resource.data.amountCoins <= 10000000
+            && request.resource.data.amountBeans == 0
+            && existsAfter(agencyEventPath(request.resource.data.relatedId))
+            && getAfter(agencyEventPath(request.resource.data.relatedId)).data.type == 'reward'
+            && getAfter(agencyEventPath(request.resource.data.relatedId)).data.actorUid == request.auth.uid
+            && getAfter(agencyEventPath(request.resource.data.relatedId)).data.targetUid == request.resource.data.uid
+            && getAfter(agencyEventPath(request.resource.data.relatedId)).data.amountCoins == request.resource.data.amountCoins
+            && getAfter(walletPath(request.resource.data.uid)).data.get('lastTransactionId', '') == ledgerId
+          )
+          || (
+            request.resource.data.type == 'agency_weekly_reward'
+            && isSelf(request.resource.data.uid)
+            && isAgencyOwner()
+            && request.resource.data.amountBeans == 0
+            && existsAfter(/databases/$(database)/documents/agencyWeeklyClaims/$(request.resource.data.relatedId))
+            && getAfter(/databases/$(database)/documents/agencyWeeklyClaims/$(request.resource.data.relatedId)).data.ownerUid == request.auth.uid
+            && getAfter(/databases/$(database)/documents/agencyWeeklyClaims/$(request.resource.data.relatedId)).data.lastTransactionId == ledgerId
+            && request.resource.data.amountCoins == agencyWeeklyReward(
+              getAfter(/databases/$(database)/documents/agencyWeeklyClaims/$(request.resource.data.relatedId)).data.taskId)
+            && request.resource.data.amountCoins >= 1
+            && getAfter(walletPath(request.auth.uid)).data.get('lastTransactionId', '') == ledgerId
+            && existsAfter(agencyEventPath(ledgerId))
+            && getAfter(agencyEventPath(ledgerId)).data.type == 'weekly_task_claim'
+          )
         );
       allow update, delete: if false;
     }
@@ -2401,6 +2594,141 @@ service cloud.firestore {
           || (request.resource.data.mutedBy is string
             && request.resource.data.mutedBy.size() <= 160)
         );
+      allow delete: if false;
+    }
+
+    match /agencies/{ownerUid} {
+      allow read: if isSelf(ownerUid) || isGlobalManager()
+        || (signedIn()
+          && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          && profileData(request.auth.uid).get('hostAgencyId', '') == ownerUid);
+      allow create: if isSelf(ownerUid)
+        && isAgencyOwner()
+        && request.resource.data.keys().hasOnly([
+          'ownerUid', 'code', 'name', 'status', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.ownerUid == ownerUid
+        && request.resource.data.code == profileData(ownerUid).get('agencyId', '')
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 80
+        && request.resource.data.status == 'active'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isSelf(ownerUid)
+        && isAgencyOwner()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'code', 'name', 'status', 'updatedAt'
+        ])
+        && request.resource.data.code == profileData(ownerUid).get('agencyId', '')
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 80
+        && request.resource.data.status in ['active', 'disbanded']
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+
+      match /hostClaims/{hostUid} {
+        allow read: if isSelf(ownerUid) || isGlobalManager();
+        allow create, update: if isSelf(ownerUid)
+          && isAgencyOwner()
+          && isAgencyManagerOfHost(hostUid)
+          && request.resource.data.keys().hasOnly([
+            'hostUid', 'claimedBeans', 'lastTransactionId', 'updatedAt'
+          ])
+          && request.resource.data.hostUid == hostUid
+          && request.resource.data.claimedBeans is int
+          && request.resource.data.claimedBeans > (resource == null ? 0 : resource.data.get('claimedBeans', 0))
+          && request.resource.data.claimedBeans <= agencyCommissionCap(hostUid)
+          && request.resource.data.lastTransactionId is string
+          && request.resource.data.lastTransactionId.size() >= 1
+          && request.resource.data.lastTransactionId.size() <= 160
+          && request.resource.data.updatedAt == request.time
+          && existsAfter(ledgerPath(request.resource.data.lastTransactionId))
+          && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.type == 'agency_salary'
+          && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.uid == ownerUid
+          && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.relatedId == hostUid
+          && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.amountBeans
+            == request.resource.data.claimedBeans - (resource == null ? 0 : resource.data.get('claimedBeans', 0));
+        allow delete: if false;
+      }
+    }
+
+    match /agencyEvents/{eventId} {
+      allow read: if signedIn()
+        && (resource.data.agencyOwnerUid == request.auth.uid
+          || resource.data.targetUid == request.auth.uid
+          || isGlobalManager());
+      allow create: if isAgencyOwner()
+        && request.resource.data.keys().hasOnly([
+          'agencyOwnerUid', 'actorUid', 'actorName', 'type',
+          'targetUid', 'targetName', 'amountBeans', 'amountCoins',
+          'note', 'createdAt'
+        ])
+        && request.resource.data.agencyOwnerUid == request.auth.uid
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.actorName == profileData(request.auth.uid).nickname
+        && request.resource.data.type in [
+          'host_join', 'host_exit', 'salary_claim', 'exchange',
+          'reward', 'weekly_task_claim', 'disband', 'reactivate'
+        ]
+        && request.resource.data.targetUid is string
+        && request.resource.data.targetUid.size() <= 160
+        && request.resource.data.targetName is string
+        && request.resource.data.targetName.size() <= 80
+        && request.resource.data.amountBeans is int
+        && request.resource.data.amountBeans >= -10000000
+        && request.resource.data.amountBeans <= 10000000
+        && request.resource.data.amountCoins is int
+        && request.resource.data.amountCoins >= -10000000
+        && request.resource.data.amountCoins <= 10000000
+        && request.resource.data.note is string
+        && request.resource.data.note.size() <= 240
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /agencyWeeklyClaims/{claimId} {
+      allow read: if signedIn()
+        && (resource.data.ownerUid == request.auth.uid || isGlobalManager());
+      allow create: if isAgencyOwner()
+        && request.resource.data.keys().hasOnly([
+          'ownerUid', 'taskId', 'rewardCoins', 'claimCount',
+          'lastTransactionId', 'lastClaimedAt', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.ownerUid == request.auth.uid
+        && claimId == request.auth.uid + '_' + request.resource.data.taskId
+        && request.resource.data.taskId in [
+          'weekly_host_income', 'weekly_gift_hosts', 'weekly_team_size'
+        ]
+        && request.resource.data.rewardCoins == agencyWeeklyReward(request.resource.data.taskId)
+        && request.resource.data.claimCount == 1
+        && request.resource.data.lastTransactionId == claimId + '_1'
+        && request.resource.data.lastClaimedAt == request.time
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && existsAfter(ledgerPath(request.resource.data.lastTransactionId))
+        && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.type == 'agency_weekly_reward'
+        && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.amountCoins == request.resource.data.rewardCoins;
+      allow update: if isAgencyOwner()
+        && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.keys().hasOnly([
+          'ownerUid', 'taskId', 'rewardCoins', 'claimCount',
+          'lastTransactionId', 'lastClaimedAt', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.taskId == resource.data.taskId
+        && request.resource.data.rewardCoins == resource.data.rewardCoins
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.claimCount == resource.data.claimCount + 1
+        && request.resource.data.lastTransactionId
+          == claimId + '_' + string(request.resource.data.claimCount)
+        && resource.data.lastClaimedAt <= request.time - duration.value(7, 'd')
+        && request.resource.data.lastClaimedAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && existsAfter(ledgerPath(request.resource.data.lastTransactionId))
+        && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.type == 'agency_weekly_reward'
+        && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.amountCoins == request.resource.data.rewardCoins;
       allow delete: if false;
     }
 
