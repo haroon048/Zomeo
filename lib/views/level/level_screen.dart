@@ -16,11 +16,35 @@ class LevelScreen extends StatelessWidget {
       ['25-49', 'Gold frame, room banner', 25, 49],
       ['50+', 'Champagne frame, custom room theme', 50, 9999],
     ];
+    // Milestone badges unlock automatically from the same
+    // Sending/Receiving levels above; panel threshold changes
+    // therefore move these unlocks too. Nothing is hardcoded
+    // as earned.
     final badges = [
-      ['Top Gifter', 'assets/cards/level-badge-top-gifter.jpg', true],
-      ['Voice Star', 'assets/cards/level-badge-voice-star.jpg', true],
-      ['Fan Favorite', 'assets/cards/level-badge-fan-favorite.jpg', false],
-      ['Room Legend', 'assets/cards/level-badge-room-legend.jpg', false],
+      [
+        'Top Gifter',
+        'assets/cards/level-badge-top-gifter.jpg',
+        state.senderLevel >= 10,
+        'Sending Lv 10',
+      ],
+      [
+        'Voice Star',
+        'assets/cards/level-badge-voice-star.jpg',
+        state.receiverLevel >= 10,
+        'Receiving Lv 10',
+      ],
+      [
+        'Fan Favorite',
+        'assets/cards/level-badge-fan-favorite.jpg',
+        state.receiverLevel >= 25,
+        'Receiving Lv 25',
+      ],
+      [
+        'Room Legend',
+        'assets/cards/level-badge-room-legend.jpg',
+        state.senderLevel >= 50 && state.receiverLevel >= 50,
+        'Sending + Receiving Lv 50',
+      ],
     ];
     return Scaffold(
       appBar: AppBar(
@@ -106,63 +130,85 @@ class LevelScreen extends StatelessWidget {
                   crossAxisCount: 4,
                   crossAxisSpacing: 8,
                   mainAxisSpacing: 8,
-                  childAspectRatio: 304 / 560,
+                  childAspectRatio: 0.46,
                 ),
                 itemCount: badges.length,
                 itemBuilder: (context, i) {
                   final label = badges[i][0] as String;
                   final asset = badges[i][1] as String;
                   final earned = badges[i][2] as bool;
-                  return Semantics(
-                    label: '$label badge${earned ? '' : ', locked'}',
-                    image: true,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(14),
-                        boxShadow: [
-                          BoxShadow(
-                            color: (earned ? AppTheme.gold : Colors.black)
-                                .withValues(alpha: earned ? 0.38 : 0.35),
-                            blurRadius: earned ? 16 : 8,
-                            offset: const Offset(0, 5),
-                          ),
-                        ],
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(14),
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            Opacity(
-                              opacity: earned ? 1 : 0.52,
-                              child: Image.asset(asset, fit: BoxFit.cover),
+                  final requirement = badges[i][3] as String;
+                  return Column(
+                    children: [
+                      Expanded(
+                        child: Semantics(
+                          label:
+                              '$label badge${earned ? '' : ', locked'}, $requirement',
+                          image: true,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(14),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: (earned ? AppTheme.gold : Colors.black)
+                                      .withValues(alpha: earned ? 0.38 : 0.35),
+                                  blurRadius: earned ? 16 : 8,
+                                  offset: const Offset(0, 5),
+                                ),
+                              ],
                             ),
-                            if (!earned)
-                              Positioned(
-                                right: 5,
-                                bottom: 5,
-                                child: Container(
-                                  width: 24,
-                                  height: 24,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    gradient: AppTheme.goldGradient,
-                                    border: Border.all(
-                                      color: AppTheme.champagne,
-                                      width: 1,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(14),
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  Opacity(
+                                    opacity: earned ? 1 : 0.52,
+                                    child: Image.asset(
+                                      asset,
+                                      fit: BoxFit.cover,
                                     ),
                                   ),
-                                  child: const Icon(
-                                    Icons.lock,
-                                    size: 14,
-                                    color: AppTheme.darkText,
-                                  ),
-                                ),
+                                  if (!earned)
+                                    Positioned(
+                                      right: 5,
+                                      bottom: 5,
+                                      child: Container(
+                                        width: 24,
+                                        height: 24,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          gradient: AppTheme.goldGradient,
+                                          border: Border.all(
+                                            color: AppTheme.champagne,
+                                            width: 1,
+                                          ),
+                                        ),
+                                        child: const Icon(
+                                          Icons.lock,
+                                          size: 14,
+                                          color: AppTheme.darkText,
+                                        ),
+                                      ),
+                                    ),
+                                ],
                               ),
-                          ],
+                            ),
+                          ),
                         ),
                       ),
-                    ),
+                      const SizedBox(height: 5),
+                      Text(
+                        earned ? 'Earned' : requirement,
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
+                        style: AppTheme.body(
+                          10.5,
+                          weight: FontWeight.w700,
+                          color: earned ? AppTheme.gold2 : AppTheme.muted,
+                        ),
+                      ),
+                    ],
                   );
                 },
               ),
@@ -273,10 +319,9 @@ class LevelScreen extends StatelessWidget {
     required int coins,
     required IconData icon,
   }) {
-    final current = state.appConfig.levelThreshold(
-      receiving: receiving,
-      level: level,
-    );
+    final current = level <= 0
+        ? 0
+        : state.appConfig.levelThreshold(receiving: receiving, level: level);
     final isMax = level >= 70;
     final next = isMax
         ? current
@@ -330,7 +375,7 @@ class LevelScreen extends StatelessWidget {
         Text(
           isMax
               ? 'Maximum level reached.'
-              : '${state.formatNumber(next - coins)} more ${receiving ? 'received' : 'sent'} gift coins for Lv ${level + 1}.',
+              : '${state.formatNumber((next - coins).clamp(0, next))} more ${receiving ? 'received' : 'sent'} gift coins for Lv ${level + 1} badge.',
           style: AppTheme.body(12.5, color: AppTheme.muted),
         ),
       ],

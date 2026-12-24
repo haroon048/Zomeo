@@ -71,21 +71,37 @@ void main() {
     expect(hidden.hasBanner, isFalse);
   });
 
-  test('sending and receiving levels use panel thresholds', () {
+  test('sending and receiving milestone badges unlock automatically', () {
     const defaults = AppConfig();
-    expect(defaults.levelForCoins(receiving: false, coins: 0), 1);
-    expect(defaults.levelForCoins(receiving: false, coins: 999), 1);
-    expect(defaults.levelForCoins(receiving: false, coins: 1000), 2);
-    expect(
-      defaults.levelThreshold(receiving: true, level: 70),
-      greaterThan(defaults.levelThreshold(receiving: true, level: 69)),
-    );
+    expect(AppConfig.defaultSenderLevelThresholds, hasLength(70));
+    expect(AppConfig.defaultReceiverLevelThresholds, hasLength(70));
+    for (var level = 2; level <= 70; level++) {
+      expect(
+        AppConfig.defaultSenderLevelThresholds[level - 1],
+        greaterThan(AppConfig.defaultSenderLevelThresholds[level - 2]),
+      );
+      expect(
+        AppConfig.defaultReceiverLevelThresholds[level - 1],
+        greaterThan(AppConfig.defaultReceiverLevelThresholds[level - 2]),
+      );
+    }
+    // Exact client milestones: no badge before Level 1.
+    expect(defaults.levelForCoins(receiving: false, coins: 29999), 0);
+    expect(defaults.levelForCoins(receiving: false, coins: 30000), 1);
+    expect(defaults.levelForCoins(receiving: false, coins: 220000), 10);
+    expect(defaults.levelForCoins(receiving: false, coins: 150000000000), 70);
+    expect(defaults.levelForCoins(receiving: true, coins: 49999), 0);
+    expect(defaults.levelForCoins(receiving: true, coins: 50000), 1);
+    expect(defaults.levelForCoins(receiving: true, coins: 360000), 10);
+    expect(defaults.levelForCoins(receiving: true, coins: 180000000000), 70);
 
+    // Panel values override the client defaults per level/side.
     final config = AppConfig.fromMap({
-      'senderLevelThresholds': {'1': 0, '2': 5000, '3': 9000, '71': 1},
-      'receiverLevelThresholds': {'2': 200, '3': 300},
+      'senderLevelThresholds': {'1': 100, '2': 5000, '3': 9000, '71': 1},
+      'receiverLevelThresholds': {'1': 100, '2': 200, '3': 300},
     });
-    expect(config.levelForCoins(receiving: false, coins: 4999), 1);
+    expect(config.levelForCoins(receiving: false, coins: 99), 0);
+    expect(config.levelForCoins(receiving: false, coins: 100), 1);
     expect(config.levelForCoins(receiving: false, coins: 5000), 2);
     expect(config.levelForCoins(receiving: false, coins: 9000), 3);
     expect(config.levelForCoins(receiving: true, coins: 250), 2);
@@ -110,6 +126,7 @@ void main() {
     expect(rules, contains("'vipEntryEnabled','svipEntryEnabled'"));
     expect(rules, contains('allow create, update: if isGlobalManager()'));
     expect(rules, contains('function validLevelThresholdMap(value)'));
+    expect(rules, contains("value['70'] <= 200000000000"));
     expect(
       rules,
       contains("'senderLevelThresholds','receiverLevelThresholds'"),

@@ -211,9 +211,13 @@ class MeScreen extends StatelessWidget {
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            LevelPill(level: state.senderLevel),
-                            const SizedBox(width: 4),
-                            CharmPill(value: state.receiverLevel),
+                            if (state.senderLevel > 0)
+                              LevelPill(level: state.senderLevel),
+                            if (state.senderLevel > 0 &&
+                                state.receiverLevel > 0)
+                              const SizedBox(width: 4),
+                            if (state.receiverLevel > 0)
+                              CharmPill(value: state.receiverLevel),
                             const SizedBox(width: 6),
                             const Icon(
                               Icons.chevron_right,
@@ -563,9 +567,12 @@ class MeScreen extends StatelessWidget {
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        LevelPill(level: state.senderLevel),
-                        const SizedBox(width: 6),
-                        CharmPill(value: state.receiverLevel),
+                        if (state.senderLevel > 0)
+                          LevelPill(level: state.senderLevel),
+                        if (state.senderLevel > 0 && state.receiverLevel > 0)
+                          const SizedBox(width: 6),
+                        if (state.receiverLevel > 0)
+                          CharmPill(value: state.receiverLevel),
                       ],
                     ),
                     if (state.myProfile != null) ...[

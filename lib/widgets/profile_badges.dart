@@ -905,7 +905,8 @@ class ProfileTags extends StatelessWidget {
         if (showTierTag && SvipDecor.isValid(svipTier)) SvipTag(tier: svipTier),
         if (showTierTag && vipTier >= 1 && vipTier <= 8)
           vipTag ?? VipTag(tier: vipTier),
-        if (showLevelCharm) LevelPill(level: level, compact: compact),
+        if (showLevelCharm && level > 0)
+          LevelPill(level: level, compact: compact),
         if (showLevelCharm && charm > 0)
           CharmPill(value: charm, compact: compact),
         if (familyName.isNotEmpty && familyName != 'No family')

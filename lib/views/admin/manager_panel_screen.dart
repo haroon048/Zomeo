@@ -2000,7 +2000,8 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
       _note(
         'Set the lifetime gift coins needed for each level. '
         'Sending (LV) uses total gift coins sent. Receiving (heart) '
-        'uses total gift coins received. The saved threshold applies '
+        'uses total gift coins received. Badges unlock automatically '
+        'when a user reaches the milestone. The saved threshold applies '
         'to every user immediately. Only a Global Manager can save it.',
       ),
       const SizedBox(height: 10),
@@ -2062,10 +2063,12 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
       const SizedBox(height: 8),
       _note(
         _levelTier == 1
-            ? 'Level 1 always starts at 0 coins.'
+            ? 'Level 1 badge unlocks at this milestone. '
+                  'It must be less than Level 2 ($next coins). '
+                  'Default: ${AppConfig.defaultLevelThreshold(receiving: _levelReceiving, level: _levelTier)} coins.'
             : 'Must be more than Level ${_levelTier - 1} ($previous coins)'
                   '${next == null ? '.' : ' and less than Level ${_levelTier + 1} ($next coins).'} '
-                  'Default: ${AppConfig.defaultLevelThreshold(_levelTier)} coins.',
+                  'Default: ${AppConfig.defaultLevelThreshold(receiving: _levelReceiving, level: _levelTier)} coins.',
       ),
       const SizedBox(height: 10),
       Wrap(
@@ -2076,7 +2079,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
             label: const Text('Use Default'),
             onPressed: () => setState(() {
               _levelThresholdCtrl.text =
-                  '${AppConfig.defaultLevelThreshold(_levelTier)}';
+                  '${AppConfig.defaultLevelThreshold(receiving: _levelReceiving, level: _levelTier)}';
             }),
           ),
         ],
@@ -2095,7 +2098,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                     coins >= 0 &&
                     coins <= AppConfig.maxLevelThreshold &&
                     (_levelTier == 1
-                        ? coins == 0
+                        ? next == null || coins < next
                         : coins > (previous ?? 0) &&
                               (next == null || coins < next));
                 if (!valid) {
@@ -2103,7 +2106,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                     SnackBar(
                       content: Text(
                         _levelTier == 1
-                            ? 'Level 1 threshold must be 0 coins.'
+                            ? 'Enter coins between 0 and ${next! - 1}.'
                             : 'Enter coins between ${previous! + 1} and '
                                   '${next == null ? AppConfig.maxLevelThreshold : next - 1}.',
                       ),

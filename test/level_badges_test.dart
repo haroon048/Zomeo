@@ -31,11 +31,13 @@ void main() {
     await tester.pump();
 
     expect(find.text('Level and badges'), findsOneWidget);
-    expect(find.text('Sending level  Lv 1'), findsOneWidget);
-    expect(find.text('Receiving level  Lv 1'), findsOneWidget);
+    expect(find.text('Sending level  Lv 0'), findsOneWidget);
+    expect(find.text('Receiving level  Lv 0'), findsOneWidget);
     expect(find.text('Badges'), findsOneWidget);
     expect(find.text('Perks'), findsOneWidget);
-    expect(find.byIcon(Icons.lock), findsNWidgets(2));
+    expect(find.byIcon(Icons.lock), findsNWidgets(4));
+    expect(find.text('Sending Lv 10'), findsOneWidget);
+    expect(find.text('Receiving Lv 25'), findsOneWidget);
     final assets = tester
         .widgetList<Image>(find.byType(Image))
         .map((image) => image.image)

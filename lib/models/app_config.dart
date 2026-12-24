@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'gift_model.dart';
 
 /// One gift's panel setting: a price override and/or ON/OFF.
@@ -99,7 +97,7 @@ class AppConfig {
   }
 
   static const int maxLevel = 70;
-  static const int maxLevelThreshold = 10000000000;
+  static const int maxLevelThreshold = 200000000000;
 
   static Map<int, int> _thresholdMap(Object? value) {
     final result = <int, int>{};
@@ -113,7 +111,7 @@ class AppConfig {
             level >= 1 &&
             level <= maxLevel &&
             coins != null &&
-            coins >= (level == 1 ? 0 : 1) &&
+            coins >= 0 &&
             coins <= maxLevelThreshold) {
           result[level] = coins;
         }
@@ -194,13 +192,165 @@ class AppConfig {
     );
   }
 
-  /// Built-in coin threshold until the panel saves its own value.
-  /// Level 1 starts at 0; higher levels grow steadily to level 70.
-  static int defaultLevelThreshold(int level) {
+  /// Client milestone list: lifetime gift coins needed to earn
+  /// each Sending (LV) badge, levels 1-70.
+  static const List<int> defaultSenderLevelThresholds = [
+    30000,
+    38000,
+    47000,
+    59000,
+    73000,
+    92000,
+    110000,
+    140000,
+    180000,
+    220000,
+    280000,
+    350000,
+    440000,
+    550000,
+    690000,
+    860000,
+    1100000,
+    1300000,
+    1700000,
+    2100000,
+    2600000,
+    3300000,
+    4100000,
+    5100000,
+    6400000,
+    8000000,
+    10000000,
+    13000000,
+    16000000,
+    20000000,
+    25000000,
+    31000000,
+    38000000,
+    48000000,
+    60000000,
+    75000000,
+    94000000,
+    120000000,
+    150000000,
+    180000000,
+    230000000,
+    290000000,
+    360000000,
+    450000000,
+    560000000,
+    700000000,
+    880000000,
+    1100000000,
+    1370000000,
+    1720000000,
+    2150000000,
+    2680000000,
+    3350000000,
+    4190000000,
+    5250000000,
+    6560000000,
+    8200000000,
+    10260000000,
+    12830000000,
+    16040000000,
+    20060000000,
+    25080000000,
+    31370000000,
+    39230000000,
+    49050000000,
+    61340000000,
+    76710000000,
+    95920000000,
+    119950000000,
+    150000000000,
+  ];
+
+  /// Client milestone list: lifetime gift coins needed to earn
+  /// each Receiving (heart) badge, levels 1-70.
+  static const List<int> defaultReceiverLevelThresholds = [
+    50000,
+    62000,
+    77000,
+    96000,
+    120000,
+    150000,
+    190000,
+    230000,
+    290000,
+    360000,
+    450000,
+    550000,
+    690000,
+    860000,
+    1100000,
+    1300000,
+    1700000,
+    2100000,
+    2600000,
+    3200000,
+    4000000,
+    4900000,
+    6200000,
+    7700000,
+    9500000,
+    12000000,
+    15000000,
+    18000000,
+    23000000,
+    28000000,
+    35000000,
+    44000000,
+    55000000,
+    68000000,
+    85000000,
+    110000000,
+    130000000,
+    160000000,
+    200000000,
+    250000000,
+    320000000,
+    390000000,
+    490000000,
+    610000000,
+    760000000,
+    940000000,
+    1170000000,
+    1460000000,
+    1820000000,
+    2260000000,
+    2820000000,
+    3510000000,
+    4360000000,
+    5430000000,
+    6760000000,
+    8410000000,
+    10470000000,
+    13030000000,
+    16220000000,
+    20190000000,
+    25120000000,
+    31270000000,
+    38920000000,
+    48430000000,
+    60280000000,
+    75020000000,
+    93370000000,
+    116210000000,
+    144630000000,
+    180000000000,
+  ];
+
+  /// Built-in milestone until the panel saves its own value.
+  static int defaultLevelThreshold({
+    required bool receiving,
+    required int level,
+  }) {
     final safe = level.clamp(1, maxLevel);
-    if (safe == 1) return 0;
-    final raw = 1000 * math.pow(1.18, safe - 2).toDouble();
-    return (raw / 100).round() * 100;
+    return (receiving
+        ? defaultReceiverLevelThresholds
+        : defaultSenderLevelThresholds)[safe - 1];
   }
 
   /// Coins needed to reach [level]. Sending uses total gift coins
@@ -214,7 +364,9 @@ class AppConfig {
         : senderLevelThresholds;
     var threshold = 0;
     for (var current = 1; current <= safe; current++) {
-      final value = overrides[current] ?? defaultLevelThreshold(current);
+      final value =
+          overrides[current] ??
+          defaultLevelThreshold(receiving: receiving, level: current);
       // Strictly increasing: equal effective thresholds would let
       // one coin total skip several levels at once.
       final minimum = current == 1 ? 0 : threshold + 1;
@@ -223,10 +375,13 @@ class AppConfig {
     return threshold;
   }
 
+  /// Earned badge level for a lifetime coin total. Returns 0
+  /// before the Level 1 milestone, so no LV/heart badge shows
+  /// until that milestone is actually reached.
   int levelForCoins({required bool receiving, required int coins}) {
     final safeCoins = coins < 0 ? 0 : coins;
-    var level = 1;
-    for (var current = 2; current <= maxLevel; current++) {
+    var level = 0;
+    for (var current = 1; current <= maxLevel; current++) {
       if (safeCoins < levelThreshold(receiving: receiving, level: current)) {
         break;
       }
