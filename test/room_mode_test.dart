@@ -201,6 +201,20 @@ void main() {
     expect(member.currentRoom!.seatCount, 15);
   });
 
+  test('birthday heart points fit inside the room', () {
+    final noBoss = RoomModel.birthdaySeatPoints(bossSeat: false);
+    final boss = RoomModel.birthdaySeatPoints(bossSeat: true);
+    expect(noBoss.length, 15);
+    expect(boss.length, 16);
+    for (final point in [...noBoss, ...boss]) {
+      expect(point.$1, inInclusiveRange(0.10, 0.90));
+      expect(point.$2, inInclusiveRange(0.08, 0.92));
+    }
+    // Seat 1 is the centre seat in both layouts.
+    expect(noBoss.first, (0.50, 0.44));
+    expect(boss.first, (0.50, 0.44));
+  });
+
   test('shrinking to 5 seats leaves no stale seat index to crash on', () async {
     final owner = AppState()
       ..authUid = 'owner'

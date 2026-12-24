@@ -2711,9 +2711,9 @@ class _RoomScreenState extends State<RoomScreen> {
                   child: seatCell(
                     i,
                     scale: room?.isBirthday == true && room!.bossSeat && i == 0
-                        ? 1.35
+                        ? 1.18
                         : room?.isBirthday == true
-                        ? 0.92
+                        ? 0.80
                         : 1,
                   ),
                 ),
@@ -2724,41 +2724,10 @@ class _RoomScreenState extends State<RoomScreen> {
     }
 
     if (room?.isBirthday == true) {
-      final heart = room!.bossSeat
-          ? const <(double, double)>[
-              (0.28, 0.08),
-              (0.13, 0.17),
-              (0.08, 0.35),
-              (0.16, 0.53),
-              (0.28, 0.69),
-              (0.40, 0.83),
-              (0.50, 0.95),
-              (0.60, 0.83),
-              (0.72, 0.69),
-              (0.84, 0.53),
-              (0.92, 0.35),
-              (0.87, 0.17),
-              (0.72, 0.08),
-              (0.60, 0.15),
-              (0.40, 0.15),
-            ]
-          : const <(double, double)>[
-              (0.30, 0.07),
-              (0.15, 0.16),
-              (0.08, 0.34),
-              (0.16, 0.52),
-              (0.28, 0.68),
-              (0.40, 0.83),
-              (0.50, 0.95),
-              (0.60, 0.83),
-              (0.72, 0.68),
-              (0.84, 0.52),
-              (0.92, 0.34),
-              (0.85, 0.16),
-              (0.70, 0.07),
-              (0.50, 0.16),
-            ];
-      return positioned([(0.50, 0.42), ...heart], cellH * 3.5);
+      return positioned(
+        RoomModel.birthdaySeatPoints(bossSeat: room!.bossSeat),
+        cellH * 3.6,
+      );
     }
     if (count == 5) {
       return positioned(const [
@@ -2843,6 +2812,11 @@ class _RoomScreenState extends State<RoomScreen> {
             micSeatCount: effectiveCount,
             bossSeat: bossSeat,
           );
+          final isPending = state.isPendingRoomMode(
+            roomMode: mode,
+            micSeatCount: effectiveCount,
+            bossSeat: bossSeat,
+          );
 
           Widget typeChip(String value, IconData icon, String label) {
             final selected = mode == value;
@@ -2895,6 +2869,7 @@ class _RoomScreenState extends State<RoomScreen> {
             required int dots,
             required VoidCallback onTap,
             bool bossDot = false,
+            bool heartPreview = false,
           }) {
             return InkWell(
               onTap: busy ? null : onTap,
@@ -2912,32 +2887,75 @@ class _RoomScreenState extends State<RoomScreen> {
                 child: Column(
                   children: [
                     SizedBox(
-                      height: 64,
-                      child: Center(
-                        child: Wrap(
-                          alignment: WrapAlignment.center,
-                          spacing: 5,
-                          runSpacing: 5,
-                          children: [
-                            for (var i = 0; i < dots; i++)
-                              Container(
-                                width: bossDot && i == 0 ? 22 : 13,
-                                height: bossDot && i == 0 ? 22 : 13,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: selected
-                                      ? AppTheme.gold2
-                                      : AppTheme.muted.withValues(alpha: 0.55),
-                                ),
-                                child: Icon(
-                                  Icons.mic,
-                                  size: bossDot && i == 0 ? 13 : 8,
-                                  color: AppTheme.darkText,
-                                ),
+                      height: 72,
+                      child: heartPreview
+                          ? LayoutBuilder(
+                              builder: (context, constraints) {
+                                final points =
+                                    RoomModel.birthdaySeatPoints(
+                                      bossSeat: bossDot,
+                                    );
+                                return Stack(
+                                  clipBehavior: Clip.none,
+                                  children: [
+                                    for (var i = 0; i < points.length; i++)
+                                      Positioned(
+                                        left:
+                                            points[i].$1 *
+                                                constraints.maxWidth -
+                                            (bossDot && i == 0 ? 11 : 7),
+                                        top:
+                                            points[i].$2 * 72 -
+                                            (bossDot && i == 0 ? 11 : 7),
+                                        child: Container(
+                                          width: bossDot && i == 0 ? 22 : 14,
+                                          height: bossDot && i == 0 ? 22 : 14,
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            color: selected
+                                                ? AppTheme.gold2
+                                                : AppTheme.muted.withValues(
+                                                    alpha: 0.55,
+                                                  ),
+                                          ),
+                                          child: Icon(
+                                            Icons.mic,
+                                            size: bossDot && i == 0 ? 13 : 8,
+                                            color: AppTheme.darkText,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                );
+                              },
+                            )
+                          : Center(
+                              child: Wrap(
+                                alignment: WrapAlignment.center,
+                                spacing: 5,
+                                runSpacing: 5,
+                                children: [
+                                  for (var i = 0; i < dots; i++)
+                                    Container(
+                                      width: 13,
+                                      height: 13,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: selected
+                                            ? AppTheme.gold2
+                                            : AppTheme.muted.withValues(
+                                                alpha: 0.55,
+                                              ),
+                                      ),
+                                      child: const Icon(
+                                        Icons.mic,
+                                        size: 8,
+                                        color: AppTheme.darkText,
+                                      ),
+                                    ),
+                                ],
                               ),
-                          ],
-                        ),
-                      ),
+                            ),
                     ),
                     const SizedBox(height: 8),
                     Text(
@@ -3017,6 +3035,7 @@ class _RoomScreenState extends State<RoomScreen> {
                             label: 'Boss Seat',
                             dots: RoomModel.bossSeatCount,
                             bossDot: true,
+                            heartPreview: true,
                             onTap: () => setSheetState(() => bossSeat = true),
                           ),
                         ),
@@ -3026,16 +3045,19 @@ class _RoomScreenState extends State<RoomScreen> {
                             selected: !bossSeat,
                             label: 'No Boss Seat',
                             dots: RoomModel.birthdaySeatCount,
+                            heartPreview: true,
                             onTap: () => setSheetState(() => bossSeat = false),
                           ),
                         ),
                       ],
                     ),
                   const SizedBox(height: 14),
-                  if (isCurrent)
+                  if (isPending || isCurrent)
                     Center(
                       child: Text(
-                        'The current room is already in this mode',
+                        isPending
+                            ? 'Applying room mode...'
+                            : 'The current room is already in this mode',
                         style: AppTheme.body(
                           13,
                           weight: FontWeight.w700,
@@ -3047,30 +3069,37 @@ class _RoomScreenState extends State<RoomScreen> {
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton(
-                      onPressed: busy || isCurrent
+                      onPressed: busy || isCurrent || isPending
                           ? null
                           : () async {
                               setSheetState(() => busy = true);
-                              final error = await state.changeRoomMode(
-                                roomMode: mode,
-                                micSeatCount: effectiveCount,
-                                bossSeat: bossSeat,
-                              );
-                              if (!sheetContext.mounted) return;
-                              if (error != null) {
-                                setSheetState(() => busy = false);
-                                ScaffoldMessenger.of(
-                                  sheetContext,
-                                ).showSnackBar(SnackBar(content: Text(error)));
-                                return;
-                              }
+                              final messenger = ScaffoldMessenger.of(context);
+                              final appliedMode = mode;
+                              final appliedCount = effectiveCount;
+                              final appliedBoss = bossSeat;
                               Navigator.of(sheetContext).pop();
-                              ScaffoldMessenger.of(context).showSnackBar(
+                              messenger.showSnackBar(
+                                const SnackBar(
+                                  content: Text('Applying room mode...'),
+                                  duration: Duration(seconds: 3),
+                                ),
+                              );
+                              final error = await state.changeRoomMode(
+                                roomMode: appliedMode,
+                                micSeatCount: appliedCount,
+                                bossSeat: appliedBoss,
+                              );
+                              messenger.hideCurrentSnackBar();
+                              messenger.showSnackBar(
                                 SnackBar(
                                   content: Text(
-                                    mode == RoomModel.modeBirthday
-                                        ? 'Birthday mode applied • $effectiveCount voice seats'
-                                        : 'Chat mode applied • $effectiveCount mic seats',
+                                    error ??
+                                        (appliedMode ==
+                                                RoomModel.modeBirthday
+                                            ? 'Birthday mode applied • '
+                                                  '$appliedCount voice seats'
+                                            : 'Chat mode applied • '
+                                                  '$appliedCount mic seats'),
                                   ),
                                 ),
                               );
@@ -3087,7 +3116,7 @@ class _RoomScreenState extends State<RoomScreen> {
                         ),
                       ),
                       child: Text(
-                        busy ? 'Applying...' : 'Confirm',
+                        busy || isPending ? 'Applying...' : 'Confirm',
                         style: AppTheme.body(
                           16,
                           weight: FontWeight.w900,

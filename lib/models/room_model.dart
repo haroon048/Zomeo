@@ -14,6 +14,32 @@ class RoomModel {
   static const int bossSeatCount = 16;
   static const int maxSeatCount = 20;
 
+  /// Birthday mic positions (x, y fractions). Seat 1 is the centre
+  /// seat -- large Boss seat when [bossSeat] -- and the remaining
+  /// seats form a clear heart around it, inset so no seat is cut
+  /// off at the screen edge or overlaps its neighbour.
+  static List<(double, double)> birthdaySeatPoints({required bool bossSeat}) {
+    const heart = <(double, double)>[
+      (0.36, 0.10),
+      (0.20, 0.14),
+      (0.12, 0.30),
+      (0.16, 0.48),
+      (0.26, 0.64),
+      (0.38, 0.79),
+      (0.50, 0.90),
+      (0.62, 0.79),
+      (0.74, 0.64),
+      (0.84, 0.48),
+      (0.88, 0.30),
+      (0.80, 0.14),
+      (0.64, 0.10),
+      (0.50, 0.18),
+    ];
+    return bossSeat
+        ? const [(0.50, 0.44), ...heart, (0.50, 0.66)]
+        : const [(0.50, 0.44), ...heart];
+  }
+
   static int normalizeSeatCount(
     Object? value, {
     required String roomMode,

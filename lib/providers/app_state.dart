@@ -3117,6 +3117,33 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   bool get canChangeRoomMode =>
       currentRoom != null && (_isRoomHost || myRoomRank >= 80);
 
+  /// True while a Room Mode write is waiting for the server. The
+  /// local Firestore snapshot flips the seats immediately, so the
+  /// sheet must show "Applying", never "already in this mode",
+  /// until the server accepts -- a rejected write reverts the
+  /// seats, which is exactly the apply-then-back behaviour seen
+  /// on the phone when the latest rules were not published yet.
+  bool roomModeSaving = false;
+  String _pendingRoomModeKey = '';
+
+  String _roomModeKey(String mode, int count, bool bossSeat) =>
+      '$mode|$count|$bossSeat';
+
+  bool isPendingRoomMode({
+    required String roomMode,
+    required int micSeatCount,
+    required bool bossSeat,
+  }) {
+    if (!roomModeSaving) return false;
+    final mode = RoomModel.normalizeMode(roomMode);
+    final count = RoomModel.normalizeSeatCount(
+      micSeatCount,
+      roomMode: mode,
+      bossSeat: bossSeat,
+    );
+    return _pendingRoomModeKey == _roomModeKey(mode, count, bossSeat);
+  }
+
   bool isCurrentRoomMode({
     required String roomMode,
     required int micSeatCount,
@@ -3130,6 +3157,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       roomMode: mode,
       bossSeat: bossSeat,
     );
+    if (isPendingRoomMode(
+      roomMode: mode,
+      micSeatCount: count,
+      bossSeat: bossSeat,
+    )) {
+      return false;
+    }
     return room.roomMode == mode &&
         room.seatCount == count &&
         room.bossSeat == bossSeat;
@@ -3144,6 +3178,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }) async {
     final room = currentRoom;
     if (room == null) return 'Join a room first.';
+    if (roomModeSaving) return 'Room mode is already applying. Please wait.';
     if (!canChangeRoomMode) {
       return 'Only the room owner or an admin can change the room mode.';
     }
@@ -3165,17 +3200,33 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       (index) => index < seatLocked.length && seatLocked[index],
     );
     if (room.isReal && Firebase.apps.isNotEmpty) {
+      roomModeSaving = true;
+      _pendingRoomModeKey = _roomModeKey(mode, count, bossSeat);
+      notifyListeners();
       try {
-        await roomService.updateRoomSettings(
-          room.id,
-          roomMode: mode,
-          micSeatCount: count,
-          bossSeat: bossSeat,
-          seatLocks: locks,
-        );
+        await roomService
+            .updateRoomSettings(
+              room.id,
+              roomMode: mode,
+              micSeatCount: count,
+              bossSeat: bossSeat,
+              seatLocks: locks,
+            )
+            .timeout(const Duration(seconds: 20));
       } catch (error) {
+        roomModeSaving = false;
+        _pendingRoomModeKey = '';
+        notifyListeners();
+        final text = error.toString();
+        if (text.contains('permission-denied') ||
+            text.contains('PERMISSION_DENIED')) {
+          return 'Room mode could not save. Publish the latest '
+              'Firestore rules, then try again.';
+        }
         return friendlyErrorText('Room mode could not save', error);
       }
+      roomModeSaving = false;
+      _pendingRoomModeKey = '';
     }
     currentRoom = room.copyWith(
       roomMode: mode,

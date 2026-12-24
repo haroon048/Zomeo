@@ -47,7 +47,7 @@ service cloud.firestore {
           ? data.get('micSeatCount', roomModeSeatCount(data))
               == roomModeSeatCount(data)
           : data.get('micSeatCount', 15) in [5, 9, 15, 20])
-        && data.seatLocks.size() == roomModeSeatCount(data);
+        && data.get('seatLocks', []).size() == roomModeSeatCount(data);
     }
     function roomModeFieldsChanged(data, old) {
       return data.diff(old).affectedKeys().hasAny([
@@ -895,7 +895,8 @@ service cloud.firestore {
             'pkStatus', 'pkAuid', 'pkAName', 'pkBuid', 'pkBName',
             'pkStartedAt', 'pkEndsAt'
           ])
-          && request.resource.data.get('titleLower', '') == request.resource.data.get('title', '').lower()
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['title', 'titleLower'])
+            || request.resource.data.get('titleLower', '') == request.resource.data.get('title', '').lower())
           && (!roomModeFieldsChanged(request.resource.data, resource.data)
             || validRoomMode(request.resource.data))
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['roomNumber'])
@@ -903,7 +904,7 @@ service cloud.firestore {
               && request.resource.data.roomNumber.matches('^[1-9][0-9]{6}$')
               && existsAfter(/databases/$(database)/documents/roomNumbers/$(request.resource.data.roomNumber))
               && getAfter(/databases/$(database)/documents/roomNumbers/$(request.resource.data.roomNumber)).data.roomId == roomId))
-          && request.resource.data.seatLocks.size() in [5, 9, 12, 15, 16, 20]
+          && request.resource.data.get('seatLocks', []).size() in [0, 5, 9, 12, 15, 16, 20]
           && validAvatarOrUnchanged(request.resource.data, resource.data, 'themeImageUrl')
           && validAvatarOrUnchanged(request.resource.data, resource.data, 'coverUrl')
           && (
@@ -990,7 +991,8 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','titleLower','hostUid','hostName','hostZomeoId','hostCountry','hostLevel','themeIndex','themeImageUrl','coverUrl','roomMode','micSeatCount','bossSeat','isVideo','isLocked','announcement','seatLocks','updatedAt'])
         && (!roomModeFieldsChanged(request.resource.data, resource.data)
           || validRoomMode(request.resource.data))
-        && request.resource.data.get('titleLower','') == request.resource.data.get('title','').lower();
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['title', 'titleLower'])
+          || request.resource.data.get('titleLower','') == request.resource.data.get('title','').lower());
 
       match /members/{uid} {
         allow read: if signedIn();
