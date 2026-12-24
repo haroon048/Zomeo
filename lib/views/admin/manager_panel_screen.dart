@@ -463,6 +463,71 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                 _tierControl(manager, frames, entries),
                 const SizedBox(height: 16),
                 const Text(
+                  'Moving Frames — Owner / Official / Global Manager',
+                  style: TextStyle(
+                    color: Color(0xFFFFD76A),
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                _note(
+                  'These supplied moving frames play on the profile '
+                  'and mic seat. Select one and send it to the ID '
+                  'above; Owner and Global Manager can only be sent '
+                  'by a Global Manager.',
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    for (final item in frames.where(
+                      (i) => AnimatedDecorationFrame.isMovingFrame(i.id),
+                    ))
+                      GestureDetector(
+                        onTap: () => setState(() => _selectedItem = item),
+                        child: Container(
+                          width: 104,
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF241806),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: _selectedItem?.id == item.id
+                                  ? const Color(0xFFFFC400)
+                                  : Colors.white24,
+                              width: 2,
+                            ),
+                          ),
+                          child: Column(
+                            children: [
+                              AnimatedDecorationFrame(
+                                frameId: item.id,
+                                size: 54,
+                                animate: true,
+                                child: const CircleAvatar(
+                                  radius: 27,
+                                  child: Icon(Icons.person),
+                                ),
+                              ),
+                              Text(
+                                item.name,
+                                maxLines: 2,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                const Text(
                   'Frames (with pic)',
                   style: TextStyle(
                     color: Color(0xFFFFD76A),
@@ -474,7 +539,9 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                   spacing: 10,
                   runSpacing: 10,
                   children: [
-                    for (final item in frames)
+                    for (final item in frames.where(
+                      (i) => !AnimatedDecorationFrame.isMovingFrame(i.id),
+                    ))
                       GestureDetector(
                         onTap: () => setState(() => _selectedItem = item),
                         child: Container(
@@ -2044,12 +2111,15 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
         ],
       ),
       const SizedBox(height: 12),
-      _label('$side milestone badges (automatic)'),
+      _label('$side moving milestone badges (automatic)'),
       const SizedBox(height: 6),
       _note(
         'These exact badges appear automatically on the profile '
-        'when the user reaches LV10, LV20 ... LV70. Tap a badge '
-        'to edit that milestone threshold below.',
+        'when the user reaches LV10, LV20 ... LV70, and upgrade '
+        'by themselves as the level increases. Supplied moving '
+        'badges (Sending LV70; Receiving LV10/20/30/40/70) play '
+        'on the profile. Tap a badge to edit that milestone '
+        'threshold below.',
       ),
       const SizedBox(height: 8),
       SingleChildScrollView(
@@ -2083,6 +2153,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                           receiving: _levelReceiving,
                           level: milestone,
                           size: 72,
+                          playMoving: _levelTier == milestone,
                         ),
                         const SizedBox(height: 3),
                         Text(

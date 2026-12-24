@@ -101,8 +101,12 @@ void main() {
     // the DP down/right out of the hole.
     expect(decor, contains('constraints.maxWidth / divW'));
     expect(vip, contains('constraints.maxWidth / divW'));
-    // Global Manager art has no hole: DP in a gold ring with the
-    // banner across the bottom, never hidden behind the art.
-    expect(decor, contains("frameId == 'global-manager-frame'"));
+    // Global Manager is now the supplied moving ring frame with
+    // a measured transparent hole, same fit as Owner/Official.
+    expect(
+      decor,
+      contains("'global-manager-frame': (0.499, 0.500, 0.255, 1.0)"),
+    );
+    expect(decor, contains('isMovingFrame'));
   });
 }

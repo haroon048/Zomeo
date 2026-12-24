@@ -399,12 +399,12 @@ class AnimatedDecorationFrame extends StatelessWidget {
     'official-assistant-frame': (0.502, 0.48, 0.251, 0.9953),
     'official-cs-frame': (0.503, 0.459, 0.273, 1.0155),
     'official-helpline-frame': (0.5, 0.374, 0.164, 1.0191),
-    'global-manager-frame': (0.5000, 0.5000, 0.1700, 2.2177),
+    'global-manager-frame': (0.499, 0.500, 0.255, 1.0),
     'cs-frame': (0.499, 0.518, 0.345, 0.9154),
     'cs-leader-frame': (0.500, 0.518, 0.314, 0.9490),
     'cs-host-frame': (0.501, 0.513, 0.322, 0.9621),
-    'owner-frame': (0.499, 0.487, 0.326, 0.9330),
-    'official-frame': (0.500, 0.507, 0.329, 0.8603),
+    'owner-frame': (0.499, 0.533, 0.304, 1.0),
+    'official-frame': (0.503, 0.535, 0.292, 1.0),
     'assistant-frame': (0.498, 0.476, 0.325, 0.9153),
     'coin-seller-frame': (0.499, 0.502, 0.346, 0.8825),
     // Exact supplied red/gold role frames (Official panel grant).
@@ -419,7 +419,30 @@ class AnimatedDecorationFrame extends StatelessWidget {
 
   /// Exact supplied OFFICIAL frame (panel-grant only, never Store).
   static bool isOfficialFrame(String id) => id == 'official-frame';
-  static String assetFor(String id) => 'assets/frames/$id.png';
+
+  /// Supplied moving frame videos (Owner / Official / Global
+  /// Manager), verified by opening every video. Stored as
+  /// transparent animated WebP made from the exact video with
+  /// the black background keyed out, so the DP shows through
+  /// the hole and no black box sits on the red background.
+  static const movingFrameIds = {
+    'owner-frame',
+    'official-frame',
+    'global-manager-frame',
+  };
+
+  static bool isMovingFrame(String id) => movingFrameIds.contains(id);
+
+  static String assetFor(String id) => isMovingFrame(id)
+      ? 'assets/frames/$id-moving.webp'
+      : 'assets/frames/$id.png';
+
+  /// Still poster of the same supplied artwork, used when
+  /// animations are off. Global Manager keeps its wide banner
+  /// PNG for the role tag, so its poster has its own name.
+  static String posterAssetFor(String id) => id == 'global-manager-frame'
+      ? 'assets/frames/global-manager-frame-poster.png'
+      : 'assets/frames/$id.png';
 
   @override
   Widget build(BuildContext context) {
@@ -449,59 +472,6 @@ class AnimatedDecorationFrame extends StatelessWidget {
   }
 
   Widget _buildFrame(BuildContext context, double size) {
-    if (frameId == 'global-manager-frame') {
-      // The supplied Global Manager art is a wide wings/crown
-      // banner with NO transparent hole: layering it over the DP
-      // hid the face completely (only the bottom of the DP
-      // peeked out). Show the DP large in a gold ring with the
-      // exact banner art across the bottom of the ring instead.
-      final outer = size * (seatMode ? 1.46 : 1.62);
-      final dpD = seatMode ? size : size * 1.08;
-      return SizedBox(
-        width: outer,
-        height: seatMode ? size * 1.34 : outer,
-        child: Stack(
-          clipBehavior: Clip.none,
-          alignment: Alignment.center,
-          children: [
-            Positioned(
-              top: outer * 0.04,
-              child: Container(
-                width: dpD + 6,
-                height: dpD + 6,
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: const Color(0xFFFFC107),
-                    width: 2.4,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFFFFC107).withValues(alpha: 0.5),
-                      blurRadius: 14,
-                    ),
-                  ],
-                ),
-                child: FittedBox(fit: BoxFit.contain, child: child),
-              ),
-            ),
-            Positioned(
-              bottom: 0,
-              width: outer * 0.98,
-              child: IgnorePointer(
-                child: Image.asset(
-                  'assets/frames/global-manager-frame.png',
-                  fit: BoxFit.contain,
-                  filterQuality: FilterQuality.high,
-                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
     final geo = _geometry[frameId];
     if (geo == null) {
       return SizedBox(
@@ -618,7 +588,13 @@ class AnimatedDecorationFrame extends StatelessWidget {
                     children: [
                       RepaintBoundary(
                         child: Image.asset(
-                          'assets/frames/$frameId.png',
+                          animate &&
+                                  !(MediaQuery.maybeOf(
+                                        context,
+                                      )?.disableAnimations ??
+                                      false)
+                              ? assetFor(frameId)
+                              : posterAssetFor(frameId),
                           fit: BoxFit.fill,
                           filterQuality: FilterQuality.high,
                           errorBuilder: (_, _, _) => const SizedBox.shrink(),
@@ -937,7 +913,9 @@ class DecorationPreview extends StatelessWidget {
                             ),
                           ),
                         Image.asset(
-                          'assets/frames/${item.id}.png',
+                          animate
+                              ? AnimatedDecorationFrame.assetFor(item.id)
+                              : AnimatedDecorationFrame.posterAssetFor(item.id),
                           // Full-res HD art: cacheWidth downscale softened it.
                           fit: BoxFit.fill,
                           filterQuality: FilterQuality.high,

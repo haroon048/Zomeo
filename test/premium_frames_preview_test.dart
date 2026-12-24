@@ -83,6 +83,35 @@ void main() {
     ]) {
       expect(rules, contains("'$id': 0"), reason: id);
     }
+    // Supplied moving frame videos: Owner / Official / Global
+    // Manager, panel grant only, never in the store.
+    for (final id in [
+      'owner-frame',
+      'official-frame',
+      'global-manager-frame',
+    ]) {
+      expect(AnimatedDecorationFrame.isMovingFrame(id), isTrue, reason: id);
+      expect(
+        AnimatedDecorationFrame.assetFor(id),
+        'assets/frames/$id-moving.webp',
+        reason: id,
+      );
+      expect(
+        File('assets/frames/$id-moving.webp').lengthSync(),
+        greaterThan(1000000),
+        reason: id,
+      );
+      expect(
+        EconomyCatalog.grantableItems.any((item) => item.id == id),
+        isTrue,
+        reason: id,
+      );
+      expect(
+        EconomyCatalog.storeItemsFor('Frame').any((item) => item.id == id),
+        isFalse,
+        reason: id,
+      );
+    }
     expect(EconomyCatalog.storeItemById('golden-frame'), isNull);
     for (final id in ids) {
       final item = EconomyCatalog.storeItemById(id);

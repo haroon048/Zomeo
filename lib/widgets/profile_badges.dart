@@ -454,6 +454,12 @@ class MilestoneLevelBadge extends StatelessWidget {
   final double size;
   final bool locked;
   final bool animated;
+
+  /// Play the supplied moving badge video (transparent animated
+  /// WebP made from the exact video, black background keyed out
+  /// so no black box shows on the red profile). Grids pass false
+  /// for non-current badges so only one badge decodes at a time.
+  final bool playMoving;
   const MilestoneLevelBadge({
     super.key,
     required this.receiving,
@@ -461,6 +467,7 @@ class MilestoneLevelBadge extends StatelessWidget {
     this.size = 48,
     this.locked = false,
     this.animated = true,
+    this.playMoving = true,
   });
 
   static const milestones = [10, 20, 30, 40, 50, 60, 70];
@@ -471,6 +478,23 @@ class MilestoneLevelBadge extends StatelessWidget {
   static String assetFor({required bool receiving, required int milestone}) =>
       'assets/cards/${receiving ? 'receiving' : 'sending'}-milestone-lv$milestone.png';
 
+  /// Supplied moving badge videos, verified by opening every
+  /// video: Sending LV70 and Receiving LV10/20/30/40/70 only.
+  /// Other milestones keep their exact static artwork until a
+  /// moving video is supplied for them; a wrong level's video
+  /// must never show.
+  static String? movingAssetFor({
+    required bool receiving,
+    required int milestone,
+  }) {
+    final has = receiving
+        ? const {10, 20, 30, 40, 70}.contains(milestone)
+        : milestone == 70;
+    return has
+        ? 'assets/cards/${receiving ? 'receiving' : 'sending'}-milestone-lv$milestone-moving.webp'
+        : null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final milestone = locked
@@ -478,8 +502,12 @@ class MilestoneLevelBadge extends StatelessWidget {
         : milestoneForLevel(level);
     if (milestone == 0) return const SizedBox.shrink();
     final side = receiving ? 'Receiving' : 'Sending';
+    final reduced = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    final moving = (!locked && animated && playMoving && !reduced)
+        ? movingAssetFor(receiving: receiving, milestone: milestone)
+        : null;
     Widget art = Image.asset(
-      assetFor(receiving: receiving, milestone: milestone),
+      moving ?? assetFor(receiving: receiving, milestone: milestone),
       width: size,
       height: size,
       fit: BoxFit.contain,

@@ -415,6 +415,10 @@ class LevelScreen extends StatelessWidget {
                         level: milestone,
                         size: 76,
                         locked: !earned,
+                        // Only the current badge plays its moving
+                        // video; earned/locked grid badges show
+                        // the exact poster artwork.
+                        playMoving: current,
                       ),
                     ),
                   ),

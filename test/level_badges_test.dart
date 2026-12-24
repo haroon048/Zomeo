@@ -34,6 +34,40 @@ void main() {
     expect(MilestoneLevelBadge.milestoneForLevel(10), 10);
     expect(MilestoneLevelBadge.milestoneForLevel(29), 20);
     expect(MilestoneLevelBadge.milestoneForLevel(70), 70);
+    // Supplied moving badge videos, verified level by level:
+    // Sending LV70 and Receiving LV10/20/30/40/70 only.
+    for (final lv in [10, 20, 30, 40, 70]) {
+      expect(
+        MilestoneLevelBadge.movingAssetFor(receiving: true, milestone: lv),
+        'assets/cards/receiving-milestone-lv$lv-moving.webp',
+      );
+      expect(
+        File('assets/cards/receiving-milestone-lv$lv-moving.webp').lengthSync(),
+        greaterThan(1000000),
+      );
+    }
+    for (final lv in [50, 60]) {
+      expect(
+        MilestoneLevelBadge.movingAssetFor(receiving: true, milestone: lv),
+        isNull,
+        reason: 'receiving LV$lv video not supplied',
+      );
+    }
+    expect(
+      MilestoneLevelBadge.movingAssetFor(receiving: false, milestone: 70),
+      'assets/cards/sending-milestone-lv70-moving.webp',
+    );
+    expect(
+      File('assets/cards/sending-milestone-lv70-moving.webp').lengthSync(),
+      greaterThan(1000000),
+    );
+    for (final lv in [10, 20, 30, 40, 50, 60]) {
+      expect(
+        MilestoneLevelBadge.movingAssetFor(receiving: false, milestone: lv),
+        isNull,
+        reason: 'sending LV$lv video not supplied',
+      );
+    }
   });
 
   testWidgets('level screen shows exact badges and perks', (tester) async {
