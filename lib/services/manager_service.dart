@@ -89,26 +89,30 @@ class ManagerService {
   // limited panel role granted by the Global Manager.
   bool isOwner(AdminUser manager) => manager.isGlobalManager;
 
-  /// Role tag+frame bundles in the hierarchy. Super Admin may give
-  /// all four; Admin Center may give BD/Agency; BD Center may give
-  /// Agency. Giving Admin/BD/Agency also opens that center.
+  /// Role tag+frame bundles a Super Admin may give. Host is not
+  /// available to a Super Admin. Giving Admin/BD/Agency also opens
+  /// that center.
   static const Map<String, (String, String)> superAdminBundles = {
     'admin': ('Admin', 'admin-frame'),
     'agency': ('Agency', 'agency-frame'),
     'bd': ('BD', 'bd-frame'),
-    'host': ('Host', 'host-frame'),
   };
 
-  static const Map<String, (String, String)> hierarchyBundles =
-      superAdminBundles;
+  /// Every hierarchy bundle, including Host for the Global Manager
+  /// and the existing Agency host flow.
+  static const Map<String, (String, String)> hierarchyBundles = {
+    ...superAdminBundles,
+    'host': ('Host', 'host-frame'),
+  };
 
   /// Bundle roles an actor role may create. Tag-based access is
   /// added at runtime in [_allowedBundleRoles].
   static Set<String> bundleRolesForActorRole(String role) {
     switch (AdminUser.normalizeRole(role)) {
       case 'globalmanager':
-      case 'superadmin':
         return {'admin', 'agency', 'bd', 'host'};
+      case 'superadmin':
+        return {'admin', 'agency', 'bd'};
       case 'admin':
         return {'bd', 'agency'};
       case 'bd':
@@ -133,7 +137,7 @@ class ManagerService {
       manager.isSuperAdmin ||
       (await _allowedBundleRoles(manager)).isNotEmpty;
 
-  /// Frames a Super Admin may send: the four role frames above plus
+  /// Frames a Super Admin may send: the three role frames above plus
   /// the regular supplied store frames. No official/owner/global
   /// manager/super admin frames, no entries, cars or other items.
   static bool superAdminCanGrantItem(StoreItem item) {
@@ -151,8 +155,8 @@ class ManagerService {
   void _requireSuperAdminItem(AdminUser manager, StoreItem item) {
     if (manager.isSuperAdmin && !superAdminCanGrantItem(item)) {
       throw Exception(
-        'A Super Admin can only send Admin, Agency, BD and Host '
-        'frames, regular frames and VIP 1 to VIP 8. No SVIP.',
+        'A Super Admin can only send Admin, Agency and BD '
+        'frames, regular frames and VIP 1 to VIP 8. No Host or SVIP.',
       );
     }
     if (item.id == 'super-admin-frame' && !manager.isGlobalManager) {
@@ -577,8 +581,8 @@ class ManagerService {
   /// the Admin Center, BD opens the BD Center and Agency opens
   /// the Agency Center (role + tag + frame together, with an
   /// agency/BD code assigned when missing). Host is tag+frame
-  /// only. Super Admin: all four. Admin Center: BD/Agency.
-  /// BD Center: Agency.
+  /// only and is not available to a Super Admin. Super Admin:
+  /// Admin/Agency/BD. Admin Center: BD/Agency. BD Center: Agency.
   Future<String> setRoleBundle({
     required AdminUser manager,
     required UserProfile target,

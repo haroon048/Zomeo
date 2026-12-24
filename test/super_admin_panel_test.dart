@@ -41,7 +41,6 @@ void main() {
         'admin-frame',
         'agency-frame',
         'bd-frame',
-        'host-frame',
         'joker-frame',
         'black-gold-royal-frame',
       ]) {
@@ -65,6 +64,7 @@ void main() {
         );
       }
       for (final id in [
+        'host-frame',
         'super-admin-frame',
         'global-manager-frame',
         'owner-frame',
@@ -78,6 +78,11 @@ void main() {
         );
       }
       expect(ManagerService.superAdminBundles.keys, [
+        'admin',
+        'agency',
+        'bd',
+      ]);
+      expect(ManagerService.hierarchyBundles.keys, [
         'admin',
         'agency',
         'bd',
@@ -95,6 +100,8 @@ void main() {
       rules,
       contains("request.resource.data.role in ['admin', 'agency', 'bd']"),
     );
+    expect(rules, contains("return ['admin-frame','agency-frame','bd-frame',"));
+    expect(rules, isNot(contains(".hasOnly(['Admin','Agency','BD','Host'])")));
     final service = File(
       'lib/services/manager_service.dart',
     ).readAsStringSync();
@@ -103,7 +110,7 @@ void main() {
   });
 
   testWidgets(
-    'super admin panel has no tag frame section, frames and VIP 1-8 only',
+    'super admin panel shows Admin Agency BD, no Host, VIP 1-8 only',
     (tester) async {
       final state = AppState();
       addTearDown(state.dispose);
@@ -124,12 +131,12 @@ void main() {
       await tester.pump();
       expect(find.text('Super Admin Panel'), findsOneWidget);
       expect(
-        find.text('Admin / Agency / BD / Host — Tag + Frame'),
-        findsNothing,
+        find.text('Admin / Agency / BD — Tag + Frame'),
+        findsOneWidget,
       );
-      expect(find.text('Admin tag + Admin frame'), findsNothing);
-      expect(find.text('Agency tag + Agency frame'), findsNothing);
-      expect(find.text('BD tag + BD frame'), findsNothing);
+      expect(find.text('Admin tag + Admin frame'), findsOneWidget);
+      expect(find.text('Agency tag + Agency frame'), findsOneWidget);
+      expect(find.text('BD tag + BD frame'), findsOneWidget);
       expect(find.text('Host tag + Host frame'), findsNothing);
       expect(find.text('Frames'), findsOneWidget);
       await tester.scrollUntilVisible(
@@ -224,7 +231,7 @@ void main() {
     // banner) inside its reserved box instead of spilling/clipping.
     expect(
       'profileMode: true'.allMatches(panel).length,
-      greaterThanOrEqualTo(2),
+      greaterThanOrEqualTo(3),
     );
     expect(panel, contains('VipFrameOverlay('));
     expect(panel, contains('fit: BoxFit.contain'));

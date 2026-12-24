@@ -152,7 +152,7 @@ service cloud.firestore {
     function managerData() { return get(/databases/$(database)/documents/adminUsers/$(request.auth.uid)).data; }
     function isManager() { return signedIn() && exists(/databases/$(database)/documents/adminUsers/$(request.auth.uid)) && managerData().get('role','') in ['admin','moderator','superadmin','globalmanager','cs','csleader','agency','bd']; }
     // Hierarchy: Global Manager is the top role. Super Admin
-    // creates Admin/BD/Agency/Host and gives regular frames and
+    // creates Admin/BD/Agency and gives regular frames and
     // VIP 1-8 (no SVIP). Admin Center creates BD/Agency. BD
     // Center creates Agency. Agency Center manages hosts. A role
     // tag also opens its center.
@@ -174,7 +174,7 @@ service cloud.firestore {
     }
     function canManageUser(uid) { return isGlobalManager() || isSuperAdmin() || (isManager() && (managerData().get('country','')=='' || managerData().get('country','')==profileData(uid).get('country',''))); }
     function superAdminFrameIds() {
-      return ['admin-frame','agency-frame','bd-frame','host-frame',
+      return ['admin-frame','agency-frame','bd-frame',
         'ice-dragon-frame','royal-crown-frame','pagoda-dragon-frame',
         'white-fire-dragon-frame','dragon-snake-frame','pagoda-girl-frame',
         'twin-dragon-frame','warrior-queen-frame','mrs-joker-frame',
@@ -744,10 +744,10 @@ service cloud.firestore {
         && (!isSuperAdmin()
           || (request.resource.data.get('tags', [])
                 .removeAll(resource.data.get('tags', []))
-                .hasOnly(['Admin','Agency','BD','Host'])
+                .hasOnly(['Admin','Agency','BD'])
             && resource.data.get('tags', [])
                 .removeAll(request.resource.data.get('tags', []))
-                .hasOnly(['Admin','Agency','BD','Host'])))
+                .hasOnly(['Admin','Agency','BD'])))
         && (!(isHierarchyAdmin() && !isGlobalManager() && !isSuperAdmin())
           || (request.resource.data.get('tags', [])
                 .removeAll(resource.data.get('tags', []))

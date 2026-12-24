@@ -35,6 +35,11 @@ void main() {
       'admin',
       'agency',
       'bd',
+    });
+    expect(ManagerService.bundleRolesForActorRole('globalmanager'), {
+      'admin',
+      'agency',
+      'bd',
       'host',
     });
     expect(ManagerService.bundleRolesForActorRole('admin'), {'bd', 'agency'});
