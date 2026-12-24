@@ -1753,6 +1753,7 @@ class _RoomScreenState extends State<RoomScreen> {
     String bdId = '',
     String hostAgencyId = '',
     bool showTierTag = true,
+    bool showMedals = true,
     bool compact = false,
     WrapAlignment alignment = WrapAlignment.center,
   }) {
@@ -1764,7 +1765,9 @@ class _RoomScreenState extends State<RoomScreen> {
     }) => ProfileTags(
       level: level,
       charm: charm,
-      earnedMedals: own
+      earnedMedals: !showMedals
+          ? const []
+          : own
           ? state.earnedMedals
           : state.earnedMedalsForWallet(
               wallet,
@@ -5625,13 +5628,6 @@ class _RoomScreenState extends State<RoomScreen> {
               final familyName = profile?.familyId == 'sweet-family'
                   ? 'Sweet Family'
                   : '';
-              final badgeCount =
-                  (SvipDecor.isValid(user.svipTier) || user.vipTier > 0
-                      ? 1
-                      : 0) +
-                  (isRoomHost ? 1 : 0) +
-                  (familyName.isNotEmpty ? 1 : 0) +
-                  roleTags.length;
               return SafeArea(
                 top: false,
                 child: Stack(
@@ -5729,42 +5725,9 @@ class _RoomScreenState extends State<RoomScreen> {
                                 bdId: profile?.bdId ?? '',
                                 hostAgencyId: profile?.hostAgencyId ?? '',
                                 showTierTag: false,
+                                showMedals: false,
                               ),
                             ),
-                            if (badgeCount > 0) ...[
-                              const SizedBox(height: 9),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  ClipRRect(
-                                    borderRadius: BorderRadius.circular(7),
-                                    child: Image.asset(
-                                      'assets/relationship/honors_badge.png',
-                                      width: 36,
-                                      height: 28,
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (_, _, _) =>
-                                          const SizedBox.shrink(),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  const Icon(
-                                    Icons.military_tech,
-                                    size: 26,
-                                    color: Color(0xFFFF8F00),
-                                  ),
-                                  const SizedBox(width: 3),
-                                  Text(
-                                    '($badgeCount)',
-                                    style: AppTheme.body(
-                                      15,
-                                      weight: FontWeight.w800,
-                                      color: const Color(0xFFFF8F00),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
                             const SizedBox(height: 10),
                             Row(
                               children: [

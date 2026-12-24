@@ -104,6 +104,8 @@ void main() {
     expect(find.byIcon(Icons.speaker_notes_off), findsOneWidget);
     expect(find.byIcon(Icons.logout), findsOneWidget);
     expect(find.byIcon(Icons.notifications_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.military_tech), findsNothing);
+    expect(find.byType(EarnedMedalBadge), findsNothing);
     expect(tester.takeException(), isNull);
     state.leaveRoom();
     await tester.pumpWidget(const SizedBox());
