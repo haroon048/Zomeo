@@ -15,8 +15,8 @@ import '../../widgets/vip_decor.dart';
 
 /// Dedicated Super Admin panel. Only an account granted the Super
 /// Admin role (with its tag and frame) sees this panel. Inside it
-/// there are only: Admin, Agency, BD and Host tag+frame, regular
-/// frames, and VIP 1 to VIP 8. No SVIP.
+/// there are only regular frames and VIP 1 to VIP 8. No SVIP and
+/// no role Tag + Frame section.
 class SuperAdminPanelScreen extends StatefulWidget {
   const SuperAdminPanelScreen({super.key});
 
@@ -224,99 +224,6 @@ class _SuperAdminPanelScreenState extends State<SuperAdminPanelScreen> {
                     ],
                   ),
                 ],
-              ]),
-              _card('Admin / Agency / BD / Host — Tag + Frame', [
-                _note(
-                  'Search for a user first. Giving a role applies its '
-                  'tag and frame together. Admin gets the Admin Center, Agency gets the '
-                  'Agency Center and BD gets the BD Center.',
-                ),
-                const SizedBox(height: 12),
-                for (final entry in ManagerService.superAdminBundles.entries)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Row(
-                      children: [
-                        AnimatedDecorationFrame(
-                          frameId: entry.value.$2,
-                          size: 40,
-                          animate: true,
-                          profileMode: true,
-                          child: const CircleAvatar(
-                            radius: 22,
-                            child: Icon(Icons.person, size: 22),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              RoleTagPill(label: entry.value.$1, height: 24),
-                              const SizedBox(height: 4),
-                              Text(
-                                '${entry.value.$1} tag + ${entry.value.$1} frame',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        SizedBox(
-                          width: 78,
-                          child: _goldButton(
-                            'Give',
-                            _target == null || _busy
-                                ? null
-                                : () async {
-                                    final ok = await _confirm(
-                                      'Give ${entry.value.$1}?',
-                                      '${entry.value.$1} tag and frame will '
-                                          'be applied to ${_target!.nickname}.',
-                                    );
-                                    if (!ok || !mounted) return;
-                                    await _run(
-                                      () => _service.setRoleBundle(
-                                        manager: manager,
-                                        target: _target!,
-                                        role: entry.key,
-                                        grant: true,
-                                      ),
-                                    );
-                                  },
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        SizedBox(
-                          width: 78,
-                          child: _redButton(
-                            'Remove',
-                            _target == null || _busy
-                                ? null
-                                : () async {
-                                    final ok = await _confirm(
-                                      'Remove ${entry.value.$1}?',
-                                      '${entry.value.$1} tag and frame will '
-                                          'be removed from '
-                                          '${_target!.nickname}.',
-                                    );
-                                    if (!ok || !mounted) return;
-                                    await _run(
-                                      () => _service.setRoleBundle(
-                                        manager: manager,
-                                        target: _target!,
-                                        role: entry.key,
-                                        grant: false,
-                                      ),
-                                    );
-                                  },
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
               ]),
               _card('Frames', [
                 _note('Select a frame and send it to the searched ID.'),

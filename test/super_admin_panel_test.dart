@@ -102,46 +102,48 @@ void main() {
     expect(service, contains('setRoleBundle'));
   });
 
-  testWidgets('super admin panel shows bundles, frames and VIP 1-8 only', (
-    tester,
-  ) async {
-    final state = AppState();
-    addTearDown(state.dispose);
-    state.adminUser = const AdminUser(
-      uid: 'sa',
-      role: 'superadmin',
-      global: true,
-    );
-    tester.view.physicalSize = const Size(450, 1600);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      ChangeNotifierProvider.value(
-        value: state,
-        child: const MaterialApp(home: SuperAdminPanelScreen()),
-      ),
-    );
-    await tester.pump();
-    expect(find.text('Super Admin Panel'), findsOneWidget);
-    expect(
-      find.text('Admin / Agency / BD / Host — Tag + Frame'),
-      findsOneWidget,
-    );
-    expect(find.text('Admin tag + Admin frame'), findsOneWidget);
-    expect(find.text('Agency tag + Agency frame'), findsOneWidget);
-    expect(find.text('BD tag + BD frame'), findsOneWidget);
-    expect(find.text('Host tag + Host frame'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('VIP 1 to VIP 8'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pump();
-    for (var tier = 1; tier <= 8; tier++) {
-      expect(find.text('VIP $tier'), findsWidgets);
-    }
-    expect(find.textContaining('SVIP is not available'), findsOneWidget);
-  });
+  testWidgets(
+    'super admin panel has no tag frame section, frames and VIP 1-8 only',
+    (tester) async {
+      final state = AppState();
+      addTearDown(state.dispose);
+      state.adminUser = const AdminUser(
+        uid: 'sa',
+        role: 'superadmin',
+        global: true,
+      );
+      tester.view.physicalSize = const Size(450, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: state,
+          child: const MaterialApp(home: SuperAdminPanelScreen()),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('Super Admin Panel'), findsOneWidget);
+      expect(
+        find.text('Admin / Agency / BD / Host — Tag + Frame'),
+        findsNothing,
+      );
+      expect(find.text('Admin tag + Admin frame'), findsNothing);
+      expect(find.text('Agency tag + Agency frame'), findsNothing);
+      expect(find.text('BD tag + BD frame'), findsNothing);
+      expect(find.text('Host tag + Host frame'), findsNothing);
+      expect(find.text('Frames'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('VIP 1 to VIP 8'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pump();
+      for (var tier = 1; tier <= 8; tier++) {
+        expect(find.text('VIP $tier'), findsWidgets);
+      }
+      expect(find.textContaining('SVIP is not available'), findsOneWidget);
+    },
+  );
 
   test('global manager keeps manager and admin panels with SA tag', () {
     AppState stateFor(String role, {List<String> tags = const []}) {
@@ -222,7 +224,7 @@ void main() {
     // banner) inside its reserved box instead of spilling/clipping.
     expect(
       'profileMode: true'.allMatches(panel).length,
-      greaterThanOrEqualTo(3),
+      greaterThanOrEqualTo(2),
     );
     expect(panel, contains('VipFrameOverlay('));
     expect(panel, contains('fit: BoxFit.contain'));
