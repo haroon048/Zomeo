@@ -5248,12 +5248,13 @@ class _RoomScreenState extends State<RoomScreen> {
 
   Widget _modBtn(
     BuildContext context,
-    IconData icon,
+    String iconAsset,
     String label,
     bool enabled,
     String reason,
     VoidCallback? onTap, {
     bool divider = true,
+    bool active = false,
   }) {
     return Expanded(
       child: Tooltip(
@@ -5281,35 +5282,43 @@ class _RoomScreenState extends State<RoomScreen> {
                 height: 40,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: const LinearGradient(
+                  gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [Color(0xFF4A0E16), Color(0xFF2B0B10)],
+                    colors: active
+                        ? const [Color(0xFF8F1220), Color(0xFF4A0E16)]
+                        : const [Color(0xFF4A0E16), Color(0xFF2B0B10)],
                   ),
                   border: Border.all(
                     color: enabled
-                        ? const Color(0xFFD9A514).withValues(alpha: 0.85)
+                        ? const Color(
+                            0xFFD9A514,
+                          ).withValues(alpha: active ? 1 : 0.85)
                         : AppTheme.muted.withValues(alpha: 0.35),
-                    width: 1.2,
+                    width: active ? 1.5 : 1.2,
                   ),
                   boxShadow: enabled
                       ? [
                           BoxShadow(
                             color: const Color(
                               0xFFB4001E,
-                            ).withValues(alpha: 0.4),
-                            blurRadius: 8,
+                            ).withValues(alpha: active ? 0.55 : 0.4),
+                            blurRadius: active ? 10 : 8,
                             offset: const Offset(0, 2),
                           ),
                         ]
                       : null,
                 ),
-                child: Icon(
-                  icon,
-                  size: 20,
-                  color: enabled
-                      ? const Color(0xFFFFD76A)
-                      : AppTheme.muted.withValues(alpha: 0.45),
+                child: Opacity(
+                  opacity: enabled ? 1 : 0.38,
+                  child: Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Image.asset(
+                      iconAsset,
+                      fit: BoxFit.contain,
+                      filterQuality: FilterQuality.high,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -5456,7 +5465,7 @@ class _RoomScreenState extends State<RoomScreen> {
   }
 
   Widget _popupAction(
-    IconData icon,
+    String iconAsset,
     String label,
     VoidCallback? onTap, {
     bool highlighted = false,
@@ -5482,7 +5491,7 @@ class _RoomScreenState extends State<RoomScreen> {
                         ? const LinearGradient(
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
-                            colors: [Color(0xFFFFD76A), Color(0xFFD9A514)],
+                            colors: [Color(0xFF9B1424), Color(0xFF570B14)],
                           )
                         : const LinearGradient(
                             begin: Alignment.topLeft,
@@ -5505,12 +5514,13 @@ class _RoomScreenState extends State<RoomScreen> {
                       ),
                     ],
                   ),
-                  child: Icon(
-                    icon,
-                    size: 24,
-                    color: highlighted
-                        ? const Color(0xFF7A0E18)
-                        : const Color(0xFFFFE9A8),
+                  child: Padding(
+                    padding: const EdgeInsets.all(11),
+                    child: Image.asset(
+                      iconAsset,
+                      fit: BoxFit.contain,
+                      filterQuality: FilterQuality.high,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 5),
@@ -5732,7 +5742,7 @@ class _RoomScreenState extends State<RoomScreen> {
                             Row(
                               children: [
                                 _popupAction(
-                                  Icons.favorite,
+                                  'assets/icons/profile-follow.png',
                                   following ? 'Followed' : 'Follow',
                                   isSelf || user.uid.isEmpty
                                       ? null
@@ -5745,7 +5755,7 @@ class _RoomScreenState extends State<RoomScreen> {
                                   highlighted: following,
                                 ),
                                 _popupAction(
-                                  Icons.alternate_email,
+                                  'assets/icons/profile-mention.png',
                                   'Mention',
                                   () {
                                     Navigator.of(sheetContext).pop();
@@ -5764,7 +5774,7 @@ class _RoomScreenState extends State<RoomScreen> {
                                   },
                                 ),
                                 _popupAction(
-                                  Icons.chat_bubble,
+                                  'assets/icons/profile-chat.png',
                                   'Chat',
                                   isSelf || user.uid.isEmpty
                                       ? null
@@ -5796,39 +5806,43 @@ class _RoomScreenState extends State<RoomScreen> {
                                           );
                                         },
                                 ),
-                                _popupAction(Icons.description, 'Profile', () {
-                                  Navigator.of(sheetContext).pop();
-                                  Navigator.of(context).push(
-                                    MaterialPageRoute(
-                                      builder: (_) => UserProfileScreen(
-                                        userId: user.id,
-                                        profile: user.uid.isEmpty
-                                            ? null
-                                            : profile ??
-                                                  UserProfile(
-                                                    uid: user.uid,
-                                                    email: '',
-                                                    nickname: user.name,
-                                                    gender: '',
-                                                    country: user.country,
-                                                    level: user.level,
-                                                    bio: user.bio,
-                                                    isAnonymous: false,
-                                                    avatarUrl: user.avatarUrl,
-                                                    equippedFrameId:
-                                                        user.equippedFrameId,
-                                                    vipTier: user.vipTier,
-                                                    svipTier: user.svipTier,
-                                                    goldenId: user.goldenId,
-                                                    zomeoId: user.zomeoId,
-                                                    tags: user.tags,
-                                                  ),
-                                      ),
-                                    ),
-                                  );
-                                }),
                                 _popupAction(
-                                  Icons.card_giftcard,
+                                  'assets/icons/profile-profile.png',
+                                  'Profile',
+                                  () {
+                                    Navigator.of(sheetContext).pop();
+                                    Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (_) => UserProfileScreen(
+                                          userId: user.id,
+                                          profile: user.uid.isEmpty
+                                              ? null
+                                              : profile ??
+                                                    UserProfile(
+                                                      uid: user.uid,
+                                                      email: '',
+                                                      nickname: user.name,
+                                                      gender: '',
+                                                      country: user.country,
+                                                      level: user.level,
+                                                      bio: user.bio,
+                                                      isAnonymous: false,
+                                                      avatarUrl: user.avatarUrl,
+                                                      equippedFrameId:
+                                                          user.equippedFrameId,
+                                                      vipTier: user.vipTier,
+                                                      svipTier: user.svipTier,
+                                                      goldenId: user.goldenId,
+                                                      zomeoId: user.zomeoId,
+                                                      tags: user.tags,
+                                                    ),
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                                _popupAction(
+                                  'assets/icons/profile-gift.png',
                                   'Gift',
                                   user.uid.isEmpty
                                       ? null
@@ -5857,12 +5871,12 @@ class _RoomScreenState extends State<RoomScreen> {
                               children: [
                                 _modBtn(
                                   context,
+                                  'assets/icons/profile-lock.png',
                                   seat != null &&
                                           seat < state.seatLocked.length &&
                                           state.seatLocked[seat]
-                                      ? Icons.lock_open
-                                      : Icons.lock_outline,
-                                  'Lock seat',
+                                      ? 'Unlock seat'
+                                      : 'Lock seat',
                                   isHost &&
                                       seat != null &&
                                       (isSelf || liveCanModerate),
@@ -5873,10 +5887,14 @@ class _RoomScreenState extends State<RoomScreen> {
                                     state.toggleSeatLock(seat!);
                                     Navigator.of(sheetContext).pop();
                                   },
+                                  active:
+                                      seat != null &&
+                                      seat < state.seatLocked.length &&
+                                      state.seatLocked[seat],
                                 ),
                                 _modBtn(
                                   context,
-                                  Icons.mic_external_off,
+                                  'assets/icons/profile-mic-off.png',
                                   'Remove from seat',
                                   liveCanModerate && seat != null,
                                   seat == null
@@ -5889,9 +5907,7 @@ class _RoomScreenState extends State<RoomScreen> {
                                 ),
                                 _modBtn(
                                   context,
-                                  user.muted
-                                      ? Icons.volume_up
-                                      : Icons.volume_off,
+                                  'assets/icons/profile-mute.png',
                                   user.muted ? 'Unmute voice' : 'Mute voice',
                                   liveCanVoiceMute,
                                   seat == null
@@ -5905,12 +5921,11 @@ class _RoomScreenState extends State<RoomScreen> {
                                     }
                                     setSheetState(() {});
                                   },
+                                  active: user.muted,
                                 ),
                                 _modBtn(
                                   context,
-                                  chatMuted
-                                      ? Icons.speaker_notes
-                                      : Icons.speaker_notes_off,
+                                  'assets/icons/profile-no-chat.png',
                                   chatMuted ? 'Unmute chat' : 'Mute chat',
                                   liveCanModerate && liveMember != null,
                                   liveMember == null
@@ -5937,10 +5952,11 @@ class _RoomScreenState extends State<RoomScreen> {
                                     );
                                     setSheetState(() {});
                                   },
+                                  active: chatMuted,
                                 ),
                                 _modBtn(
                                   context,
-                                  Icons.logout,
+                                  'assets/icons/profile-kick.png',
                                   'Kick',
                                   liveCanModerate && liveMember != null,
                                   liveMember == null

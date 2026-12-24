@@ -99,10 +99,29 @@ void main() {
     expect(find.text('Chat'), findsWidgets);
     expect(find.text('Profile'), findsOneWidget);
     expect(find.text('Gift'), findsOneWidget);
-    expect(find.byIcon(Icons.lock_outline), findsOneWidget);
-    expect(find.byIcon(Icons.mic_external_off), findsOneWidget);
-    expect(find.byIcon(Icons.speaker_notes_off), findsOneWidget);
-    expect(find.byIcon(Icons.logout), findsOneWidget);
+    for (final asset in const [
+      'assets/icons/profile-follow.png',
+      'assets/icons/profile-mention.png',
+      'assets/icons/profile-chat.png',
+      'assets/icons/profile-profile.png',
+      'assets/icons/profile-gift.png',
+      'assets/icons/profile-lock.png',
+      'assets/icons/profile-mic-off.png',
+      'assets/icons/profile-mute.png',
+      'assets/icons/profile-no-chat.png',
+      'assets/icons/profile-kick.png',
+    ]) {
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Image &&
+              widget.image is AssetImage &&
+              (widget.image as AssetImage).assetName == asset,
+        ),
+        findsOneWidget,
+        reason: asset,
+      );
+    }
     expect(find.byIcon(Icons.notifications_outlined), findsOneWidget);
     expect(find.byIcon(Icons.military_tech), findsNothing);
     expect(find.byType(EarnedMedalBadge), findsNothing);
