@@ -52,13 +52,11 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
     if (state.hostStatus == 'active') {
       return Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          leading: IconButton(
-            icon: const Icon(Icons.close),
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-          title: const Text('Host Center'),
+        appBar: const PanelAppBar(
+          title: 'Host Center',
+          subtitle: 'Earnings, live time and rewards',
+          icon: Icons.headset_mic_outlined,
+          leadingIcon: Icons.close_rounded,
         ),
         body: ProBackground(
           child: SingleChildScrollView(
@@ -575,13 +573,10 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
     if (state.hostStatus == 'pending') {
       return Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back),
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-          title: const Text('Host center'),
+        appBar: const PanelAppBar(
+          title: 'Host Center',
+          subtitle: 'Earnings, live time and rewards',
+          icon: Icons.headset_mic_outlined,
         ),
         body: const ProBackground(
           child: ProEmptyState(
@@ -603,13 +598,10 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
     }
     return Scaffold(
       backgroundColor: Colors.transparent,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: const Text('Host center'),
+      appBar: const PanelAppBar(
+        title: 'Host Center',
+        subtitle: 'Earnings, live time and rewards',
+        icon: Icons.headset_mic_outlined,
       ),
       body: ProBackground(
         child: SingleChildScrollView(

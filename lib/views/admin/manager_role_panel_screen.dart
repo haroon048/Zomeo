@@ -90,41 +90,20 @@ class _ManagerRolePanelScreenState extends State<ManagerRolePanelScreen> {
     return ok == true;
   }
 
-  Widget _card(String title, List<Widget> children) => Container(
-    margin: const EdgeInsets.only(bottom: 14),
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: const Color(0xFF2A0A10).withValues(alpha: 0.92),
-      borderRadius: BorderRadius.circular(18),
-      border: Border.all(color: const Color(0xFF8A6D1F)),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          title,
-          style: const TextStyle(
-            color: Color(0xFFFFD76A),
-            fontSize: 16,
-            fontWeight: FontWeight.w900,
-          ),
-        ),
-        const SizedBox(height: 12),
-        ...children,
-      ],
-    ),
-  );
+  Widget _card(String title, List<Widget> children) =>
+      PanelCard(title: title, children: children);
 
   Widget _goldButton(String label, VoidCallback? onPressed) => ElevatedButton(
     onPressed: onPressed,
     style: ElevatedButton.styleFrom(
       backgroundColor: AppTheme.selection,
-      foregroundColor: const Color(0xFF2A0A10),
+      foregroundColor: AppTheme.darkText,
       disabledBackgroundColor: Colors.white24,
-      padding: const EdgeInsets.symmetric(vertical: 13),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     ),
-    child: Text(label, style: const TextStyle(fontWeight: FontWeight.w900)),
+    child: Text(label, style: const TextStyle(fontWeight: FontWeight.w800)),
   );
 
   Widget _redButton(String label, VoidCallback? onPressed) => OutlinedButton(
@@ -132,14 +111,17 @@ class _ManagerRolePanelScreenState extends State<ManagerRolePanelScreen> {
     style: OutlinedButton.styleFrom(
       foregroundColor: const Color(0xFFFF8A80),
       side: const BorderSide(color: Color(0xFFB71C1C)),
-      padding: const EdgeInsets.symmetric(vertical: 13),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     ),
     child: Text(label, style: const TextStyle(fontWeight: FontWeight.w800)),
   );
 
-  Widget _note(String text) =>
-      Text(text, style: const TextStyle(color: Colors.white60, fontSize: 12));
+  Widget _note(String text) => Text(
+    text,
+    style: AppTheme.body(12, weight: FontWeight.w600, color: AppTheme.muted),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -148,35 +130,34 @@ class _ManagerRolePanelScreenState extends State<ManagerRolePanelScreen> {
     if (manager == null ||
         (!manager.isPanelManager && !manager.isGlobalManager)) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Manager Panel')),
+        appBar: const PanelAppBar(
+          title: 'Manager Panel',
+          subtitle: 'Roles, frames, VIP 1 to 6 and ID ban',
+          icon: Icons.admin_panel_settings_outlined,
+        ),
         body: const ProBackground(
-          child: Center(
-            child: Padding(
-              padding: EdgeInsets.all(24),
-              child: Text(
+          child: PanelAccessMessage(
+            title: 'Manager Panel',
+            message:
                 'Your Manager tag is present, but panel access is '
                 'not synced yet. Ask the Global Manager to apply the '
                 'Manager access once more, and make sure the '
                 'latest Firestore rules are published.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white),
-              ),
-            ),
           ),
         ),
       );
     }
     final frames = EconomyCatalog.storeItemsFor('Frame');
     return Scaffold(
-      backgroundColor: const Color(0xFF171006),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF171006),
-        foregroundColor: Colors.white,
-        title: const Text('Manager Panel'),
+      backgroundColor: AppTheme.bg,
+      appBar: const PanelAppBar(
+        title: 'Manager Panel',
+        subtitle: 'Roles, frames, VIP 1 to 6 and ID ban',
+        icon: Icons.admin_panel_settings_outlined,
       ),
       body: ProBackground(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -186,7 +167,7 @@ class _ManagerRolePanelScreenState extends State<ManagerRolePanelScreen> {
                   style: const TextStyle(color: Colors.white),
                   decoration: const InputDecoration(
                     hintText: 'Email / User Short ID / UID / nickname',
-                    hintStyle: TextStyle(color: Colors.white38),
+                    hintStyle: TextStyle(color: AppTheme.muted),
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -211,7 +192,7 @@ class _ManagerRolePanelScreenState extends State<ManagerRolePanelScreen> {
                     ' • ${_target!.country}',
                     style: AppTheme.body(
                       14,
-                      color: const Color(0xFFFFD76A),
+                      color: AppTheme.champagne,
                       weight: FontWeight.w800,
                     ),
                   ),
@@ -335,7 +316,7 @@ class _ManagerRolePanelScreenState extends State<ManagerRolePanelScreen> {
                           width: 92,
                           padding: const EdgeInsets.all(6),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF241806),
+                            color: AppTheme.card,
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
                               color: _selectedFrame?.id == item.id
@@ -430,7 +411,7 @@ class _ManagerRolePanelScreenState extends State<ManagerRolePanelScreen> {
                           width: 84,
                           padding: const EdgeInsets.all(6),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF171006),
+                            color: AppTheme.bg,
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
                               color: _vipTier == tier
@@ -460,7 +441,7 @@ class _ManagerRolePanelScreenState extends State<ManagerRolePanelScreen> {
                                 errorBuilder: (_, _, _) => Text(
                                   'VIP $tier',
                                   style: const TextStyle(
-                                    color: Color(0xFFFFD76A),
+                                    color: AppTheme.champagne,
                                     fontSize: 11,
                                     fontWeight: FontWeight.w800,
                                   ),
@@ -554,7 +535,7 @@ class _ManagerRolePanelScreenState extends State<ManagerRolePanelScreen> {
                   style: const TextStyle(color: Colors.white),
                   decoration: const InputDecoration(
                     hintText: 'Ban reason',
-                    hintStyle: TextStyle(color: Colors.white38),
+                    hintStyle: TextStyle(color: AppTheme.muted),
                   ),
                 ),
                 const SizedBox(height: 12),

@@ -94,13 +94,10 @@ class _AgencyScreenState extends State<AgencyScreen> {
     final profile = state.myProfile;
     return Scaffold(
       backgroundColor: AppTheme.bg,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: const Text('My Agency'),
+      appBar: const PanelAppBar(
+        title: 'My Agency',
+        subtitle: 'Agency Center',
+        icon: Icons.business_center_outlined,
       ),
       body: ProBackground(
         child: profile == null

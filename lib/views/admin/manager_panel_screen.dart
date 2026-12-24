@@ -290,7 +290,9 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
         height: 86,
         padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFF3A2A05) : const Color(0xFF241806),
+          color: selected
+              ? AppTheme.selection.withValues(alpha: 0.18)
+              : AppTheme.card,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: selected ? AppTheme.selection : Colors.white24,
@@ -361,19 +363,17 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
         .where((i) => i.category == 'Entry')
         .toList();
     return Scaffold(
-      backgroundColor: const Color(0xFF171006),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF171006),
-        foregroundColor: Colors.white,
-        title: Text(
-          manager.isGlobalManager
-              ? 'Global Manager Panel'
-              : 'Manager Panel (${manager.country})',
-        ),
+      backgroundColor: AppTheme.bg,
+      appBar: PanelAppBar(
+        title: manager.isGlobalManager
+            ? 'Global Manager Panel'
+            : 'Manager Panel (${manager.country})',
+        subtitle: 'Users, rooms, prices and settings',
+        icon: Icons.admin_panel_settings_outlined,
       ),
       body: ProBackground(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -388,7 +388,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                     '${_target!.nickname} • ID ${_target!.zomeoId.isEmpty ? _target!.uid : _target!.zomeoId} • ${_target!.country} • Lv${_target!.level}',
                     style: AppTheme.body(
                       14,
-                      color: const Color(0xFFFFD76A),
+                      color: AppTheme.champagne,
                       weight: FontWeight.w800,
                     ),
                   ),
@@ -422,7 +422,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                         height: 86,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: const Color(0xFF241806),
+                          color: AppTheme.card,
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(color: Colors.white24, width: 2),
                         ),
@@ -465,7 +465,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                 const Text(
                   'Moving Frames — Owner / Official / Global Manager',
                   style: TextStyle(
-                    color: Color(0xFFFFD76A),
+                    color: AppTheme.champagne,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -490,7 +490,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                           width: 104,
                           padding: const EdgeInsets.all(6),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF241806),
+                            color: AppTheme.card,
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
                               color: _selectedItem?.id == item.id
@@ -530,7 +530,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                 const Text(
                   'Frames (with pic)',
                   style: TextStyle(
-                    color: Color(0xFFFFD76A),
+                    color: AppTheme.champagne,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -548,7 +548,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                           width: 86,
                           padding: const EdgeInsets.all(6),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF241806),
+                            color: AppTheme.card,
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
                               color: _selectedItem?.id == item.id
@@ -587,7 +587,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                 const Text(
                   'Entries',
                   style: TextStyle(
-                    color: Color(0xFFFFD76A),
+                    color: AppTheme.champagne,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -759,7 +759,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                     ),
                     subtitle: const Text(
                       'Golden wings and crown badge with rainbow ID number.',
-                      style: TextStyle(color: Colors.white60, fontSize: 12),
+                      style: TextStyle(color: AppTheme.muted, fontSize: 12),
                     ),
                     value: _target?.goldenId ?? false,
                     activeThumbColor: AppTheme.selection,
@@ -795,7 +795,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                   const Text(
                     'VIP/SVIP grants are done from the Frame / Tag Control section above. '
                     'Remove them from here:',
-                    style: TextStyle(color: Colors.white60, fontSize: 12),
+                    style: TextStyle(color: AppTheme.muted, fontSize: 12),
                   ),
                   const SizedBox(height: 8),
                   Wrap(
@@ -836,7 +836,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                   const Text(
                     'Remove / Transfer Host • Agency • BD',
                     style: TextStyle(
-                      color: Color(0xFFFFD76A),
+                      color: AppTheme.champagne,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -934,7 +934,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                   const SizedBox(height: 8),
                   const Text(
                     'All frames + entries above can be sent by global manager to any country ID.',
-                    style: TextStyle(color: Colors.white60, fontSize: 12),
+                    style: TextStyle(color: AppTheme.muted, fontSize: 12),
                   ),
                 ]),
               _roomCard(manager),
@@ -949,7 +949,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                 EntryEffectOverlay.duration.inSeconds > 0
                     ? 'Entry effects play full-screen first when a user joins a room.'
                     : '',
-                style: const TextStyle(color: Colors.white38, fontSize: 11),
+                style: TextStyle(color: AppTheme.muted, fontSize: 11),
               ),
             ],
           ),
@@ -1007,7 +1007,10 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
       const SizedBox(height: 12),
       const Text(
         'Select a role',
-        style: TextStyle(color: Color(0xFFFFD76A), fontWeight: FontWeight.w800),
+        style: TextStyle(
+          color: AppTheme.champagne,
+          fontWeight: FontWeight.w800,
+        ),
       ),
       const SizedBox(height: 8),
       Wrap(
@@ -1031,7 +1034,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
       Text(
         isGlobalRole ? 'Country: all countries' : 'Select a country',
         style: const TextStyle(
-          color: Color(0xFFFFD76A),
+          color: AppTheme.champagne,
           fontWeight: FontWeight.w800,
         ),
       ),
@@ -1106,7 +1109,10 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
       const SizedBox(height: 16),
       const Text(
         'Current panel users',
-        style: TextStyle(color: Color(0xFFFFD76A), fontWeight: FontWeight.w800),
+        style: TextStyle(
+          color: AppTheme.champagne,
+          fontWeight: FontWeight.w800,
+        ),
       ),
       const SizedBox(height: 8),
       StreamBuilder<List<AdminUser>>(
@@ -1115,14 +1121,14 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
           if (snapshot.hasError) {
             return const Text(
               'Could not load panel users. Please try again in a little while.',
-              style: TextStyle(color: Colors.white60, fontSize: 12),
+              style: TextStyle(color: AppTheme.muted, fontSize: 12),
             );
           }
           final users = snapshot.data ?? const <AdminUser>[];
           if (users.isEmpty) {
             return const Text(
               'There are no panel users yet.',
-              style: TextStyle(color: Colors.white60, fontSize: 12),
+              style: TextStyle(color: AppTheme.muted, fontSize: 12),
             );
           }
           return Column(
@@ -1133,7 +1139,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(
                     Icons.admin_panel_settings_outlined,
-                    color: Color(0xFFFFD76A),
+                    color: AppTheme.champagne,
                   ),
                   title: Text(
                     user.nickname.isEmpty ? user.uid : user.nickname,
@@ -1142,7 +1148,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                   subtitle: Text(
                     '${user.roleLabel}${user.country.isEmpty ? '' : ' • ${user.country}'}'
                     '${user.email.isEmpty ? '' : '\n${user.email}'}',
-                    style: const TextStyle(color: Colors.white60),
+                    style: TextStyle(color: AppTheme.muted),
                   ),
                   trailing: user.uid == manager.uid
                       ? const Chip(label: Text('You'))
@@ -1181,7 +1187,10 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
       const SizedBox(height: 12),
       const Text(
         'Recent access history',
-        style: TextStyle(color: Color(0xFFFFD76A), fontWeight: FontWeight.w800),
+        style: TextStyle(
+          color: AppTheme.champagne,
+          fontWeight: FontWeight.w800,
+        ),
       ),
       const SizedBox(height: 8),
       StreamBuilder<List<Map<String, dynamic>>>(
@@ -1190,14 +1199,14 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
           if (snapshot.hasError) {
             return const Text(
               'Could not load history. Please try again in a little while.',
-              style: TextStyle(color: Colors.white60, fontSize: 12),
+              style: TextStyle(color: AppTheme.muted, fontSize: 12),
             );
           }
           final logs = snapshot.data ?? const <Map<String, dynamic>>[];
           if (logs.isEmpty) {
             return const Text(
               'There is no history yet.',
-              style: TextStyle(color: Colors.white60, fontSize: 12),
+              style: TextStyle(color: AppTheme.muted, fontSize: 12),
             );
           }
           return Column(
@@ -1211,7 +1220,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                     '${log['targetNickname'] ?? log['targetUid'] ?? ''}'
                     '${(log['role'] as String? ?? '').isEmpty ? '' : ' • ${AdminUser.labelForRole(log['role'] as String?)}'}'
                     '${(log['country'] as String? ?? '').isEmpty ? '' : ' • ${log['country']}'}',
-                    style: const TextStyle(color: Colors.white60, fontSize: 12),
+                    style: TextStyle(color: AppTheme.muted, fontSize: 12),
                   ),
                 ),
             ],
@@ -1247,22 +1256,25 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
     child: Text(
       text,
       style: const TextStyle(
-        color: Color(0xFFFFD76A),
+        color: AppTheme.champagne,
+        fontSize: 13.5,
         fontWeight: FontWeight.w800,
       ),
     ),
   );
 
-  Widget _note(String text) =>
-      Text(text, style: const TextStyle(color: Colors.white60, fontSize: 12));
+  Widget _note(String text) => Text(
+    text,
+    style: AppTheme.body(12, weight: FontWeight.w600, color: AppTheme.muted),
+  );
 
   Widget _stat(String label, String value) => Container(
     width: 104,
-    padding: const EdgeInsets.all(10),
+    padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
-      color: const Color(0xFF171006),
-      borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: const Color(0xFF5C4300)),
+      color: AppTheme.bg.withValues(alpha: 0.45),
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: AppTheme.selection.withValues(alpha: 0.22)),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1270,14 +1282,18 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
         Text(
           value,
           style: const TextStyle(
-            color: Color(0xFFFFD76A),
+            color: AppTheme.champagne,
             fontSize: 18,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w800,
           ),
         ),
         Text(
           label,
-          style: const TextStyle(color: Colors.white60, fontSize: 11),
+          style: AppTheme.body(
+            11,
+            weight: FontWeight.w600,
+            color: AppTheme.muted,
+          ),
         ),
       ],
     ),
@@ -1514,7 +1530,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                   width: 76,
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF171006),
+                    color: AppTheme.bg,
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
                       color: tier == t ? AppTheme.selection : Colors.white24,
@@ -1543,7 +1559,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                       else
                         const Icon(
                           Icons.workspace_premium,
-                          color: Color(0xFFFFD76A),
+                          color: AppTheme.champagne,
                           size: 40,
                         ),
                       if (!_grantSvip)
@@ -1553,7 +1569,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                           errorBuilder: (_, _, _) => Text(
                             'VIP $t',
                             style: const TextStyle(
-                              color: Color(0xFFFFD76A),
+                              color: AppTheme.champagne,
                               fontSize: 11,
                               fontWeight: FontWeight.w800,
                             ),
@@ -1563,7 +1579,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                         Text(
                           'SVIP $t',
                           style: const TextStyle(
-                            color: Color(0xFFFFD76A),
+                            color: AppTheme.champagne,
                             fontSize: 11,
                             fontWeight: FontWeight.w800,
                           ),
@@ -1571,7 +1587,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                       Text(
                         '${_grantSvip ? EconomyCatalog.svipPrices[t - 1] : EconomyCatalog.vipPrices[t - 1]} coins',
                         style: const TextStyle(
-                          color: Colors.white60,
+                          color: AppTheme.muted,
                           fontSize: 9,
                         ),
                       ),
@@ -1700,7 +1716,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                   contentPadding: EdgeInsets.zero,
                   leading: Icon(
                     room.locked ? Icons.lock : Icons.meeting_room,
-                    color: const Color(0xFFFFD76A),
+                    color: AppTheme.champagne,
                   ),
                   title: Text(
                     '${room.title} • ID ${room.displayRoomId}',
@@ -1709,7 +1725,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                   subtitle: Text(
                     'Host ${room.hostName} • ${room.country} • '
                     'Online ${room.online} • Coins ${room.coins}',
-                    style: const TextStyle(color: Colors.white60),
+                    style: TextStyle(color: AppTheme.muted),
                   ),
                   trailing: _selectedRoom?.id == room.id
                       ? const Chip(label: Text('Selected'))
@@ -1883,7 +1899,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                 ),
                 subtitle: Text(
                   'Seat ${member.seatIndex} • ${member.muted ? 'Muted' : 'Unmuted'} • VIP ${member.vipTier}',
-                  style: const TextStyle(color: Colors.white60),
+                  style: TextStyle(color: AppTheme.muted),
                 ),
                 trailing: PopupMenuButton<String>(
                   icon: const Icon(Icons.more_vert, color: Colors.white70),
@@ -2181,18 +2197,22 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
       _label('Level'),
       DropdownButtonFormField<int>(
         initialValue: _levelTier,
-        dropdownColor: const Color(0xFF241806),
+        dropdownColor: AppTheme.card,
         style: const TextStyle(color: Colors.white),
         decoration: InputDecoration(
           filled: true,
-          fillColor: const Color(0xFF171006),
+          fillColor: AppTheme.bg.withValues(alpha: 0.45),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: Color(0xFF5C4300)),
+            borderSide: BorderSide(
+              color: AppTheme.selection.withValues(alpha: 0.30),
+            ),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: Color(0xFF5C4300)),
+            borderSide: BorderSide(
+              color: AppTheme.selection.withValues(alpha: 0.30),
+            ),
           ),
         ),
         items: [
@@ -2630,7 +2650,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                     'Target ${report.targetId}'
                     '${report.createdAt == null ? '' : ' \u2022 ${_reportTime(report.createdAt!)}'}'
                     '${report.details.isEmpty ? '' : '\n${report.details}'}',
-                    style: const TextStyle(color: Colors.white60),
+                    style: TextStyle(color: AppTheme.muted),
                   ),
                   trailing: PopupMenuButton<String>(
                     icon: const Icon(Icons.more_vert, color: Colors.white70),
@@ -2730,7 +2750,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
         'You: ${manager.roleLabel}${owner ? ' (Owner)' : ''}'
         '${manager.country.isEmpty ? '' : ' • ${manager.country}'}',
         style: const TextStyle(
-          color: Color(0xFFFFD76A),
+          color: AppTheme.champagne,
           fontWeight: FontWeight.w800,
         ),
       ),
@@ -2750,45 +2770,28 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
     ]);
   }
 
-  Widget _card(String title, List<Widget> children) => Container(
-    margin: const EdgeInsets.only(bottom: 16),
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: const Color(0xFF241806),
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: const Color(0xFF5C4300)),
-    ),
-    child: Material(
-      type: MaterialType.transparency,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            title,
-            style: AppTheme.display(16, color: const Color(0xFFFFD76A)),
-          ),
-          const SizedBox(height: 12),
-          ...children,
-        ],
-      ),
-    ),
-  );
+  Widget _card(String title, List<Widget> children) =>
+      PanelCard(title: title, children: children);
 
   Widget _field(TextEditingController c, String hint) => TextField(
     controller: c,
     style: const TextStyle(color: Colors.white),
     decoration: InputDecoration(
       hintText: hint,
-      hintStyle: const TextStyle(color: Colors.white38),
+      hintStyle: const TextStyle(color: AppTheme.muted),
       filled: true,
-      fillColor: const Color(0xFF171006),
+      fillColor: AppTheme.bg.withValues(alpha: 0.45),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFF5C4300)),
+        borderSide: BorderSide(
+          color: AppTheme.selection.withValues(alpha: 0.30),
+        ),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFF5C4300)),
+        borderSide: BorderSide(
+          color: AppTheme.selection.withValues(alpha: 0.30),
+        ),
       ),
     ),
   );
@@ -2797,9 +2800,10 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
     onPressed: onTap,
     style: ElevatedButton.styleFrom(
       backgroundColor: AppTheme.selection,
-      foregroundColor: Colors.black,
-      padding: const EdgeInsets.symmetric(vertical: 14),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+      foregroundColor: AppTheme.darkText,
+      elevation: 0,
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     ),
     child: Text(label, style: const TextStyle(fontWeight: FontWeight.w800)),
   );
@@ -2807,10 +2811,11 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
   Widget _redButton(String label, VoidCallback? onTap) => ElevatedButton(
     onPressed: onTap,
     style: ElevatedButton.styleFrom(
-      backgroundColor: const Color(0xFFE53935),
+      backgroundColor: AppTheme.deepRed,
       foregroundColor: Colors.white,
-      padding: const EdgeInsets.symmetric(vertical: 14),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+      elevation: 0,
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     ),
     child: Text(label, style: const TextStyle(fontWeight: FontWeight.w800)),
   );

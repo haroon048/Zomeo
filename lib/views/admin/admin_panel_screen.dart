@@ -36,16 +36,15 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
     final state = context.watch<AppState>();
     if (!state.canSeeAdminPanel) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Admin Center')),
-        body: ProBackground(
-          child: const Center(
-            child: Padding(
-              padding: EdgeInsets.all(24),
-              child: Text(
-                'Admin Center access is not enabled for this account.',
-                textAlign: TextAlign.center,
-              ),
-            ),
+        appBar: const PanelAppBar(
+          title: 'Admin Center',
+          subtitle: 'Reports, users, rooms and applications',
+          icon: Icons.shield_outlined,
+        ),
+        body: const ProBackground(
+          child: PanelAccessMessage(
+            title: 'Admin Center',
+            message: 'Admin Center access is not enabled for this account.',
           ),
         ),
       );
@@ -54,14 +53,10 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
       length: 7,
       child: Scaffold(
         backgroundColor: AppTheme.bg,
-        appBar: AppBar(
-          backgroundColor: AppTheme.bg,
-          elevation: 0,
-          foregroundColor: AppTheme.text,
-          title: Text(
-            'Admin Center (${state.adminUser?.role ?? 'admin'})',
-            style: AppTheme.display(19),
-          ),
+        appBar: PanelAppBar(
+          title: 'Admin Center (${state.adminUser?.role ?? 'admin'})',
+          subtitle: 'Reports, users, rooms and applications',
+          icon: Icons.shield_outlined,
           bottom: const TabBar(
             isScrollable: true,
             tabs: [
@@ -446,31 +441,15 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
   }
 
   Widget _countCard(String label, int count, String note) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        gradient: AppTheme.balanceGradient,
-        borderRadius: BorderRadius.circular(16),
+    return PanelCard(
+      title: label,
+      subtitle: note,
+      dense: true,
+      trailing: Text(
+        '$count',
+        style: AppTheme.display(26, color: AppTheme.champagne),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '$count',
-            style: AppTheme.display(28).copyWith(color: Colors.white),
-          ),
-          Text(
-            label,
-            style: AppTheme.body(
-              14,
-              color: Colors.white,
-              weight: FontWeight.w800,
-            ),
-          ),
-          Text(note, style: AppTheme.body(12, color: Colors.white70)),
-        ],
-      ),
+      children: const [],
     );
   }
 
@@ -479,25 +458,14 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
     required String body,
     required List<Widget> actions,
   }) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppTheme.card,
-        border: Border.all(color: AppTheme.line),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: AppTheme.cardShadow,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: AppTheme.body(14, weight: FontWeight.w800)),
-          const SizedBox(height: 6),
-          Text(body, style: AppTheme.body(13, color: AppTheme.muted)),
-          const SizedBox(height: 10),
-          Wrap(spacing: 8, runSpacing: 8, children: actions),
-        ],
-      ),
+    return PanelCard(
+      title: title,
+      dense: true,
+      children: [
+        Text(body, style: AppTheme.body(13, color: AppTheme.muted)),
+        const SizedBox(height: 12),
+        Wrap(spacing: 8, runSpacing: 8, children: actions),
+      ],
     );
   }
 

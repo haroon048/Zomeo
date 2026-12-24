@@ -5,6 +5,7 @@ import '../../models/user_profile.dart';
 import '../../services/error_text.dart';
 import '../../services/manager_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/pro_widgets.dart';
 import '../../widgets/decoration_frame.dart';
 import '../../widgets/profile_badges.dart';
 
@@ -95,41 +96,20 @@ class _RoleBundleCreatorState extends State<RoleBundleCreator> {
     _ => 'Host tag',
   };
 
-  Widget _card(String title, List<Widget> children) => Container(
-    margin: const EdgeInsets.only(bottom: 14),
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: const Color(0xFF2A0A10).withValues(alpha: 0.92),
-      borderRadius: BorderRadius.circular(18),
-      border: Border.all(color: const Color(0xFF8A6D1F)),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          title,
-          style: const TextStyle(
-            color: Color(0xFFFFD76A),
-            fontSize: 16,
-            fontWeight: FontWeight.w900,
-          ),
-        ),
-        const SizedBox(height: 12),
-        ...children,
-      ],
-    ),
-  );
+  Widget _card(String title, List<Widget> children) =>
+      PanelCard(title: title, children: children);
 
   Widget _goldButton(String label, VoidCallback? onPressed) => ElevatedButton(
     onPressed: onPressed,
     style: ElevatedButton.styleFrom(
       backgroundColor: AppTheme.selection,
-      foregroundColor: const Color(0xFF2A0A10),
+      foregroundColor: AppTheme.darkText,
       disabledBackgroundColor: Colors.white24,
-      padding: const EdgeInsets.symmetric(vertical: 13),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     ),
-    child: Text(label, style: const TextStyle(fontWeight: FontWeight.w900)),
+    child: Text(label, style: const TextStyle(fontWeight: FontWeight.w800)),
   );
 
   Widget _redButton(String label, VoidCallback? onPressed) => OutlinedButton(
@@ -137,8 +117,9 @@ class _RoleBundleCreatorState extends State<RoleBundleCreator> {
     style: OutlinedButton.styleFrom(
       foregroundColor: const Color(0xFFFF8A80),
       side: const BorderSide(color: Color(0xFFB71C1C)),
-      padding: const EdgeInsets.symmetric(vertical: 13),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     ),
     child: Text(label, style: const TextStyle(fontWeight: FontWeight.w800)),
   );
@@ -146,13 +127,13 @@ class _RoleBundleCreatorState extends State<RoleBundleCreator> {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
       children: [
         _card(widget.heading, [
           const Text(
             'Search an ID first. Creating a center applies its tag, '
             'frame and center access together on that ID.',
-            style: TextStyle(color: Colors.white60, fontSize: 12),
+            style: TextStyle(color: AppTheme.muted, fontSize: 12),
           ),
           const SizedBox(height: 12),
           TextField(
@@ -160,7 +141,7 @@ class _RoleBundleCreatorState extends State<RoleBundleCreator> {
             style: const TextStyle(color: Colors.white),
             decoration: const InputDecoration(
               hintText: 'Email / User Short ID / UID / nickname',
-              hintStyle: TextStyle(color: Colors.white38),
+              hintStyle: TextStyle(color: AppTheme.muted),
             ),
           ),
           const SizedBox(height: 10),
@@ -183,7 +164,7 @@ class _RoleBundleCreatorState extends State<RoleBundleCreator> {
               ' • ${_target!.country}',
               style: AppTheme.body(
                 14,
-                color: const Color(0xFFFFD76A),
+                color: AppTheme.champagne,
                 weight: FontWeight.w800,
               ),
             ),
@@ -197,7 +178,7 @@ class _RoleBundleCreatorState extends State<RoleBundleCreator> {
                 if (_target!.tags.isEmpty)
                   const Text(
                     'No role tags yet.',
-                    style: TextStyle(color: Colors.white60, fontSize: 12),
+                    style: TextStyle(color: AppTheme.muted, fontSize: 12),
                   ),
               ],
             ),
@@ -304,7 +285,7 @@ class _RoleBundleCreatorState extends State<RoleBundleCreator> {
                 return const Text(
                   'Created centers could not load. Publish the latest '
                   'Firestore rules, then reopen this center.',
-                  style: TextStyle(color: Colors.white60, fontSize: 12),
+                  style: TextStyle(color: AppTheme.muted, fontSize: 12),
                 );
               }
               if (!snapshot.hasData) {
@@ -316,7 +297,7 @@ class _RoleBundleCreatorState extends State<RoleBundleCreator> {
               if (items.isEmpty) {
                 return const Text(
                   'No centers created yet.',
-                  style: TextStyle(color: Colors.white60, fontSize: 12),
+                  style: TextStyle(color: AppTheme.muted, fontSize: 12),
                 );
               }
               return Column(
@@ -339,7 +320,7 @@ class _RoleBundleCreatorState extends State<RoleBundleCreator> {
                       ),
                       subtitle: Text(
                         '${_centerName(item.role)} • ${item.country}',
-                        style: const TextStyle(color: Colors.white60),
+                        style: TextStyle(color: AppTheme.muted),
                       ),
                     ),
                 ],

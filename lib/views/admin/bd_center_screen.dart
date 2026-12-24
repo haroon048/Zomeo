@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../models/admin_user.dart';
 import '../../providers/app_state.dart';
+import '../../theme/app_theme.dart';
 import '../../widgets/pro_widgets.dart';
 import 'role_bundle_creator.dart';
 
@@ -17,17 +18,15 @@ class BdCenterScreen extends StatelessWidget {
     final state = context.watch<AppState>();
     if (!state.canSeeBdCenter) {
       return Scaffold(
-        appBar: AppBar(title: const Text('BD Center')),
+        appBar: const PanelAppBar(
+          title: 'BD Center',
+          subtitle: 'Create Agency Center',
+          icon: Icons.handshake_outlined,
+        ),
         body: const ProBackground(
-          child: Center(
-            child: Padding(
-              padding: EdgeInsets.all(24),
-              child: Text(
-                'BD Center access is not enabled for this account.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white),
-              ),
-            ),
+          child: PanelAccessMessage(
+            title: 'BD Center',
+            message: 'BD Center access is not enabled for this account.',
           ),
         ),
       );
@@ -41,11 +40,11 @@ class BdCenterScreen extends StatelessWidget {
           nickname: state.myProfile?.nickname ?? '',
         );
     return Scaffold(
-      backgroundColor: const Color(0xFF171006),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF171006),
-        foregroundColor: Colors.white,
-        title: const Text('BD Center'),
+      backgroundColor: AppTheme.bg,
+      appBar: const PanelAppBar(
+        title: 'BD Center',
+        subtitle: 'Create Agency Center',
+        icon: Icons.handshake_outlined,
       ),
       body: ProBackground(
         child: RoleBundleCreator(

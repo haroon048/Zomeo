@@ -110,8 +110,14 @@ class ProCard extends StatelessWidget {
         color: gradient == null ? (color ?? AppTheme.card) : null,
         gradient: gradient,
         borderRadius: radius,
-        border: Border.all(color: AppTheme.gold.withValues(alpha: 0.55)),
-        boxShadow: AppTheme.cardShadow,
+        border: Border.all(color: AppTheme.selection.withValues(alpha: 0.28)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.30),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
       child: child,
     );
@@ -443,6 +449,300 @@ class ProGradientHeader extends StatelessWidget {
           ),
           ?trailing,
         ],
+      ),
+    );
+  }
+}
+
+/// Decent professional app bar shared by every panel and center.
+///
+/// Deep red gradient, a small gold icon badge, title with an optional
+/// one-line subtitle and a hairline gold divider. Deliberately calm:
+/// no bright blocks, no heavy glow, so panels read like a proper
+/// admin product while staying in the Mini Voice Party theme.
+class PanelAppBar extends StatelessWidget implements PreferredSizeWidget {
+  final String title;
+  final String? subtitle;
+  final IconData icon;
+  final List<Widget>? actions;
+  final PreferredSizeWidget? bottom;
+  final IconData leadingIcon;
+
+  const PanelAppBar({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.icon = Icons.admin_panel_settings_outlined,
+    this.actions,
+    this.bottom,
+    this.leadingIcon = Icons.arrow_back_rounded,
+  });
+
+  @override
+  Size get preferredSize =>
+      Size.fromHeight(kToolbarHeight + (bottom?.preferredSize.height ?? 0));
+
+  @override
+  Widget build(BuildContext context) {
+    return AppBar(
+      backgroundColor: Colors.transparent,
+      foregroundColor: AppTheme.text,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      centerTitle: false,
+      titleSpacing: 4,
+      leading: IconButton(
+        icon: Icon(leadingIcon, size: 22),
+        onPressed: () => Navigator.of(context).maybePop(),
+      ),
+      title: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: AppTheme.selection.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: AppTheme.selection.withValues(alpha: 0.35),
+              ),
+            ),
+            child: Icon(icon, size: 20, color: AppTheme.selection),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.display(18),
+                ),
+                if (subtitle != null)
+                  Text(
+                    subtitle!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.body(
+                      11.5,
+                      weight: FontWeight.w600,
+                      color: AppTheme.muted,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      actions: actions,
+      bottom: bottom,
+      flexibleSpace: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF2E0A10), Color(0xFF1D0509)],
+          ),
+          border: Border(
+            bottom: BorderSide(
+              color: AppTheme.selection.withValues(alpha: 0.28),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Decent professional section card shared by every panel and center.
+///
+/// One calm surface everywhere: deep red gradient, soft gold hairline
+/// border, gentle shadow, an icon badge chosen from the section title
+/// and consistent spacing. Replaces the loud yellow-bordered boxes
+/// each panel used to draw on its own.
+class PanelCard extends StatelessWidget {
+  final String title;
+  final String? subtitle;
+  final IconData? icon;
+  final Widget? trailing;
+  final bool dense;
+  final List<Widget> children;
+
+  const PanelCard({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.icon,
+    this.trailing,
+    this.dense = false,
+    required this.children,
+  });
+
+  IconData get _icon {
+    if (icon != null) return icon!;
+    final t = title.toLowerCase();
+    if (t.contains('find user') || t.contains('search')) {
+      return Icons.person_search_outlined;
+    }
+    if (t.contains('dashboard')) return Icons.dashboard_outlined;
+    if (t.contains('ban') || t.contains('unban')) return Icons.block_outlined;
+    if (t.contains('vip') || t.contains('svip')) {
+      return Icons.workspace_premium_outlined;
+    }
+    if (t.contains('frame')) return Icons.crop_square_rounded;
+    if (t.contains('tag')) return Icons.local_offer_outlined;
+    if (t.contains('agency')) return Icons.business_center_outlined;
+    if (t.contains('bd')) return Icons.handshake_outlined;
+    if (t.contains('admin')) return Icons.shield_outlined;
+    if (t.contains('manager') || t.contains('panel access')) {
+      return Icons.admin_panel_settings_outlined;
+    }
+    if (t.contains('host')) return Icons.headset_mic_outlined;
+    if (t.contains('room')) return Icons.meeting_room_outlined;
+    if (t.contains('price') || t.contains('coin')) {
+      return Icons.monetization_on_outlined;
+    }
+    if (t.contains('level') || t.contains('threshold')) {
+      return Icons.trending_up_rounded;
+    }
+    if (t.contains('gift')) return Icons.card_giftcard_outlined;
+    if (t.contains('earning') || t.contains('salary') || t.contains('income')) {
+      return Icons.account_balance_wallet_outlined;
+    }
+    if (t.contains('permission')) return Icons.lock_outline_rounded;
+    if (t.contains('setting')) return Icons.settings_outlined;
+    if (t.contains('create')) return Icons.add_circle_outline_rounded;
+    if (t.contains('user')) return Icons.people_outline_rounded;
+    if (t.contains('report')) return Icons.flag_outlined;
+    if (t.contains('support')) return Icons.support_agent_outlined;
+    if (t.contains('withdraw')) return Icons.payments_outlined;
+    if (t.contains('application')) return Icons.assignment_outlined;
+    return Icons.widgets_outlined;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(dense ? 18 : 22);
+    return Container(
+      margin: EdgeInsets.only(bottom: dense ? 10 : 14),
+      padding: EdgeInsets.all(dense ? 14 : 18),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            AppTheme.card2.withValues(alpha: 0.94),
+            AppTheme.card.withValues(alpha: 0.92),
+          ],
+        ),
+        borderRadius: radius,
+        border: Border.all(color: AppTheme.selection.withValues(alpha: 0.26)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.30),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: dense ? 32 : 36,
+                  height: dense ? 32 : 36,
+                  decoration: BoxDecoration(
+                    color: AppTheme.selection.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(11),
+                    border: Border.all(
+                      color: AppTheme.selection.withValues(alpha: 0.24),
+                    ),
+                  ),
+                  child: Icon(
+                    _icon,
+                    size: dense ? 17 : 19,
+                    color: AppTheme.selection,
+                  ),
+                ),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTheme.display(dense ? 15 : 16.5),
+                      ),
+                      if (subtitle != null)
+                        Text(
+                          subtitle!,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTheme.body(
+                            12,
+                            weight: FontWeight.w600,
+                            color: AppTheme.muted,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                ?trailing,
+              ],
+            ),
+            SizedBox(height: dense ? 12 : 14),
+            ...children,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Calm access message for a panel/center the account cannot open yet.
+class PanelAccessMessage extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String message;
+
+  const PanelAccessMessage({
+    super.key,
+    this.icon = Icons.lock_outline_rounded,
+    required this.title,
+    required this.message,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: PanelCard(
+            title: title,
+            icon: icon,
+            children: [
+              Text(
+                message,
+                style: AppTheme.body(
+                  13.5,
+                  weight: FontWeight.w600,
+                  color: AppTheme.muted,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
