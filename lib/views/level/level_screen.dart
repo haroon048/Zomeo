@@ -365,7 +365,7 @@ class LevelScreen extends StatelessWidget {
         Text(
           currentMilestone == 0
               ? 'Reach Lv 10 to unlock the first badge automatically.'
-              : 'Current badge: LV$currentMilestone. It upgrades automatically at the next milestone.',
+              : 'Earned badges stay on your profile together. Latest: LV$currentMilestone.',
           style: AppTheme.body(12.5, color: AppTheme.muted),
         ),
         const SizedBox(height: 10),

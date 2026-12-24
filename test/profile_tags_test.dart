@@ -45,6 +45,31 @@ void main() {
     expect(find.byType(SvipBadge), findsOneWidget);
   });
 
+  testWidgets('milestone badges are cumulative on both sides', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SizedBox(width: 360, child: ProfileTags(level: 35, charm: 30)),
+        ),
+      ),
+    );
+    for (final side in ['Sending', 'Receiving']) {
+      for (final lv in [10, 20, 30]) {
+        expect(
+          find.bySemanticsLabel('$side milestone LV$lv badge'),
+          findsOneWidget,
+          reason: '$side LV$lv stays on the profile',
+        );
+      }
+      expect(
+        find.bySemanticsLabel('$side milestone LV40 badge'),
+        findsNothing,
+        reason: '$side LV40 is not earned yet',
+      );
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('global manager tag shows exact artwork', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(

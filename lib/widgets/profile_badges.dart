@@ -364,9 +364,9 @@ class _BadgeFirePainter extends CustomPainter {
 }
 
 /// Exact supplied Sending/Receiving milestone badge artwork.
-/// A user automatically wears the highest milestone reached:
-/// level 10-19 wears LV10, 20-29 wears LV20, and so on to LV70.
-/// Below level 10 no milestone badge is shown.
+/// Milestone badges are cumulative: level 30 wears LV10, LV20
+/// and LV30 together, and every later milestone is added the
+/// same way up to LV70. Below level 10 no milestone badge shows.
 class MilestoneLevelBadge extends StatelessWidget {
   final bool receiving;
   final int level;
@@ -393,6 +393,12 @@ class MilestoneLevelBadge extends StatelessWidget {
 
   static int milestoneForLevel(int level) =>
       level < 10 ? 0 : (level.clamp(10, 70) ~/ 10) * 10;
+
+  /// Every milestone badge earned so far, in order. Badges stay
+  /// on the ID when the next milestone unlocks: level 35 earns
+  /// [10, 20, 30], level 70 earns all seven.
+  static List<int> earnedMilestones(int level) =>
+      milestones.where((milestone) => level >= milestone).toList();
 
   static String assetFor({required bool receiving, required int milestone}) =>
       'assets/cards/${receiving ? 'receiving' : 'sending'}-milestone-lv$milestone.png';
@@ -1281,19 +1287,27 @@ class ProfileTags extends StatelessWidget {
           LevelPill(level: level, compact: compact),
         if (showLevelCharm && charm > 0)
           CharmPill(value: charm, compact: compact),
-        // Exact milestone badges unlock automatically at LV10,
-        // LV20 ... LV70 on each side and upgrade by themselves.
-        if (level >= 10)
+        // Exact milestone badges are cumulative on both sides:
+        // Sending LV30 shows LV10 + LV20 + LV30, Receiving LV30
+        // shows its own LV10 + LV20 + LV30. Earlier badges stay
+        // when a new milestone unlocks. Only the highest badge
+        // on each side plays its moving artwork, so several
+        // animated badges never decode at the same time.
+        for (final milestone in MilestoneLevelBadge.earnedMilestones(level))
           MilestoneLevelBadge(
             receiving: false,
-            level: level,
+            level: milestone,
             size: compact ? 34 : 46,
+            playMoving:
+                milestone == MilestoneLevelBadge.milestoneForLevel(level),
           ),
-        if (charm >= 10)
+        for (final milestone in MilestoneLevelBadge.earnedMilestones(charm))
           MilestoneLevelBadge(
             receiving: true,
-            level: charm,
+            level: milestone,
             size: compact ? 34 : 46,
+            playMoving:
+                milestone == MilestoneLevelBadge.milestoneForLevel(charm),
           ),
         // Earned medals appear by themselves as soon as the
         // real activity reaches each medal. In compact room

@@ -34,6 +34,20 @@ void main() {
     expect(MilestoneLevelBadge.milestoneForLevel(10), 10);
     expect(MilestoneLevelBadge.milestoneForLevel(29), 20);
     expect(MilestoneLevelBadge.milestoneForLevel(70), 70);
+    // Cumulative: earlier badges stay when the next one unlocks.
+    expect(MilestoneLevelBadge.earnedMilestones(9), isEmpty);
+    expect(MilestoneLevelBadge.earnedMilestones(10), [10]);
+    expect(MilestoneLevelBadge.earnedMilestones(29), [10, 20]);
+    expect(MilestoneLevelBadge.earnedMilestones(30), [10, 20, 30]);
+    expect(MilestoneLevelBadge.earnedMilestones(70), [
+      10,
+      20,
+      30,
+      40,
+      50,
+      60,
+      70,
+    ]);
     // Supplied moving badge videos, verified level by level:
     // Sending LV70 and Receiving LV10/20/30/40/70 only.
     for (final lv in [10, 20, 30, 40, 70]) {
