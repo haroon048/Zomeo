@@ -178,8 +178,8 @@ class MedalGalleryScreen extends StatelessWidget {
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 3,
                   crossAxisSpacing: 12,
-                  mainAxisSpacing: 14,
-                  childAspectRatio: 0.78,
+                  mainAxisSpacing: 16,
+                  childAspectRatio: 0.72,
                 ),
                 itemCount: medals.length,
                 itemBuilder: (_, i) {
@@ -195,69 +195,28 @@ class MedalGalleryScreen extends StatelessWidget {
                         ),
                       ),
                     ),
-                    borderRadius: BorderRadius.circular(16),
-                    child: Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: locked
-                              ? const [Color(0xFF3A3236), Color(0xFF211A1E)]
-                              : const [Color(0xFF6E0D1E), Color(0xFF2B0B10)],
+                    borderRadius: BorderRadius.circular(14),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: _MedalArtwork(asset: m.asset, locked: locked),
                         ),
-                        border: Border.all(
-                          color: locked
-                              ? AppTheme.line
-                              : const Color(0xFFFFD54F),
-                          width: locked ? 1 : 1.6,
+                        const SizedBox(height: 6),
+                        Text(
+                          m.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: AppTheme.body(
+                            12,
+                            weight: FontWeight.w800,
+                            color: locked
+                                ? AppTheme.muted
+                                : const Color(0xFFFFE9A8),
+                          ),
                         ),
-                        borderRadius: BorderRadius.circular(16),
-                        boxShadow: locked
-                            ? AppTheme.cardShadow
-                            : [
-                                BoxShadow(
-                                  color: const Color(
-                                    0xFFFFC107,
-                                  ).withValues(alpha: 0.35),
-                                  blurRadius: 14,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ],
-                      ),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            _MedalArtwork(asset: m.asset, locked: locked),
-                            const SizedBox(height: 8),
-                            Text(
-                              m.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTheme.body(
-                                12,
-                                weight: FontWeight.w800,
-                                color: locked
-                                    ? AppTheme.muted
-                                    : const Color(0xFFFFE9A8),
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              locked ? 'Locked' : 'Earned',
-                              style: AppTheme.body(
-                                11,
-                                weight: FontWeight.w600,
-                                color: locked
-                                    ? AppTheme.muted
-                                    : const Color(0xFFFFD54F),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                      ],
                     ),
                   );
                 },
@@ -282,80 +241,37 @@ class _MedalArtwork extends StatelessWidget {
       borderRadius: BorderRadius.circular(14),
       child: Image.asset(
         asset,
-        width: 76,
-        height: 84,
+        width: double.infinity,
+        height: double.infinity,
         fit: BoxFit.cover,
         filterQuality: FilterQuality.high,
       ),
     );
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: locked
-                  ? AppTheme.line
-                  : const Color(0xFFFFD54F).withValues(alpha: 0.85),
-              width: locked ? 1 : 1.4,
-            ),
-            boxShadow: locked
-                ? null
-                : [
-                    BoxShadow(
-                      color: const Color(0xFFFFC107).withValues(alpha: 0.45),
-                      blurRadius: 16,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-          ),
-          child: locked
-              ? ColorFiltered(
-                  colorFilter: const ColorFilter.matrix(<double>[
-                    0.2126,
-                    0.7152,
-                    0.0722,
-                    0,
-                    0,
-                    0.2126,
-                    0.7152,
-                    0.0722,
-                    0,
-                    0,
-                    0.2126,
-                    0.7152,
-                    0.0722,
-                    0,
-                    0,
-                    0,
-                    0,
-                    0,
-                    0.55,
-                    0,
-                  ]),
-                  child: image,
-                )
-              : image,
-        ),
-        if (locked)
-          Positioned(
-            right: -6,
-            bottom: -6,
-            child: Container(
-              width: 26,
-              height: 26,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF6E0D1E), Color(0xFF2B0B10)],
-                ),
-                border: Border.all(color: const Color(0xFFFFD54F), width: 1.2),
-              ),
-              child: const Icon(Icons.lock, size: 14, color: Color(0xFFFFE9A8)),
-            ),
-          ),
-      ],
+    if (!locked) return image;
+    return ColorFiltered(
+      colorFilter: const ColorFilter.matrix(<double>[
+        0.2126,
+        0.7152,
+        0.0722,
+        0,
+        0,
+        0.2126,
+        0.7152,
+        0.0722,
+        0,
+        0,
+        0.2126,
+        0.7152,
+        0.0722,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0.55,
+        0,
+      ]),
+      child: image,
     );
   }
 }

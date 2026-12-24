@@ -31,7 +31,7 @@ void main() {
     }
   });
 
-  testWidgets('medal gallery shows exact medals with locked state', (
+  testWidgets('medal gallery shows exact medals without chips or cards', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(900, 2400);
@@ -77,8 +77,10 @@ void main() {
       assets,
       _medals.map((name) => 'assets/cards/medal-$name.jpg').toList(),
     );
-    expect(find.byIcon(Icons.lock), findsNWidgets(12));
-    expect(find.text('Locked'), findsNWidgets(12));
+    expect(find.byIcon(Icons.lock), findsNothing);
+    expect(find.text('Locked'), findsNothing);
+    expect(find.text('Earned'), findsNothing);
+    expect(find.byType(Chip), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }
