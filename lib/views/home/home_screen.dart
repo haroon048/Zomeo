@@ -12,6 +12,7 @@ import '../../widgets/gold_button.dart';
 import '../../widgets/pro_widgets.dart';
 import '../../widgets/ranking_card.dart';
 import '../../widgets/room_card.dart';
+import '../../widgets/vip_decor.dart';
 import '../../models/relationship_model.dart';
 import '../../services/relationship_service.dart';
 import '../messages/notifications_screen.dart';
@@ -64,6 +65,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final name = state.myProfile?.nickname.isNotEmpty == true
         ? state.myProfile!.nickname
         : state.me.name;
+    final nameColors =
+        SvipDecor.nameColors(state.svipTier) ?? AppTheme.goldGradient.colors;
+    final nameGradient = LinearGradient(colors: nameColors);
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 8, 14, 2),
       child: Row(
@@ -92,8 +96,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
                     child: ShaderMask(
+                      key: const ValueKey('home-header-name-gradient'),
                       shaderCallback: (bounds) =>
-                          AppTheme.goldGradient.createShader(bounds),
+                          nameGradient.createShader(bounds),
                       child: Text(
                         name.toUpperCase(),
                         maxLines: 1,
@@ -108,11 +113,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     height: 2,
                     margin: const EdgeInsets.only(top: 3, right: 10),
                     decoration: BoxDecoration(
-                      gradient: AppTheme.goldGradient,
+                      gradient: nameGradient,
                       borderRadius: BorderRadius.circular(999),
                       boxShadow: [
                         BoxShadow(
-                          color: AppTheme.gold2.withValues(alpha: 0.55),
+                          color: nameColors.last.withValues(alpha: 0.55),
                           blurRadius: 7,
                         ),
                       ],
@@ -143,25 +148,47 @@ class _HomeScreenState extends State<HomeScreen> {
     const holeDiameter = frameWidth * 358 / 1326;
     const holeCenterX = frameWidth * 663 / 1326;
     const holeCenterY = frameHeight * 580 / 849;
+    final svipTier = state.svipTier;
     return SizedBox(
       width: frameWidth,
       height: frameHeight + 13,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          Positioned(
-            left: holeCenterX - holeDiameter / 2,
-            top: holeCenterY - holeDiameter / 2,
-            child: AvatarWidget(user: state.me, size: holeDiameter),
-          ),
-          Image.asset(
-            'assets/theme/home-header-gold-frame.png',
-            key: const ValueKey('home-header-gold-frame'),
-            width: frameWidth,
-            height: frameHeight,
-            fit: BoxFit.fill,
-            filterQuality: FilterQuality.high,
-          ),
+          if (SvipDecor.isValid(svipTier))
+            // An SVIP account gets that exact level's supplied
+            // frame on Home, whole and uncropped in profile fit,
+            // with the DP centred in its measured hole. The
+            // generic header frame is only for non-SVIP accounts.
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              child: Center(
+                child: SvipFrameOverlay(
+                  key: const ValueKey('home-header-svip-frame'),
+                  tier: svipTier,
+                  size: 58,
+                  profileMode: true,
+                  child: AvatarWidget(user: state.me, size: 58),
+                ),
+              ),
+            )
+          else ...[
+            Positioned(
+              left: holeCenterX - holeDiameter / 2,
+              top: holeCenterY - holeDiameter / 2,
+              child: AvatarWidget(user: state.me, size: holeDiameter),
+            ),
+            Image.asset(
+              'assets/theme/home-header-gold-frame.png',
+              key: const ValueKey('home-header-gold-frame'),
+              width: frameWidth,
+              height: frameHeight,
+              fit: BoxFit.fill,
+              filterQuality: FilterQuality.high,
+            ),
+          ],
           Positioned(
             left: 0,
             right: 0,
@@ -175,6 +202,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _svipPill(AppState state) {
     final radius = BorderRadius.circular(999);
+    final tierColors =
+        SvipDecor.nameColors(state.svipTier) ?? AppTheme.goldGradient.colors;
     return Material(
       color: Colors.transparent,
       borderRadius: radius,
@@ -186,15 +215,15 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Ink(
           padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 3),
           decoration: BoxDecoration(
-            gradient: AppTheme.goldGradient,
+            gradient: LinearGradient(colors: tierColors),
             borderRadius: radius,
             border: Border.all(
-              color: AppTheme.champagne.withValues(alpha: 0.85),
+              color: tierColors.first.withValues(alpha: 0.85),
               width: 1.1,
             ),
             boxShadow: [
               BoxShadow(
-                color: AppTheme.gold2.withValues(alpha: 0.5),
+                color: tierColors.last.withValues(alpha: 0.5),
                 blurRadius: 10,
                 offset: const Offset(0, 3),
               ),

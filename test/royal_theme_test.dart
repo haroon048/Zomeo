@@ -15,6 +15,7 @@ import 'package:zomeo/widgets/avatar_widget.dart';
 import 'package:zomeo/widgets/bottom_nav.dart';
 import 'package:zomeo/widgets/pro_widgets.dart';
 import 'package:zomeo/widgets/profile_badges.dart';
+import 'package:zomeo/widgets/vip_decor.dart';
 
 void main() {
   setUpAll(() async {
@@ -95,6 +96,60 @@ void main() {
     expect(find.text('LIVE'), findsOneWidget);
     expect(find.text('Join'), findsOneWidget);
     expect(find.text('Starlight Lounge'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('home SVIP header uses exact tier frame and name colours', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final state = AppState();
+    addTearDown(state.dispose);
+    state.myProfile = const UserProfile(
+      uid: 'haroon1',
+      email: '',
+      nickname: 'Haroon',
+      gender: 'male',
+      country: 'PK',
+      level: 9,
+      bio: '',
+      isAnonymous: false,
+      zomeoId: '1000',
+      svipTier: 4,
+    );
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>.value(
+        value: state,
+        child: MaterialApp(theme: AppTheme.theme, home: const HomeScreen()),
+      ),
+    );
+    await tester.pump();
+    expect(find.byKey(const ValueKey('home-header-gold-frame')), findsNothing);
+    final frame = find.byKey(const ValueKey('home-header-svip-frame'));
+    expect(frame, findsOneWidget);
+    expect(tester.widget<SvipFrameOverlay>(frame).tier, 4);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Image &&
+            widget.image is AssetImage &&
+            (widget.image as AssetImage).assetName ==
+                'assets/svip/svip-4-frame.png',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('SVIP 4'), findsOneWidget);
+    expect(find.text('HAROON'), findsOneWidget);
+    expect(SvipDecor.nameColors(4), const [
+      Color(0xFFFFE9A8),
+      Color(0xFFF59E0B),
+      Color(0xFFEC4899),
+    ]);
+    expect(SvipDecor.nameColors(0), isNull);
+    expect(SvipDecor.nameColors(6), isNull);
     expect(tester.takeException(), isNull);
   });
 

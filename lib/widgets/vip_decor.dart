@@ -699,10 +699,23 @@ class SvipDecor {
     VipStyle(Color(0xFFFF5ED2), Color(0xFF9FE8FF), Color(0xFF3A0A5A)),
   ];
 
+  // Exact name identity for each SVIP level. These are the same
+  // colours the SVIP screen uses for that level's name, so Home
+  // and the SVIP page can never show different tier colours.
+  static const _nameColors = <List<Color>>[
+    [Color(0xFFFFF3C4), Color(0xFFD4AF37)],
+    [Color(0xFFBAE6FD), Color(0xFF38BDF8)],
+    [Color(0xFFBFDBFE), Color(0xFF3B82F6)],
+    [Color(0xFFFFE9A8), Color(0xFFF59E0B), Color(0xFFEC4899)],
+    [Color(0xFF9FE8FF), Color(0xFFFF5ED2), Color(0xFFFFD76E)],
+  ];
+
   static int clampTier(int tier) => tier.clamp(0, 5);
   static bool isValid(int tier) => tier >= 1 && tier <= 5;
   static VipStyle? styleOf(int tier) =>
       isValid(tier) ? _styles[tier - 1] : null;
+  static List<Color>? nameColors(int tier) =>
+      isValid(tier) ? _nameColors[tier - 1] : null;
   static String frameAsset(int tier) => 'assets/svip/svip-$tier-frame.png';
   static String tagAsset(int tier) => 'assets/svip/svip-$tier-tag.png';
   static String label(int tier) => 'SVIP $tier';
