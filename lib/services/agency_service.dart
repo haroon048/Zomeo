@@ -433,10 +433,12 @@ class AgencyService {
       snap.docs.first.id,
       snap.docs.first.data(),
     );
-    if (host.uid == profile.uid) {
-      throw const AgencyException('You cannot add yourself as your own host.');
-    }
-    if (host.hostAgencyId.isNotEmpty && host.hostAgencyId != profile.uid) {
+    // The agency owner may also be a host in their own agency,
+    // so adding their own Mini Voice Party ID is allowed.
+    final ownAgencyCode = profile.agencyId.trim();
+    if (host.hostAgencyId.isNotEmpty &&
+        host.hostAgencyId != profile.uid &&
+        host.hostAgencyId != ownAgencyCode) {
       throw AgencyException(
         '${host.nickname} is already assigned to another agency.',
       );

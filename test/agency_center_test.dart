@@ -88,7 +88,13 @@ void main() {
     expect(screen.contains('Claim salary to wallet'), isTrue);
     expect(screen.contains('Add host to my agency'), isTrue);
     expect(screen.contains('Reward Distribution'), isTrue);
+    final service = File(
+      'lib/services/agency_service.dart',
+    ).readAsStringSync();
+    expect(service.contains('You cannot add yourself'), isFalse);
+    expect(service.contains('own Mini Voice Party ID is allowed'), isTrue);
     final rules = File('firestore.rules').readAsStringSync();
+    expect(rules.contains('their own ID'), isTrue);
     for (final needle in [
       'match /agencies/{ownerUid}',
       'match /agencyEvents/{eventId}',

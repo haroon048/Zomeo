@@ -772,11 +772,11 @@ service cloud.firestore {
             && existsAfter(/databases/$(database)/documents/zomeoIds/$(request.resource.data.zomeoId))
             && getAfter(/databases/$(database)/documents/zomeoIds/$(request.resource.data.zomeoId)).data.uid == uid));
 
-      // Agency Center: agency owner adds a host by ID, removes a
-      // host, or normalizes a legacy agency-code assignment to
-      // the agency owner's uid. Nothing else on the profile.
+      // Agency Center: agency owner adds a host by ID (including
+      // their own ID), removes a host, or normalizes a legacy
+      // agency-code assignment to the agency owner's uid.
+      // Nothing else on the profile.
       allow update: if isAgencyOwner()
-        && uid != request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hostAgencyId','tags','updatedAt'])
         && (
           (
@@ -785,7 +785,10 @@ service cloud.firestore {
             && request.resource.data.get('tags', []) == resource.data.get('tags', [])
           )
           || (
-            resource.data.get('hostAgencyId','') == ''
+            (resource.data.get('hostAgencyId','') == ''
+              || (profileData(request.auth.uid).get('agencyId','') != ''
+                && resource.data.get('hostAgencyId','')
+                  == profileData(request.auth.uid).get('agencyId','')))
             && request.resource.data.get('hostAgencyId','') == request.auth.uid
             && request.resource.data.get('tags', []) is list
             && request.resource.data.get('tags', []).hasAll(resource.data.get('tags', []))
