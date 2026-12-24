@@ -3163,6 +3163,24 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Rooms the Global Manager pinned for everyone: readable by
+    // every signed-in account so the room stays on top of every
+    // home list; only the Global Manager can pin or unpin.
+    // Re-pinning refreshes the pin time so the room returns to
+    // the very top.
+    match /globalPinnedRooms/{roomId} {
+      allow read: if signedIn();
+      allow create, update: if isGlobalManager()
+        && roomId.size() <= 128
+        && request.resource.data.keys().hasOnly([
+          'roomId', 'pinnedBy', 'createdAt'
+        ])
+        && request.resource.data.roomId == roomId
+        && request.resource.data.pinnedBy == request.auth.uid
+        && exists(/databases/$(database)/documents/rooms/$(roomId));
+      allow delete: if isGlobalManager();
+    }
+
     match /appConfig/{configId} {
       allow read: if signedIn();
       allow create, update: if isGlobalManager()

@@ -92,6 +92,40 @@ class SocialService {
     await _users.doc(uid).collection('pinnedRooms').doc(roomId).delete();
   }
 
+  /// Rooms the Global Manager pinned for everyone. Every signed-in
+  /// account streams this list, so a global pin stays on top of
+  /// everyone's home list. Most recently pinned first.
+  Stream<List<String>> globalPinnedRoomIdsStream() {
+    return firestore.collection('globalPinnedRooms').snapshots().map((
+      snapshot,
+    ) {
+      final docs = [...snapshot.docs]
+        ..sort((a, b) {
+          final at = a.data()['createdAt'];
+          final bt = b.data()['createdAt'];
+          // A just-pinned room has a pending server timestamp: newest.
+          if (at is! Timestamp) return -1;
+          if (bt is! Timestamp) return 1;
+          return bt.compareTo(at);
+        });
+      return docs.map((doc) => doc.id).toList();
+    });
+  }
+
+  Future<void> pinRoomGlobally(String uid, String roomId) async {
+    if (uid.isEmpty || roomId.isEmpty) return;
+    await firestore.collection('globalPinnedRooms').doc(roomId).set({
+      'roomId': roomId,
+      'pinnedBy': uid,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Future<void> unpinRoomGlobally(String roomId) async {
+    if (roomId.isEmpty) return;
+    await firestore.collection('globalPinnedRooms').doc(roomId).delete();
+  }
+
   Future<void> follow(
     String myUid,
     String targetUid, {

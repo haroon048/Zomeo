@@ -18,14 +18,19 @@ class RoomCard extends StatelessWidget {
   Future<void> _togglePin(BuildContext context) async {
     final state = context.read<AppState>();
     final messenger = ScaffoldMessenger.of(context);
+    final globalPin = state.isGlobalManager;
     try {
       final pinned = await state.togglePinRoom(room.id);
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            pinned
-                ? 'Room pinned. It will stay on top of your home list.'
-                : 'Room unpinned.',
+            globalPin
+                ? (pinned
+                      ? 'Room pinned for everyone. It will stay on top of every home list.'
+                      : 'Room unpinned for everyone.')
+                : (pinned
+                      ? 'Room pinned. It will stay on top of your home list.'
+                      : 'Room unpinned.'),
           ),
         ),
       );
@@ -151,7 +156,12 @@ class RoomCard extends StatelessWidget {
     );
   }
 
-  Widget _pinButton(BuildContext context, bool pinned, {double size = 32}) {
+  Widget _pinButton(
+    BuildContext context,
+    bool pinned, {
+    double size = 32,
+    bool globalPin = false,
+  }) {
     return Material(
       color: pinned
           ? AppTheme.gold2.withValues(alpha: 0.9)
@@ -163,7 +173,9 @@ class RoomCard extends StatelessWidget {
         onTap: () => _togglePin(context),
         customBorder: const CircleBorder(),
         child: Tooltip(
-          message: pinned ? 'Unpin room' : 'Pin room',
+          message: globalPin
+              ? (pinned ? 'Unpin room for everyone' : 'Pin room for everyone')
+              : (pinned ? 'Unpin room' : 'Pin room'),
           child: SizedBox(
             width: size,
             height: size,
@@ -278,7 +290,14 @@ class RoomCard extends StatelessWidget {
                     Positioned(
                       right: 8,
                       top: 8,
-                      child: _pinButton(context, pinned, size: 30),
+                      child: _pinButton(
+                        context,
+                        state.isGlobalManager
+                            ? state.isRoomGloballyPinned(room.id)
+                            : state.isRoomPinnedByMe(room.id),
+                        size: 30,
+                        globalPin: state.isGlobalManager,
+                      ),
                     ),
                   ],
                 ),
@@ -486,7 +505,13 @@ class RoomCard extends StatelessWidget {
                     const SizedBox(height: 8),
                     _joinButton(context, state),
                     const SizedBox(height: 6),
-                    _pinButton(context, pinned),
+                    _pinButton(
+                      context,
+                      state.isGlobalManager
+                          ? state.isRoomGloballyPinned(room.id)
+                          : state.isRoomPinnedByMe(room.id),
+                      globalPin: state.isGlobalManager,
+                    ),
                   ],
                 ),
               ],

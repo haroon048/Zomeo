@@ -268,6 +268,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Pinned room ids, most recently pinned first.
   final List<String> pinnedRoomOrder = [];
+
+  /// Rooms the Global Manager pinned for everyone. These stay on
+  /// top of every account's home list, most recently pinned first.
+  final Set<String> globalPinnedRoomIds = {};
+  final List<String> globalPinnedRoomOrder = [];
   List<RoomMember> roomMembers = [];
   bool roomChatMuted = false;
   String? _kickedFromRoomId;
@@ -1024,6 +1029,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   StreamSubscription<Set<String>>? _followingSub;
   StreamSubscription<Set<String>>? _followersSub;
   StreamSubscription<List<String>>? _pinnedRoomsSub;
+  StreamSubscription<List<String>>? _globalPinnedRoomsSub;
   StreamSubscription<List<VisitorRecord>>? _visitorsSub;
   StreamSubscription<int>? _notificationsSub;
   StreamSubscription<List<BlockedUser>>? _blockedSub;
@@ -1410,38 +1416,66 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     ];
   }
 
-  bool isRoomPinned(String roomId) => pinnedRoomIds.contains(roomId);
+  bool isRoomPinnedByMe(String roomId) => pinnedRoomIds.contains(roomId);
 
-  /// Pinned rooms on top, most recently pinned first; the rest keep
-  /// their existing order.
+  bool isRoomGloballyPinned(String roomId) =>
+      globalPinnedRoomIds.contains(roomId);
+
+  /// True when the room is pinned for this account, either by the
+  /// account itself or globally by the Global Manager.
+  bool isRoomPinned(String roomId) =>
+      isRoomPinnedByMe(roomId) || isRoomGloballyPinned(roomId);
+
+  /// Globally pinned rooms first (most recently pinned first),
+  /// then this account's own pinned rooms, then the rest in their
+  /// existing order.
   List<RoomModel> pinnedFirst(List<RoomModel> rooms) {
-    if (pinnedRoomIds.isEmpty) return rooms;
-    final pinned = <RoomModel>[];
+    if (pinnedRoomIds.isEmpty && globalPinnedRoomIds.isEmpty) return rooms;
+    final global = <RoomModel>[];
+    final personal = <RoomModel>[];
     final rest = <RoomModel>[];
     for (final room in rooms) {
-      (pinnedRoomIds.contains(room.id) ? pinned : rest).add(room);
+      if (globalPinnedRoomIds.contains(room.id)) {
+        global.add(room);
+      } else if (pinnedRoomIds.contains(room.id)) {
+        personal.add(room);
+      } else {
+        rest.add(room);
+      }
     }
-    int rank(RoomModel room) {
-      final index = pinnedRoomOrder.indexOf(room.id);
-      return index < 0 ? pinnedRoomOrder.length : index;
+    List<RoomModel> byPinOrder(List<RoomModel> group, List<String> order) {
+      int rank(RoomModel room) {
+        final index = order.indexOf(room.id);
+        return index < 0 ? order.length : index;
+      }
+
+      final indexed = group.asMap().entries.toList()
+        ..sort((a, b) {
+          final byRank = rank(a.value).compareTo(rank(b.value));
+          return byRank != 0 ? byRank : a.key.compareTo(b.key);
+        });
+      return indexed.map((e) => e.value).toList();
     }
 
-    final indexed = pinned.asMap().entries.toList()
-      ..sort((a, b) {
-        final byRank = rank(a.value).compareTo(rank(b.value));
-        return byRank != 0 ? byRank : a.key.compareTo(b.key);
-      });
-    return [...indexed.map((e) => e.value), ...rest];
+    return [
+      ...byPinOrder(global, globalPinnedRoomOrder),
+      ...byPinOrder(personal, pinnedRoomOrder),
+      ...rest,
+    ];
   }
 
-  /// Pin/unpin a room for this account. The pin is saved in Firestore
-  /// under the user, so it stays after reinstall / on another phone.
-  /// Returns true when the room is pinned after the toggle.
+  /// Pin/unpin a room. A normal account pins only for itself.
+  /// The Global Manager pins for everyone: the room goes on top
+  /// of every account's home list, and unpinning removes it for
+  /// everyone. Returns true when the room is pinned after the
+  /// toggle (globally for the Global Manager, personally for
+  /// everyone else).
   Future<bool> togglePinRoom(String roomId) async {
     final uid = authUid;
     if (uid == null || uid.isEmpty || roomId.isEmpty) {
       throw StateError('Sign in to pin a room.');
     }
+    if (isGlobalManager) return _toggleGlobalPinRoom(uid, roomId);
     final pinning = !pinnedRoomIds.contains(roomId);
     // Optimistic: the room jumps to the top of Home at once; roll back
     // if Firestore rejects the save.
@@ -1474,6 +1508,48 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     return pinning;
   }
 
+  Future<bool> _toggleGlobalPinRoom(String uid, String roomId) async {
+    final pinning = !globalPinnedRoomIds.contains(roomId);
+    final hadPersonalPin = pinnedRoomIds.contains(roomId);
+    // Optimistic, same as a personal pin. A personal pin left over
+    // from before the Global Manager role is cleared too, so the
+    // global pin/unpin is the one clear state for this room.
+    if (pinning) {
+      globalPinnedRoomIds.add(roomId);
+      globalPinnedRoomOrder.remove(roomId);
+      globalPinnedRoomOrder.insert(0, roomId);
+    } else {
+      globalPinnedRoomIds.remove(roomId);
+      globalPinnedRoomOrder.remove(roomId);
+    }
+    pinnedRoomIds.remove(roomId);
+    pinnedRoomOrder.remove(roomId);
+    notifyListeners();
+    try {
+      if (pinning) {
+        await socialService.pinRoomGlobally(uid, roomId);
+      } else {
+        await socialService.unpinRoomGlobally(roomId);
+      }
+      if (hadPersonalPin) await socialService.unpinRoom(uid, roomId);
+    } catch (_) {
+      if (pinning) {
+        globalPinnedRoomIds.remove(roomId);
+        globalPinnedRoomOrder.remove(roomId);
+      } else {
+        globalPinnedRoomIds.add(roomId);
+        globalPinnedRoomOrder.insert(0, roomId);
+      }
+      if (hadPersonalPin) {
+        pinnedRoomIds.add(roomId);
+        pinnedRoomOrder.insert(0, roomId);
+      }
+      notifyListeners();
+      rethrow;
+    }
+    return pinning;
+  }
+
   List<RoomModel> homeRoomList() {
     var all = allRooms;
     if (homeCountry == 'Hot') return pinnedFirst(all);
@@ -1492,12 +1568,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         '';
     // A pinned room always stays on top of the home list, even when a
     // country chip is selected; the rest follow the country filter.
-    final pinned = pinnedFirst(
-      all.where((r) => pinnedRoomIds.contains(r.id)).toList(),
-    );
-    final rest = all.where(
-      (r) => r.country == code && !pinnedRoomIds.contains(r.id),
-    );
+    final pinned = pinnedFirst(all.where((r) => isRoomPinned(r.id)).toList());
+    final rest = all.where((r) => r.country == code && !isRoomPinned(r.id));
     return [...pinned, ...rest];
   }
 
@@ -1509,7 +1581,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     return all
         .where(
           (r) =>
-              pinnedRoomIds.contains(r.id) ||
+              isRoomPinned(r.id) ||
               r.hostUid == authUid ||
               followingUids.contains(r.hostUid),
         )
@@ -1634,6 +1706,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _followingSub?.cancel();
     _followersSub?.cancel();
     _pinnedRoomsSub?.cancel();
+    _globalPinnedRoomsSub?.cancel();
     _visitorsSub?.cancel();
     _notificationsSub?.cancel();
     _blockedSub?.cancel();
@@ -1708,6 +1781,21 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
             // Pins are best-effort until the pinnedRooms rules publish.
           },
         );
+    _globalPinnedRoomsSub = socialService.globalPinnedRoomIdsStream().listen(
+      (ids) {
+        globalPinnedRoomIds
+          ..clear()
+          ..addAll(ids);
+        globalPinnedRoomOrder
+          ..clear()
+          ..addAll(ids);
+        notifyListeners();
+      },
+      onError: (Object error) {
+        // Global pins are best-effort until the globalPinnedRooms
+        // rules publish.
+      },
+    );
     _visitorsSub = ProfileStatsService()
         .visitorsStream(authUid!)
         .listen(
@@ -1980,8 +2068,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _followingSub?.cancel();
     _followersSub?.cancel();
     _pinnedRoomsSub?.cancel();
+    _globalPinnedRoomsSub?.cancel();
     pinnedRoomIds.clear();
     pinnedRoomOrder.clear();
+    globalPinnedRoomIds.clear();
+    globalPinnedRoomOrder.clear();
     _visitorsSub?.cancel();
     _notificationsSub?.cancel();
     _blockedSub?.cancel();
@@ -2008,6 +2099,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _followingSub = null;
     _followersSub = null;
     _pinnedRoomsSub = null;
+    _globalPinnedRoomsSub = null;
     _visitorsSub = null;
     _notificationsSub = null;
     _blockedSub = null;
