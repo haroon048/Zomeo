@@ -11,7 +11,7 @@ import 'package:zomeo/providers/app_state.dart';
 import 'package:zomeo/theme/app_theme.dart';
 import 'package:zomeo/views/home/home_screen.dart';
 import 'package:zomeo/views/profile/user_profile_screen.dart';
-import 'package:zomeo/widgets/app_logo.dart';
+import 'package:zomeo/widgets/avatar_widget.dart';
 import 'package:zomeo/widgets/bottom_nav.dart';
 import 'package:zomeo/widgets/pro_widgets.dart';
 import 'package:zomeo/widgets/profile_badges.dart';
@@ -69,9 +69,21 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.byType(AppLogo), findsOneWidget);
-    expect(find.textContaining('Hi,'), findsOneWidget);
+    expect(find.text('Welcome back'), findsOneWidget);
     expect(find.text('SVIP'), findsOneWidget);
+    final frame = find.byKey(const ValueKey('home-header-gold-frame'));
+    expect(frame, findsOneWidget);
+    expect(
+      (tester.widget<Image>(frame).image as AssetImage).assetName,
+      'assets/theme/home-header-gold-frame.png',
+    );
+    // Profile pic centre sits on the measured ring-hole centre:
+    // frame 148 wide, hole centre (74, 64.8) from its top-left.
+    final frameRect = tester.getRect(frame);
+    final dpRect = tester.getRect(find.byType(AvatarWidget).first);
+    expect(dpRect.center.dx, closeTo(frameRect.left + 74, 0.6));
+    expect(dpRect.center.dy, closeTo(frameRect.top + 64.8, 0.6));
+    expect(dpRect.width, closeTo(148 * 358 / 1326, 0.6));
     expect(find.text('Search rooms, users...'), findsOneWidget);
     expect(find.text('Go'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('Room ranking')), findsOneWidget);

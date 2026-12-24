@@ -7,7 +7,6 @@ import '../../models/group_member.dart';
 import '../../models/room_model.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
-import '../../widgets/app_logo.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../widgets/gold_button.dart';
 import '../../widgets/pro_widgets.dart';
@@ -66,78 +65,115 @@ class _HomeScreenState extends State<HomeScreen> {
         ? state.myProfile!.nickname
         : state.me.name;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+      padding: const EdgeInsets.fromLTRB(10, 8, 14, 2),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Container(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: AppTheme.gold2, width: 2),
-                ),
-                child: AvatarWidget(user: state.me, size: 46),
-              ),
-              Positioned(
-                right: -3,
-                bottom: -3,
-                child: Container(
-                  width: 20,
-                  height: 20,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    gradient: AppTheme.festiveGradient,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: AppTheme.gold2, width: 1.4),
-                  ),
-                  child: const Icon(Icons.star, size: 11, color: Colors.white),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(width: 10),
+          _headerFrame(state),
+          const SizedBox(width: 4),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const AppLogo(size: 22),
-                    const SizedBox(width: 6),
-                    Flexible(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Welcome back',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.body(
+                      15,
+                      weight: FontWeight.w800,
+                      color: AppTheme.champagne,
+                    ),
+                  ),
+                  const SizedBox(height: 1),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: ShaderMask(
+                      shaderCallback: (bounds) =>
+                          AppTheme.goldGradient.createShader(bounds),
                       child: Text(
-                        'Hi, $name',
+                        name.toUpperCase(),
                         maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTheme.display(19, color: Colors.white),
+                        style: AppTheme.display(
+                          38,
+                          color: Colors.white,
+                        ).copyWith(letterSpacing: 0.5, height: 1.02),
                       ),
                     ),
-                  ],
-                ),
-                Text(
-                  'Welcome back',
-                  style: AppTheme.body(
-                    12.5,
-                    weight: FontWeight.w700,
-                    color: AppTheme.champagne,
                   ),
-                ),
-              ],
+                  Container(
+                    height: 2,
+                    margin: const EdgeInsets.only(top: 3, right: 10),
+                    decoration: BoxDecoration(
+                      gradient: AppTheme.goldGradient,
+                      borderRadius: BorderRadius.circular(999),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppTheme.gold2.withValues(alpha: 0.55),
+                          blurRadius: 7,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-          const SizedBox(width: 8),
-          Flexible(
-            child: FittedBox(fit: BoxFit.scaleDown, child: _svipBanner(state)),
-          ),
-          const SizedBox(width: 8),
-          _bell(state),
+          const SizedBox(width: 6),
+          Padding(padding: const EdgeInsets.only(top: 2), child: _bell(state)),
         ],
       ),
     );
   }
 
-  Widget _svipBanner(AppState state) {
+  // Exact supplied gold crown/wings frame (header_advance preview).
+  // The artwork was measured pixel by pixel: after cropping its
+  // transparent margins it is 1326x849 and the ring hole is a
+  // 358px circle centred at (663, 580) in that crop. The profile
+  // picture is placed on that exact centre at the hole diameter,
+  // slightly under the ring's inner edge, so the face sits inside
+  // the frame with the gold ring clean around it -- never over the
+  // wings/crown and never cut by the ring.
+  Widget _headerFrame(AppState state) {
+    const frameWidth = 148.0;
+    const frameHeight = frameWidth * 849 / 1326;
+    const holeDiameter = frameWidth * 358 / 1326;
+    const holeCenterX = frameWidth * 663 / 1326;
+    const holeCenterY = frameHeight * 580 / 849;
+    return SizedBox(
+      width: frameWidth,
+      height: frameHeight + 13,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            left: holeCenterX - holeDiameter / 2,
+            top: holeCenterY - holeDiameter / 2,
+            child: AvatarWidget(user: state.me, size: holeDiameter),
+          ),
+          Image.asset(
+            'assets/theme/home-header-gold-frame.png',
+            key: const ValueKey('home-header-gold-frame'),
+            width: frameWidth,
+            height: frameHeight,
+            fit: BoxFit.fill,
+            filterQuality: FilterQuality.high,
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: Center(child: _svipPill(state)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _svipPill(AppState state) {
     final radius = BorderRadius.circular(999);
     return Material(
       color: Colors.transparent,
@@ -148,50 +184,25 @@ class _HomeScreenState extends State<HomeScreen> {
         ).push(MaterialPageRoute(builder: (_) => const VipScreen(svip: true))),
         borderRadius: radius,
         child: Ink(
-          padding: const EdgeInsets.fromLTRB(12, 7, 10, 7),
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 3),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF8E1220), Color(0xFFE51B23), Color(0xFFFF7A2F)],
-            ),
+            gradient: AppTheme.goldGradient,
             borderRadius: radius,
-            border: Border.all(color: AppTheme.gold2, width: 1.4),
+            border: Border.all(
+              color: AppTheme.champagne.withValues(alpha: 0.85),
+              width: 1.1,
+            ),
             boxShadow: [
               BoxShadow(
-                color: AppTheme.festiveRed.withValues(alpha: 0.45),
-                blurRadius: 14,
-                offset: const Offset(0, 5),
+                color: AppTheme.gold2.withValues(alpha: 0.5),
+                blurRadius: 10,
+                offset: const Offset(0, 3),
               ),
             ],
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.workspace_premium,
-                size: 24,
-                color: AppTheme.gold2,
-              ),
-              const SizedBox(width: 6),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    state.svipTier > 0 ? 'SVIP ${state.svipTier}' : 'SVIP',
-                    style: AppTheme.display(16, color: AppTheme.gold2),
-                  ),
-                  Text(
-                    'Exclusive Privileges',
-                    style: AppTheme.body(
-                      9,
-                      weight: FontWeight.w700,
-                      color: Colors.white,
-                    ),
-                  ),
-                ],
-              ),
-              const Icon(Icons.chevron_right, size: 18, color: Colors.white),
-            ],
+          child: Text(
+            state.svipTier > 0 ? 'SVIP ${state.svipTier}' : 'SVIP',
+            style: AppTheme.display(13, color: const Color(0xFF4A0E16)),
           ),
         ),
       ),
@@ -203,12 +214,9 @@ class _HomeScreenState extends State<HomeScreen> {
       clipBehavior: Clip.none,
       children: [
         Material(
-          color: Colors.black.withValues(alpha: 0.35),
+          color: const Color(0xFF2B0B10).withValues(alpha: 0.72),
           shape: CircleBorder(
-            side: BorderSide(
-              color: AppTheme.gold.withValues(alpha: 0.7),
-              width: 1.3,
-            ),
+            side: BorderSide(color: AppTheme.gold2, width: 1.8),
           ),
           child: InkWell(
             onTap: () => Navigator.of(context).push(
@@ -216,13 +224,9 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             customBorder: const CircleBorder(),
             child: const SizedBox(
-              width: 42,
-              height: 42,
-              child: Icon(
-                Icons.notifications_none,
-                size: 22,
-                color: AppTheme.gold2,
-              ),
+              width: 46,
+              height: 46,
+              child: Icon(Icons.notifications, size: 25, color: AppTheme.gold2),
             ),
           ),
         ),
@@ -258,7 +262,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _searchBar() {
     final radius = BorderRadius.circular(999);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+      padding: const EdgeInsets.fromLTRB(14, 8, 14, 4),
       child: Material(
         color: Colors.transparent,
         borderRadius: radius,
@@ -266,15 +270,12 @@ class _HomeScreenState extends State<HomeScreen> {
           onTap: _openSearch,
           borderRadius: radius,
           child: Ink(
-            height: 48,
+            height: 52,
             padding: const EdgeInsets.fromLTRB(16, 5, 5, 5),
             decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.45),
+              color: const Color(0xFF24060C).withValues(alpha: 0.82),
               borderRadius: radius,
-              border: Border.all(
-                color: AppTheme.gold.withValues(alpha: 0.65),
-                width: 1.2,
-              ),
+              border: Border.all(color: AppTheme.gold2, width: 1.8),
             ),
             child: Row(
               children: [
@@ -293,19 +294,23 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 Container(
-                  width: 62,
-                  height: 38,
+                  width: 70,
+                  height: 42,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    gradient: AppTheme.festiveGradient,
+                    gradient: AppTheme.goldGradient,
                     borderRadius: radius,
-                    border: Border.all(
-                      color: AppTheme.gold2.withValues(alpha: 0.85),
-                    ),
+                    border: Border.all(color: AppTheme.champagne),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppTheme.gold2.withValues(alpha: 0.45),
+                        blurRadius: 10,
+                      ),
+                    ],
                   ),
                   child: Text(
                     'Go',
-                    style: AppTheme.display(16, color: Colors.white),
+                    style: AppTheme.display(18, color: const Color(0xFF4A0E16)),
                   ),
                 ),
               ],
