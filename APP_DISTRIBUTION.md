@@ -34,6 +34,24 @@ This automatically:
   Any failed step (group check, build, upload) stops the script with an
   error instead of printing a false "Done".
 
+The default build is a **split arm64-only APK**
+(`--split-per-abi --target-platform=android-arm64`, output
+`app-arm64-v8a-release.apk`), so testers download a much smaller file
+than the old universal APK, which carried native libraries for every
+CPU type. The script prints the APK size in MB before uploading.
+Almost every phone from the last several years is arm64. Only if a
+tester has a very old 32-bit phone that cannot install the split
+build, use the old universal APK:
+
+```powershell
+.\tools\release_app_distribution.ps1 -Universal -Notes "What changed in this build"
+```
+
+Note: split builds get a higher Android versionCode, so after
+distributing a split build, going back to universal can look like a
+downgrade to phones that already installed the split build. Prefer
+staying on the arm64 split for every release.
+
 First upload of the current version (no second bump):
 
 ```powershell

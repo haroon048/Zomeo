@@ -12,6 +12,15 @@
 #
 # Every release after that (version auto-increases, notes are saved):
 #   .\tools\release_app_distribution.ps1 -Notes "Fixed voice, new theme"
+# The default build is a split arm64-only APK
+# (--split-per-abi --target-platform=android-arm64): the universal APK
+# carried the native libraries for every CPU type, which made the
+# download much bigger than it needs to be. Almost every phone from
+# the last several years is arm64. Only if a tester has a very old
+# 32-bit phone that cannot install it, build the old universal APK
+# with -Universal (note: split builds get a higher Android
+# versionCode, so going back to universal afterwards can look like a
+# downgrade to phones that already installed the split build).
 # First upload / re-upload of the current version WITHOUT bumping it again:
 #   .\tools\release_app_distribution.ps1 -SkipBump -Notes "Mini Voice Party theme update"
 #   (-NoBump is the same switch.)
@@ -30,7 +39,8 @@ param(
   [switch]$NoBump,
   [switch]$SkipPreflight,
   [switch]$CheckGroup,
-  [switch]$AllowWebRtc
+  [switch]$AllowWebRtc,
+  [switch]$Universal
 )
 # Native commands (firebase/flutter/python) write progress/spinners to
 # stderr. With "Stop", Windows PowerShell 5.1 turns that stderr into a
@@ -253,7 +263,19 @@ flutter pub get
 Assert-LastExit "flutter pub get"
 # Zego credentials were resolved and printed at the top of this
 # script (env or tools/zego.local.env); pass them into the build.
+# Split arm64 by default (see header): one APK with only the arm64
+# native libraries instead of every CPU type, so testers download a
+# much smaller file. -Universal restores the old all-CPU APK.
 $buildArgs = @("build", "apk", "--release")
+if ($Universal) {
+  $apk = "build/app/outputs/flutter-apk/app-release.apk"
+  Write-Host "Building UNIVERSAL APK (all CPU types, bigger download)."
+} else {
+  $buildArgs += "--split-per-abi"
+  $buildArgs += "--target-platform=android-arm64"
+  $apk = "build/app/outputs/flutter-apk/app-arm64-v8a-release.apk"
+  Write-Host "Building split arm64 APK (smaller download; use -Universal only for a very old 32-bit phone)."
+}
 if ($zegoOk) {
   $buildArgs += "--dart-define=ZEGO_APP_ID=$zegoAppId"
   $buildArgs += "--dart-define=ZEGO_APP_SIGN=$zegoAppSign"
@@ -264,7 +286,11 @@ if ($zegoOk) {
 flutter @buildArgs
 Assert-LastExit "flutter build apk --release"
 
-$apk = "build/app/outputs/flutter-apk/app-release.apk"
+if (-not (Test-Path $apk)) {
+  throw "Build finished but $apk was not found. Nothing was distributed."
+}
+$apkSizeMb = [math]::Round((Get-Item $apk).Length / 1MB, 1)
+Write-Host "APK ready: $apk ($apkSizeMb MB). Uploading to Firebase App Distribution..."
 $argsList = @("appdistribution:distribute", $apk, "--app", $appId,
               "--release-notes-file", "distribution/release-notes.txt")
 if ($Testers) { $argsList += @("--testers", $Testers) }
