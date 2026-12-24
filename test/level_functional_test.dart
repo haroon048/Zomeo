@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zomeo/models/app_config.dart';
 import 'package:zomeo/models/wallet_model.dart';
+import 'package:zomeo/providers/app_state.dart';
 
 void main() {
   test('gift totals cross Sending and Receiving level thresholds', () {
@@ -32,6 +33,50 @@ void main() {
     expect(moved.coins, 70000);
     expect(moved.totalGiftSent, 30000);
     expect(moved.totalGiftReceived, 50000);
+  });
+
+  test('pending gift Exp survives stale wallet snapshot, never doubles', () {
+    // Gift of 30,000 sent from 0: stale snapshot (0) keeps full Exp,
+    // committed snapshot (30,000) adds nothing extra.
+    expect(
+      AppState.pendingGiftContribution(base: 0, amount: 30000, walletTotal: 0),
+      30000,
+    );
+    expect(
+      AppState.pendingGiftContribution(
+        base: 0,
+        amount: 30000,
+        walletTotal: 30000,
+      ),
+      0,
+    );
+    expect(
+      AppState.pendingGiftContribution(
+        base: 12000,
+        amount: 500,
+        walletTotal: 12000,
+      ),
+      500,
+    );
+    const config = AppConfig();
+    expect(
+      config.levelForCoins(
+        receiving: false,
+        coins:
+            0 +
+            AppState.pendingGiftContribution(
+              base: 0,
+              amount: 30000,
+              walletTotal: 0,
+            ),
+      ),
+      1,
+    );
+    final state = File('lib/providers/app_state.dart').readAsStringSync();
+    expect(state, contains('effectiveTotalGiftSent'));
+    expect(state, contains('_pruneReflectedGiftTotals'));
+    final sheet = File('lib/views/room/gift_sheet.dart').readAsStringSync();
+    expect(sheet, contains('state.effectiveTotalGiftSent'));
   });
 
   test('room and follows tags read live wallet levels, not static level', () {

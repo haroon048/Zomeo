@@ -471,9 +471,12 @@ class EconomyService {
       );
       final hostAgencyId = recipientData['hostAgencyId'] as String? ?? '';
       transaction.set(giftRef, {
-        'agencyOwnerUid': RegExp(r'^[A-Za-z0-9]{20,}$').hasMatch(hostAgencyId)
-            ? hostAgencyId
-            : '',
+        // Only written for an agency host: an empty field would
+        // still break gift creation on older published rules that
+        // do not know this key yet, rolling the whole gift (and
+        // its level Exp) back.
+        if (RegExp(r'^[A-Za-z0-9]{20,}$').hasMatch(hostAgencyId))
+          'agencyOwnerUid': hostAgencyId,
         'senderUid': sender.uid,
         'senderName': safeSenderName,
         'recipientUid': recipientUid,

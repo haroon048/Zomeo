@@ -395,7 +395,7 @@ class _GiftSheetState extends State<GiftSheet> {
   }
 
   Widget _levelExpHeader(AppState state, int selectedGiftExp) {
-    final exp = (state.wallet?.totalGiftSent ?? 0).clamp(0, 1 << 62);
+    final exp = state.effectiveTotalGiftSent.clamp(0, 1 << 62);
     final level = state.senderLevel.clamp(0, 70);
     final isMax = level >= 70;
     final currentThreshold = level == 0

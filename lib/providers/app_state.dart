@@ -514,7 +514,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   // confirmed total when its chat line lands, never double.
   final Map<String, int> _sessionSeatGiftTotals = {};
   final Set<String> _countedSeatGiftIds = {};
-  final Map<String, ({int amount, bool selfGift})> _optimisticGiftTotals = {};
+  final Map<String, ({int amount, bool selfGift, int baseSent, int baseReceived, bool confirmed})> _optimisticGiftTotals = {};
   final Map<String, int> _optimisticSeatGiftAmounts = {};
   // Centre gift popup: the gift just sent (its real artwork, e.g.
   // Lion), who sent it, to whom and for how much. Shows briefly
@@ -949,21 +949,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }) {
     _pendingRoomChat.removeWhere((m) => m.id == key);
     roomChat = roomChat.where((m) => m.id != key).toList();
-    final optimisticTotal = _optimisticGiftTotals.remove(key);
-    if (optimisticTotal != null && wallet != null) {
-      wallet = wallet!.copyWith(
-        totalGiftSent: (wallet!.totalGiftSent - optimisticTotal.amount).clamp(
-          0,
-          1 << 62,
-        ),
-        totalGiftReceived: optimisticTotal.selfGift
-            ? (wallet!.totalGiftReceived - optimisticTotal.amount).clamp(
-                0,
-                1 << 62,
-              )
-            : wallet!.totalGiftReceived,
-      );
-    }
+    _optimisticGiftTotals.remove(key);
     if (_countedSeatGiftIds.remove(key) && amount > 0) {
       final left = (_sessionSeatGiftTotals[recipientUid] ?? 0) - amount;
       if (left > 0) {
@@ -1065,20 +1051,86 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   String gameTab = 'Game center';
   int get coins => wallet?.coins ?? 0;
   int get beans => wallet?.beans ?? 0;
-  int get xp => (wallet?.totalGiftSent ?? 0) + (wallet?.totalGiftReceived ?? 0);
+  int get xp => effectiveTotalGiftSent + effectiveTotalGiftReceived;
+
+  /// Lifetime gift Exp including gifts still in flight. The wallet
+  /// stream must never erase a just-sent gift: a snapshot that
+  /// lands before the transaction commits carries the OLD total,
+  /// and overwriting the optimistic wallet with it made the level
+  /// look like it never increased. Pending Exp is therefore kept
+  /// separate and only the part not yet reflected in the wallet
+  /// snapshot is added, so it can neither vanish nor double-count
+  /// when the committed snapshot arrives.
+  static int pendingGiftContribution({
+    required int base,
+    required int amount,
+    required int walletTotal,
+  }) {
+    final missing = base + amount - walletTotal;
+    if (missing <= 0) return 0;
+    return missing > amount ? amount : missing;
+  }
+
+  int get effectiveTotalGiftSent {
+    final walletTotal = wallet?.totalGiftSent ?? 0;
+    var total = walletTotal;
+    for (final pending in _optimisticGiftTotals.values) {
+      total += pendingGiftContribution(
+        base: pending.baseSent,
+        amount: pending.amount,
+        walletTotal: walletTotal,
+      );
+    }
+    return total;
+  }
+
+  int get effectiveTotalGiftReceived {
+    final walletTotal = wallet?.totalGiftReceived ?? 0;
+    var total = walletTotal;
+    for (final pending in _optimisticGiftTotals.values) {
+      if (!pending.selfGift) continue;
+      total += pendingGiftContribution(
+        base: pending.baseReceived,
+        amount: pending.amount,
+        walletTotal: walletTotal,
+      );
+    }
+    return total;
+  }
+
+  void _pruneReflectedGiftTotals() {
+    if (wallet == null) return;
+    _optimisticGiftTotals.removeWhere(
+      (_, pending) =>
+          pending.confirmed &&
+          pendingGiftContribution(
+                base: pending.baseSent,
+                amount: pending.amount,
+                walletTotal: wallet!.totalGiftSent,
+              ) ==
+              0 &&
+          (!pending.selfGift ||
+              pendingGiftContribution(
+                    base: pending.baseReceived,
+                    amount: pending.amount,
+                    walletTotal: wallet!.totalGiftReceived,
+                  ) ==
+                  0),
+    );
+  }
 
   /// Sending (LV) level from lifetime gift coins sent, using the
   /// thresholds set in the Global Manager Panel.
   int get senderLevel => appConfig.levelForCoins(
     receiving: false,
-    coins: wallet?.totalGiftSent ?? 0,
+    coins: effectiveTotalGiftSent,
   );
 
   /// Receiving (heart) level from lifetime gift coins received,
   /// using the panel thresholds. This is not the fans count.
   int get receiverLevel => appConfig.levelForCoins(
     receiving: true,
-    coins: wallet?.totalGiftReceived ?? 0,
+    coins: effectiveTotalGiftReceived,
   );
 
   int senderLevelForWallet(WalletModel? value) => appConfig.levelForCoins(
@@ -1096,8 +1148,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   /// means a medal can never be earned in the gallery but
   /// missing from the profile (or the other way round).
   MedalStats get medalStats => MedalStats(
-    totalGiftSent: wallet?.totalGiftSent ?? 0,
-    totalGiftReceived: wallet?.totalGiftReceived ?? 0,
+    totalGiftSent: effectiveTotalGiftSent,
+    totalGiftReceived: effectiveTotalGiftReceived,
     hostGiftCount: receivedGifts.length,
     liveSeconds:
         hostDays.fold<int>(0, (sum, day) => sum + day.liveSeconds) +
@@ -1281,13 +1333,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   List<MissionModel> get missions => [
     MissionModel(
       title: 'Send gifts',
-      progress: wallet?.totalGiftSent ?? 0,
+      progress: effectiveTotalGiftSent,
       target: 100,
       reward: 0,
     ),
     MissionModel(
       title: 'Receive gifts',
-      progress: wallet?.totalGiftReceived ?? 0,
+      progress: effectiveTotalGiftReceived,
       target: 100,
       reward: 0,
     ),
@@ -1848,6 +1900,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         .listen(
           (value) {
             wallet = value;
+            _pruneReflectedGiftTotals();
             walletError = _walletEnsureError;
             notifyListeners();
           },
@@ -4539,14 +4592,14 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     // milestone badge and Level screen progress change with the
     // gift instead of waiting for the wallet stream. The server
     // transaction writes the same totals; failure rolls this back.
-    if (wallet != null && _optimisticGiftTotals[key] == null) {
+    if (_optimisticGiftTotals[key] == null) {
       final selfGift = recipientUid == authUid;
-      _optimisticGiftTotals[key] = (amount: total, selfGift: selfGift);
-      wallet = wallet!.copyWith(
-        totalGiftSent: wallet!.totalGiftSent + total,
-        totalGiftReceived: selfGift
-            ? wallet!.totalGiftReceived + total
-            : wallet!.totalGiftReceived,
+      _optimisticGiftTotals[key] = (
+        amount: total,
+        selfGift: selfGift,
+        baseSent: effectiveTotalGiftSent,
+        baseReceived: effectiveTotalGiftReceived,
+        confirmed: false,
       );
       notifyListeners();
     }
@@ -4696,7 +4749,20 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     // room, not just this one. Spam limit: one banner per sender
     // per 20 seconds (multi/whole-room sends announce once), and
     // the doc id is the gift transaction key (create-only rules).
-    _optimisticGiftTotals.remove(key);
+    final pendingTotal = _optimisticGiftTotals[key];
+    if (pendingTotal != null) {
+      // Reconcile with the exact server total (a panel price
+      // override can differ from the price on screen), then keep
+      // the Exp until the wallet snapshot reflects it.
+      _optimisticGiftTotals[key] = (
+        amount: sentTotal,
+        selfGift: pendingTotal.selfGift,
+        baseSent: pendingTotal.baseSent,
+        baseReceived: pendingTotal.baseReceived,
+        confirmed: true,
+      );
+      _pruneReflectedGiftTotals();
+    }
     final giftTotal = sentTotal;
     if (room != null &&
         giftTotal >= GlobalGiftBanner.minCoins &&
