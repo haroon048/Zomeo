@@ -173,6 +173,277 @@ class _FlagPainter extends CustomPainter {
   bool shouldRepaint(_FlagPainter oldDelegate) => oldDelegate.code != code;
 }
 
+/// Dragon-wing fire motion for milestone badges. Earned badges
+/// flap their wings, flicker with a fire glow and float; locked
+/// badges keep only faint still wings so earned stays special.
+/// The badge artwork itself is never redrawn or covered: wings
+/// and flames sit behind it and spill past its sides.
+class MilestoneBadgeMotion extends StatefulWidget {
+  final Widget child;
+  final bool enabled;
+  final int seed;
+  const MilestoneBadgeMotion({
+    super.key,
+    required this.child,
+    this.enabled = true,
+    this.seed = 0,
+  });
+
+  @override
+  State<MilestoneBadgeMotion> createState() => _MilestoneBadgeMotionState();
+}
+
+class _MilestoneBadgeMotionState extends State<MilestoneBadgeMotion>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1500),
+    value: (widget.seed.abs() % 5) / 5,
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(MilestoneBadgeMotion oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.enabled != widget.enabled) _sync();
+  }
+
+  void _sync() {
+    final reduced = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    if (!widget.enabled || reduced) {
+      _c.stop();
+      _c.value = 0.5;
+    } else if (!_c.isAnimating) {
+      _c.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _c,
+        child: widget.child,
+        builder: (_, child) {
+          final t = Curves.easeInOut.transform(_c.value);
+          final moving = widget.enabled && _c.isAnimating;
+          return Transform.translate(
+            offset: Offset(0, moving ? -3.2 * t : 0),
+            child: Transform.rotate(
+              angle: moving ? 0.012 * math.sin(t * math.pi * 2) : 0,
+              child: Transform.scale(
+                scale: moving ? 1 + 0.018 * t : 1,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  alignment: Alignment.center,
+                  children: [
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: CustomPaint(
+                          painter: _DragonWingsFirePainter(
+                            t: t,
+                            enabled: widget.enabled,
+                            seed: widget.seed,
+                          ),
+                        ),
+                      ),
+                    ),
+                    child!,
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _DragonWingsFirePainter extends CustomPainter {
+  final double t;
+  final bool enabled;
+  final int seed;
+  const _DragonWingsFirePainter({
+    required this.t,
+    required this.enabled,
+    required this.seed,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    if (w <= 0 || h <= 0) return;
+    final flap = enabled ? math.sin(t * math.pi) : 0.35;
+    if (enabled) _fire(canvas, size);
+    _wing(canvas, size, flap, mirror: false);
+    _wing(canvas, size, flap, mirror: true);
+  }
+
+  void _fire(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final u = math.min(w, h);
+    final flicker = 0.75 + 0.25 * math.sin(t * math.pi * 4 + seed);
+    final glowRect = Rect.fromCenter(
+      center: Offset(w / 2, h * 0.52),
+      width: w * 1.6,
+      height: u * 1.45,
+    );
+    canvas.drawOval(
+      glowRect,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            const Color(0xFFFF9800).withValues(alpha: 0.42 * flicker),
+            const Color(0xFFFF3D00).withValues(alpha: 0.20 * flicker),
+            Colors.transparent,
+          ],
+          stops: const [0, 0.55, 1],
+        ).createShader(glowRect)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
+    );
+    for (var i = 0; i < 7; i++) {
+      final fx = w * (0.02 + i * 0.16);
+      final sway = math.sin(t * math.pi * 4 + i * 1.7 + seed) * w * 0.02;
+      final fh =
+          u * (0.34 + 0.18 * (0.5 + 0.5 * math.sin(t * math.pi * 4 + i * 2.3)));
+      final fw = w * 0.105;
+      final base = h * 1.01;
+      final flame = Path()
+        ..moveTo(fx - fw, base)
+        ..quadraticBezierTo(
+          fx - fw * 0.7,
+          base - fh * 0.55,
+          fx + sway,
+          base - fh,
+        )
+        ..quadraticBezierTo(fx + fw * 0.7, base - fh * 0.55, fx + fw, base)
+        ..close();
+      canvas.drawPath(
+        flame,
+        Paint()
+          ..shader = const LinearGradient(
+            begin: Alignment.bottomCenter,
+            end: Alignment.topCenter,
+            colors: [Color(0xCCFF3D00), Color(0xCCFF9800), Color(0x99FFEB3B)],
+          ).createShader(flame.getBounds())
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5),
+      );
+    }
+    for (var i = 0; i < 10; i++) {
+      final phase = (t + i / 10 + (seed % 3) / 10) % 1;
+      final sx =
+          w * (0.10 + (i * 37 % 80) / 100) +
+          math.sin(phase * math.pi * 3 + i) * w * 0.03;
+      final sy = h * 0.98 - phase * u * 1.05;
+      canvas.drawCircle(
+        Offset(sx, sy),
+        math.max(1.1, w * 0.012) * (1 - phase * 0.5),
+        Paint()
+          ..color = const Color(
+            0xFFFFC107,
+          ).withValues(alpha: 0.85 * (1 - phase)),
+      );
+    }
+  }
+
+  void _wing(Canvas canvas, Size size, double flap, {required bool mirror}) {
+    final w = size.width;
+    final h = size.height;
+    final u = math.min(w, h);
+    canvas.save();
+    if (mirror) {
+      canvas.translate(w, 0);
+      canvas.scale(-1, 1);
+    }
+    final lift = flap * u * 0.13;
+    final cy = h * 0.40;
+    final origin = Offset(w * 0.15, cy);
+    final tip = Offset(-w * 0.29, cy - u * 0.46 - lift);
+    final wing = Path()
+      ..moveTo(origin.dx, origin.dy)
+      ..quadraticBezierTo(-w * 0.13, cy - u * 0.52 - lift, tip.dx, tip.dy)
+      ..quadraticBezierTo(
+        -w * 0.21,
+        cy - u * 0.12 - lift * 0.6,
+        -w * 0.24,
+        cy - u * 0.02,
+      )
+      ..quadraticBezierTo(-w * 0.13, cy + u * 0.02, -w * 0.20, cy + u * 0.20)
+      ..quadraticBezierTo(-w * 0.07, cy + u * 0.17, -w * 0.10, cy + u * 0.36)
+      ..quadraticBezierTo(w * 0.03, cy + u * 0.27, w * 0.15, cy + u * 0.24)
+      ..close();
+    canvas.drawPath(
+      wing,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: enabled
+              ? const [Color(0xFF8E1024), Color(0xFFB4001E), Color(0xFFFF6D00)]
+              : const [Color(0x664A3438), Color(0x553A3236), Color(0x442B2124)],
+        ).createShader(wing.getBounds()),
+    );
+    canvas.drawPath(
+      wing,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(1.2, w * 0.016)
+        ..color = enabled
+            ? const Color(0xFFFFD54F).withValues(alpha: 0.9)
+            : const Color(0x66B8A88A),
+    );
+    final bone = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = math.max(1, w * 0.011)
+      ..color = enabled
+          ? const Color(0xFFFFE082).withValues(alpha: 0.75)
+          : const Color(0x55B8A88A);
+    for (final end in [
+      tip,
+      Offset(-w * 0.24, cy - u * 0.02),
+      Offset(-w * 0.20, cy + u * 0.20),
+      Offset(-w * 0.10, cy + u * 0.36),
+    ]) {
+      canvas.drawPath(
+        Path()
+          ..moveTo(origin.dx, origin.dy)
+          ..quadraticBezierTo(
+            (origin.dx + end.dx) / 2,
+            math.min(origin.dy, end.dy) - u * 0.06,
+            end.dx,
+            end.dy,
+          ),
+        bone,
+      );
+    }
+    canvas.drawCircle(
+      origin,
+      math.max(2, w * 0.035),
+      Paint()
+        ..color = enabled ? const Color(0xFFFFD54F) : const Color(0x66B8A88A),
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_DragonWingsFirePainter old) =>
+      old.t != t || old.enabled != enabled || old.seed != seed;
+}
+
 /// Exact supplied premium honors artwork, as-it-is. Used for
 /// medals and badge medallions instead of drawn plain icons.
 class PremiumHonorsBadge extends StatelessWidget {
@@ -224,52 +495,56 @@ class PremiumHonorsBadge extends StatelessWidget {
       );
     return Semantics(
       label: locked ? 'Locked premium medal' : 'Premium medal',
-      child: SizedBox(
-        width: size,
-        height: size,
-        child: Stack(
-          alignment: Alignment.center,
-          clipBehavior: Clip.none,
-          children: [
-            if (!locked)
-              Container(
-                width: size * 0.92,
-                height: size * 0.92,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFFFFC107).withValues(alpha: 0.55),
-                      blurRadius: size * 0.28,
-                      spreadRadius: 1,
-                    ),
-                  ],
-                ),
-              ),
-            art,
-            if (icon != null)
-              Positioned(
-                bottom: size * 0.08,
-                child: Container(
-                  padding: EdgeInsets.all(size * 0.07),
+      child: MilestoneBadgeMotion(
+        enabled: !locked,
+        seed: size.toInt(),
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: Stack(
+            alignment: Alignment.center,
+            clipBehavior: Clip.none,
+            children: [
+              if (!locked)
+                Container(
+                  width: size * 0.92,
+                  height: size * 0.92,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF7A0E1E), Color(0xFFB4001E)],
-                    ),
-                    border: Border.all(
-                      color: const Color(0xFFFFD54F),
-                      width: 1.2,
-                    ),
-                  ),
-                  child: Icon(
-                    locked ? Icons.lock : icon,
-                    size: size * 0.24,
-                    color: Colors.white,
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFFFFC107).withValues(alpha: 0.55),
+                        blurRadius: size * 0.28,
+                        spreadRadius: 1,
+                      ),
+                    ],
                   ),
                 ),
-              ),
-          ],
+              art,
+              if (icon != null)
+                Positioned(
+                  bottom: size * 0.08,
+                  child: Container(
+                    padding: EdgeInsets.all(size * 0.07),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF7A0E1E), Color(0xFFB4001E)],
+                      ),
+                      border: Border.all(
+                        color: const Color(0xFFFFD54F),
+                        width: 1.2,
+                      ),
+                    ),
+                    child: Icon(
+                      locked ? Icons.lock : icon,
+                      size: size * 0.24,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

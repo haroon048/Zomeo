@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/pro_widgets.dart';
+import '../../widgets/profile_badges.dart';
 
 class LevelScreen extends StatelessWidget {
   const LevelScreen({super.key});
@@ -145,53 +146,68 @@ class LevelScreen extends StatelessWidget {
                           label:
                               '$label badge${earned ? '' : ', locked'}, $requirement',
                           image: true,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(14),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: (earned ? AppTheme.gold : Colors.black)
-                                      .withValues(alpha: earned ? 0.38 : 0.35),
-                                  blurRadius: earned ? 16 : 8,
-                                  offset: const Offset(0, 5),
-                                ),
-                              ],
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 4,
                             ),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(14),
-                              child: Stack(
-                                fit: StackFit.expand,
-                                children: [
-                                  Opacity(
-                                    opacity: earned ? 1 : 0.52,
-                                    child: Image.asset(
-                                      asset,
-                                      fit: BoxFit.cover,
+                            child: MilestoneBadgeMotion(
+                              enabled: earned,
+                              seed: i,
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(14),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color:
+                                          (earned
+                                                  ? AppTheme.gold
+                                                  : Colors.black)
+                                              .withValues(
+                                                alpha: earned ? 0.38 : 0.35,
+                                              ),
+                                      blurRadius: earned ? 16 : 8,
+                                      offset: const Offset(0, 5),
                                     ),
-                                  ),
-                                  if (!earned)
-                                    Positioned(
-                                      right: 5,
-                                      bottom: 5,
-                                      child: Container(
-                                        width: 24,
-                                        height: 24,
-                                        decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          gradient: AppTheme.goldGradient,
-                                          border: Border.all(
-                                            color: AppTheme.champagne,
-                                            width: 1,
-                                          ),
-                                        ),
-                                        child: const Icon(
-                                          Icons.lock,
-                                          size: 14,
-                                          color: AppTheme.darkText,
+                                  ],
+                                ),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(14),
+                                  child: Stack(
+                                    fit: StackFit.expand,
+                                    children: [
+                                      Opacity(
+                                        opacity: earned ? 1 : 0.52,
+                                        child: Image.asset(
+                                          asset,
+                                          fit: BoxFit.cover,
                                         ),
                                       ),
-                                    ),
-                                ],
+                                      if (!earned)
+                                        Positioned(
+                                          right: 5,
+                                          bottom: 5,
+                                          child: Container(
+                                            width: 24,
+                                            height: 24,
+                                            decoration: BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              gradient: AppTheme.goldGradient,
+                                              border: Border.all(
+                                                color: AppTheme.champagne,
+                                                width: 1,
+                                              ),
+                                            ),
+                                            child: const Icon(
+                                              Icons.lock,
+                                              size: 14,
+                                              color: AppTheme.darkText,
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
                           ),

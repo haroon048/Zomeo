@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:zomeo/providers/app_state.dart';
 import 'package:zomeo/theme/app_theme.dart';
 import 'package:zomeo/views/level/level_screen.dart';
+import 'package:zomeo/widgets/profile_badges.dart';
 
 void main() {
   test('exact supplied level badge artwork is installed', () {
@@ -51,5 +52,35 @@ void main() {
       'assets/cards/level-badge-fan-favorite.jpg',
       'assets/cards/level-badge-room-legend.jpg',
     ]);
+    // Dragon wings on every milestone badge; locked ones stay
+    // still (no fire motion) until earned.
+    final motions = tester
+        .widgetList<MilestoneBadgeMotion>(find.byType(MilestoneBadgeMotion))
+        .toList();
+    expect(motions, hasLength(4));
+    expect(motions.every((m) => !m.enabled), isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('earned milestone badge wings fire motion moves', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: MilestoneBadgeMotion(
+              enabled: true,
+              seed: 1,
+              child: SizedBox(width: 80, height: 110),
+            ),
+          ),
+        ),
+      ),
+    );
+    final before = tester.getTopLeft(find.byType(SizedBox).last);
+    await tester.pump(const Duration(milliseconds: 750));
+    final after = tester.getTopLeft(find.byType(SizedBox).last);
+    expect(after.dy, lessThan(before.dy));
+    expect(find.byType(CustomPaint), findsWidgets);
+    expect(tester.takeException(), isNull);
   });
 }
