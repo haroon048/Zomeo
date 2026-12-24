@@ -1162,64 +1162,6 @@ class _RoomScreenState extends State<RoomScreen> {
                           ),
                         ),
                       ...[
-                        // Global big-gift marquee: a big gift in
-                        // ANY room runs across the top of every
-                        // room; tap joins that room.
-                        if (state.currentGlobalGiftBanner != null)
-                          _GlobalGiftMarquee(
-                            key: ValueKey(
-                              'globalgift_${state.currentGlobalGiftBanner!.id}',
-                            ),
-                            banner: state.currentGlobalGiftBanner!,
-                            onTap: () => state.enterRoom(
-                              state.currentGlobalGiftBanner!.roomId,
-                            ),
-                          ),
-                        if (latestGift != null)
-                          _SlidingGiftBanner(
-                            // A new gift gets a new key, so the
-                            // banner slides in again for that gift
-                            // instead of staying stuck on screen.
-                            key: ValueKey(
-                              'winbanner_${latestGift.id.isNotEmpty ? latestGift.id : '${latestGift.text}_${latestGift.createdAt?.millisecondsSinceEpoch ?? 0}'}',
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 7,
-                                ),
-                                // Ayome WIN banner: dark centre, thick
-                                // golden ornate border, gold glow.
-                                decoration: BoxDecoration(
-                                  gradient: const LinearGradient(
-                                    colors: [
-                                      Color(0xFF3A2403),
-                                      Color(0xFF171003),
-                                      Color(0xFF3A2403),
-                                    ],
-                                  ),
-                                  borderRadius: BorderRadius.circular(999),
-                                  border: Border.all(
-                                    color: const Color(0xFFFFC107),
-                                    width: 2.6,
-                                  ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: const Color(
-                                        0xFFFFC107,
-                                      ).withValues(alpha: 0.55),
-                                      blurRadius: 16,
-                                    ),
-                                  ],
-                                ),
-                                child: _WinBannerShine(
-                                  child: _giftBannerRow(latestGift),
-                                ),
-                              ),
-                            ),
-                          ),
                         // Full-screen entry effects (VIP video,
                         // car, video entry, VIP/SVIP card) carry
                         // their own name pill; the generic banner
@@ -1407,6 +1349,87 @@ class _RoomScreenState extends State<RoomScreen> {
                         ),
                     ],
                   ),
+                  // Gift banners float as an overlay below the
+                  // header: they never take Column space, so the
+                  // mic seats stay exactly in place when a banner
+                  // slides in or out.
+                  if (state.currentGlobalGiftBanner != null ||
+                      latestGift != null)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      top: 96,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // Global big-gift marquee: a big gift in
+                          // ANY room runs across the top of every
+                          // room; tap joins that room.
+                          if (state.currentGlobalGiftBanner != null)
+                            _GlobalGiftMarquee(
+                              key: ValueKey(
+                                'globalgift_${state.currentGlobalGiftBanner!.id}',
+                              ),
+                              banner: state.currentGlobalGiftBanner!,
+                              onTap: () => state.enterRoom(
+                                state.currentGlobalGiftBanner!.roomId,
+                              ),
+                            ),
+                          if (latestGift != null)
+                            IgnorePointer(
+                              child: _SlidingGiftBanner(
+                                // A new gift gets a new key, so the
+                                // banner slides in again for that gift
+                                // instead of staying stuck on screen.
+                                key: ValueKey(
+                                  'winbanner_${latestGift.id.isNotEmpty ? latestGift.id : '${latestGift.text}_${latestGift.createdAt?.millisecondsSinceEpoch ?? 0}'}',
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    12,
+                                    4,
+                                    12,
+                                    0,
+                                  ),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 7,
+                                    ),
+                                    // Ayome WIN banner: dark centre, thick
+                                    // golden ornate border, gold glow.
+                                    decoration: BoxDecoration(
+                                      gradient: const LinearGradient(
+                                        colors: [
+                                          Color(0xFF3A2403),
+                                          Color(0xFF171003),
+                                          Color(0xFF3A2403),
+                                        ],
+                                      ),
+                                      borderRadius: BorderRadius.circular(999),
+                                      border: Border.all(
+                                        color: const Color(0xFFFFC107),
+                                        width: 2.6,
+                                      ),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: const Color(
+                                            0xFFFFC107,
+                                          ).withValues(alpha: 0.55),
+                                          blurRadius: 16,
+                                        ),
+                                      ],
+                                    ),
+                                    child: _WinBannerShine(
+                                      child: _giftBannerRow(latestGift),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                   if (_showInput) _chatInputBar(state),
                   // Gift just sent: centre popup for a few seconds
                   // with the real gift artwork (Lion shows Lion),
@@ -1508,13 +1531,13 @@ class _RoomScreenState extends State<RoomScreen> {
                   if (state.giftComboActive) ...[
                     Positioned(
                       left: 10,
-                      right: 104,
-                      bottom: 96,
+                      right: 80,
+                      bottom: 104,
                       child: IgnorePointer(child: _comboBanner(state)),
                     ),
                     Positioned(
-                      right: 14,
-                      bottom: 88,
+                      right: 12,
+                      bottom: 92,
                       child: _comboButton(context, state),
                     ),
                   ],
@@ -2504,7 +2527,7 @@ class _RoomScreenState extends State<RoomScreen> {
       }
     } catch (_) {}
     return sender
-        ? Offset(size.width - 53, size.height - 170)
+        ? Offset(size.width - 42, size.height - 150)
         : Offset(size.width / 2, size.height * 0.32);
   }
 
@@ -2520,7 +2543,7 @@ class _RoomScreenState extends State<RoomScreen> {
         : '${recipients.first.name} +${recipients.length - 1}';
     final avatar = state.myProfile?.avatarUrl ?? '';
     return Container(
-      padding: const EdgeInsets.fromLTRB(6, 5, 8, 5),
+      padding: const EdgeInsets.fromLTRB(5, 4, 7, 4),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           colors: [Color(0xE61D4ED8), Color(0xE60EA5E9)],
@@ -2538,7 +2561,7 @@ class _RoomScreenState extends State<RoomScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           CircleAvatar(
-            radius: 17,
+            radius: 13,
             backgroundColor: Colors.white24,
             backgroundImage: CloudinaryService.isValidAvatarUrl(avatar)
                 ? NetworkImage(avatar)
@@ -2558,7 +2581,7 @@ class _RoomScreenState extends State<RoomScreen> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTheme.body(
-                    12,
+                    11,
                     weight: FontWeight.w800,
                     color: Colors.white,
                   ),
@@ -2567,17 +2590,17 @@ class _RoomScreenState extends State<RoomScreen> {
                   'to $toName',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTheme.body(11, color: Colors.white70),
+                  style: AppTheme.body(10, color: Colors.white70),
                 ),
               ],
             ),
           ),
           const SizedBox(width: 4),
-          GiftArt(gift: gift, size: 34),
+          GiftArt(gift: gift, size: 24),
           Text(
             'x${state.giftComboCount}',
             style: AppTheme.body(
-              17,
+              14,
               weight: FontWeight.w900,
               color: const Color(0xFFFFE082),
             ),
@@ -2592,7 +2615,7 @@ class _RoomScreenState extends State<RoomScreen> {
             child: Text(
               '+${state.formatNumber(state.giftComboTotalCoins)}',
               style: AppTheme.body(
-                12,
+                11,
                 weight: FontWeight.w900,
                 color: Colors.white,
               ),
@@ -2616,15 +2639,15 @@ class _RoomScreenState extends State<RoomScreen> {
         }
       },
       child: Container(
-        width: 78,
-        height: 78,
+        width: 60,
+        height: 60,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           gradient: const RadialGradient(
             center: Alignment(-0.35, -0.4),
             colors: [Color(0xFFFF8FAB), Color(0xFFFF2E88), Color(0xFFC2185B)],
           ),
-          border: Border.all(color: Colors.white, width: 2.4),
+          border: Border.all(color: Colors.white, width: 2),
           boxShadow: [
             BoxShadow(
               color: const Color(0xFFFF2E88).withValues(alpha: 0.65),
@@ -2636,11 +2659,11 @@ class _RoomScreenState extends State<RoomScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            GiftArt(gift: state.giftComboGift!, size: 30),
+            GiftArt(gift: state.giftComboGift!, size: 22),
             Text(
               'Combo',
               style: AppTheme.body(
-                13,
+                10,
                 weight: FontWeight.w900,
                 color: Colors.white,
               ),
@@ -7394,26 +7417,22 @@ class _SlidingGiftBannerState extends State<_SlidingGiftBanner>
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedSize(
-      duration: const Duration(milliseconds: 280),
-      curve: Curves.easeInOut,
-      alignment: Alignment.topCenter,
-      child: _done
-          ? const SizedBox(width: double.infinity, height: 0)
-          : ClipRect(
-              child: AnimatedBuilder(
-                animation: _ctrl,
-                builder: (_, child) => FractionalTranslation(
-                  translation: Offset(_slideX, 0),
-                  child: Opacity(
-                    opacity: (1 - _slideX.abs() / 1.15).clamp(0.0, 1.0),
-                    child: child,
-                  ),
+    // Overlay only: hiding never changes any layout height.
+    return _done
+        ? const SizedBox.shrink()
+        : ClipRect(
+            child: AnimatedBuilder(
+              animation: _ctrl,
+              builder: (_, child) => FractionalTranslation(
+                translation: Offset(_slideX, 0),
+                child: Opacity(
+                  opacity: (1 - _slideX.abs() / 1.15).clamp(0.0, 1.0),
+                  child: child,
                 ),
-                child: widget.child,
               ),
+              child: widget.child,
             ),
-    );
+          );
   }
 }
 
