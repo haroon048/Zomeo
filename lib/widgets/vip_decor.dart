@@ -363,15 +363,6 @@ class _VipFrameOverlayState extends State<VipFrameOverlay>
                   children: [
                     CustomPaint(
                       size: Size(boxW, boxH),
-                      painter: PremiumWingGlowPainter(
-                        center: Offset(centerX, centerY),
-                        radius: avatarD / 2,
-                        color: style.main,
-                        t: t,
-                      ),
-                    ),
-                    CustomPaint(
-                      size: Size(boxW, boxH),
                       painter: _FrameGlowPainter(
                         center: Offset(centerX, centerY),
                         radius: avatarD / 2 + 1.5,
@@ -966,16 +957,6 @@ class _SvipFrameOverlayState extends State<SvipFrameOverlay>
                   children: [
                     // Ring-only glow, transparent centre: a filled
                     // shadow circle washed the DP pale.
-                    CustomPaint(
-                      size: Size(boxW, boxH),
-                      painter: PremiumWingGlowPainter(
-                        center: Offset(centerX, centerY),
-                        radius: avatarD / 2,
-                        color: style.main,
-                        t: t,
-                        intensity: 1.35,
-                      ),
-                    ),
                     CustomPaint(
                       size: Size(boxW, boxH),
                       painter: _FrameGlowPainter(

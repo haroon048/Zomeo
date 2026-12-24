@@ -173,11 +173,11 @@ class _FlagPainter extends CustomPainter {
   bool shouldRepaint(_FlagPainter oldDelegate) => oldDelegate.code != code;
 }
 
-/// Dragon-wing fire motion for milestone badges. Earned badges
-/// flap their wings, flicker with a fire glow and float; locked
-/// badges keep only faint still wings so earned stays special.
-/// The badge artwork itself is never redrawn or covered: wings
-/// and flames sit behind it and spill past its sides.
+/// Fire motion for milestone badges. Earned badges flicker with
+/// a fire glow and float; locked badges stay still so earned
+/// stays special. The badge artwork itself is never redrawn or
+/// covered: flames sit behind it. No drawn wings are added --
+/// the supplied badge artwork is shown as-it-is.
 class MilestoneBadgeMotion extends StatefulWidget {
   final Widget child;
   final bool enabled;
@@ -251,7 +251,7 @@ class _MilestoneBadgeMotionState extends State<MilestoneBadgeMotion>
                     Positioned.fill(
                       child: IgnorePointer(
                         child: CustomPaint(
-                          painter: _DragonWingsFirePainter(
+                          painter: _BadgeFirePainter(
                             t: t,
                             enabled: widget.enabled,
                             seed: widget.seed,
@@ -271,11 +271,11 @@ class _MilestoneBadgeMotionState extends State<MilestoneBadgeMotion>
   }
 }
 
-class _DragonWingsFirePainter extends CustomPainter {
+class _BadgeFirePainter extends CustomPainter {
   final double t;
   final bool enabled;
   final int seed;
-  const _DragonWingsFirePainter({
+  const _BadgeFirePainter({
     required this.t,
     required this.enabled,
     required this.seed,
@@ -286,10 +286,7 @@ class _DragonWingsFirePainter extends CustomPainter {
     final w = size.width;
     final h = size.height;
     if (w <= 0 || h <= 0) return;
-    final flap = enabled ? math.sin(t * math.pi) : 0.35;
     if (enabled) _fire(canvas, size);
-    _wing(canvas, size, flap, mirror: false);
-    _wing(canvas, size, flap, mirror: true);
   }
 
   void _fire(Canvas canvas, Size size) {
@@ -360,87 +357,8 @@ class _DragonWingsFirePainter extends CustomPainter {
     }
   }
 
-  void _wing(Canvas canvas, Size size, double flap, {required bool mirror}) {
-    final w = size.width;
-    final h = size.height;
-    final u = math.min(w, h);
-    canvas.save();
-    if (mirror) {
-      canvas.translate(w, 0);
-      canvas.scale(-1, 1);
-    }
-    final lift = flap * u * 0.13;
-    final cy = h * 0.40;
-    final origin = Offset(w * 0.15, cy);
-    final tip = Offset(-w * 0.29, cy - u * 0.46 - lift);
-    final wing = Path()
-      ..moveTo(origin.dx, origin.dy)
-      ..quadraticBezierTo(-w * 0.13, cy - u * 0.52 - lift, tip.dx, tip.dy)
-      ..quadraticBezierTo(
-        -w * 0.21,
-        cy - u * 0.12 - lift * 0.6,
-        -w * 0.24,
-        cy - u * 0.02,
-      )
-      ..quadraticBezierTo(-w * 0.13, cy + u * 0.02, -w * 0.20, cy + u * 0.20)
-      ..quadraticBezierTo(-w * 0.07, cy + u * 0.17, -w * 0.10, cy + u * 0.36)
-      ..quadraticBezierTo(w * 0.03, cy + u * 0.27, w * 0.15, cy + u * 0.24)
-      ..close();
-    canvas.drawPath(
-      wing,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-          colors: enabled
-              ? const [Color(0xFF8E1024), Color(0xFFB4001E), Color(0xFFFF6D00)]
-              : const [Color(0x664A3438), Color(0x553A3236), Color(0x442B2124)],
-        ).createShader(wing.getBounds()),
-    );
-    canvas.drawPath(
-      wing,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = math.max(1.2, w * 0.016)
-        ..color = enabled
-            ? const Color(0xFFFFD54F).withValues(alpha: 0.9)
-            : const Color(0x66B8A88A),
-    );
-    final bone = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = math.max(1, w * 0.011)
-      ..color = enabled
-          ? const Color(0xFFFFE082).withValues(alpha: 0.75)
-          : const Color(0x55B8A88A);
-    for (final end in [
-      tip,
-      Offset(-w * 0.24, cy - u * 0.02),
-      Offset(-w * 0.20, cy + u * 0.20),
-      Offset(-w * 0.10, cy + u * 0.36),
-    ]) {
-      canvas.drawPath(
-        Path()
-          ..moveTo(origin.dx, origin.dy)
-          ..quadraticBezierTo(
-            (origin.dx + end.dx) / 2,
-            math.min(origin.dy, end.dy) - u * 0.06,
-            end.dx,
-            end.dy,
-          ),
-        bone,
-      );
-    }
-    canvas.drawCircle(
-      origin,
-      math.max(2, w * 0.035),
-      Paint()
-        ..color = enabled ? const Color(0xFFFFD54F) : const Color(0x66B8A88A),
-    );
-    canvas.restore();
-  }
-
   @override
-  bool shouldRepaint(_DragonWingsFirePainter old) =>
+  bool shouldRepaint(_BadgeFirePainter old) =>
       old.t != t || old.enabled != enabled || old.seed != seed;
 }
 
@@ -1310,8 +1228,11 @@ class ProfileTags extends StatelessWidget {
       return (ai < 0 ? 99 : ai).compareTo(bi < 0 ? 99 : bi);
     });
     return Wrap(
-      spacing: compact ? 4 : 5,
-      runSpacing: compact ? 4 : 5,
+      // Clear gap between every badge/tag (level, milestone
+      // badge, family, roles) so neighbours never stick
+      // together, even with the glow pulse and family drift.
+      spacing: compact ? 7 : 10,
+      runSpacing: compact ? 6 : 8,
       crossAxisAlignment: WrapCrossAlignment.center,
       alignment: alignment,
       children: [

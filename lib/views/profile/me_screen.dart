@@ -570,7 +570,7 @@ class MeScreen extends StatelessWidget {
                         if (state.senderLevel > 0)
                           LevelPill(level: state.senderLevel),
                         if (state.senderLevel > 0 && state.receiverLevel > 0)
-                          const SizedBox(width: 6),
+                          const SizedBox(width: 8),
                         if (state.receiverLevel > 0)
                           CharmPill(value: state.receiverLevel),
                       ],
@@ -599,7 +599,7 @@ class MeScreen extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           // Tags full width below DP + name/ID, wrapping like the
           // reference (SVIP/VIP first, then every role tag).
           ProfileTags(

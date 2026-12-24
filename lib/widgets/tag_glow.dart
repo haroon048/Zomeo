@@ -15,7 +15,6 @@ class TagGlow extends StatefulWidget {
   final double intensity;
   final double drift;
   final bool shine;
-  final bool wings;
   const TagGlow({
     super.key,
     required this.child,
@@ -23,7 +22,6 @@ class TagGlow extends StatefulWidget {
     this.intensity = 1,
     this.drift = 0,
     this.shine = true,
-    this.wings = true,
   });
 
   @override
@@ -86,18 +84,7 @@ class _TagGlowState extends State<TagGlow> with SingleTickerProviderStateMixin {
                       ),
                     ],
                   ),
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      if (widget.wings)
-                        Positioned.fill(
-                          child: IgnorePointer(
-                            child: CustomPaint(
-                              painter: _TagWingPainter(t: t, intensity: k),
-                            ),
-                          ),
-                        ),
-                      widget.shine
+                  child: widget.shine
                       ? Stack(
                           clipBehavior: Clip.none,
                           children: [
@@ -128,8 +115,6 @@ class _TagGlowState extends State<TagGlow> with SingleTickerProviderStateMixin {
                           ],
                         )
                       : child!,
-                    ],
-                  ),
                 ),
               ),
             ),
@@ -187,186 +172,10 @@ class _ProfileFrameMotionState extends State<ProfileFrameMotion>
           final t = Curves.easeInOut.transform(_c.value);
           return Transform.translate(
             offset: Offset(0, -2.6 * t),
-            child: Transform.scale(
-              scale: 1 + 0.014 * t,
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: CustomPaint(
-                        painter: _ProfileWingGlowPainter(t: t),
-                      ),
-                    ),
-                  ),
-                  child!,
-                ],
-              ),
-            ),
+            child: Transform.scale(scale: 1 + 0.014 * t, child: child),
           );
         },
       ),
     );
   }
-}
-
-
-/// Animated premium wing glow drawn BEHIND supplied frame art.
-/// The artwork itself is never redrawn, scaled or covered: three
-/// feather layers flap gently on each side of the avatar circle
-/// with a gold/jewel glow, so every frame (store, official, VIP,
-/// SVIP) reads premium and alive while the DP stays clear.
-class PremiumWingGlowPainter extends CustomPainter {
-  final Offset center;
-  final double radius;
-  final Color color;
-  final double t;
-  final double intensity;
-  const PremiumWingGlowPainter({
-    required this.center,
-    required this.radius,
-    required this.color,
-    required this.t,
-    this.intensity = 1,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (radius <= 4) return;
-    final flap = math.sin(t * math.pi * 2);
-    for (final side in const [-1.0, 1.0]) {
-      for (var i = 0; i < 3; i++) {
-        final len = radius * (1.02 - i * 0.18) * (1 + 0.045 * flap);
-        final base = Offset(
-          center.dx + side * radius * 0.70,
-          center.dy + radius * (0.18 - i * 0.20),
-        );
-        final tip = Offset(
-          base.dx + side * len,
-          base.dy - radius * (0.42 - i * 0.10) - flap * radius * 0.05,
-        );
-        final path = Path()
-          ..moveTo(base.dx, base.dy)
-          ..quadraticBezierTo(
-            base.dx + side * len * 0.55,
-            base.dy - radius * (0.34 - i * 0.06),
-            tip.dx,
-            tip.dy,
-          )
-          ..quadraticBezierTo(
-            base.dx + side * len * 0.52,
-            base.dy + radius * 0.10,
-            base.dx,
-            base.dy + radius * 0.16,
-          )
-          ..close();
-        final bounds = path.getBounds();
-        canvas.drawPath(
-          path,
-          Paint()
-            ..shader = LinearGradient(
-              begin: side < 0 ? Alignment.centerRight : Alignment.centerLeft,
-              end: side < 0 ? Alignment.centerLeft : Alignment.centerRight,
-              colors: [
-                color.withValues(alpha: 0.34 * intensity),
-                const Color(0xFFFFD54F).withValues(alpha: 0.20 * intensity),
-                Colors.transparent,
-              ],
-            ).createShader(bounds)
-            ..maskFilter = MaskFilter.blur(BlurStyle.normal, radius * 0.045),
-        );
-        canvas.drawPath(
-          path,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = math.max(0.7, radius * 0.018)
-            ..color = const Color(0xFFFFE082)
-                .withValues(alpha: (0.30 + 0.22 * t) * intensity),
-        );
-      }
-    }
-    canvas.drawCircle(
-      center,
-      radius * (1.06 + 0.025 * t),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = radius * 0.07
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, radius * 0.08)
-        ..color = color.withValues(alpha: (0.16 + 0.16 * t) * intensity),
-    );
-  }
-
-  @override
-  bool shouldRepaint(PremiumWingGlowPainter old) =>
-      old.center != center ||
-      old.radius != radius ||
-      old.color != color ||
-      old.t != t ||
-      old.intensity != intensity;
-}
-
-class _ProfileWingGlowPainter extends CustomPainter {
-  final double t;
-  const _ProfileWingGlowPainter({required this.t});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    PremiumWingGlowPainter(
-      center: size.center(Offset.zero),
-      radius: math.min(size.width, size.height) * 0.34,
-      color: const Color(0xFFFFC107),
-      t: t,
-      intensity: 0.9,
-    ).paint(canvas, size);
-  }
-
-  @override
-  bool shouldRepaint(_ProfileWingGlowPainter old) => old.t != t;
-}
-
-/// Small feathered wing glow behind every tag (LV, heart, role,
-/// family, VIP/SVIP, ID): subtle, never covers the exact artwork.
-class _TagWingPainter extends CustomPainter {
-  final double t;
-  final double intensity;
-  const _TagWingPainter({required this.t, required this.intensity});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final flap = math.sin(t * math.pi * 2);
-    final h = size.height;
-    for (final side in const [-1.0, 1.0]) {
-      for (var i = 0; i < 2; i++) {
-        final baseX = side < 0 ? 2.0 : size.width - 2;
-        final len = h * (0.62 - i * 0.18);
-        final baseY = h * (0.62 - i * 0.22);
-        final path = Path()
-          ..moveTo(baseX, baseY)
-          ..quadraticBezierTo(
-            baseX + side * len * 0.55,
-            baseY - h * 0.34 - flap * 1.2,
-            baseX + side * len,
-            baseY - h * 0.30 - flap * 1.6,
-          )
-          ..quadraticBezierTo(
-            baseX + side * len * 0.5,
-            baseY + h * 0.08,
-            baseX,
-            baseY + h * 0.16,
-          )
-          ..close();
-        canvas.drawPath(
-          path,
-          Paint()
-            ..color = const Color(0xFFFFC107)
-                .withValues(alpha: (0.20 + 0.14 * t) * intensity)
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.4),
-        );
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_TagWingPainter old) =>
-      old.t != t || old.intensity != intensity;
 }

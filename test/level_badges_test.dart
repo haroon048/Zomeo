@@ -102,8 +102,8 @@ void main() {
       'assets/cards/level-badge-fan-favorite.jpg',
       'assets/cards/level-badge-room-legend.jpg',
     ]);
-    // Dragon wings on every milestone badge; locked ones stay
-    // still (no fire motion) until earned.
+    // Fire motion wrapper on every milestone badge; locked ones
+    // stay still (no fire motion) until earned. No drawn wings.
     final motions = tester
         .widgetList<MilestoneBadgeMotion>(find.byType(MilestoneBadgeMotion))
         .toList();
@@ -112,7 +112,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('earned milestone badge wings fire motion moves', (tester) async {
+  testWidgets('earned milestone badge fire motion moves', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
