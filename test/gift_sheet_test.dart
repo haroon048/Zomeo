@@ -113,7 +113,7 @@ void main() {
     expect(find.text('Lucky clover'), findsOneWidget);
     expect(find.text('Send'), findsOneWidget);
     expect(find.text('Whole room'), findsOneWidget);
-    expect(find.textContaining('Exp lefts'), findsOneWidget);
+    expect(find.textContaining('Exp remaining'), findsOneWidget);
     await tester.tap(find.text('Lucky clover'));
     await tester.pump();
     expect(state.selectedGiftIndex, 0);
@@ -127,6 +127,70 @@ void main() {
         '../zomeo-gift-panel-preview.png',
       ).writeAsBytes(bytes!.buffer.asUint8List());
     });
+  });
+
+  testWidgets('gift panel shows exact level Exp remaining and next level', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final state = AppState();
+    state.authUid = 'me';
+    state.wallet = const WalletModel(
+      uid: 'me',
+      nickname: 'Haroon',
+      country: 'PK',
+      level: 1,
+      coins: 100000,
+      beans: 0,
+      totalGiftSent: 12000,
+      totalGiftReceived: 0,
+      lastDailyCheckInDate: '',
+    );
+    state.roomMembers = [
+      const RoomMember(
+        uid: 'me',
+        nickname: 'Haroon',
+        country: 'PK',
+        level: 1,
+        role: 'host',
+        seatIndex: 0,
+        muted: false,
+        online: true,
+      ),
+    ];
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>.value(
+        value: state,
+        child: MaterialApp(
+          theme: AppTheme.theme,
+          home: const Scaffold(
+            body: Align(
+              alignment: Alignment.bottomCenter,
+              child: GiftSheet(targetUid: 'me', targetName: 'Haroon'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('SENDING LEVEL'), findsOneWidget);
+    expect(find.text('Lv.0'), findsOneWidget);
+    expect(find.text('NEXT LEVEL'), findsOneWidget);
+    expect(find.text('Lv.1'), findsOneWidget);
+    expect(find.text('12,000 / 30,000 Exp'), findsOneWidget);
+    expect(find.text('40%'), findsOneWidget);
+    expect(find.text('18,000 Exp remaining'), findsOneWidget);
+
+    await tester.tap(find.text('Lucky clover'));
+    await tester.pump();
+    expect(
+      find.text('+50 Exp from this gift  •  17,950 Exp remaining after gift'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('alone seated: self gift and whole room are allowed', (

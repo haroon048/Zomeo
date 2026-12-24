@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -99,11 +97,6 @@ class _GiftSheetState extends State<GiftSheet> {
     final total = selected == null
         ? 0
         : selected.price * state.giftQuantity * recipientCount;
-    final level = state.myProfile?.level ?? 1;
-    final exp = state.wallet?.totalGiftSent ?? 0;
-    final levelSpan = math.max(1000, level * 10000);
-    final expInLevel = exp % levelSpan;
-    final expLeft = levelSpan - expInLevel;
 
     return Container(
       height: MediaQuery.sizeOf(context).height * 0.62,
@@ -121,50 +114,7 @@ class _GiftSheetState extends State<GiftSheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Text(
-                          'Lv.$level',
-                          style: AppTheme.body(
-                            14,
-                            weight: FontWeight.w800,
-                            color: const Color(0xFFFFB020),
-                          ),
-                        ),
-                        const Spacer(),
-                        Text(
-                          'Lv.${level + 1}',
-                          style: AppTheme.body(
-                            14,
-                            weight: FontWeight.w800,
-                            color: const Color(0xFFFFB020),
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        const Icon(
-                          Icons.chevron_right,
-                          size: 18,
-                          color: Colors.white54,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 5),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(99),
-                      child: LinearProgressIndicator(
-                        value: (expInLevel / levelSpan).clamp(0.02, 1),
-                        minHeight: 5,
-                        backgroundColor: Colors.white24,
-                        valueColor: const AlwaysStoppedAnimation(
-                          Color(0xFFFF5A3C),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '$expLeft Exp lefts to the next level',
-                      style: AppTheme.body(11, color: Colors.white54),
-                    ),
+                    _levelExpHeader(state, total),
                     const SizedBox(height: 12),
                     SizedBox(
                       height: 64,
@@ -440,6 +390,253 @@ class _GiftSheetState extends State<GiftSheet> {
               ),
             ),
         ],
+      ),
+    );
+  }
+
+  Widget _levelExpHeader(AppState state, int selectedGiftExp) {
+    final exp = (state.wallet?.totalGiftSent ?? 0).clamp(0, 1 << 62);
+    final level = state.senderLevel.clamp(0, 70);
+    final isMax = level >= 70;
+    final currentThreshold = level == 0
+        ? 0
+        : state.appConfig.levelThreshold(receiving: false, level: level);
+    final nextLevel = isMax ? 70 : level + 1;
+    final nextThreshold = isMax
+        ? currentThreshold
+        : state.appConfig.levelThreshold(receiving: false, level: nextLevel);
+    final span = (nextThreshold - currentThreshold).clamp(1, 1 << 62);
+    final progress = isMax
+        ? 1.0
+        : ((exp - currentThreshold) / span).clamp(0.0, 1.0);
+    final remaining = isMax ? 0 : (nextThreshold - exp).clamp(0, nextThreshold);
+    final percent = isMax ? 100 : (progress * 100).floor().clamp(0, 99);
+    final afterExp = exp + selectedGiftExp;
+    final afterLevel = state.appConfig.levelForCoins(
+      receiving: false,
+      coins: afterExp,
+    );
+    final previewProgress = isMax
+        ? 1.0
+        : ((afterExp - currentThreshold) / span).clamp(progress, 1.0);
+    final afterRemaining = afterLevel >= 70
+        ? 0
+        : (state.appConfig.levelThreshold(
+                    receiving: false,
+                    level: afterLevel + 1,
+                  ) -
+                  afterExp)
+              .clamp(0, 1 << 62);
+    final previewText = selectedGiftExp <= 0
+        ? null
+        : afterLevel > level
+        ? '+${state.formatNumber(selectedGiftExp)} Exp from this gift'
+              '  •  reaches Lv.$afterLevel'
+        : isMax
+        ? '+${state.formatNumber(selectedGiftExp)} Exp from this gift'
+        : '+${state.formatNumber(selectedGiftExp)} Exp from this gift'
+              '  •  ${state.formatNumber(afterRemaining)} Exp remaining after gift';
+
+    return Semantics(
+      label: isMax
+          ? 'Sending Level 70, maximum level reached, '
+                '${state.formatNumber(exp)} Exp'
+          : 'Sending Level $level, next level $nextLevel, '
+                '${state.formatNumber(exp)} of '
+                '${state.formatNumber(nextThreshold)} Exp, '
+                '${state.formatNumber(remaining)} Exp remaining',
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 11),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF3D1016), Color(0xFF1C0B24)],
+          ),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: AppTheme.gold.withValues(alpha: 0.55),
+            width: 1,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.35),
+              blurRadius: 14,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: AppTheme.goldGradient,
+                    border: Border.all(color: AppTheme.champagne),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppTheme.gold.withValues(alpha: 0.45),
+                        blurRadius: 10,
+                      ),
+                    ],
+                  ),
+                  child: const Icon(
+                    Icons.bolt,
+                    size: 20,
+                    color: AppTheme.darkText,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'SENDING LEVEL',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTheme.body(
+                          9.5,
+                          weight: FontWeight.w800,
+                          color: AppTheme.muted,
+                        ),
+                      ),
+                      Text(
+                        'Lv.$level',
+                        maxLines: 1,
+                        style: AppTheme.body(
+                          19,
+                          weight: FontWeight.w900,
+                          color: AppTheme.champagne,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      isMax ? 'MAX LEVEL' : 'NEXT LEVEL',
+                      style: AppTheme.body(
+                        9.5,
+                        weight: FontWeight.w800,
+                        color: AppTheme.muted,
+                      ),
+                    ),
+                    Text(
+                      isMax ? 'Lv.70' : 'Lv.$nextLevel',
+                      style: AppTheme.body(
+                        17,
+                        weight: FontWeight.w900,
+                        color: AppTheme.gold2,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 9),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: SizedBox(
+                height: 8,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Container(color: Colors.white.withValues(alpha: 0.16)),
+                    if (previewProgress > progress)
+                      FractionallySizedBox(
+                        alignment: Alignment.centerLeft,
+                        widthFactor: previewProgress,
+                        child: Container(
+                          color: AppTheme.champagne.withValues(alpha: 0.45),
+                        ),
+                      ),
+                    FractionallySizedBox(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: progress == 0 ? 0.012 : progress,
+                      child: Container(
+                        decoration: const BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              Color(0xFFFF5A3C),
+                              Color(0xFFFFB020),
+                              AppTheme.gold2,
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 7),
+            Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    isMax
+                        ? '${state.formatNumber(exp)} Exp'
+                        : '${state.formatNumber(exp)} / '
+                              '${state.formatNumber(nextThreshold)} Exp',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.body(
+                      11,
+                      weight: FontWeight.w700,
+                      color: Colors.white70,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '$percent%',
+                  style: AppTheme.body(
+                    11,
+                    weight: FontWeight.w900,
+                    color: AppTheme.champagne,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    isMax
+                        ? 'Maximum level reached'
+                        : '${state.formatNumber(remaining)} Exp remaining',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.right,
+                    style: AppTheme.body(
+                      11,
+                      weight: FontWeight.w900,
+                      color: AppTheme.gold2,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (previewText != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                previewText,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTheme.body(
+                  10.5,
+                  weight: FontWeight.w700,
+                  color: AppTheme.champagne.withValues(alpha: 0.82),
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
