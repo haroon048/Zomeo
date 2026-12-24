@@ -151,6 +151,58 @@ class RoomCard extends StatelessWidget {
     );
   }
 
+  Widget _pinButton(BuildContext context, bool pinned, {double size = 32}) {
+    return Material(
+      color: pinned
+          ? AppTheme.gold2.withValues(alpha: 0.9)
+          : Colors.black.withValues(alpha: 0.45),
+      shape: CircleBorder(
+        side: BorderSide(color: AppTheme.gold.withValues(alpha: 0.75)),
+      ),
+      child: InkWell(
+        onTap: () => _togglePin(context),
+        customBorder: const CircleBorder(),
+        child: Tooltip(
+          message: pinned ? 'Unpin room' : 'Pin room',
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: Icon(
+              pinned ? Icons.push_pin : Icons.push_pin_outlined,
+              size: size * 0.53,
+              color: pinned ? AppTheme.darkText : AppTheme.gold2,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _pinnedBadge() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        gradient: AppTheme.goldGradient,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.push_pin, size: 10, color: AppTheme.darkText),
+          const SizedBox(width: 2),
+          Text(
+            'Pinned',
+            style: AppTheme.body(
+              10,
+              weight: FontWeight.w800,
+              color: AppTheme.darkText,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _joinButton(BuildContext context, AppState state) {
     return Material(
       color: Colors.transparent,
@@ -222,15 +274,12 @@ class RoomCard extends StatelessWidget {
                     Positioned(left: 8, bottom: 8, child: _livePill()),
                     Positioned(right: 8, bottom: 8, child: _modePill()),
                     if (pinned)
-                      const Positioned(
-                        right: 8,
-                        top: 8,
-                        child: Icon(
-                          Icons.push_pin,
-                          size: 17,
-                          color: AppTheme.gold2,
-                        ),
-                      ),
+                      Positioned(left: 8, top: 8, child: _pinnedBadge()),
+                    Positioned(
+                      right: 8,
+                      top: 8,
+                      child: _pinButton(context, pinned, size: 30),
+                    ),
                   ],
                 ),
                 Padding(
@@ -364,35 +413,7 @@ class RoomCard extends StatelessWidget {
                           ),
                           if (pinned) ...[
                             const SizedBox(width: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 7,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                gradient: AppTheme.goldGradient,
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    Icons.push_pin,
-                                    size: 10,
-                                    color: AppTheme.darkText,
-                                  ),
-                                  const SizedBox(width: 2),
-                                  Text(
-                                    'Pinned',
-                                    style: AppTheme.body(
-                                      10,
-                                      weight: FontWeight.w800,
-                                      color: AppTheme.darkText,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
+                            _pinnedBadge(),
                           ],
                         ],
                       ),
@@ -465,32 +486,7 @@ class RoomCard extends StatelessWidget {
                     const SizedBox(height: 8),
                     _joinButton(context, state),
                     const SizedBox(height: 6),
-                    Material(
-                      color: pinned
-                          ? AppTheme.gold2.withValues(alpha: 0.22)
-                          : Colors.black.withValues(alpha: 0.3),
-                      shape: CircleBorder(
-                        side: BorderSide(
-                          color: AppTheme.gold.withValues(alpha: 0.6),
-                        ),
-                      ),
-                      child: InkWell(
-                        onTap: () => _togglePin(context),
-                        customBorder: const CircleBorder(),
-                        child: Tooltip(
-                          message: pinned ? 'Unpin room' : 'Pin room',
-                          child: SizedBox(
-                            width: 32,
-                            height: 32,
-                            child: Icon(
-                              pinned ? Icons.push_pin : Icons.push_pin_outlined,
-                              size: 17,
-                              color: AppTheme.gold2,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
+                    _pinButton(context, pinned),
                   ],
                 ),
               ],

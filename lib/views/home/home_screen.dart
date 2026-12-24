@@ -42,19 +42,7 @@ class _HomeScreenState extends State<HomeScreen> {
     'Bangladesh',
   ];
 
-  List<RoomModel> _roomsForTab(AppState state) {
-    final all = state.homeRoomList();
-    if (state.homeTab == 'My') {
-      return all
-          .where(
-            (r) =>
-                r.hostUid == state.authUid ||
-                state.followingUids.contains(r.hostUid),
-          )
-          .toList();
-    }
-    return all;
-  }
+  List<RoomModel> _roomsForTab(AppState state) => state.homeTabRooms();
 
   void _openSearch() {
     Navigator.of(

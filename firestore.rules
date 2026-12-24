@@ -911,7 +911,12 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['roomId', 'createdAt'])
           && request.resource.data.roomId == roomId
           && exists(/databases/$(database)/documents/rooms/$(roomId));
-        allow update: if false;
+        // Re-pinning an already pinned room (set on an existing doc)
+        // refreshes its pin time so it returns to the top.
+        allow update: if isSelf(uid)
+          && request.resource.data.keys().hasOnly(['roomId', 'createdAt'])
+          && request.resource.data.roomId == roomId
+          && exists(/databases/$(database)/documents/rooms/$(roomId));
       }
 
       match /visitors/{visitorUid} {

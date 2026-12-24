@@ -265,6 +265,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   final Set<String> followingUids = {};
   final Set<String> followerUids = {};
   final Set<String> pinnedRoomIds = {};
+
+  /// Pinned room ids, most recently pinned first.
+  final List<String> pinnedRoomOrder = [];
   List<RoomMember> roomMembers = [];
   bool roomChatMuted = false;
   String? _kickedFromRoomId;
@@ -996,7 +999,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   StreamSubscription<List<RoomModel>>? _roomsSub;
   StreamSubscription<Set<String>>? _followingSub;
   StreamSubscription<Set<String>>? _followersSub;
-  StreamSubscription<Set<String>>? _pinnedRoomsSub;
+  StreamSubscription<List<String>>? _pinnedRoomsSub;
   StreamSubscription<List<VisitorRecord>>? _visitorsSub;
   StreamSubscription<int>? _notificationsSub;
   StreamSubscription<List<BlockedUser>>? _blockedSub;
@@ -1385,6 +1388,28 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   bool isRoomPinned(String roomId) => pinnedRoomIds.contains(roomId);
 
+  /// Pinned rooms on top, most recently pinned first; the rest keep
+  /// their existing order.
+  List<RoomModel> pinnedFirst(List<RoomModel> rooms) {
+    if (pinnedRoomIds.isEmpty) return rooms;
+    final pinned = <RoomModel>[];
+    final rest = <RoomModel>[];
+    for (final room in rooms) {
+      (pinnedRoomIds.contains(room.id) ? pinned : rest).add(room);
+    }
+    int rank(RoomModel room) {
+      final index = pinnedRoomOrder.indexOf(room.id);
+      return index < 0 ? pinnedRoomOrder.length : index;
+    }
+
+    final indexed = pinned.asMap().entries.toList()
+      ..sort((a, b) {
+        final byRank = rank(a.value).compareTo(rank(b.value));
+        return byRank != 0 ? byRank : a.key.compareTo(b.key);
+      });
+    return [...indexed.map((e) => e.value), ...rest];
+  }
+
   /// Pin/unpin a room for this account. The pin is saved in Firestore
   /// under the user, so it stays after reinstall / on another phone.
   /// Returns true when the room is pinned after the toggle.
@@ -1394,20 +1419,40 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       throw StateError('Sign in to pin a room.');
     }
     final pinning = !pinnedRoomIds.contains(roomId);
+    // Optimistic: the room jumps to the top of Home at once; roll back
+    // if Firestore rejects the save.
     if (pinning) {
-      await socialService.pinRoom(uid, roomId);
       pinnedRoomIds.add(roomId);
+      pinnedRoomOrder.remove(roomId);
+      pinnedRoomOrder.insert(0, roomId);
     } else {
-      await socialService.unpinRoom(uid, roomId);
       pinnedRoomIds.remove(roomId);
+      pinnedRoomOrder.remove(roomId);
     }
     notifyListeners();
+    try {
+      if (pinning) {
+        await socialService.pinRoom(uid, roomId);
+      } else {
+        await socialService.unpinRoom(uid, roomId);
+      }
+    } catch (_) {
+      if (pinning) {
+        pinnedRoomIds.remove(roomId);
+        pinnedRoomOrder.remove(roomId);
+      } else {
+        pinnedRoomIds.add(roomId);
+        pinnedRoomOrder.insert(0, roomId);
+      }
+      notifyListeners();
+      rethrow;
+    }
     return pinning;
   }
 
   List<RoomModel> homeRoomList() {
     var all = allRooms;
-    if (homeCountry == 'Hot') return sortPinnedFirst(all, pinnedRoomIds);
+    if (homeCountry == 'Hot') return pinnedFirst(all);
     final code =
         {
           'Pakistan': 'PK',
@@ -1423,11 +1468,28 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         '';
     // A pinned room always stays on top of the home list, even when a
     // country chip is selected; the rest follow the country filter.
-    final pinned = all.where((r) => pinnedRoomIds.contains(r.id));
+    final pinned = pinnedFirst(
+      all.where((r) => pinnedRoomIds.contains(r.id)).toList(),
+    );
     final rest = all.where(
       (r) => r.country == code && !pinnedRoomIds.contains(r.id),
     );
     return [...pinned, ...rest];
+  }
+
+  /// Rooms for the selected Home tab. Pinned rooms always stay on top,
+  /// including on the My tab even when the host is not followed.
+  List<RoomModel> homeTabRooms() {
+    final all = homeRoomList();
+    if (homeTab != 'My') return all;
+    return all
+        .where(
+          (r) =>
+              pinnedRoomIds.contains(r.id) ||
+              r.hostUid == authUid ||
+              followingUids.contains(r.hostUid),
+        )
+        .toList();
   }
 
   void setRankTab(String v) {
@@ -1531,7 +1593,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   List<RoomModel> filteredRooms() {
-    return sortPinnedFirst(
+    return pinnedFirst(
       allRooms.where((r) {
         if (homeCategory != 'All' && r.category != homeCategory) return false;
         if (homeTab == 'Following' && !followingUids.contains(r.hostUid))
@@ -1539,7 +1601,6 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         if (homeTab == 'New' && r.online >= 700) return false;
         return true;
       }).toList(),
-      pinnedRoomIds,
     );
   }
 
@@ -1612,6 +1673,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         .listen(
           (ids) {
             pinnedRoomIds
+              ..clear()
+              ..addAll(ids);
+            pinnedRoomOrder
               ..clear()
               ..addAll(ids);
             notifyListeners();
@@ -1877,6 +1941,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _followersSub?.cancel();
     _pinnedRoomsSub?.cancel();
     pinnedRoomIds.clear();
+    pinnedRoomOrder.clear();
     _visitorsSub?.cancel();
     _notificationsSub?.cancel();
     _blockedSub?.cancel();

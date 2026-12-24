@@ -61,12 +61,22 @@ class SocialService {
 
   /// Rooms this account pinned. Stored under the user document so the
   /// pins follow the account across reinstalls and devices.
-  Stream<Set<String>> pinnedRoomIdsStream(String uid) {
-    return _users
-        .doc(uid)
-        .collection('pinnedRooms')
-        .snapshots()
-        .map((snapshot) => snapshot.docs.map((doc) => doc.id).toSet());
+  /// Pinned room ids, most recently pinned first.
+  Stream<List<String>> pinnedRoomIdsStream(String uid) {
+    return _users.doc(uid).collection('pinnedRooms').snapshots().map((
+      snapshot,
+    ) {
+      final docs = [...snapshot.docs]
+        ..sort((a, b) {
+          final at = a.data()['createdAt'];
+          final bt = b.data()['createdAt'];
+          // A just-pinned room has a pending server timestamp: newest.
+          if (at is! Timestamp) return -1;
+          if (bt is! Timestamp) return 1;
+          return bt.compareTo(at);
+        });
+      return docs.map((doc) => doc.id).toList();
+    });
   }
 
   Future<void> pinRoom(String uid, String roomId) async {

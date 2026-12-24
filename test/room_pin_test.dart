@@ -79,4 +79,52 @@ void main() {
     expect(find.byTooltip('Pin room'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  test('most recently pinned room is first on home', () {
+    final state = AppState();
+    state.liveRooms = [room('a', 'A'), room('b', 'B'), room('c', 'C')];
+    state.pinnedRoomIds.addAll(['a', 'c']);
+    state.pinnedRoomOrder.addAll(['c', 'a']);
+    expect(state.homeRoomList().map((r) => r.id), ['c', 'a', 'b']);
+  });
+
+  test('pinned room stays on top of My tab without following host', () {
+    final state = AppState();
+    state.liveRooms = [room('a', 'A'), room('b', 'B')];
+    state.pinnedRoomIds.add('b');
+    state.pinnedRoomOrder.add('b');
+    state.homeTab = 'My';
+    expect(state.homeTabRooms().map((r) => r.id), ['b']);
+  });
+
+  testWidgets('home grid card has visible pin and unpin button', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final state = AppState();
+    Widget card() => ChangeNotifierProvider<AppState>.value(
+      value: state,
+      child: MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 170,
+            height: 196,
+            child: RoomCard(room: room('g', 'Grid room'), grid: true),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(card());
+    await tester.pump();
+    expect(find.byTooltip('Pin room'), findsOneWidget);
+    expect(find.text('Pinned'), findsNothing);
+    state.pinnedRoomIds.add('g');
+    await tester.pumpWidget(card());
+    await tester.pump();
+    expect(find.byTooltip('Unpin room'), findsOneWidget);
+    expect(find.text('Pinned'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
