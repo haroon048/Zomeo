@@ -10,17 +10,14 @@ import '../../providers/app_state.dart';
 import '../../services/cloudinary_service.dart';
 import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
-import '../../widgets/vip_decor.dart';
 import '../../widgets/avatar_widget.dart';
-import '../../widgets/profile_badges.dart';
-import '../../widgets/pro_widgets.dart';
 import '../profile/user_profile_screen.dart';
 import '../room/gift_sheet.dart';
 import '../room/room_screen.dart';
 
-/// Ayome-style private chat: orange name title, Report/Block popup,
-/// pinned profile card with Track, date stamps, avatar bubbles,
-/// mic + "Say hi~" input with paged emoji panel, gallery + gift row.
+/// Private chat in the supplied Mini Voice Party gold design:
+/// avatar header, pinned Track card, gold own bubbles, dark other
+/// bubbles, and gallery/gift/music + "Say hi~" + mic bottom bar.
 class ChatScreen extends StatefulWidget {
   final UserProfile profile;
   const ChatScreen({super.key, required this.profile});
@@ -160,34 +157,114 @@ class _ChatScreenState extends State<ChatScreen> {
     avatarPreset: widget.profile.avatarPreset,
   );
 
+  static const _gold = Color(0xFFFFD66B);
+  static const _dark = Color(0xFF3A0A12);
+  static const _panel = Color(0xFF3D0E18);
+
+  Widget _goldIcon(String name, double size) => Image.asset(
+    'assets/icons/chat-$name.png',
+    width: size,
+    height: size,
+    filterQuality: FilterQuality.high,
+  );
+
+  Widget _chatAvatar(double size) {
+    final hasPhoto = CloudinaryService.isValidAvatarUrl(
+      widget.profile.avatarUrl,
+    );
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: const Color(0xFF571423),
+        border: Border.all(color: _gold, width: 2),
+      ),
+      child: hasPhoto
+          ? ClipOval(
+              child: AvatarWidget(
+                user: _otherUser,
+                size: size - 4,
+                showTierFrame: false,
+              ),
+            )
+          : Center(
+              child: Text(
+                _otherUser.initials.toUpperCase(),
+                style: AppTheme.body(
+                  size * 0.34,
+                  weight: FontWeight.w800,
+                  color: _gold,
+                ),
+              ),
+            ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final me = state.myProfile;
     final blocked = state.blockedUids.contains(widget.profile.uid);
+    final subtitle = widget.profile.familyId == 'sweet-family'
+        ? 'Sweet Family'
+        : widget.profile.zomeoId.isNotEmpty
+        ? 'ID: ${widget.profile.zomeoId}'
+        : 'Mini Voice Party';
     return Scaffold(
-      backgroundColor: AppTheme.bg,
+      backgroundColor: const Color(0xFF200308),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF2B0B10),
+        backgroundColor: const Color(0xFF2B050B),
         elevation: 0,
         scrolledUnderElevation: 0,
+        toolbarHeight: 72,
+        leadingWidth: 52,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: AppTheme.text),
+          icon: _goldIcon('caret-left', 26),
           onPressed: () => Navigator.of(context).pop(),
         ),
-        centerTitle: true,
-        title: Text(
-          widget.profile.nickname,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppTheme.display(20).copyWith(color: AppTheme.gold2),
+        titleSpacing: 0,
+        title: GestureDetector(
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) =>
+                  UserProfileScreen(userId: 0, profile: widget.profile),
+            ),
+          ),
+          child: Row(
+            children: [
+              _chatAvatar(48),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      widget.profile.nickname,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTheme.display(21).copyWith(color: _gold),
+                    ),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTheme.body(13, color: const Color(0xFFD9B8A6)),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
         actions: [
           PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert, color: AppTheme.text),
-            color: AppTheme.card2,
+            icon: _goldIcon('dots-three-vertical', 26),
+            color: _panel,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
+              side: BorderSide(color: _gold.withValues(alpha: 0.45)),
             ),
             onSelected: (value) {
               if (me == null) return;
@@ -200,167 +277,129 @@ class _ChatScreenState extends State<ChatScreen> {
             ],
           ),
         ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(height: 1, color: _gold.withValues(alpha: 0.55)),
+        ),
       ),
-      body: ProBackground(
-        child: me == null
-            ? Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(
-                    'Sign in to use private chat.',
-                    textAlign: TextAlign.center,
-                    style: AppTheme.body(14, color: AppTheme.muted),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.asset(
+            'assets/theme/chat_background.png',
+            fit: BoxFit.cover,
+            filterQuality: FilterQuality.high,
+          ),
+          me == null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      'Sign in to use private chat.',
+                      textAlign: TextAlign.center,
+                      style: AppTheme.body(14, color: AppTheme.muted),
+                    ),
                   ),
+                )
+              : Column(
+                  children: [
+                    _profileCard(context, state),
+                    Expanded(child: _messageList(state, me)),
+                    if (blocked)
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(14),
+                        color: const Color(0xFF200308).withValues(alpha: 0.92),
+                        child: Text(
+                          'You blocked this user. Unblock them from Settings to message again.',
+                          textAlign: TextAlign.center,
+                          style: AppTheme.body(13, color: AppTheme.muted),
+                        ),
+                      )
+                    else
+                      _bottomBar(state, me),
+                  ],
                 ),
-              )
-            : Column(
-                children: [
-                  _profileCard(context, state),
-                  Expanded(child: _messageList(state, me)),
-                  if (blocked)
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(14),
-                      color: AppTheme.card.withValues(alpha: 0.85),
-                      child: Text(
-                        'You blocked this user. Unblock them from Settings to message again.',
-                        textAlign: TextAlign.center,
-                        style: AppTheme.body(13, color: AppTheme.muted),
-                      ),
-                    )
-                  else
-                    _bottomBar(state, me),
-                ],
-              ),
+        ],
       ),
     );
   }
 
   Widget _profileCard(BuildContext context, AppState state) {
-    final shortId = widget.profile.uid.length > 8
+    final shortId = widget.profile.zomeoId.isNotEmpty
+        ? widget.profile.zomeoId
+        : widget.profile.uid.length > 8
         ? widget.profile.uid.substring(0, 8)
         : widget.profile.uid;
     return Container(
-      margin: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      margin: const EdgeInsets.fromLTRB(14, 14, 14, 4),
+      padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
       decoration: BoxDecoration(
-        color: AppTheme.card.withValues(alpha: 0.82),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppTheme.gold.withValues(alpha: 0.45)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.35),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        color: _panel.withValues(alpha: 0.92),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: _gold.withValues(alpha: 0.55)),
       ),
       child: Row(
         children: [
-          GestureDetector(
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) =>
-                    UserProfileScreen(userId: 0, profile: widget.profile),
-              ),
+          Container(
+            width: 56,
+            height: 56,
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              color: Color(0xFF571423),
             ),
-            child: AvatarWidget(user: _otherUser, size: 52),
+            child: Center(child: _goldIcon('microphone', 30)),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  children: [
-                    _badge(
-                      Icons.star,
-                      '${widget.profile.level}',
-                      const Color(0xFF20C4A8),
-                    ),
-                    _badge(
-                      Icons.favorite,
-                      widget.profile.country.isEmpty
-                          ? 'PK'
-                          : widget.profile.country,
-                      const Color(0xFFF0A58A),
-                    ),
-                    if (widget.profile.familyId == 'sweet-family')
-                      const FamilyPill(name: 'Sweet Family', compact: true)
-                    else if (widget.profile.familyId.isNotEmpty)
-                      _badge(Icons.people, 'Family', const Color(0xFFF2B544)),
-                  ],
-                ),
-                const SizedBox(height: 6),
                 Text(
-                  'Mini Voice Party ID:$shortId',
+                  'Mini Voice Party',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTheme.body(14, color: AppTheme.muted),
+                  style: AppTheme.display(19).copyWith(color: Colors.white),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  'ID: $shortId',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.body(14, color: const Color(0xFFD9B8A6)),
                 ),
               ],
             ),
           ),
-          const SizedBox(width: 8),
-          OutlinedButton.icon(
+          const SizedBox(width: 10),
+          FilledButton(
             onPressed: _tracking ? null : () => _track(state),
-            icon: _tracking
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(
-                    Icons.door_front_door_outlined,
-                    size: 18,
-                    color: Color(0xFFF2A65A),
-                  ),
-            label: Text(
-              'Track',
-              style: AppTheme.body(
-                15,
-                weight: FontWeight.w700,
-                color: AppTheme.champagne,
-              ),
-            ),
-            style: OutlinedButton.styleFrom(
-              side: BorderSide(color: AppTheme.gold.withValues(alpha: 0.6)),
+            style: FilledButton.styleFrom(
+              backgroundColor: _gold,
+              foregroundColor: _dark,
+              disabledBackgroundColor: _gold.withValues(alpha: 0.55),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(999),
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _badge(IconData icon, String label, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 13, color: Colors.white),
-          const SizedBox(width: 4),
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTheme.body(
-                12,
-                weight: FontWeight.w800,
-                color: Colors.white,
-              ),
-            ),
+            child: _tracking
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: _dark,
+                    ),
+                  )
+                : Text(
+                    'Track',
+                    style: AppTheme.body(
+                      16,
+                      weight: FontWeight.w800,
+                      color: _dark,
+                    ),
+                  ),
           ),
         ],
       ),
@@ -501,73 +540,137 @@ class _ChatScreenState extends State<ChatScreen> {
   String _dayKey(DateTime? time) =>
       time == null ? '' : '${time.year}-${time.month}-${time.day}';
 
-  String _dateStamp(DateTime time) =>
-      '${time.year}-${time.month}-${time.day} ${time.hour}:${time.minute.toString().padLeft(2, '0')}';
+  String _timeStamp(DateTime time) =>
+      '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+
+  String _dateStamp(DateTime time) {
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    return '${time.day} ${months[time.month - 1]}, ${_timeStamp(time)}';
+  }
 
   Widget _bubble(AppState state, UserProfile me, ChatMessage message) {
     final mine = message.isMe;
-    final avatar = AvatarWidget(
-      user: mine
-          ? AppUser(
-              id: 0,
-              uid: me.uid,
-              name: me.nickname,
-              level: me.level,
-              country: me.country,
-              bio: me.bio,
-              avatarUrl: me.avatarUrl,
-              avatarPreset: me.avatarPreset,
-            )
-          : _otherUser,
-      size: 42,
-    );
     final hasImage = CloudinaryService.isValidAvatarUrl(message.imageUrl);
-    final content = VipBubble(
-      vipTier: mine ? state.vipTier : widget.profile.vipTier,
-      svipTier: mine ? state.svipTier : widget.profile.svipTier,
-      child: Container(
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.of(context).size.width * 0.68,
-        ),
-        padding: hasImage
-            ? EdgeInsets.zero
-            : const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: VipBubbleStyle.decoration(
-          vipTier: mine ? state.vipTier : widget.profile.vipTier,
-          svipTier: mine ? state.svipTier : widget.profile.svipTier,
-          radius: 18,
-        ),
-        child: hasImage
-            ? ClipRRect(
-                borderRadius: BorderRadius.circular(18),
-                child: Image.network(
-                  message.imageUrl,
-                  width: 210,
-                  fit: BoxFit.cover,
-                  cacheWidth: 640,
-                  errorBuilder: (_, _, _) => const SizedBox(
-                    width: 210,
-                    height: 140,
-                    child: Icon(Icons.broken_image_outlined),
-                  ),
-                ),
-              )
-            : Text(
-                message.text,
-                style: AppTheme.body(16, color: AppTheme.text),
-              ),
-      ),
+    final vipTier = message.vipTier > 0
+        ? message.vipTier
+        : mine
+        ? state.vipTier
+        : widget.profile.vipTier;
+    final svipTier = message.svipTier > 0
+        ? message.svipTier
+        : mine
+        ? state.svipTier
+        : widget.profile.svipTier;
+    final radius = BorderRadius.only(
+      topLeft: const Radius.circular(24),
+      topRight: const Radius.circular(24),
+      bottomLeft: Radius.circular(mine ? 24 : 24),
+      bottomRight: Radius.circular(mine ? 4 : 24),
     );
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+    final content = Container(
+      constraints: BoxConstraints(
+        maxWidth: MediaQuery.of(context).size.width * (mine ? 0.72 : 0.66),
+      ),
+      padding: hasImage
+          ? EdgeInsets.zero
+          : const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+      decoration: BoxDecoration(
+        gradient: mine
+            ? const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFFFFE29A), Color(0xFFF7B733)],
+              )
+            : null,
+        color: mine ? null : const Color(0xFF45121F).withValues(alpha: 0.94),
+        borderRadius: radius,
+        border: mine ? null : Border.all(color: const Color(0xFF7A3040)),
+      ),
+      child: hasImage
+          ? ClipRRect(
+              borderRadius: radius,
+              child: Image.network(
+                message.imageUrl,
+                width: 210,
+                fit: BoxFit.cover,
+                cacheWidth: 640,
+                errorBuilder: (_, _, _) => const SizedBox(
+                  width: 210,
+                  height: 140,
+                  child: Icon(Icons.broken_image_outlined, color: _gold),
+                ),
+              ),
+            )
+          : Text(
+              message.text,
+              style: AppTheme.body(16, color: mine ? _dark : Colors.white),
+            ),
+    );
+    final meta = Padding(
+      padding: EdgeInsets.only(top: 5, left: mine ? 0 : 56),
       child: Row(
         mainAxisAlignment: mine
             ? MainAxisAlignment.end
             : MainAxisAlignment.start,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: mine
-            ? [content, const SizedBox(width: 10), avatar]
-            : [avatar, const SizedBox(width: 10), content],
+        children: [
+          if (message.createdAt != null)
+            Text(
+              _timeStamp(message.createdAt!),
+              style: AppTheme.body(12, color: const Color(0xFFD9B8A6)),
+            ),
+          if (mine) ...[
+            const SizedBox(width: 5),
+            Text('✓', style: AppTheme.body(12, color: const Color(0xFFD9B8A6))),
+          ],
+          if (svipTier > 0 || vipTier > 0) ...[
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+              decoration: BoxDecoration(
+                color: _dark.withValues(alpha: 0.72),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: _gold, width: 1.4),
+              ),
+              child: Text(
+                svipTier > 0 ? 'SVIP $svipTier' : 'VIP $vipTier',
+                style: AppTheme.body(12, weight: FontWeight.w800, color: _gold),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        crossAxisAlignment: mine
+            ? CrossAxisAlignment.end
+            : CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: mine
+                ? MainAxisAlignment.end
+                : MainAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: mine
+                ? [content]
+                : [_chatAvatar(44), const SizedBox(width: 12), content],
+          ),
+          meta,
+        ],
       ),
     );
   }
@@ -575,39 +678,51 @@ class _ChatScreenState extends State<ChatScreen> {
   Widget _bottomBar(AppState state, UserProfile me) {
     final hasText = _ctrl.text.trim().isNotEmpty;
     return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF180307).withValues(alpha: 0.88),
-        border: Border(
-          top: BorderSide(color: AppTheme.gold.withValues(alpha: 0.45)),
-        ),
-      ),
+      decoration: const BoxDecoration(color: Color(0xFF200308)),
       child: SafeArea(
         top: false,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(10, 10, 12, 4),
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  IconButton(
-                    tooltip: 'Voice message',
-                    icon: const Icon(Icons.mic_none, size: 28),
-                    color: AppTheme.text,
-                    onPressed: () => _snack('Voice messages are coming soon.'),
+                  _toolIcon(
+                    asset: 'image',
+                    tooltip: 'Send photo',
+                    busy: _sendingImage,
+                    onTap: _sendingImage ? null : () => _sendImage(state, me),
                   ),
+                  _toolIcon(
+                    asset: 'gift',
+                    tooltip: 'Send gift',
+                    onTap: () => _giftSheet(state, me),
+                  ),
+                  _toolIcon(
+                    asset: 'music-note',
+                    tooltip: 'Music',
+                    onTap: () =>
+                        _snack('Music sharing in private chat is coming soon.'),
+                  ),
+                  const SizedBox(width: 6),
                   Expanded(
                     child: Container(
+                      height: 54,
                       decoration: BoxDecoration(
-                        color: AppTheme.card2.withValues(alpha: 0.9),
+                        color: _panel,
                         borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: _gold.withValues(alpha: 0.55),
+                        ),
                       ),
                       child: Row(
                         children: [
                           Expanded(
                             child: TextField(
                               controller: _ctrl,
-                              style: AppTheme.body(16, color: AppTheme.text),
+                              style: AppTheme.body(16, color: Colors.white),
                               focusNode: _focus,
                               maxLength: 500,
                               onChanged: (_) => setState(() {}),
@@ -620,7 +735,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                 hintText: 'Say hi~',
                                 hintStyle: AppTheme.body(
                                   16,
-                                  color: AppTheme.muted,
+                                  color: const Color(0xFFD9B8A6),
                                 ),
                                 counterText: '',
                                 border: InputBorder.none,
@@ -634,13 +749,7 @@ class _ChatScreenState extends State<ChatScreen> {
                           ),
                           IconButton(
                             tooltip: 'Emoji',
-                            icon: Icon(
-                              _emojiOpen
-                                  ? Icons.keyboard_outlined
-                                  : Icons.emoji_emotions_outlined,
-                              size: 28,
-                            ),
-                            color: AppTheme.text,
+                            icon: _goldIcon('smiley', 28),
                             onPressed: () {
                               setState(() => _emojiOpen = !_emojiOpen);
                               if (_emojiOpen) {
@@ -654,40 +763,28 @@ class _ChatScreenState extends State<ChatScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 10),
                   Material(
-                    color: hasText ? AppTheme.festiveRed : AppTheme.card2,
+                    color: _gold,
                     shape: const CircleBorder(),
-                    child: IconButton(
-                      tooltip: 'Send',
-                      icon: Icon(
-                        Icons.send,
-                        size: 22,
-                        color: hasText ? Colors.white : AppTheme.muted,
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: hasText
+                          ? () => _send(state, me)
+                          : () => _snack('Voice messages are coming soon.'),
+                      child: SizedBox(
+                        width: 58,
+                        height: 58,
+                        child: Center(
+                          child: _goldIcon(
+                            hasText
+                                ? 'paper-plane-right-dark'
+                                : 'microphone-dark',
+                            30,
+                          ),
+                        ),
                       ),
-                      onPressed: hasText ? () => _send(state, me) : null,
                     ),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(22, 6, 22, 12),
-              child: Row(
-                children: [
-                  _toolIcon(
-                    icon: Icons.image,
-                    color: const Color(0xFF35B6F2),
-                    tooltip: 'Send photo',
-                    busy: _sendingImage,
-                    onTap: _sendingImage ? null : () => _sendImage(state, me),
-                  ),
-                  const SizedBox(width: 90),
-                  _toolIcon(
-                    icon: Icons.card_giftcard,
-                    color: const Color(0xFFF24E9E),
-                    tooltip: 'Send gift',
-                    onTap: () => _giftSheet(state, me),
                   ),
                 ],
               ),
@@ -700,30 +797,28 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Widget _toolIcon({
-    required IconData icon,
-    required Color color,
+    required String asset,
     required String tooltip,
     required VoidCallback? onTap,
     bool busy = false,
   }) {
     return Tooltip(
       message: tooltip,
-      child: Material(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(14),
-          onTap: onTap,
-          child: SizedBox(
-            width: 52,
-            height: 52,
-            child: busy
-                ? const Padding(
-                    padding: EdgeInsets.all(14),
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Icon(icon, size: 34, color: color),
-          ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: onTap,
+        child: SizedBox(
+          width: 42,
+          height: 48,
+          child: busy
+              ? const Padding(
+                  padding: EdgeInsets.all(12),
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: _gold,
+                  ),
+                )
+              : Center(child: _goldIcon(asset, 30)),
         ),
       ),
     );
