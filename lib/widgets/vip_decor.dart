@@ -580,30 +580,54 @@ class _VipMicEffectState extends State<VipMicEffect>
     final style = VipStyle.of(widget.tier);
     if (style == null || !_active) return const SizedBox.shrink();
     final amp = 0.45 + 0.55 * widget.level.clamp(0.0, 1.0);
+    final box = widget.size * 1.5;
     return IgnorePointer(
       child: AnimatedBuilder(
         animation: _anim,
         builder: (_, _) {
-          final pulse = 0.5 + 0.5 * math.sin(_anim.value * math.pi * 2);
-          final scale = 1 + 0.03 * amp * pulse;
-          return Opacity(
-            opacity: 0.55 + 0.45 * pulse,
-            child: Transform.scale(
-              scale: scale,
-              child: Image.asset(
-                VipStyle.speakingAsset(widget.tier),
-                filterQuality: FilterQuality.high,
-                // Asset hole is ~0.58 of the art; at 1.9x the arcs
-                // became a seat-wide golden disc over the frame.
-                // 1.15x aligns the arcs with the DP hole.
-                width: widget.size * 1.15,
-                height: widget.size * 1.15,
-                fit: BoxFit.contain,
-                errorBuilder: (_, _, _) => CustomPaint(
-                  size: Size.square(widget.size * 1.7),
+          final wave = math.sin(_anim.value * math.pi * 2);
+          final pulse = 0.5 + 0.5 * wave;
+          // The exact supplied mic-wave design itself moves while
+          // seated and speaking: it breathes with the voice level
+          // and sways, with expanding tier rings around it. On a
+          // seat it sits behind the DP/frame, so only its moving
+          // outer wave shows and the face stays clear.
+          return SizedBox(
+            width: box,
+            height: box,
+            child: Stack(
+              alignment: Alignment.center,
+              clipBehavior: Clip.none,
+              children: [
+                CustomPaint(
+                  size: Size.square(box),
                   painter: _VipMicPainter(style, _anim.value, amp, widget.tier),
                 ),
-              ),
+                Opacity(
+                  opacity: 0.72 + 0.28 * pulse,
+                  child: Transform.rotate(
+                    angle: wave * 0.045,
+                    child: Transform.scale(
+                      scale: 0.94 + 0.10 * amp * pulse,
+                      child: Image.asset(
+                        VipStyle.micWaveAsset(widget.tier),
+                        filterQuality: FilterQuality.high,
+                        width: box,
+                        height: box,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) => Image.asset(
+                          VipStyle.speakingAsset(widget.tier),
+                          filterQuality: FilterQuality.high,
+                          width: box,
+                          height: box,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           );
         },
@@ -1056,38 +1080,97 @@ class _SvipMicEffectState extends State<SvipMicEffect>
     final style = SvipDecor.styleOf(widget.tier);
     if (style == null || !_active) return const SizedBox.shrink();
     final amp = 0.45 + 0.55 * widget.level.clamp(0.0, 1.0);
-    final box = widget.size * 1.9;
+    final box = widget.size * 1.55;
     return IgnorePointer(
       child: AnimatedBuilder(
         animation: _anim,
         builder: (_, _) {
-          final pulse = 0.5 + 0.5 * math.sin(_anim.value * math.pi * 2);
-          return Stack(
-            alignment: Alignment.center,
-            children: [
-              CustomPaint(
-                size: Size.square(box),
-                painter: _SvipRingPainter(style, _anim.value, amp, widget.tier),
-              ),
-              Opacity(
-                opacity: 0.35 + 0.40 * pulse,
-                child: Transform.scale(
-                  scale: 0.82 + 0.05 * amp * pulse,
-                  child: Image.asset(
-                    SvipDecor.frameAsset(widget.tier),
-                    filterQuality: FilterQuality.high,
-                    width: box,
-                    height: box,
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+          final wave = math.sin(_anim.value * math.pi * 2);
+          final pulse = 0.5 + 0.5 * wave;
+          return SizedBox(
+            width: box,
+            height: box,
+            child: Stack(
+              alignment: Alignment.center,
+              clipBehavior: Clip.none,
+              children: [
+                CustomPaint(
+                  size: Size.square(box),
+                  painter: _SvipRingPainter(
+                    style,
+                    _anim.value,
+                    amp,
+                    widget.tier,
                   ),
                 ),
-              ),
-            ],
+                Opacity(
+                  opacity: 0.45 + 0.45 * pulse,
+                  child: Transform.rotate(
+                    angle: wave * 0.05,
+                    child: Transform.scale(
+                      scale: 0.90 + 0.12 * amp * pulse,
+                      child: Image.asset(
+                        SvipDecor.frameAsset(widget.tier),
+                        filterQuality: FilterQuality.high,
+                        width: box,
+                        height: box,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           );
         },
       ),
     );
+  }
+}
+
+/// Functional seated mic wave for VIP/SVIP users. SVIP wins over
+/// VIP, and the wave moves only while the seated user is really
+/// speaking and unmuted.
+class TierMicWaveEffect extends StatelessWidget {
+  final int vipTier;
+  final int svipTier;
+  final bool speaking;
+  final bool muted;
+  final double level;
+  final double size;
+  const TierMicWaveEffect({
+    super.key,
+    required this.vipTier,
+    required this.svipTier,
+    required this.speaking,
+    required this.muted,
+    this.level = 0,
+    required this.size,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (!speaking || muted) return const SizedBox.shrink();
+    if (SvipDecor.isValid(svipTier)) {
+      return SvipMicEffect(
+        tier: svipTier,
+        speaking: speaking,
+        muted: muted,
+        level: level,
+        size: size,
+      );
+    }
+    if (VipStyle.of(vipTier) != null) {
+      return VipMicEffect(
+        tier: vipTier,
+        speaking: speaking,
+        muted: muted,
+        level: level,
+        size: size,
+      );
+    }
+    return const SizedBox.shrink();
   }
 }
 

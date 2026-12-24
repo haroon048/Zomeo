@@ -2626,6 +2626,22 @@ class _RoomScreenState extends State<RoomScreen> {
         user.uid == state.currentRoom!.hostUid;
     final showWave =
         user != null && user.equippedMicWaveId.isNotEmpty && speaking;
+    // VIP/SVIP mic wave is functional on the seat, not only a
+    // preview on the VIP screen: while seated, unmuted and really
+    // speaking, the tier wave moves behind the DP/frame. An
+    // equipped store mic wave still wins, so waves never stack.
+    final showTierWave =
+        user != null &&
+        speaking &&
+        !showWave &&
+        (SvipDecor.isValid(user.svipTier) ||
+            VipStyle.of(user.vipTier) != null);
+    final speakingLevel = user == null
+        ? 0.0
+        : (state.speakingLevels[user.uid] ?? 0) >
+                (member?.speakingLevel ?? 0)
+        ? (state.speakingLevels[user.uid] ?? 0)
+        : (member?.speakingLevel ?? 0);
     // Running gift total for this seat in this room session:
     // gift box + total (600 + 1000 = 1.6k) stays under the seat
     // until this user leaves the room. No ID number, no tag and
@@ -2688,10 +2704,7 @@ class _RoomScreenState extends State<RoomScreen> {
         seatMode: true,
         speaking: speaking,
         muted: user.muted,
-        level:
-            (state.speakingLevels[user.uid] ?? 0) > (member?.speakingLevel ?? 0)
-            ? (state.speakingLevels[user.uid] ?? 0)
-            : (member?.speakingLevel ?? 0),
+        level: speakingLevel,
       );
       if (!speaking &&
           !isCp &&
@@ -2759,9 +2772,9 @@ class _RoomScreenState extends State<RoomScreen> {
     if (isHostSeat && !hasFrame) {
       decorated = _HostGlow(child: decorated);
     }
-    if (speaking && !showWave) {
+    if (speaking && !showWave && !showTierWave) {
       decorated = _SpeakingRing(
-        level: state.speakingLevels[user.uid] ?? 0,
+        level: speakingLevel,
         // Framed seat: ring hugs the DP hole, never the whole
         // seat, so it cannot cover the frame wings/banner.
         size: hasFrame ? circleD * 1.52 : seatBoxW,
@@ -2783,6 +2796,21 @@ class _RoomScreenState extends State<RoomScreen> {
               clipBehavior: Clip.none,
               alignment: Alignment.center,
               children: [
+                if (showTierWave)
+                  Positioned.fill(
+                    child: OverflowBox(
+                      maxWidth: circleD * 1.7,
+                      maxHeight: circleD * 1.7,
+                      child: TierMicWaveEffect(
+                        vipTier: user.vipTier,
+                        svipTier: user.svipTier,
+                        speaking: speaking,
+                        muted: user.muted,
+                        level: speakingLevel,
+                        size: circleD,
+                      ),
+                    ),
+                  ),
                 decorated,
                 // Equipped mic wave runs ABOVE the frame (it was
                 // hidden behind the frame art) with expanding rings

@@ -623,12 +623,12 @@ class _VipScreenState extends State<VipScreen>
                 level: 0.8,
                 size: 42,
               )
-            : Image.asset(
-                VipStyle.micWaveAsset(_tier),
-                width: 64,
-                height: 64,
-                fit: BoxFit.contain,
-                filterQuality: FilterQuality.high,
+            : VipMicEffect(
+                tier: _tier,
+                speaking: true,
+                muted: false,
+                level: 0.8,
+                size: 42,
               ),
       ),
     ];

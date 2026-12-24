@@ -58,6 +58,84 @@ void main() {
     expect(find.byType(Image), findsOneWidget);
   });
 
+  testWidgets('SVIP/VIP seated tier wave moves only while speaking', (
+    tester,
+  ) async {
+    Widget w({
+      int vip = 0,
+      int svip = 0,
+      bool speaking = true,
+      bool muted = false,
+    }) => MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: TierMicWaveEffect(
+            vipTier: vip,
+            svipTier: svip,
+            speaking: speaking,
+            muted: muted,
+            level: 0.8,
+            size: 48,
+          ),
+        ),
+      ),
+    );
+
+    // VIP1-8: exact supplied mic-wave art, animated transform.
+    for (var tier = 1; tier <= 8; tier++) {
+      await tester.pumpWidget(w(vip: tier));
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(find.byType(VipMicEffect), findsOneWidget);
+      final image = tester.widget<Image>(find.byType(Image));
+      expect(
+        (image.image as AssetImage).assetName,
+        VipStyle.micWaveAsset(tier),
+      );
+      final before = tester
+          .widgetList<Transform>(find.byType(Transform))
+          .map((t) => t.transform.storage.toString())
+          .join();
+      await tester.pump(const Duration(milliseconds: 300));
+      final after = tester
+          .widgetList<Transform>(find.byType(Transform))
+          .map((t) => t.transform.storage.toString())
+          .join();
+      expect(after, isNot(before));
+    }
+
+    // SVIP1-5: animated tier wave; SVIP wins over VIP.
+    for (var tier = 1; tier <= 5; tier++) {
+      await tester.pumpWidget(w(vip: 8, svip: tier));
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(find.byType(SvipMicEffect), findsOneWidget);
+      expect(find.byType(VipMicEffect), findsNothing);
+      final before = tester
+          .widgetList<Transform>(find.byType(Transform))
+          .map((t) => t.transform.storage.toString())
+          .join();
+      await tester.pump(const Duration(milliseconds: 300));
+      final after = tester
+          .widgetList<Transform>(find.byType(Transform))
+          .map((t) => t.transform.storage.toString())
+          .join();
+      expect(after, isNot(before));
+    }
+
+    await tester.pumpWidget(w(vip: 8, svip: 3, speaking: false));
+    expect(find.byType(VipMicEffect), findsNothing);
+    expect(find.byType(SvipMicEffect), findsNothing);
+    await tester.pumpWidget(w(vip: 8, svip: 3, muted: true));
+    expect(find.byType(VipMicEffect), findsNothing);
+    expect(find.byType(SvipMicEffect), findsNothing);
+
+    // Room seat really uses it (not only the VIP-screen preview),
+    // and the generic ring does not stack on top of it.
+    final room = File('lib/views/room/room_screen.dart').readAsStringSync();
+    expect(room, contains('TierMicWaveEffect('));
+    expect(room, contains('showTierWave'));
+    expect(room, contains('speaking && !showWave && !showTierWave'));
+  });
+
   test('vip assets paths per tier', () {
     for (var t = 1; t <= 8; t++) {
       expect(VipStyle.frameAsset(t), 'assets/vip/vip-$t-frame.png');
