@@ -229,6 +229,18 @@ class LevelScreen extends StatelessWidget {
                 },
               ),
               const SizedBox(height: 22),
+              _milestoneSection(
+                receiving: false,
+                title: 'Sending milestone badges',
+                currentLevel: state.senderLevel,
+              ),
+              const SizedBox(height: 22),
+              _milestoneSection(
+                receiving: true,
+                title: 'Receiving milestone badges',
+                currentLevel: state.receiverLevel,
+              ),
+              const SizedBox(height: 22),
               Row(
                 children: [
                   const Icon(
@@ -324,6 +336,107 @@ class LevelScreen extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _milestoneSection({
+    required bool receiving,
+    required String title,
+    required int currentLevel,
+  }) {
+    final currentMilestone = MilestoneLevelBadge.milestoneForLevel(
+      currentLevel,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(
+              receiving ? Icons.favorite : Icons.card_giftcard,
+              color: AppTheme.gold2,
+              size: 21,
+            ),
+            const SizedBox(width: 7),
+            Expanded(child: Text(title, style: AppTheme.display(18))),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          currentMilestone == 0
+              ? 'Reach Lv 10 to unlock the first badge automatically.'
+              : 'Current badge: LV$currentMilestone. It upgrades automatically at the next milestone.',
+          style: AppTheme.body(12.5, color: AppTheme.muted),
+        ),
+        const SizedBox(height: 10),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 4,
+            crossAxisSpacing: 8,
+            mainAxisSpacing: 10,
+            childAspectRatio: 0.78,
+          ),
+          itemCount: MilestoneLevelBadge.milestones.length,
+          itemBuilder: (context, i) {
+            final milestone = MilestoneLevelBadge.milestones[i];
+            final earned = currentLevel >= milestone;
+            final current = milestone == currentMilestone;
+            return Column(
+              children: [
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.all(7),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.28),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: current
+                            ? AppTheme.gold2
+                            : AppTheme.gold.withValues(
+                                alpha: earned ? 0.65 : 0.25,
+                              ),
+                        width: current ? 1.6 : 1,
+                      ),
+                      boxShadow: earned
+                          ? [
+                              BoxShadow(
+                                color: AppTheme.gold.withValues(alpha: 0.28),
+                                blurRadius: 14,
+                              ),
+                            ]
+                          : null,
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.contain,
+                      child: MilestoneLevelBadge(
+                        receiving: receiving,
+                        level: milestone,
+                        size: 76,
+                        locked: !earned,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  current
+                      ? 'Current'
+                      : earned
+                      ? 'Earned'
+                      : 'Lv $milestone',
+                  style: AppTheme.body(
+                    10.5,
+                    weight: FontWeight.w700,
+                    color: earned ? AppTheme.gold2 : AppTheme.muted,
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ],
     );
   }
 

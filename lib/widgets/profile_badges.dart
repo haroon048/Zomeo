@@ -444,6 +444,119 @@ class _DragonWingsFirePainter extends CustomPainter {
       old.t != t || old.enabled != enabled || old.seed != seed;
 }
 
+/// Exact supplied Sending/Receiving milestone badge artwork.
+/// A user automatically wears the highest milestone reached:
+/// level 10-19 wears LV10, 20-29 wears LV20, and so on to LV70.
+/// Below level 10 no milestone badge is shown.
+class MilestoneLevelBadge extends StatelessWidget {
+  final bool receiving;
+  final int level;
+  final double size;
+  final bool locked;
+  final bool animated;
+  const MilestoneLevelBadge({
+    super.key,
+    required this.receiving,
+    required this.level,
+    this.size = 48,
+    this.locked = false,
+    this.animated = true,
+  });
+
+  static const milestones = [10, 20, 30, 40, 50, 60, 70];
+
+  static int milestoneForLevel(int level) =>
+      level < 10 ? 0 : (level.clamp(10, 70) ~/ 10) * 10;
+
+  static String assetFor({required bool receiving, required int milestone}) =>
+      'assets/cards/${receiving ? 'receiving' : 'sending'}-milestone-lv$milestone.png';
+
+  @override
+  Widget build(BuildContext context) {
+    final milestone = locked
+        ? (milestones.contains(level) ? level : milestoneForLevel(level))
+        : milestoneForLevel(level);
+    if (milestone == 0) return const SizedBox.shrink();
+    final side = receiving ? 'Receiving' : 'Sending';
+    Widget art = Image.asset(
+      assetFor(receiving: receiving, milestone: milestone),
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.high,
+      errorBuilder: (_, _, _) => SizedBox(width: size, height: size),
+    );
+    if (locked) {
+      art = Opacity(
+        opacity: 0.48,
+        child: ColorFiltered(
+          colorFilter: const ColorFilter.matrix([
+            0.35,
+            0.35,
+            0.35,
+            0,
+            0,
+            0.35,
+            0.35,
+            0.35,
+            0,
+            0,
+            0.35,
+            0.35,
+            0.35,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+          ]),
+          child: art,
+        ),
+      );
+    }
+    return Semantics(
+      label: '$side milestone LV$milestone badge${locked ? ', locked' : ''}',
+      image: true,
+      child: MilestoneBadgeMotion(
+        enabled: animated && !locked,
+        seed: milestone + (receiving ? 3 : 0),
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: Stack(
+            alignment: Alignment.center,
+            clipBehavior: Clip.none,
+            children: [
+              art,
+              if (locked)
+                Positioned(
+                  right: 0,
+                  bottom: 0,
+                  child: Container(
+                    width: size * 0.30,
+                    height: size * 0.30,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: AppTheme.goldGradient,
+                      border: Border.all(color: AppTheme.champagne),
+                    ),
+                    child: Icon(
+                      Icons.lock,
+                      size: size * 0.18,
+                      color: AppTheme.darkText,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Exact supplied premium honors artwork, as-it-is. Used for
 /// medals and badge medallions instead of drawn plain icons.
 class PremiumHonorsBadge extends StatelessWidget {
@@ -1184,6 +1297,20 @@ class ProfileTags extends StatelessWidget {
           LevelPill(level: level, compact: compact),
         if (showLevelCharm && charm > 0)
           CharmPill(value: charm, compact: compact),
+        // Exact milestone badges unlock automatically at LV10,
+        // LV20 ... LV70 on each side and upgrade by themselves.
+        if (level >= 10)
+          MilestoneLevelBadge(
+            receiving: false,
+            level: level,
+            size: compact ? 34 : 46,
+          ),
+        if (charm >= 10)
+          MilestoneLevelBadge(
+            receiving: true,
+            level: charm,
+            size: compact ? 34 : 46,
+          ),
         if (familyName.isNotEmpty && familyName != 'No family')
           FamilyPill(name: familyName, compact: compact),
         for (final r in roles)

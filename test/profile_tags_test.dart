@@ -34,6 +34,14 @@ void main() {
     }
     expect(find.bySemanticsLabel('Sender level 18'), findsOneWidget);
     expect(find.bySemanticsLabel('Receiver level 29'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('Sending milestone LV10 badge'),
+      findsOneWidget,
+    );
+    expect(
+      find.bySemanticsLabel('Receiving milestone LV20 badge'),
+      findsOneWidget,
+    );
     expect(find.byType(SvipBadge), findsOneWidget);
   });
 

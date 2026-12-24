@@ -22,6 +22,20 @@ void main() {
     }
   });
 
+  test('exact sending receiving milestone artwork is installed', () {
+    for (final side in ['sending', 'receiving']) {
+      for (final lv in MilestoneLevelBadge.milestones) {
+        final file = File('assets/cards/$side-milestone-lv$lv.png');
+        expect(file.existsSync(), isTrue, reason: file.path);
+        expect(file.lengthSync(), greaterThan(30000), reason: file.path);
+      }
+    }
+    expect(MilestoneLevelBadge.milestoneForLevel(9), 0);
+    expect(MilestoneLevelBadge.milestoneForLevel(10), 10);
+    expect(MilestoneLevelBadge.milestoneForLevel(29), 20);
+    expect(MilestoneLevelBadge.milestoneForLevel(70), 70);
+  });
+
   testWidgets('level screen shows exact badges and perks', (tester) async {
     await tester.pumpWidget(
       ChangeNotifierProvider<AppState>(
@@ -36,7 +50,9 @@ void main() {
     expect(find.text('Receiving level  Lv 0'), findsOneWidget);
     expect(find.text('Badges'), findsOneWidget);
     expect(find.text('Perks'), findsOneWidget);
-    expect(find.byIcon(Icons.lock), findsNWidgets(4));
+    expect(find.byIcon(Icons.lock), findsNWidgets(18));
+    expect(find.text('Sending milestone badges'), findsOneWidget);
+    expect(find.text('Receiving milestone badges'), findsOneWidget);
     expect(find.text('Sending Lv 10'), findsOneWidget);
     expect(find.text('Receiving Lv 25'), findsOneWidget);
     final assets = tester
@@ -57,7 +73,7 @@ void main() {
     final motions = tester
         .widgetList<MilestoneBadgeMotion>(find.byType(MilestoneBadgeMotion))
         .toList();
-    expect(motions, hasLength(4));
+    expect(motions, hasLength(18));
     expect(motions.every((m) => !m.enabled), isTrue);
     expect(tester.takeException(), isNull);
   });

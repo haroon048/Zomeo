@@ -2028,7 +2028,65 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
           ),
         ],
       ),
-      const SizedBox(height: 10),
+      const SizedBox(height: 12),
+      _label('$side milestone badges (automatic)'),
+      const SizedBox(height: 6),
+      _note(
+        'These exact badges appear automatically on the profile '
+        'when the user reaches LV10, LV20 ... LV70. Tap a badge '
+        'to edit that milestone threshold below.',
+      ),
+      const SizedBox(height: 8),
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (final milestone in MilestoneLevelBadge.milestones)
+              Padding(
+                padding: const EdgeInsets.only(right: 10),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () => setState(() {
+                    _levelTier = milestone;
+                    _syncLevelThresholdField();
+                  }),
+                  child: Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.35),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: _levelTier == milestone
+                            ? const Color(0xFFFFC400)
+                            : Colors.white24,
+                        width: _levelTier == milestone ? 1.6 : 1,
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        MilestoneLevelBadge(
+                          receiving: _levelReceiving,
+                          level: milestone,
+                          size: 72,
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          'LV$milestone',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 12),
       _label('Level'),
       DropdownButtonFormField<int>(
         initialValue: _levelTier,
