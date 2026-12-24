@@ -148,6 +148,17 @@ class MeScreen extends StatelessWidget {
                       ),
                       _menuRow(
                         context,
+                        Icons.groups_outlined,
+                        'Agency center',
+                        () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const AgencyScreen(),
+                          ),
+                        ),
+                        trailing: _agencyBadge(state),
+                      ),
+                      _menuRow(
+                        context,
                         Icons.image_outlined,
                         'Upload room theme',
                         () => Navigator.of(context).push(
@@ -263,16 +274,6 @@ class MeScreen extends StatelessWidget {
                         () => Navigator.of(context).push(
                           MaterialPageRoute(
                             builder: (_) => const TasksScreen(),
-                          ),
-                        ),
-                      ),
-                      _menuRow(
-                        context,
-                        Icons.groups_outlined,
-                        'Agency',
-                        () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const AgencyScreen(),
                           ),
                         ),
                       ),
@@ -1142,6 +1143,26 @@ class MeScreen extends StatelessWidget {
     );
   }
 
+  /// Exact Agency badge on the Agency center row, only for an
+  /// account that really is an agency.
+  Widget? _agencyBadge(AppState state) {
+    final profile = state.myProfile;
+    final isAgency =
+        state.adminUser?.role == 'agency' ||
+        state.isGlobalManager ||
+        (profile?.agencyId.trim().isNotEmpty ?? false) ||
+        (profile?.tags.any((t) => t.trim().toLowerCase() == 'agency') ?? false);
+    if (!isAgency) return null;
+    return const Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        RoleTagPill(label: 'Agency', height: 20),
+        SizedBox(width: 6),
+        Icon(Icons.chevron_right, size: 19, color: AppTheme.muted),
+      ],
+    );
+  }
+
   Widget _menuRow(
     BuildContext context,
     IconData icon,
@@ -1158,24 +1179,7 @@ class MeScreen extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
           child: Row(
             children: [
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Icon(icon, size: 28, color: AppTheme.gold2),
-                  Positioned(
-                    right: -2,
-                    bottom: -1,
-                    child: Container(
-                      width: 8,
-                      height: 8,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFF14B8A6),
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+              Icon(icon, size: 28, color: AppTheme.gold2),
               const SizedBox(width: 14),
               Expanded(
                 child: Text(

@@ -8,6 +8,7 @@ import '../models/report_item.dart';
 import '../models/room_model.dart';
 import '../models/support_message.dart';
 import '../models/user_profile.dart';
+import '../models/wallet_model.dart';
 import '../models/withdrawal_request.dart';
 
 class Phase5Service {
@@ -238,6 +239,80 @@ class Phase5Service {
           });
           return items;
         });
+  }
+
+  /// Hosts assigned to an agency. A host's `hostAgencyId` holds
+  /// either the agency code (`agencyId` on the agency owner's
+  /// profile) or the agency owner's uid, depending on how the
+  /// panel assigned it, so both values are matched.
+  Stream<List<UserProfile>> agencyHostsStream(List<String> agencyCodes) {
+    final codes = agencyCodes
+        .map((c) => c.trim())
+        .where((c) => c.isNotEmpty)
+        .toSet()
+        .take(10)
+        .toList();
+    if (!isReady || codes.isEmpty) return Stream.value([]);
+    return firestore
+        .collection('users')
+        .where('hostAgencyId', whereIn: codes)
+        .limit(100)
+        .snapshots()
+        .map((snapshot) {
+          final hosts = snapshot.docs
+              .map((doc) => UserProfile.fromMap(doc.id, doc.data()))
+              .toList();
+          hosts.sort(
+            (a, b) =>
+                a.nickname.toLowerCase().compareTo(b.nickname.toLowerCase()),
+          );
+          return hosts;
+        });
+  }
+
+  Future<Map<String, WalletModel>> agencyHostWallets(
+    List<String> hostUids,
+  ) async {
+    if (!isReady || hostUids.isEmpty) return {};
+    final snaps = await Future.wait(
+      hostUids.map((uid) => firestore.collection('wallets').doc(uid).get()),
+    );
+    return {
+      for (final snap in snaps)
+        if (snap.exists && snap.data() != null)
+          snap.id: WalletModel.fromMap(snap.id, snap.data()!),
+    };
+  }
+
+  /// Withdrawal records for the agency's hosts (plus the agency
+  /// owner's own records when their uid is included). Firestore
+  /// rules only allow this for the agency manager of those hosts.
+  Future<List<WithdrawalRequest>> agencyWithdrawals(List<String> uids) async {
+    final clean = uids.where((u) => u.isNotEmpty).toSet().toList();
+    if (!isReady || clean.isEmpty) return [];
+    final items = <WithdrawalRequest>[];
+    for (var i = 0; i < clean.length; i += 30) {
+      final chunk = clean.sublist(
+        i,
+        i + 30 > clean.length ? clean.length : i + 30,
+      );
+      final snap = await firestore
+          .collection('withdrawalRequests')
+          .where('uid', whereIn: chunk)
+          .limit(100)
+          .get();
+      items.addAll(
+        snap.docs.map(
+          (doc) => WithdrawalRequest.fromMap(doc.id, _withDates(doc.data())),
+        ),
+      );
+    }
+    items.sort((a, b) {
+      final aTime = a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      final bTime = b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      return bTime.compareTo(aTime);
+    });
+    return items;
   }
 
   Stream<List<WithdrawalRequest>> withdrawalQueueStream() {

@@ -88,10 +88,9 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Farhan').first);
     await tester.pump(const Duration(milliseconds: 400));
-    // Reference card: wings backdrop, new royal ID chip with the
-    // real number, tag row, Follow/Mention/Chat/Profile/Gift,
+    // Reference card: no added wings backdrop, royal ID chip with
+    // the real number, tag row, Follow/Mention/Chat/Profile/Gift,
     // icon-only moderation row, speaker + report side buttons.
-    expect(find.byType(GoldenWingsBackdrop), findsOneWidget);
     expect(find.byType(GlowingGoldCard), findsOneWidget);
     expect(find.byType(RoyalIdBadge), findsOneWidget);
     expect(find.text('10425585'), findsOneWidget);

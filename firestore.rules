@@ -148,6 +148,24 @@ service cloud.firestore {
     function isGlobalManager() { return isManager() && (managerData().get('role','') in ['superadmin','globalmanager'] || managerData().get('global',false)==true); }
     function canManageUser(uid) { return isGlobalManager() || (isManager() && (managerData().get('country','')=='' || managerData().get('country','')==profileData(uid).get('country',''))); }
 
+    // Agency Center: an agency manager may read withdrawal
+    // records of hosts assigned to their agency (hostAgencyId
+    // holds the agency code or the agency owner's uid).
+    function isAgencyManagerOfHost(hostUid) {
+      return isManager()
+        && managerData().get('role','') in ['agency','superadmin','globalmanager']
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && exists(/databases/$(database)/documents/users/$(hostUid))
+        && (
+          profileData(hostUid).get('hostAgencyId','') == request.auth.uid
+          || (
+            profileData(request.auth.uid).get('agencyId','') != ''
+            && profileData(hostUid).get('hostAgencyId','')
+              == profileData(request.auth.uid).get('agencyId','')
+          )
+        );
+    }
+
     // Room moderation hierarchy (mirrors RoomModeration in the app):
     // supervisor/global 100, admin 80, moderator 60, host 50,
     // co-host 45, agency/BD/CS 40, member 0. An actor may kick or
@@ -2389,9 +2407,11 @@ service cloud.firestore {
     match /withdrawalRequests/{requestId} {
       allow get: if (signedIn()
           && (resource == null || resource.data.uid == request.auth.uid))
-        || isAdmin();
+        || isAdmin()
+        || (resource != null && isAgencyManagerOfHost(resource.data.uid));
       allow list: if (signedIn() && resource.data.uid == request.auth.uid)
-        || isAdmin();
+        || isAdmin()
+        || isAgencyManagerOfHost(resource.data.uid);
       allow create: if notSuspended()
         && profileData(request.auth.uid).get('isAnonymous', false) != true
         && request.resource.data.keys().hasOnly([

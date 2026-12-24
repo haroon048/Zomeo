@@ -5484,14 +5484,6 @@ class _RoomScreenState extends State<RoomScreen> {
                   clipBehavior: Clip.none,
                   alignment: Alignment.topCenter,
                   children: [
-                    // Large golden wings + crown around the DP; supplied
-                    // artwork as-is, hidden behind the banner card.
-                    const Positioned(
-                      left: -38,
-                      right: -38,
-                      top: -2,
-                      child: GoldenWingsBackdrop(height: 262),
-                    ),
                     GlowingGoldCard(
                       margin: const EdgeInsets.only(top: 148),
                       padding: const EdgeInsets.fromLTRB(16, 66, 16, 8),
@@ -5892,19 +5884,10 @@ class _RoomScreenState extends State<RoomScreen> {
                         ),
                       ),
                     ),
-                    const Positioned(
-                      top: 118,
-                      left: 24,
-                      child: Icon(
-                        Icons.auto_awesome,
-                        size: 19,
-                        color: Color(0xFFFFD54F),
-                      ),
-                    ),
                     Positioned(
                       top: 34,
                       // One frame only around the DP (SVIP > equipped
-                      // > VIP), never stacked; wings are card decor.
+                      // > VIP), never stacked; no added wings backdrop.
                       child: Container(
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,

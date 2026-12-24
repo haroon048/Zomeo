@@ -1269,61 +1269,6 @@ class ProfileTags extends StatelessWidget {
   }
 }
 
-/// Big golden wings + crown decoration behind a profile DP, taken
-/// as-it-is from the supplied SVIP-4 frame artwork (no redraw).
-/// Only the top wings/crown band is shown: the artwork's bottom
-/// "SVIP 4" banner is cropped out by layout, so this decoration
-/// never claims a tier the user does not have. The user's own
-/// equipped/VIP/SVIP frame still sits on the DP itself, one frame
-/// at a time.
-class GoldenWingsBackdrop extends StatelessWidget {
-  final double height;
-  const GoldenWingsBackdrop({super.key, this.height = 264});
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: SizedBox(
-        height: height,
-        child: Stack(
-          clipBehavior: Clip.hardEdge,
-          children: [
-            Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: const Alignment(0, -0.25),
-                    radius: 0.85,
-                    colors: [
-                      const Color(0xFFFFC107).withValues(alpha: 0.55),
-                      const Color(0xFFFF9800).withValues(alpha: 0.18),
-                      Colors.transparent,
-                    ],
-                    stops: const [0, 0.55, 1],
-                  ),
-                ),
-              ),
-            ),
-            // Artwork is taller than the visible band; the banner at
-            // its bottom (~74% down) stays below the clip.
-            Positioned(
-              left: 0,
-              right: 0,
-              top: 0,
-              height: height / 0.72,
-              child: Image.asset(
-                'assets/svip/svip-4-frame.png',
-                fit: BoxFit.fill,
-                errorBuilder: (_, _, _) => const SizedBox.shrink(),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// Orange-gold glowing profile card (reference popup / own profile).
 class GlowingGoldCard extends StatelessWidget {
   final Widget child;

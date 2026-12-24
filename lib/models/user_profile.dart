@@ -23,6 +23,7 @@ class UserProfile {
   final String agencyId;
   final String bdId;
   final String hostAgencyId;
+  final String currentRoomId;
   final int vipTier;
   final int svipTier;
   final bool goldenId;
@@ -52,6 +53,7 @@ class UserProfile {
     this.agencyId = '',
     this.bdId = '',
     this.hostAgencyId = '',
+    this.currentRoomId = '',
     this.vipTier = 0,
     this.svipTier = 0,
     this.goldenId = false,
@@ -230,6 +232,7 @@ class UserProfile {
       agencyId: str('agencyId'),
       bdId: str('bdId'),
       hostAgencyId: str('hostAgencyId'),
+      currentRoomId: str('currentRoomId'),
       vipTier: num_('vipTier').clamp(0, 8),
       svipTier: num_('svipTier').clamp(0, 5),
       goldenId: data['goldenId'] == true,

@@ -435,11 +435,18 @@ class _StoreScreenState extends State<StoreScreen> {
     final equipped = state.isEquipped(item);
     final radius = BorderRadius.circular(16);
 
-    // Whole tile (card + name + price) selects the item; the expand icon
-    // inside the card opens the preview sheet instead.
+    // Whole tile (card + name + price) selects the item; tapping
+    // the selected tile again opens the preview sheet. No expand
+    // arrow drawn over the frame artwork.
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () => setState(() => _selectedId = item.id),
+      onTap: () {
+        if (selected) {
+          _itemSheet(context, item);
+        } else {
+          setState(() => _selectedId = item.id);
+        }
+      },
       child: Column(
         children: [
           Expanded(
@@ -447,7 +454,13 @@ class _StoreScreenState extends State<StoreScreen> {
               color: Colors.transparent,
               borderRadius: radius,
               child: InkWell(
-                onTap: () => setState(() => _selectedId = item.id),
+                onTap: () {
+                  if (selected) {
+                    _itemSheet(context, item);
+                  } else {
+                    setState(() => _selectedId = item.id);
+                  }
+                },
                 borderRadius: radius,
                 child: Container(
                   width: double.infinity,
@@ -541,29 +554,6 @@ class _StoreScreenState extends State<StoreScreen> {
                             ),
                           ),
                         ),
-                      // Expand = open the full preview / purchase sheet.
-                      Positioned(
-                        top: 2,
-                        right: 2,
-                        child: IconButton(
-                          tooltip: 'Preview ${item.name}',
-                          visualDensity: VisualDensity.compact,
-                          constraints: const BoxConstraints(
-                            minWidth: 30,
-                            minHeight: 30,
-                          ),
-                          padding: EdgeInsets.zero,
-                          icon: Icon(
-                            Icons.open_in_full_rounded,
-                            size: 15,
-                            color: Colors.white.withValues(alpha: 0.75),
-                          ),
-                          onPressed: () {
-                            setState(() => _selectedId = item.id);
-                            _itemSheet(context, item);
-                          },
-                        ),
-                      ),
                       if (selected)
                         const Positioned(
                           right: 6,

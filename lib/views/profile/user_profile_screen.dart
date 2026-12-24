@@ -732,20 +732,6 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               ),
             ),
           ),
-          // One frame only: no wings backdrop behind a user who
-          // already has a VIP/SVIP/equipped frame — it stuck out
-          // past the frame and the cover edge (double frame).
-          // Without an own frame it stays inside the avatar's
-          // reserved box (104 * 1.62) at the same origin.
-          if (user.equippedFrameId.isEmpty &&
-              !(user.vipTier >= 1 && user.vipTier <= 8) &&
-              !SvipDecor.isValid(user.svipTier))
-            const Positioned(
-              left: 10,
-              bottom: 14,
-              width: 104 * 1.62,
-              child: GoldenWingsBackdrop(height: 122),
-            ),
           // No white ring container: it drew a circle OVER the
           // frame art and cut the wings/banner visually. The
           // framed avatar reserves its own box, whole frame shows.
