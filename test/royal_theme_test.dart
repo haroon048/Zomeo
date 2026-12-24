@@ -84,7 +84,9 @@ void main() {
     await tester.pump();
     expect(find.text('Welcome back'), findsOneWidget);
     expect(tester.widget<Text>(find.text('Welcome back')).style?.fontSize, 11);
-    expect(find.text('SVIP'), findsOneWidget);
+    // Non-SVIP account: no SVIP chip under the Home DP.
+    expect(find.text('SVIP'), findsNothing);
+    expect(find.textContaining('SVIP'), findsNothing);
     // No generic header frame: the real equipped profile frame
     // shows big instead.
     expect(find.byKey(const ValueKey('home-header-gold-frame')), findsNothing);

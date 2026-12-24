@@ -162,8 +162,12 @@ class _HomeScreenState extends State<HomeScreen> {
             profileMode: true,
             svipTier: state.svipTier,
           ),
-          const SizedBox(height: 4),
-          _svipPill(state),
+          // SVIP chip only for a real SVIP account: a non-SVIP
+          // user must not see an SVIP label under their DP.
+          if (state.svipTier > 0) ...[
+            const SizedBox(height: 4),
+            _svipPill(state),
+          ],
         ],
       ),
     );
@@ -199,7 +203,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           child: Text(
-            state.svipTier > 0 ? 'SVIP ${state.svipTier}' : 'SVIP',
+            'SVIP ${state.svipTier}',
             style: AppTheme.display(13, color: const Color(0xFF4A0E16)),
           ),
         ),
