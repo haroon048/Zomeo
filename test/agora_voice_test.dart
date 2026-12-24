@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:zomeo/core/agora_config.dart';
 import 'package:zomeo/models/room_member.dart';
 import 'package:zomeo/services/agora_voice_service.dart';
+import 'package:agora_rtc_engine/agora_rtc_engine.dart';
 import 'package:zomeo/services/hybrid_voice_service.dart';
 import 'package:zomeo/services/voice_service.dart';
 
@@ -67,6 +68,35 @@ void main() {
         for (var i = 0; i < 25; i++) member('u$i', i, muted: false),
       ];
       expect(AgoraVoiceService.allowedPublishers(members).length, 20);
+    });
+  });
+
+  group('AgoraVoiceService.describeError', () {
+    test('invalid token in no-token mode names the certificate trap', () {
+      final text = AgoraVoiceService.describeError(
+        ErrorCodeType.errInvalidToken,
+        noToken: true,
+      );
+      expect(text, contains('App Certificate enabled'));
+      expect(text, contains('App ID only'));
+      expect(text, contains('Default Project'));
+    });
+
+    test('other errors stay plain error names', () {
+      expect(
+        AgoraVoiceService.describeError(
+          ErrorCodeType.errInvalidAppId,
+          noToken: true,
+        ),
+        'Agora error errInvalidAppId',
+      );
+      expect(
+        AgoraVoiceService.describeError(
+          ErrorCodeType.errInvalidToken,
+          noToken: false,
+        ),
+        'Agora error errInvalidToken',
+      );
     });
   });
 

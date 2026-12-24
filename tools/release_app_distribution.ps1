@@ -66,7 +66,11 @@ function Assert-LastExit([string]$Step) {
 # (gitignored, never committed). The Agora App Certificate is NEVER
 # asked for here and must never be put in the app: secure mode uses
 # the token server in functions/, free testing mode joins with an
-# empty token while the Agora project's App Certificate is disabled.
+# empty token ONLY while the Agora project's authentication mode is
+# App ID only. Agora's auto-created Default Project has App ID +
+# Token (App Certificate enabled) and REJECTS empty-token joins with
+# errInvalidToken - that is why voice kept failing. Free testing
+# needs a NEW project created with authentication = App ID only.
 # A build without a valid Agora setup stops here instead of silently
 # shipping WebRTC. Pass -AllowWebRtc to intentionally build WebRTC.
 $agoraLocalFile = Join-Path $PSScriptRoot "agora.local.env"
@@ -89,8 +93,10 @@ if ((-not $agoraAppId) -and (Test-Path $agoraLocalFile)) {
 if (($agoraAppId -notmatch "^[0-9a-fA-F]{32}$") -and -not $AllowWebRtc) {
   Write-Host ""
   Write-Host "Agora voice setup missing - one-time setup:" -ForegroundColor Yellow
-  Write-Host "Create a project at https://console.agora.io and copy its App ID (32 characters)."
-  Write-Host "For FREE TESTING, do NOT enable the App Certificate in that project yet."
+  Write-Host "At https://console.agora.io open Projects -> Create New."
+  Write-Host "IMPORTANT: choose authentication = App ID only. Do NOT tick Secured mode (APP ID + Token),"
+  Write-Host "and do NOT use the Default Project - it has the App Certificate enabled and rejects no-token joins."
+  Write-Host "Then copy the NEW project's App ID (32 characters)."
   for ($attempt = 1; $attempt -le 3 -and $agoraAppId -notmatch "^[0-9a-fA-F]{32}$"; $attempt++) {
     $enteredId = Read-Host "Agora App ID (right-click to paste, visible)"
     $enteredId = Clean-AgoraValue $enteredId
@@ -107,7 +113,11 @@ if (($agoraAppId -notmatch "^[0-9a-fA-F]{32}$") -and -not $AllowWebRtc) {
       Write-Host "Token endpoint must start with https:// - using free no-token TESTING instead." -ForegroundColor Yellow
       $agoraTokenEndpoint = ""
     }
-    if (-not $agoraTokenEndpoint) { $agoraNoToken = "true" }
+    if (-not $agoraTokenEndpoint) {
+      $agoraNoToken = "true"
+      Write-Host "No-token testing only works if that project's authentication is App ID only." -ForegroundColor Yellow
+      Write-Host "If its page shows a Certificate, it is App ID + Token mode and voice will NOT join." -ForegroundColor Yellow
+    }
   }
   if ($agoraAppId -match "^[0-9a-fA-F]{32}$") {
     Set-Content $agoraLocalFile "AGORA_APP_ID=$agoraAppId`nAGORA_TOKEN_ENDPOINT=$agoraTokenEndpoint`nAGORA_ALLOW_NO_TOKEN_TESTING=$agoraNoToken`n" -Encoding ASCII
@@ -119,7 +129,7 @@ $agoraSecure = $agoraTokenEndpoint -match "^https://"
 $agoraOk = ($agoraAppId -match "^[0-9a-fA-F]{32}$") -and ($agoraSecure -or $agoraNoToken -eq "true")
 Write-Host ""
 if ($agoraOk) {
-  $agoraMode = if ($agoraSecure) { "secure token server" } else { "NO-TOKEN TESTING (App Certificate must stay disabled)" }
+  $agoraMode = if ($agoraSecure) { "secure token server" } else { "NO-TOKEN TESTING (project must be App ID only, NOT Default Project)" }
   Write-Host "==================================================" -ForegroundColor Green
   Write-Host " AGORA VOICE: ON  (App ID $($agoraAppId.Substring(0,4))...$($agoraAppId.Substring(28)), $agoraMode)" -ForegroundColor Green
   Write-Host " Config source: $agoraSource" -ForegroundColor Green

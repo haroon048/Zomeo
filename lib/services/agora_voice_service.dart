@@ -27,8 +27,12 @@ import 'voice_service.dart';
 /// Tokens: secure mode fetches a short-lived token from
 /// [AgoraConfig.tokenEndpoint] with the Firebase ID token; renewal
 /// callbacks fetch a fresh one. Free testing mode joins with an
-/// empty token and only works while the Agora project's App
-/// Certificate is disabled. The App Certificate is never in the app.
+/// empty token and only works while the Agora project's
+/// authentication mode is App ID only. A project created with
+/// App ID + Token (including Agora's auto-created Default
+/// Project, which has the App Certificate enabled) rejects an
+/// empty-token join with errInvalidToken. The App Certificate
+/// is never in the app.
 class AgoraVoiceService {
   AgoraVoiceService({http.Client? httpClient, FirebaseAuth? auth})
     : _http = httpClient ?? http.Client(),
@@ -328,7 +332,14 @@ class AgoraVoiceService {
             _publishing = false;
             _setStatus(
               VoiceStatus.error,
-              'Agora connection failed (${reason.name})',
+              reason == ConnectionChangedReasonType.connectionChangedInvalidToken &&
+                      AgoraConfig.allowNoTokenTesting &&
+                      !AgoraConfig.hasSecureTokenEndpoint
+                  ? describeError(
+                      ErrorCodeType.errInvalidToken,
+                      noToken: true,
+                    )
+                  : 'Agora connection failed (${reason.name})',
             );
             final completer = _joinCompleter;
             if (completer != null && !completer.isCompleted) {
@@ -347,8 +358,15 @@ class AgoraVoiceService {
       },
       onError: (err, msg) {
         if (err == ErrorCodeType.errOk) return;
+        final described = describeError(
+          err,
+          noToken: AgoraConfig.allowNoTokenTesting &&
+              !AgoraConfig.hasSecureTokenEndpoint,
+        );
         final detail = msg.trim().isEmpty ? err.name : '${err.name}: $msg';
-        _lastError = 'Agora error $detail';
+        _lastError = described == 'Agora error ${err.name}'
+            ? 'Agora error $detail'
+            : described;
         final completer = _joinCompleter;
         if (!_joined && completer != null && !completer.isCompleted) {
           completer.complete(false);
@@ -372,6 +390,25 @@ class AgoraVoiceService {
         unawaited(_renewToken());
       },
     );
+  }
+
+  /// Plain reason for the sound log. The common trap: the Agora
+  /// Default Project has the App Certificate enabled, so a
+  /// no-token testing build can never join it (errInvalidToken)
+  /// and voice silently falls back. Say exactly that instead of
+  /// a bare error code.
+  static String describeError(ErrorCodeType err, {required bool noToken}) {
+    if (noToken &&
+        (err == ErrorCodeType.errInvalidToken ||
+            err == ErrorCodeType.errTokenExpired)) {
+      return 'Agora join rejected: this Agora project has the App '
+          'Certificate enabled (App ID + Token mode), so it needs a '
+          'token. For free testing create a NEW Agora project with '
+          'authentication = App ID only (not Secured mode, not the '
+          'Default Project), copy its App ID, delete '
+          'tools/agora.local.env and release again';
+    }
+    return 'Agora error ${err.name}';
   }
 
   static bool _isFatalError(ErrorCodeType err) {

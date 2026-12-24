@@ -28,14 +28,24 @@ minutes count for listeners too, so watch the console balance.
 After the free minutes, voice is billed per participant-minute, so
 do not enable a paid plan without Haroon's explicit approval.
 
-1. Create/sign in at https://console.agora.io and create a project
-   for Mini Voice Party (voice / interactive live streaming).
-2. Copy only the **App ID** (32 hex characters). For free testing,
-   do **not** enable the primary App Certificate yet; the app joins
-   with an empty token in explicit no-token testing mode.
-3. Never paste the App Certificate into chat, the app, Firestore,
+1. Sign in at https://console.agora.io. **Do not use the
+   auto-created Default Project**: Agora creates it with App ID +
+   Token authentication (App Certificate enabled), so it rejects
+   the app's empty-token testing join with `errInvalidToken` and
+   voice falls back silently. That was the Dec 25 failure.
+2. Open **Projects -> Create New**, name it e.g.
+   `Mini Voice Party Test`, and choose authentication
+   **App ID only** — do **not** tick
+   **Secured mode: APP ID + Token**. Submit.
+3. Copy only the new project's **App ID** (32 hex characters).
+   If the project page shows a Certificate value, it is the wrong
+   mode; create another App ID-only project. The app joins with
+   an empty token in explicit no-token testing mode.
+4. Never paste the App Certificate into chat, the app, Firestore,
    or the release script.
-4. Release as usual:
+5. If an old App ID was already saved, delete
+   `tools/agora.local.env` first so the script asks again, then
+   release as usual:
 
    ```powershell
    git pull
