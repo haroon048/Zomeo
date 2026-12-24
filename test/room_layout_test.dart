@@ -23,7 +23,7 @@ void main() {
     expect(room, contains("_chatTabBtn('Chat')"));
   });
 
-  test('bottom bar always shows all seven round icons', () {
+  test('bottom bar always shows all seven golden icons', () {
     final room = File('lib/views/room/room_screen.dart').readAsStringSync();
     for (final label in [
       "'Chat'",
@@ -45,9 +45,31 @@ void main() {
         ),
       ),
     );
-    expect(room, contains('width: isGift ? 52 : 47'));
-    // Bottom icons sit on a glass bar and Tools icons reuse the
-    // same fitted glass oval background.
+    for (final asset in [
+      'assets/icons/golden-chat.png',
+      'assets/icons/golden-inbox.png',
+      'assets/icons/golden-tools.png',
+      'assets/icons/golden-mic-off.png',
+      'assets/icons/golden-emoji.png',
+      'assets/icons/golden-games.png',
+      'assets/icons/golden-gift.png',
+    ]) {
+      expect(room, contains(asset));
+      final bytes = File(asset).readAsBytesSync();
+      expect(bytes.length, greaterThan(1000));
+      expect(bytes.sublist(0, 8), [137, 80, 78, 71, 13, 10, 26, 10]);
+    }
+    expect(
+      File('pubspec.yaml').readAsStringSync(),
+      contains('- assets/icons/'),
+    );
+    final bottomStart = room.indexOf('if (!keyboardOpen && !_showInput)');
+    final bottomEnd = room.indexOf('if (_showInput) _chatInputBar(state)');
+    final bottom = room.substring(bottomStart, bottomEnd);
+    expect(bottom, isNot(contains('_glassIconBackground')));
+    expect(bottom, isNot(contains('BoxDecoration')));
+    expect(room, contains('color: Colors.white'));
+    expect(room, contains('color: Color(0xFFB3122E)'));
     expect(room, contains('_glassIconBackground'));
     expect(room, contains('width: 56'));
     expect(room, contains('height: 50'));

@@ -1265,56 +1265,34 @@ class _RoomScreenState extends State<RoomScreen> {
                         child: _inlineChatPanel(state, chat, broadcastText),
                       ),
                       if (!keyboardOpen && !_showInput)
-                        Container(
-                          margin: const EdgeInsets.fromLTRB(8, 2, 8, 8),
-                          padding: const EdgeInsets.fromLTRB(4, 5, 4, 2),
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                const Color(0xFF5C1220).withValues(alpha: 0.72),
-                                const Color(0xFF180307).withValues(alpha: 0.82),
-                              ],
-                            ),
-                            borderRadius: BorderRadius.circular(28),
-                            border: Border.all(
-                              color: const Color(
-                                0xFFFFC107,
-                              ).withValues(alpha: 0.55),
-                              width: 1.2,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.35),
-                                blurRadius: 14,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
-                              _bottomAction(Icons.chat_bubble, 'Chat', 0, () {
-                                setState(() => _showInput = !_showInput);
-                                if (_showInput) _inputFocus.requestFocus();
-                              }),
                               _bottomAction(
-                                Icons.mail,
+                                'assets/icons/golden-chat.png',
+                                'Chat',
+                                0,
+                                () {
+                                  setState(() => _showInput = !_showInput);
+                                  if (_showInput) _inputFocus.requestFocus();
+                                },
+                              ),
+                              _bottomAction(
+                                'assets/icons/golden-inbox.png',
                                 'Inbox',
                                 state.unreadNotifications,
                                 () => _inboxSheet(context, state),
                               ),
                               _bottomAction(
-                                Icons.grid_view_rounded,
+                                'assets/icons/golden-tools.png',
                                 'Tools',
                                 0,
                                 () => _toolsSheet(context, state),
                               ),
                               _bottomAction(
-                                state.micIndex >= 0 && !state.muted
-                                    ? Icons.mic
-                                    : Icons.mic_off,
+                                'assets/icons/golden-mic-off.png',
                                 state.micIndex >= 0 && state.muted
                                     ? 'Unmute'
                                     : 'Mute',
@@ -1323,13 +1301,13 @@ class _RoomScreenState extends State<RoomScreen> {
                                 active: state.micIndex >= 0 && !state.muted,
                               ),
                               _bottomAction(
-                                Icons.emoji_emotions,
+                                'assets/icons/golden-emoji.png',
                                 'Emoji',
                                 0,
                                 () => _emojiSheet(context),
                               ),
                               _bottomAction(
-                                Icons.sports_esports,
+                                'assets/icons/golden-games.png',
                                 'Games',
                                 0,
                                 () => Navigator.of(context).push(
@@ -1339,7 +1317,7 @@ class _RoomScreenState extends State<RoomScreen> {
                                 ),
                               ),
                               _bottomAction(
-                                Icons.card_giftcard,
+                                'assets/icons/golden-gift.png',
                                 'Gift',
                                 0,
                                 () => showModalBottomSheet(
@@ -2361,135 +2339,77 @@ class _RoomScreenState extends State<RoomScreen> {
   }
 
   Widget _bottomAction(
-    IconData icon,
+    String asset,
     String label,
     int badge,
     VoidCallback onTap, {
     bool enabled = true,
-    bool showLabel = false,
     bool active = false,
   }) {
-    final isGift = label == 'Gift';
-    final labelVisible = label == 'Games' || showLabel;
-    // Ayome-style premium bottom icons: each action its own jewel
-    // gradient circle, gift pink/purple and biggest, Games blue.
-    final gradientColors = switch (label) {
-      'Games' => const [Color(0xFFD92323), Color(0xFF7A0E18)],
-      'Gift' => const [Color(0xFFE51B23), Color(0xFF8E1220)],
-      _ => const [Color(0xFF8E1220), Color(0xFF3D050A)],
-    };
-    // Every action gets an equal Expanded slot, so spacing and centring
-    // stay identical at 320/360/412 widths.
     return Expanded(
       child: Semantics(
         button: true,
         label: label,
         child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 1, vertical: 2),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Fixed 48px slot: the larger Gift circle and the badge
-                // never push neighbouring actions out of alignment.
-                SizedBox(
-                  width: 54,
-                  height: 54,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    alignment: Alignment.center,
-                    children: [
-                      _glassIconBackground(
-                        width: isGift ? 52 : 47,
-                        height: isGift ? 46 : 42,
-                        emphasized: isGift,
-                        colors: active
-                            ? const [Color(0xFFFFD54F), Color(0xFFB8860B)]
-                            : gradientColors,
-                        child: (label == 'Mute' || label == 'Unmute')
-                            // Ayome mic is short and thick, not the
-                            // long thin Material mic: wide capsule
-                            // head, thick arc and base.
-                            ? CustomPaint(
-                                size: const Size(30, 30),
-                                painter: _ThickMicPainter(
-                                  muted: icon == Icons.mic_off,
-                                  color:
-                                      (active
-                                              ? const Color(0xFF5C0E18)
-                                              : const Color(0xFFFFF3DC))
-                                          .withValues(
-                                            alpha: enabled ? 1 : 0.45,
-                                          ),
-                                ),
-                              )
-                            : Icon(
-                                icon,
-                                size: 24,
-                                color: const Color(
-                                  0xFFFFF3DC,
-                                ).withValues(alpha: enabled ? 1 : 0.45),
+          onTap: enabled ? onTap : null,
+          borderRadius: BorderRadius.circular(999),
+          child: SizedBox(
+            height: 52,
+            child: Center(
+              child: SizedBox(
+                width: 44,
+                height: 52,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  alignment: Alignment.center,
+                  children: [
+                    Opacity(
+                      opacity: enabled ? 1 : 0.45,
+                      child: active
+                          ? const CustomPaint(
+                              size: Size(32, 32),
+                              painter: _ThickMicPainter(
+                                muted: false,
+                                color: Color(0xFFFFD66B),
                               ),
-                      ),
-                      if (badge > 0)
-                        Positioned(
-                          right: 0,
-                          top: 0,
-                          child: Container(
-                            constraints: const BoxConstraints(
-                              minWidth: 18,
-                              minHeight: 18,
+                            )
+                          : Image.asset(
+                              asset,
+                              width: 34,
+                              height: 34,
+                              fit: BoxFit.contain,
+                              filterQuality: FilterQuality.high,
                             ),
-                            padding: const EdgeInsets.symmetric(horizontal: 5),
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: AppTheme.err,
-                              borderRadius: BorderRadius.circular(999),
-                              border: Border.all(color: Colors.white),
-                            ),
-                            child: Text(
-                              badge > 99 ? '99+' : '$badge',
-                              maxLines: 1,
-                              style: const TextStyle(
-                                fontSize: 9,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
-                              ),
+                    ),
+                    if (badge > 0)
+                      Positioned(
+                        right: 0,
+                        top: 2,
+                        child: Container(
+                          constraints: const BoxConstraints(
+                            minWidth: 18,
+                            minHeight: 18,
+                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 5),
+                          alignment: Alignment.center,
+                          decoration: const BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Text(
+                            badge > 99 ? '99+' : '$badge',
+                            maxLines: 1,
+                            style: const TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFFB3122E),
                             ),
                           ),
                         ),
-                    ],
-                  ),
+                      ),
+                  ],
                 ),
-                const SizedBox(height: 2),
-                // Label height is reserved for every action (only Games
-                // shows text, Ayome-style) so all circles share one
-                // baseline instead of the Games button sitting lower.
-                SizedBox(
-                  height: 13,
-                  child: labelVisible
-                      ? FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            label,
-                            maxLines: 1,
-                            textAlign: TextAlign.center,
-                            style: AppTheme.body(
-                              10,
-                              weight: FontWeight.w800,
-                              color: label == 'Games'
-                                  ? const Color(0xFFFFD54F)
-                                  : Colors.white.withValues(
-                                      alpha: enabled ? 0.95 : 0.5,
-                                    ),
-                            ),
-                          ),
-                        )
-                      : null,
-                ),
-              ],
+              ),
             ),
           ),
         ),
