@@ -24,120 +24,54 @@ class MedalGalleryScreen extends StatelessWidget {
   const MedalGalleryScreen({super.key});
 
   List<_Medal> _medals(AppState state) {
-    final wallet = state.wallet;
-    final profile = state.myProfile;
-    final sent = wallet?.totalGiftSent ?? 0;
-    final received = wallet?.totalGiftReceived ?? 0;
-    final level = profile?.level ?? wallet?.level ?? 1;
-    final storedLiveSeconds = state.hostDays.fold<int>(
-      0,
-      (sum, day) => sum + day.liveSeconds,
-    );
-    final liveSeconds = storedLiveSeconds + state.liveSessionSeconds;
+    final stats = state.medalStats;
+    final sent = stats.totalGiftSent;
+    final received = stats.totalGiftReceived;
+    final level = stats.level;
+    final liveSeconds = stats.liveSeconds;
     final liveHours = (liveSeconds / 3600).toStringAsFixed(1);
+    final progressById = <String, String>{
+      'first-gift': sent > 0
+          ? '${state.formatNumber(sent)} coins sent'
+          : 'No gifts sent yet',
+      'gift-receiver': received > 0
+          ? '${state.formatNumber(received)} coins received'
+          : 'No gifts received yet',
+      'generous-gifter': '${state.formatNumber(sent)} / 1,000 coins sent',
+      'room-star': state.receivedGifts.isEmpty
+          ? 'No host gifts yet'
+          : '${state.receivedGifts.length} host gift(s) received',
+      'voice-starter': liveSeconds > 0
+          ? '$liveHours live hour(s) so far'
+          : 'No live time yet',
+      'voice-king': '$liveHours / 10 live hours',
+      'family-member': stats.familyJoined
+          ? 'Family joined'
+          : 'Not in a family yet',
+      'social-star': state.followCount > 0
+          ? 'Following ${state.followCount} host(s)'
+          : 'Not following anyone yet',
+      'collector': state.ownedStoreItems.isEmpty
+          ? 'No store items yet'
+          : '${state.ownedStoreItems.length} item(s) owned',
+      'daily-check-in': (state.wallet?.lastDailyCheckInDate ?? '').isNotEmpty
+          ? 'Last check-in ${state.wallet!.lastDailyCheckInDate}'
+          : 'No daily reward claimed yet',
+      'level-up': 'Level $level / 5',
+      'bean-earner': state.beans > 0
+          ? '${state.formatNumber(state.beans)} beans earned'
+          : 'No beans yet',
+    };
+    // Same shared logic as the automatic profile badges.
     return [
-      _Medal(
-        name: 'First Gift',
-        description: 'Send your first gift',
-        progress: sent > 0
-            ? '${state.formatNumber(sent)} coins sent'
-            : 'No gifts sent yet',
-        asset: 'assets/cards/medal-first-gift.png',
-        earned: sent > 0,
-      ),
-      _Medal(
-        name: 'Gift Receiver',
-        description: 'Receive your first gift',
-        progress: received > 0
-            ? '${state.formatNumber(received)} coins received'
-            : 'No gifts received yet',
-        asset: 'assets/cards/medal-gift-receiver.png',
-        earned: received > 0,
-      ),
-      _Medal(
-        name: 'Generous Gifter',
-        description: 'Send 1,000 coins in gifts',
-        progress: '${state.formatNumber(sent)} / 1,000 coins sent',
-        asset: 'assets/cards/medal-generous-gifter.png',
-        earned: sent >= 1000,
-      ),
-      _Medal(
-        name: 'Room Star',
-        description: 'Receive a gift while hosting',
-        progress: state.receivedGifts.isEmpty
-            ? 'No host gifts yet'
-            : '${state.receivedGifts.length} host gift(s) received',
-        asset: 'assets/cards/medal-room-star.png',
-        earned: state.receivedGifts.isNotEmpty,
-      ),
-      _Medal(
-        name: 'Voice Starter',
-        description: 'Go live on mic for the first time',
-        progress: liveSeconds > 0
-            ? '$liveHours live hour(s) so far'
-            : 'No live time yet',
-        asset: 'assets/cards/medal-voice-starter.png',
-        earned: liveSeconds > 0,
-      ),
-      _Medal(
-        name: 'Voice King',
-        description: 'Speak on mic for 10 hours',
-        progress: '$liveHours / 10 live hours',
-        asset: 'assets/cards/medal-voice-king.png',
-        earned: liveSeconds >= 10 * 3600,
-      ),
-      _Medal(
-        name: 'Family Member',
-        description: 'Join a family',
-        progress: (profile?.familyId ?? '').isNotEmpty
-            ? 'Family joined'
-            : 'Not in a family yet',
-        asset: 'assets/cards/medal-family-member.png',
-        earned: (profile?.familyId ?? '').isNotEmpty,
-      ),
-      _Medal(
-        name: 'Social Star',
-        description: 'Follow your first host',
-        progress: state.followCount > 0
-            ? 'Following ${state.followCount} host(s)'
-            : 'Not following anyone yet',
-        asset: 'assets/cards/medal-social-star.png',
-        earned: state.followCount > 0,
-      ),
-      _Medal(
-        name: 'Collector',
-        description: 'Own a store item',
-        progress: state.ownedStoreItems.isEmpty
-            ? 'No store items yet'
-            : '${state.ownedStoreItems.length} item(s) owned',
-        asset: 'assets/cards/medal-collector.png',
-        earned: state.ownedStoreItems.isNotEmpty,
-      ),
-      _Medal(
-        name: 'Daily Check-in',
-        description: 'Claim a daily reward',
-        progress: (wallet?.lastDailyCheckInDate ?? '').isNotEmpty
-            ? 'Last check-in ${wallet!.lastDailyCheckInDate}'
-            : 'No daily reward claimed yet',
-        asset: 'assets/cards/medal-daily-check-in.png',
-        earned: (wallet?.lastDailyCheckInDate ?? '').isNotEmpty,
-      ),
-      _Medal(
-        name: 'Level Up',
-        description: 'Reach level 5',
-        progress: 'Level $level / 5',
-        asset: 'assets/cards/medal-level-up.png',
-        earned: level >= 5,
-      ),
-      _Medal(
-        name: 'Bean Earner',
-        description: 'Earn your first beans',
-        progress: state.beans > 0
-            ? '${state.formatNumber(state.beans)} beans earned'
-            : 'No beans yet',
-        asset: 'assets/cards/medal-bean-earner.png',
-        earned: state.beans > 0,
-      ),
+      for (final status in state.medalStatuses)
+        _Medal(
+          name: status.name,
+          description: status.description,
+          progress: progressById[status.id] ?? '',
+          asset: status.asset,
+          earned: status.earned,
+        ),
     ];
   }
 

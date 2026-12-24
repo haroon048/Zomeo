@@ -446,6 +446,15 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                                   ? 'Sweet Family'
                                   : '',
                               tags: profile?.tags ?? const [],
+                              earnedMedals: isOwn
+                                  ? state.earnedMedals
+                                  : state.earnedMedalsForWallet(
+                                      walletSnapshot.data,
+                                      familyJoined:
+                                          (profile?.familyId ?? '').isNotEmpty,
+                                      profileLevel:
+                                          profile?.level ?? user.level,
+                                    ),
                               agencyId: profile?.agencyId ?? '',
                               bdId: profile?.bdId ?? '',
                               hostAgencyId: profile?.hostAgencyId ?? '',

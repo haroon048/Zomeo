@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../data/medal_catalog.dart';
 import '../theme/app_theme.dart';
 import 'tag_glow.dart';
 import 'vip_decor.dart';
@@ -1154,6 +1155,38 @@ class RoleTagPill extends StatelessWidget {
   }
 }
 
+/// One earned medal shown automatically on a profile. The
+/// exact supplied artwork is used as-is: no box, card, chip
+/// or added wings around it.
+class EarnedMedalBadge extends StatelessWidget {
+  final MedalStatus medal;
+  final bool compact;
+  const EarnedMedalBadge({
+    super.key,
+    required this.medal,
+    this.compact = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final height = compact ? 34.0 : 46.0;
+    return Semantics(
+      label: '${medal.name} medal earned',
+      image: true,
+      child: Tooltip(
+        message: medal.name,
+        child: Image.asset(
+          medal.asset,
+          height: height,
+          width: height * 440 / 524,
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.high,
+        ),
+      ),
+    );
+  }
+}
+
 class ProfileTags extends StatelessWidget {
   final int level;
   final int charm;
@@ -1161,6 +1194,7 @@ class ProfileTags extends StatelessWidget {
   final int svipTier;
   final String familyName;
   final List<String> tags;
+  final List<MedalStatus> earnedMedals;
   final String agencyId;
   final String bdId;
   final String hostAgencyId;
@@ -1177,6 +1211,7 @@ class ProfileTags extends StatelessWidget {
     this.svipTier = 0,
     this.familyName = '',
     this.tags = const [],
+    this.earnedMedals = const [],
     this.agencyId = '',
     this.bdId = '',
     this.hostAgencyId = '',
@@ -1260,6 +1295,13 @@ class ProfileTags extends StatelessWidget {
             level: charm,
             size: compact ? 34 : 46,
           ),
+        // Earned medals appear by themselves as soon as the
+        // real activity reaches each medal. In compact room
+        // chat only the first three show so one message card
+        // cannot grow into a full medal gallery; profile and
+        // seat cards show every earned medal.
+        for (final medal in compact ? earnedMedals.take(3) : earnedMedals)
+          EarnedMedalBadge(medal: medal, compact: compact),
         if (familyName.isNotEmpty && familyName != 'No family')
           FamilyPill(name: familyName, compact: compact),
         for (final r in roles)

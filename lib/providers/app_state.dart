@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart'
 import '../data/app_catalog.dart';
 import '../data/economy_catalog.dart';
 import '../data/emoji_reactions.dart';
+import '../data/medal_catalog.dart';
 import '../models/app_user.dart';
 import '../models/room_model.dart';
 import '../models/gift_model.dart';
@@ -1051,6 +1052,49 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   int receiverLevelForWallet(WalletModel? value) => appConfig.levelForCoins(
     receiving: true,
     coins: value?.totalGiftReceived ?? 0,
+  );
+
+  /// Real activity used by both the medal gallery and the
+  /// automatic earned-medal badges on the profile. One source
+  /// means a medal can never be earned in the gallery but
+  /// missing from the profile (or the other way round).
+  MedalStats get medalStats => MedalStats(
+    totalGiftSent: wallet?.totalGiftSent ?? 0,
+    totalGiftReceived: wallet?.totalGiftReceived ?? 0,
+    hostGiftCount: receivedGifts.length,
+    liveSeconds:
+        hostDays.fold<int>(0, (sum, day) => sum + day.liveSeconds) +
+        liveSessionSeconds,
+    familyJoined: (myProfile?.familyId ?? '').isNotEmpty,
+    followCount: followCount,
+    ownedItemCount: ownedStoreItems.length,
+    dailyCheckInClaimed: (wallet?.lastDailyCheckInDate ?? '').isNotEmpty,
+    level: myProfile?.level ?? wallet?.level ?? 1,
+    beans: beans,
+  );
+
+  List<MedalStatus> get medalStatuses => MedalCatalog.statuses(medalStats);
+
+  List<MedalStatus> get earnedMedals => MedalCatalog.earned(medalStats);
+
+  /// Earned medals for another user from their live wallet and
+  /// public profile fields. Activity that is only stored for
+  /// the signed-in user is never guessed for somebody else.
+  List<MedalStatus> earnedMedalsForWallet(
+    WalletModel? value, {
+    bool familyJoined = false,
+    int profileLevel = 1,
+  }) => MedalCatalog.earned(
+    MedalStats(
+      totalGiftSent: value?.totalGiftSent ?? 0,
+      totalGiftReceived: value?.totalGiftReceived ?? 0,
+      familyJoined: familyJoined,
+      dailyCheckInClaimed: (value?.lastDailyCheckInDate ?? '').isNotEmpty,
+      level: profileLevel > (value?.level ?? 1)
+          ? profileLevel
+          : (value?.level ?? 1),
+      beans: value?.beans ?? 0,
+    ),
   );
   int _tierFor(String prefix, int max) {
     var best = 0;

@@ -640,6 +640,7 @@ class MeScreen extends StatelessWidget {
               if (state.isGlobalManager) 'Global Manager',
               if (state.isSuperAdmin) 'Super Admin',
             ],
+            earnedMedals: state.earnedMedals,
             agencyId: state.myProfile?.agencyId ?? '',
             bdId: state.myProfile?.bdId ?? '',
             hostAgencyId: state.myProfile?.hostAgencyId ?? '',

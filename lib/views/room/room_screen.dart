@@ -1733,9 +1733,20 @@ class _RoomScreenState extends State<RoomScreen> {
     bool compact = false,
     WrapAlignment alignment = WrapAlignment.center,
   }) {
-    Widget buildTags(int level, int charm) => ProfileTags(
+    Widget buildTags(
+      int level,
+      int charm, {
+      WalletModel? wallet,
+      bool own = false,
+    }) => ProfileTags(
       level: level,
       charm: charm,
+      earnedMedals: own
+          ? state.earnedMedals
+          : state.earnedMedalsForWallet(
+              wallet,
+              familyJoined: familyName.isNotEmpty,
+            ),
       vipTier: vipTier,
       svipTier: svipTier,
       familyName: familyName,
@@ -1748,13 +1759,14 @@ class _RoomScreenState extends State<RoomScreen> {
       alignment: alignment,
     );
     if (uid.isEmpty || uid == state.authUid) {
-      return buildTags(state.senderLevel, state.receiverLevel);
+      return buildTags(state.senderLevel, state.receiverLevel, own: true);
     }
     return StreamBuilder<WalletModel?>(
       stream: state.economyService.walletStream(uid),
       builder: (context, snapshot) => buildTags(
         state.senderLevelForWallet(snapshot.data),
         state.receiverLevelForWallet(snapshot.data),
+        wallet: snapshot.data,
       ),
     );
   }
