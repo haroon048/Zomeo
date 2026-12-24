@@ -363,67 +363,98 @@ class _ProfileStatsScreenState extends State<ProfileStatsScreen> {
                 children: [
                   DecoratedName(name: name, size: 16, color: AppTheme.gold2),
                   const SizedBox(height: 4),
-                  Wrap(
-                    spacing: 5,
-                    runSpacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      StreamBuilder<WalletModel?>(
-                        stream: isMe
-                            ? null
-                            : state.economyService.walletStream(row.uid),
-                        builder: (context, walletSnapshot) {
-                          final level = isMe
-                              ? state.senderLevel
-                              : state.senderLevelForWallet(walletSnapshot.data);
-                          final charm = isMe
-                              ? state.receiverLevel
-                              : state.receiverLevelForWallet(
-                                  walletSnapshot.data,
-                                );
-                          return Wrap(
-                            spacing: 5,
-                            runSpacing: 4,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              if (level > 0) LevelPill(level: level),
-                              if (charm > 0) CharmPill(value: charm),
-                            ],
-                          );
-                        },
-                      ),
-                      if ((profile?.age ?? 0) > 0)
-                        BadgePill(
-                          icon: Icons.cake_outlined,
-                          label: '${profile!.age}',
-                          colors: const [Color(0xFF7C6CF0), Color(0xFF5B4BD6)],
-                        )
-                      else if ((profile?.gender ?? '').trim().isNotEmpty)
-                        BadgePill(
-                          icon: profile!.gender.toLowerCase().startsWith('f')
-                              ? Icons.female
-                              : Icons.male,
-                          label: profile.gender.trim(),
-                          colors: const [Color(0xFF7C6CF0), Color(0xFF5B4BD6)],
-                        ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
+                  StreamBuilder<WalletModel?>(
+                    stream: isMe
+                        ? null
+                        : state.economyService.walletStream(row.uid),
+                    builder: (context, walletSnapshot) {
+                      final wallet = walletSnapshot.data;
+                      return Wrap(
+                        spacing: 7,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          FlagChip(country: profile?.country ?? 'PK'),
-                          const SizedBox(width: 4),
-                          Text(
-                            (profile?.country ?? 'PK').toUpperCase(),
-                            style: AppTheme.body(
-                              11,
-                              weight: FontWeight.w800,
-                              color: AppTheme.muted,
+                          // Same shared tags as the profile screen:
+                          // SVIP/VIP, sender LV, receiver heart,
+                          // cumulative milestone badges, earned
+                          // medals, family and every saved role tag.
+                          ProfileTags(
+                            level: isMe
+                                ? state.senderLevel
+                                : state.senderLevelForWallet(wallet),
+                            charm: isMe
+                                ? state.receiverLevel
+                                : state.receiverLevelForWallet(wallet),
+                            vipTier: isMe
+                                ? state.vipTier
+                                : (profile?.vipTier ?? 0),
+                            svipTier: isMe
+                                ? state.svipTier
+                                : (profile?.svipTier ?? 0),
+                            familyName: profile?.familyId == 'sweet-family'
+                                ? 'Sweet Family'
+                                : '',
+                            tags: [
+                              ...(profile?.tags ?? const <String>[]),
+                              if (isMe && state.isGlobalManager)
+                                'Global Manager',
+                              if (isMe && state.isSuperAdmin) 'Super Admin',
+                            ],
+                            earnedMedals: isMe
+                                ? state.earnedMedals
+                                : state.earnedMedalsForWallet(
+                                    wallet,
+                                    familyJoined:
+                                        (profile?.familyId ?? '').isNotEmpty,
+                                    profileLevel: profile?.level ?? 1,
+                                  ),
+                            agencyId: profile?.agencyId ?? '',
+                            bdId: profile?.bdId ?? '',
+                            hostAgencyId: profile?.hostAgencyId ?? '',
+                            compact: true,
+                            alignment: WrapAlignment.start,
+                          ),
+                          if ((profile?.gender ?? '').trim().isNotEmpty)
+                            BadgePill(
+                              icon:
+                                  profile!.gender.toLowerCase().startsWith('f')
+                                  ? Icons.female
+                                  : Icons.male,
+                              label: profile.gender.trim(),
+                              colors: const [
+                                Color(0xFF7C6CF0),
+                                Color(0xFF5B4BD6),
+                              ],
+                              compact: true,
                             ),
+                          if ((profile?.ageYears ?? 0) > 0)
+                            BadgePill(
+                              icon: Icons.cake_outlined,
+                              label: '${profile!.ageYears}',
+                              colors: const [
+                                Color(0xFF7C6CF0),
+                                Color(0xFF5B4BD6),
+                              ],
+                              compact: true,
+                            ),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              FlagChip(country: profile?.country ?? 'PK'),
+                              const SizedBox(width: 4),
+                              Text(
+                                (profile?.country ?? 'PK').toUpperCase(),
+                                style: AppTheme.body(
+                                  11,
+                                  weight: FontWeight.w800,
+                                  color: AppTheme.muted,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
-                      ),
-                      if (profile?.familyId == 'sweet-family')
-                        const FamilyPill(name: 'Sweet Family'),
-                    ],
+                      );
+                    },
                   ),
                   const SizedBox(height: 4),
                   if (profile?.goldenId == true)

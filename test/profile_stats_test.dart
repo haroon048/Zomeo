@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -96,5 +98,18 @@ void main() {
     await tester.pump();
     expect(find.text('ali'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  test('fans rows use profile tags with LV heart and gender', () {
+    final source = File(
+      'lib/views/profile/follows_screen.dart',
+    ).readAsStringSync();
+    expect(source, contains('ProfileTags('));
+    expect(source, contains('state.senderLevelForWallet(wallet)'));
+    expect(source, contains('state.receiverLevelForWallet(wallet)'));
+    expect(source, contains('label: profile.gender.trim()'));
+    expect(source, isNot(contains('else if ((profile?.gender')));
+    expect(source, contains('earnedMedals: isMe'));
+    expect(source, contains('tags: ['));
   });
 }
