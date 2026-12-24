@@ -178,6 +178,8 @@ class VipBadge extends StatelessWidget {
     if (VipStyle.of(tier) == null) return const SizedBox.shrink();
     return TagGlow(
       seed: tier,
+      intensity: 1.3,
+      shine: true,
       child: Image.asset(
         VipStyle.tagAsset(tier),
         // No cacheHeight: decoding the 720px tag art down to 32px
@@ -356,14 +358,28 @@ class _VipFrameOverlayState extends State<VipFrameOverlay>
               animation: _pulse,
               builder: (_, _) {
                 final t = Curves.easeInOut.transform(_pulse.value);
-                return CustomPaint(
-                  size: Size(boxW, boxH),
-                  painter: _FrameGlowPainter(
-                    center: Offset(centerX, centerY),
-                    radius: avatarD / 2 + 1.5,
-                    color: style.main,
-                    t: t,
-                  ),
+                return Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    CustomPaint(
+                      size: Size(boxW, boxH),
+                      painter: PremiumWingGlowPainter(
+                        center: Offset(centerX, centerY),
+                        radius: avatarD / 2,
+                        color: style.main,
+                        t: t,
+                      ),
+                    ),
+                    CustomPaint(
+                      size: Size(boxW, boxH),
+                      painter: _FrameGlowPainter(
+                        center: Offset(centerX, centerY),
+                        radius: avatarD / 2 + 1.5,
+                        color: style.main,
+                        t: t,
+                      ),
+                    ),
+                  ],
                 );
               },
             ),
@@ -950,6 +966,16 @@ class _SvipFrameOverlayState extends State<SvipFrameOverlay>
                   children: [
                     // Ring-only glow, transparent centre: a filled
                     // shadow circle washed the DP pale.
+                    CustomPaint(
+                      size: Size(boxW, boxH),
+                      painter: PremiumWingGlowPainter(
+                        center: Offset(centerX, centerY),
+                        radius: avatarD / 2,
+                        color: style.main,
+                        t: t,
+                        intensity: 1.35,
+                      ),
+                    ),
                     CustomPaint(
                       size: Size(boxW, boxH),
                       painter: _FrameGlowPainter(

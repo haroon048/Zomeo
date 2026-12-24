@@ -574,6 +574,21 @@ class AnimatedDecorationFrame extends StatelessWidget {
         builder: (_, t) => Stack(
           clipBehavior: Clip.none,
           children: [
+            if (animate)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomPaint(
+                    painter: PremiumWingGlowPainter(
+                      center: Offset(centerX, centerY),
+                      radius: avatarD / 2,
+                      color: style.colors.isEmpty
+                          ? const Color(0xFFFFC107)
+                          : style.colors.first,
+                      t: t,
+                    ),
+                  ),
+                ),
+              ),
             Positioned(
               left: centerX - avatarD / 2,
               top: centerY - avatarD / 2,
@@ -906,9 +921,24 @@ class DecorationPreview extends StatelessWidget {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
+                        if (animate)
+                          Positioned.fill(
+                            child: IgnorePointer(
+                              child: CustomPaint(
+                                painter: PremiumWingGlowPainter(
+                                  center: Offset(artW / 2, artH / 2),
+                                  radius: artW * 0.30,
+                                  color: item.colors.isEmpty
+                                      ? const Color(0xFFFFC107)
+                                      : item.colors.first,
+                                  t: t,
+                                ),
+                              ),
+                            ),
+                          ),
                         Image.asset(
                           'assets/frames/${item.id}.png',
-                          cacheWidth: 512,
+                          // Full-res HD art: cacheWidth downscale softened it.
                           fit: BoxFit.fill,
                           filterQuality: FilterQuality.high,
                           errorBuilder: (_, _, _) => AnimatedDecorationFrame(
