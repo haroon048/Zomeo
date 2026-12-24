@@ -137,19 +137,41 @@ service cloud.firestore {
         || equippedValue(data, field) == equippedValue(old, field);
     }
 
-    function isAdmin() {
+    function hasProfileTag(tag) {
       return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && tag in profileData(request.auth.uid).get('tags', []);
+    }
+    function isAdmin() {
+      return (signedIn()
         && exists(/databases/$(database)/documents/adminUsers/$(request.auth.uid))
-        && get(/databases/$(database)/documents/adminUsers/$(request.auth.uid)).data.get('role', '') in ['admin', 'moderator', 'globalmanager', 'cs', 'csleader'];
+        && get(/databases/$(database)/documents/adminUsers/$(request.auth.uid)).data.get('role', '') in ['admin', 'moderator', 'globalmanager', 'cs', 'csleader'])
+        || hasProfileTag('Admin');
     }
 
     function managerData() { return get(/databases/$(database)/documents/adminUsers/$(request.auth.uid)).data; }
     function isManager() { return signedIn() && exists(/databases/$(database)/documents/adminUsers/$(request.auth.uid)) && managerData().get('role','') in ['admin','moderator','superadmin','globalmanager','cs','csleader','agency','bd']; }
-    // Global Manager is the top role. Super Admin is a separate
-    // limited panel role: Admin/Agency/BD/Host tag+frame, regular
-    // frames and VIP 1-5 only (enforced below).
+    // Hierarchy: Global Manager is the top role. Super Admin
+    // creates Admin/BD/Agency/Host and gives regular frames and
+    // VIP 1-8 (no SVIP). Admin Center creates BD/Agency. BD
+    // Center creates Agency. Agency Center manages hosts. A role
+    // tag also opens its center.
     function isGlobalManager() { return isManager() && managerData().get('role','') == 'globalmanager'; }
     function isSuperAdmin() { return isManager() && managerData().get('role','') == 'superadmin'; }
+    function isHierarchyAdmin() {
+      return (isManager() && managerData().get('role','') == 'admin')
+        || hasProfileTag('Admin');
+    }
+    function isHierarchyBd() {
+      return (isManager() && managerData().get('role','') == 'bd')
+        || hasProfileTag('BD');
+    }
+    function actorCanCreateRole(role) {
+      return isGlobalManager()
+        || (isSuperAdmin() && role in ['admin', 'agency', 'bd'])
+        || (isHierarchyAdmin() && role in ['bd', 'agency'])
+        || (isHierarchyBd() && role == 'agency');
+    }
     function canManageUser(uid) { return isGlobalManager() || isSuperAdmin() || (isManager() && (managerData().get('country','')=='' || managerData().get('country','')==profileData(uid).get('country',''))); }
     function superAdminFrameIds() {
       return ['admin-frame','agency-frame','bd-frame','host-frame',
@@ -725,7 +747,24 @@ service cloud.firestore {
                 .hasOnly(['Admin','Agency','BD','Host'])
             && resource.data.get('tags', [])
                 .removeAll(request.resource.data.get('tags', []))
-                .hasOnly(['Admin','Agency','BD','Host'])));
+                .hasOnly(['Admin','Agency','BD','Host'])))
+        && (!(isHierarchyAdmin() && !isGlobalManager() && !isSuperAdmin())
+          || (request.resource.data.get('tags', [])
+                .removeAll(resource.data.get('tags', []))
+                .hasOnly(['BD','Agency'])
+            && resource.data.get('tags', [])
+                .removeAll(request.resource.data.get('tags', []))
+                .hasOnly(['BD','Agency'])))
+        && (!(isHierarchyBd() && !isGlobalManager() && !isSuperAdmin()
+              && !isHierarchyAdmin())
+          || (request.resource.data.get('tags', [])
+                .removeAll(resource.data.get('tags', []))
+                .hasOnly(['Agency'])
+            && resource.data.get('tags', [])
+                .removeAll(request.resource.data.get('tags', []))
+                .hasOnly(['Agency'])
+            && request.resource.data.get('bdId','')
+              == resource.data.get('bdId','')));
       allow update: if isGlobalManager()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['zomeoId','hostAgencyId','agencyId','bdId','tags','updatedAt'])
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['zomeoId'])
@@ -763,16 +802,30 @@ service cloud.firestore {
         && request.resource.data.get('svipTier',0) is int
         && request.resource.data.get('svipTier',0) >= 0
         && request.resource.data.get('svipTier',0) <= 5;
-      // Super Admin panel: VIP 1-5 and allowed frames only.
+      // Super Admin panel: VIP 1-8 (no SVIP) and allowed frames.
       allow update: if isSuperAdmin()
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['vipTier','equippedFrameId','updatedAt'])
         && request.resource.data.get('vipTier',0) is int
         && request.resource.data.get('vipTier',0) >= 0
-        && request.resource.data.get('vipTier',0) <= 5
+        && request.resource.data.get('vipTier',0) <= 8
         && (request.resource.data.get('equippedFrameId','') == ''
           || request.resource.data.get('equippedFrameId','')
             in superAdminFrameIds());
+      // Admin Center equips only BD/Agency frames; BD Center
+      // equips only the Agency frame (tag+frame+center bundle).
+      allow update: if isHierarchyAdmin()
+        && !isGlobalManager() && !isSuperAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['equippedFrameId','updatedAt'])
+        && request.resource.data.get('equippedFrameId','')
+          in ['', 'bd-frame', 'agency-frame'];
+      allow update: if isHierarchyBd()
+        && !isGlobalManager() && !isSuperAdmin() && !isHierarchyAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['equippedFrameId','updatedAt'])
+        && request.resource.data.get('equippedFrameId','')
+          in ['', 'agency-frame'];
 
       allow delete: if isSelf(uid);
 
@@ -903,7 +956,13 @@ service cloud.firestore {
           && (itemId != 'global-manager-frame' || isGlobalManager())
           && (!isSuperAdmin()
             || itemId in superAdminFrameIds()
-            || itemId in ['vip-1','vip-2','vip-3','vip-4','vip-5'])
+            || itemId in ['vip-1','vip-2','vip-3','vip-4','vip-5',
+              'vip-6','vip-7','vip-8'])
+          && (!(isHierarchyAdmin() && !isGlobalManager() && !isSuperAdmin())
+            || itemId in ['bd-frame', 'agency-frame'])
+          && (!(isHierarchyBd() && !isGlobalManager() && !isSuperAdmin()
+                && !isHierarchyAdmin())
+            || itemId == 'agency-frame')
           && (isGlobalManager() || isSuperAdmin()
             || !(request.resource.data.category in ['VIP','SVIP']));
         allow delete: if false;
@@ -2564,9 +2623,15 @@ service cloud.firestore {
 
 
     match /adminUsers/{uid} {
-      allow read: if isSelf(uid) || isGlobalManager();
-      // Super Admin may only create Admin/Agency/BD panel roles.
-      allow create: if isSuperAdmin()
+      allow read: if isSelf(uid) || isGlobalManager()
+        || (signedIn()
+          && resource.data.get('grantedBy', '') == request.auth.uid
+          && actorCanCreateRole(resource.data.get('role', '')));
+      // Hierarchy centers create only the roles below them:
+      // Super Admin -> Admin/BD/Agency, Admin -> BD/Agency,
+      // BD -> Agency.
+      allow create: if !isGlobalManager()
+        && actorCanCreateRole(request.resource.data.get('role', ''))
         && uid != request.auth.uid
         && request.resource.data.keys().hasOnly([
           'role', 'country', 'global', 'email', 'nickname', 'grantedBy',
@@ -2578,7 +2643,9 @@ service cloud.firestore {
         && request.resource.data.get('country', '').size() > 0
         && request.resource.data.get('country', '').size() <= 8
         && request.resource.data.get('grantedBy', '') == request.auth.uid;
-      allow update: if isSuperAdmin()
+      allow update: if !isGlobalManager()
+        && actorCanCreateRole(request.resource.data.get('role', ''))
+        && actorCanCreateRole(resource.data.get('role', ''))
         && uid != request.auth.uid
         && !(resource.data.get('role', '') in ['superadmin', 'globalmanager'])
         && request.resource.data.keys().hasOnly([
@@ -2609,13 +2676,14 @@ service cloud.firestore {
           || request.resource.data.get('country', '').size() > 0)
         && request.resource.data.get('grantedBy', '') == request.auth.uid;
       allow delete: if isGlobalManager() && uid != request.auth.uid;
-      allow delete: if isSuperAdmin() && uid != request.auth.uid
-        && resource.data.get('role', '') in ['admin', 'agency', 'bd'];
+      allow delete: if !isGlobalManager() && uid != request.auth.uid
+        && actorCanCreateRole(resource.data.get('role', ''));
     }
 
     match /adminAuditLog/{logId} {
       allow read: if isGlobalManager();
-      allow create: if (isGlobalManager() || isSuperAdmin())
+      allow create: if actorCanCreateRole(request.resource.data.get('role', ''))
+        || isSuperAdmin() || isHierarchyAdmin() || isHierarchyBd()
         && request.resource.data.keys().hasOnly([
           'action', 'actorUid', 'targetUid', 'targetNickname', 'role',
           'country', 'createdAt'

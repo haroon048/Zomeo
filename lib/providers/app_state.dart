@@ -374,8 +374,27 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   // Manager and Admin panels too, even when the Super Admin tag is
   // also on the account.
   bool get isPureSuperAdmin => isSuperAdmin && !isGlobalManager;
-  bool get canSeeManagerPanel => isAdmin && !isPureSuperAdmin;
-  bool get canSeeAdminPanel => isAdmin && !isPureSuperAdmin;
+  bool hasRoleTag(String tag) =>
+      myProfile?.tags.any((t) => t.trim().toLowerCase() == tag) ?? false;
+  // Hierarchy: Super Admin creates Admin/Agency/BD/Host; Admin
+  // Center creates BD/Agency; BD Center creates Agency; Agency
+  // Center manages hosts. A role tag also opens its center, so an
+  // older grant whose adminUsers role was overwritten still works.
+  // The full Manager panel stays with the Global Manager only.
+  bool get canSeeManagerPanel => isGlobalManager;
+  bool get canSeeAdminPanel =>
+      isGlobalManager ||
+      (adminUser?.isAdminRole ?? false) ||
+      hasRoleTag('admin') ||
+      const ['moderator', 'cs', 'csleader'].contains(adminUser?.role ?? '');
+  bool get canSeeAdminCenter => canSeeAdminPanel;
+  bool get canSeeBdCenter =>
+      isGlobalManager || (adminUser?.isBd ?? false) || hasRoleTag('bd');
+  bool get canSeeAgencyCenter =>
+      isGlobalManager ||
+      (adminUser?.isAgency ?? false) ||
+      hasRoleTag('agency') ||
+      (myProfile?.agencyId.trim().isNotEmpty ?? false);
 
   /// Maintenance mode from the Global Manager Panel. Normal users see
   /// the maintenance screen; a global manager keeps full access so

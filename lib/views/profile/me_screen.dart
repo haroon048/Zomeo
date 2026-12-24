@@ -16,6 +16,7 @@ import '../../widgets/pro_widgets.dart';
 import '../../widgets/profile_badges.dart';
 import '../agency/agency_screen.dart';
 import '../admin/admin_panel_screen.dart';
+import '../admin/bd_center_screen.dart';
 import '../admin/manager_panel_screen.dart';
 import '../admin/super_admin_panel_screen.dart';
 import '../community/community_screen.dart';
@@ -328,10 +329,21 @@ class MeScreen extends StatelessWidget {
                         _menuRow(
                           context,
                           Icons.admin_panel_settings_outlined,
-                          'Admin panel',
+                          'Admin Center',
                           () => Navigator.of(context).push(
                             MaterialPageRoute(
                               builder: (_) => const AdminPanelScreen(),
+                            ),
+                          ),
+                        ),
+                      if (state.canSeeBdCenter)
+                        _menuRow(
+                          context,
+                          Icons.business_center_outlined,
+                          'BD Center',
+                          () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const BdCenterScreen(),
                             ),
                           ),
                         ),

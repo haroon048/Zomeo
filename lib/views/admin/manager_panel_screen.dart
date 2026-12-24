@@ -2742,7 +2742,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
         'Global Manager: all countries, VIP/SVIP grants, free coins, rooms, and '
         'settings — but cannot change the Owner or another Manager.\n'
         'Super Admin: own panel only — Admin, Agency, BD and Host tag+frame, '
-        'regular frames, and VIP 1 to VIP 5. No SVIP.\n'
+        'regular frames, and VIP 1 to VIP 8. No SVIP.\n'
         'Admin / Moderator / CS / Agency / BD: only users in their own country, '
         'tags, frames/entries, and bans. No VIP/SVIP or panel access.\n'
         'Host / Co-Host / normal user: the panel is not shown.',

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../models/admin_user.dart';
 import '../../models/application_item.dart';
 import '../../models/report_item.dart';
 import '../../models/room_model.dart';
@@ -10,6 +11,7 @@ import '../../models/withdrawal_request.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/pro_widgets.dart';
+import 'role_bundle_creator.dart';
 
 class AdminPanelScreen extends StatefulWidget {
   const AdminPanelScreen({super.key});
@@ -34,13 +36,13 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
     final state = context.watch<AppState>();
     if (!state.canSeeAdminPanel) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Admin panel')),
+        appBar: AppBar(title: const Text('Admin Center')),
         body: ProBackground(
           child: const Center(
             child: Padding(
               padding: EdgeInsets.all(24),
               child: Text(
-                'Admin access is not enabled for this account.',
+                'Admin Center access is not enabled for this account.',
                 textAlign: TextAlign.center,
               ),
             ),
@@ -49,7 +51,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
       );
     }
     return DefaultTabController(
-      length: 6,
+      length: 7,
       child: Scaffold(
         backgroundColor: AppTheme.bg,
         appBar: AppBar(
@@ -57,12 +59,13 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
           elevation: 0,
           foregroundColor: AppTheme.text,
           title: Text(
-            'Admin panel (${state.adminUser!.role})',
+            'Admin Center (${state.adminUser?.role ?? 'admin'})',
             style: AppTheme.display(19),
           ),
           bottom: const TabBar(
             isScrollable: true,
             tabs: [
+              Tab(text: 'Create'),
               Tab(text: 'Reports'),
               Tab(text: 'Support'),
               Tab(text: 'Users'),
@@ -75,6 +78,18 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
         body: ProBackground(
           child: TabBarView(
             children: [
+              RoleBundleCreator(
+                manager:
+                    state.adminUser ??
+                    AdminUser(
+                      uid: state.authUid ?? state.myProfile?.uid ?? '',
+                      role: 'admin',
+                      country: state.myProfile?.country ?? '',
+                      nickname: state.myProfile?.nickname ?? '',
+                    ),
+                roles: const ['bd', 'agency'],
+                heading: 'Create BD Center / Agency Center',
+              ),
               _reportsTab(state),
               _supportTab(state),
               _usersTab(state),

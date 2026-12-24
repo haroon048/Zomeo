@@ -16,7 +16,7 @@ import '../../widgets/vip_decor.dart';
 /// Dedicated Super Admin panel. Only an account granted the Super
 /// Admin role (with its tag and frame) sees this panel. Inside it
 /// there are only: Admin, Agency, BD and Host tag+frame, regular
-/// frames, and VIP 1 to VIP 5.
+/// frames, and VIP 1 to VIP 8. No SVIP.
 class SuperAdminPanelScreen extends StatefulWidget {
   const SuperAdminPanelScreen({super.key});
 
@@ -228,8 +228,8 @@ class _SuperAdminPanelScreenState extends State<SuperAdminPanelScreen> {
               _card('Admin / Agency / BD / Host — Tag + Frame', [
                 _note(
                   'Search for a user first. Giving a role applies its '
-                  'tag and frame together. Admin, Agency and BD also '
-                  'get their panel access.',
+                  'tag and frame together. Admin gets the Admin Center, Agency gets the '
+                  'Agency Center and BD gets the BD Center.',
                 ),
                 const SizedBox(height: 12),
                 for (final entry in ManagerService.superAdminBundles.entries)
@@ -409,9 +409,10 @@ class _SuperAdminPanelScreenState extends State<SuperAdminPanelScreen> {
                   ],
                 ),
               ]),
-              _card('VIP 1 to VIP 5', [
+              _card('VIP 1 to VIP 8', [
                 _note(
-                  'Only VIP 1 to VIP 5 can be given from this panel. '
+                  'Only VIP 1 to VIP 8 can be given from this panel. '
+                  'SVIP is not available here. '
                   'Select a level, then send it to the searched ID.',
                 ),
                 const SizedBox(height: 10),
@@ -419,7 +420,7 @@ class _SuperAdminPanelScreenState extends State<SuperAdminPanelScreen> {
                   spacing: 10,
                   runSpacing: 10,
                   children: [
-                    for (var tier = 1; tier <= 5; tier++)
+                    for (var tier = 1; tier <= 8; tier++)
                       GestureDetector(
                         onTap: () => setState(() => _vipTier = tier),
                         child: Container(

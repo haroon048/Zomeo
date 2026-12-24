@@ -89,7 +89,9 @@ class ManagerService {
   // limited panel role granted by the Global Manager.
   bool isOwner(AdminUser manager) => manager.isGlobalManager;
 
-  /// Role tag+frame bundles a Super Admin may give or remove.
+  /// Role tag+frame bundles in the hierarchy. Super Admin may give
+  /// all four; Admin Center may give BD/Agency; BD Center may give
+  /// Agency. Giving Admin/BD/Agency also opens that center.
   static const Map<String, (String, String)> superAdminBundles = {
     'admin': ('Admin', 'admin-frame'),
     'agency': ('Agency', 'agency-frame'),
@@ -97,13 +99,47 @@ class ManagerService {
     'host': ('Host', 'host-frame'),
   };
 
+  static const Map<String, (String, String)> hierarchyBundles =
+      superAdminBundles;
+
+  /// Bundle roles an actor role may create. Tag-based access is
+  /// added at runtime in [_allowedBundleRoles].
+  static Set<String> bundleRolesForActorRole(String role) {
+    switch (AdminUser.normalizeRole(role)) {
+      case 'globalmanager':
+      case 'superadmin':
+        return {'admin', 'agency', 'bd', 'host'};
+      case 'admin':
+        return {'bd', 'agency'};
+      case 'bd':
+        return {'agency'};
+      default:
+        return {};
+    }
+  }
+
+  Future<Set<String>> _allowedBundleRoles(AdminUser manager) async {
+    final allowed = {...bundleRolesForActorRole(manager.role)};
+    if (manager.isGlobalManager || manager.isSuperAdmin) return allowed;
+    final actor = await findUser(manager.uid);
+    final tags = actor?.tags.map((t) => t.trim().toLowerCase()).toSet() ?? {};
+    if (tags.contains('admin')) allowed.addAll({'bd', 'agency'});
+    if (tags.contains('bd')) allowed.add('agency');
+    return allowed;
+  }
+
+  Future<bool> _isHierarchyActor(AdminUser manager) async =>
+      manager.isGlobalManager ||
+      manager.isSuperAdmin ||
+      (await _allowedBundleRoles(manager)).isNotEmpty;
+
   /// Frames a Super Admin may send: the four role frames above plus
   /// the regular supplied store frames. No official/owner/global
   /// manager/super admin frames, no entries, cars or other items.
   static bool superAdminCanGrantItem(StoreItem item) {
     if (item.category == 'VIP') {
       final tier = int.tryParse(item.id.replaceFirst('vip-', '')) ?? 0;
-      return tier >= 1 && tier <= 5;
+      return tier >= 1 && tier <= 8;
     }
     if (item.category != 'Frame') return false;
     if (superAdminBundles.values.any((b) => b.$2 == item.id)) return true;
@@ -116,12 +152,25 @@ class ManagerService {
     if (manager.isSuperAdmin && !superAdminCanGrantItem(item)) {
       throw Exception(
         'A Super Admin can only send Admin, Agency, BD and Host '
-        'frames, regular frames and VIP 1 to VIP 5.',
+        'frames, regular frames and VIP 1 to VIP 8. No SVIP.',
       );
     }
     if (item.id == 'super-admin-frame' && !manager.isGlobalManager) {
       throw Exception(
         'Only a Global Manager can grant or remove the Super Admin frame.',
+      );
+    }
+  }
+
+  Future<void> _requireHierarchyItem(AdminUser manager, StoreItem item) async {
+    _requireSuperAdminItem(manager, item);
+    if (manager.isGlobalManager || manager.isSuperAdmin) return;
+    final allowed = await _allowedBundleRoles(manager);
+    if (allowed.isEmpty) return;
+    final allowedFrames = allowed.map((role) => hierarchyBundles[role]!.$2);
+    if (!allowedFrames.contains(item.id)) {
+      throw Exception(
+        'This center can only give its hierarchy role tag and frame.',
       );
     }
   }
@@ -162,7 +211,7 @@ class ManagerService {
     bool syncSuperAdmin = true,
   }) async {
     _scope(manager, target);
-    _requireSuperAdminItem(manager, item);
+    await _requireHierarchyItem(manager, item);
     if (item.id == 'global-manager-frame' && !manager.isGlobalManager) {
       throw Exception(
         'Only global manager can grant the Global Manager frame.',
@@ -227,7 +276,7 @@ class ManagerService {
     bool syncSuperAdmin = true,
   }) async {
     _scope(manager, target);
-    _requireSuperAdminItem(manager, item);
+    await _requireHierarchyItem(manager, item);
     if (item.id == 'global-manager-frame' && !manager.isGlobalManager) {
       throw Exception(
         'Only global manager can remove the Global Manager frame.',
@@ -339,10 +388,12 @@ class ManagerService {
     StoreItem? frameItem,
     StoreItem? entryItem,
   }) async {
-    if (svip || tier > 5) {
-      _requireGlobal(manager, 'grant VIP 6-8 or SVIP');
+    if (svip) {
+      _requireGlobal(manager, 'grant SVIP');
+    } else if (tier < 1 || tier > 8) {
+      throw Exception('VIP level must be between 1 and 8.');
     } else if (!manager.isGlobalManager && !manager.isSuperAdmin) {
-      throw Exception('Only global manager can grant VIP.');
+      throw Exception('Only a Global Manager or Super Admin can grant VIP.');
     }
     if (manager.isSuperAdmin && entryItem != null) {
       throw Exception('A Super Admin cannot grant entries.');
@@ -398,10 +449,12 @@ class ManagerService {
     required bool svip,
     required int tier,
   }) async {
-    if (svip || tier > 5) {
-      _requireGlobal(manager, 'remove VIP 6-8 or SVIP');
+    if (svip) {
+      _requireGlobal(manager, 'remove SVIP');
+    } else if (tier < 1 || tier > 8) {
+      throw Exception('VIP level must be between 1 and 8.');
     } else if (!manager.isGlobalManager && !manager.isSuperAdmin) {
-      throw Exception('Only global manager can remove VIP.');
+      throw Exception('Only a Global Manager or Super Admin can remove VIP.');
     }
     final label = svip ? 'SVIP $tier' : 'VIP $tier';
     await revokeItem(
@@ -444,16 +497,30 @@ class ManagerService {
     bool syncSuperAdmin = true,
   }) async {
     _scope(manager, target);
-    if (manager.isSuperAdmin) {
-      final before = target.tags.map((t) => t.trim().toLowerCase()).toSet();
-      final after = tags.map((t) => t.trim().toLowerCase()).toSet();
-      final changed = before.difference(after).union(after.difference(before));
-      const allowed = {'admin', 'agency', 'bd', 'host'};
-      if (!changed.every(allowed.contains)) {
-        throw Exception(
-          'A Super Admin can only give or remove Admin, Agency, BD '
-          'and Host tags.',
-        );
+    if (!manager.isGlobalManager) {
+      final allowedRoles = await _allowedBundleRoles(manager);
+      if (allowedRoles.isNotEmpty) {
+        final before = target.tags.map((t) => t.trim().toLowerCase()).toSet();
+        final after = tags.map((t) => t.trim().toLowerCase()).toSet();
+        final changed = before
+            .difference(after)
+            .union(after.difference(before));
+        final allowedTags = allowedRoles
+            .map((role) => hierarchyBundles[role]!.$1.toLowerCase())
+            .toSet();
+        if (!changed.every(allowedTags.contains)) {
+          throw Exception(
+            'This center can only give or remove its hierarchy tags: '
+            '${allowedTags.join(', ')}.',
+          );
+        }
+        if (agencyId.trim() != target.agencyId.trim() &&
+            !allowedRoles.contains('agency')) {
+          throw Exception('This center cannot change the agency code.');
+        }
+        if (bdId.trim() != target.bdId.trim() && !allowedRoles.contains('bd')) {
+          throw Exception('This center cannot change the BD code.');
+        }
       }
     }
     final hasGm = tags.any((t) => t.trim().toLowerCase() == 'global manager');
@@ -506,20 +573,27 @@ class ManagerService {
     }
   }
 
-  /// Give or remove one Admin/Agency/BD/Host tag+frame bundle.
-  /// Admin, Agency and BD also get their panel role; Host is the
-  /// tag+frame only. Used by the Super Admin panel (and the Global
-  /// Manager may use it too).
+  /// Give or remove one hierarchy tag+frame bundle. Admin opens
+  /// the Admin Center, BD opens the BD Center and Agency opens
+  /// the Agency Center (role + tag + frame together, with an
+  /// agency/BD code assigned when missing). Host is tag+frame
+  /// only. Super Admin: all four. Admin Center: BD/Agency.
+  /// BD Center: Agency.
   Future<String> setRoleBundle({
     required AdminUser manager,
     required UserProfile target,
     required String role,
     required bool grant,
   }) async {
-    final bundle = superAdminBundles[role];
+    final bundle = hierarchyBundles[role];
     if (bundle == null) throw Exception('Select a valid role.');
-    if (!manager.isGlobalManager && !manager.isSuperAdmin) {
-      throw Exception('Only a Super Admin can give these roles.');
+    if (!(await _allowedBundleRoles(manager)).contains(role)) {
+      throw Exception(
+        'This center cannot give or remove the ${bundle.$1} role.',
+      );
+    }
+    if (target.uid == manager.uid && role != 'host') {
+      throw Exception('You cannot change your own center access.');
     }
     _scope(manager, target);
     final frame = EconomyCatalog.storeItems.firstWhere(
@@ -535,12 +609,19 @@ class ManagerService {
         );
       }
       final refreshed = await findUser(target.uid) ?? target;
+      final ownCode = refreshed.zomeoId.trim().isNotEmpty
+          ? refreshed.zomeoId.trim()
+          : refreshed.uid;
       await setTags(
         manager: manager,
         target: refreshed,
         tags: cleanTags([...refreshed.tags, bundle.$1]),
-        agencyId: refreshed.agencyId,
-        bdId: refreshed.bdId,
+        agencyId: role == 'agency' && refreshed.agencyId.trim().isEmpty
+            ? ownCode
+            : refreshed.agencyId,
+        bdId: role == 'bd' && refreshed.bdId.trim().isEmpty
+            ? ownCode
+            : refreshed.bdId,
       );
       final afterTags = await findUser(target.uid) ?? refreshed;
       await grantItem(
@@ -549,16 +630,35 @@ class ManagerService {
         item: frame,
         equip: true,
       );
-      return '${bundle.$1} tag and frame applied to ${target.nickname}.';
+      final center = switch (role) {
+        'admin' => ' Admin Center is open for this ID.',
+        'bd' => ' BD Center is open for this ID.',
+        'agency' => ' Agency Center is open for this ID.',
+        _ => '',
+      };
+      return '${bundle.$1} tag and frame applied to ${target.nickname}.$center';
     }
+    final ownCode = target.zomeoId.trim().isNotEmpty
+        ? target.zomeoId.trim()
+        : target.uid;
     await setTags(
       manager: manager,
       target: target,
       tags: target.tags
           .where((t) => t.trim().toLowerCase() != bundle.$1.toLowerCase())
           .toList(),
-      agencyId: target.agencyId,
-      bdId: target.bdId,
+      agencyId:
+          role == 'agency' &&
+              (target.agencyId.trim() == ownCode ||
+                  target.agencyId.trim() == target.uid)
+          ? ''
+          : target.agencyId,
+      bdId:
+          role == 'bd' &&
+              (target.bdId.trim() == ownCode ||
+                  target.bdId.trim() == target.uid)
+          ? ''
+          : target.bdId,
     );
     final refreshed = await findUser(target.uid) ?? target;
     await revokeItem(manager: manager, target: refreshed, item: frame);
@@ -832,6 +932,31 @@ class ManagerService {
     });
   }
 
+  /// Centers this actor created (adminUsers grantedBy == actor),
+  /// limited to the roles this center may create.
+  Stream<List<AdminUser>> createdCentersStream(AdminUser manager) async* {
+    if (Firebase.apps.isEmpty) {
+      yield const [];
+      return;
+    }
+    final allowed = (await _allowedBundleRoles(
+      manager,
+    )).where((r) => r != 'host').toSet();
+    yield* _db
+        .collection('adminUsers')
+        .where('grantedBy', isEqualTo: manager.uid)
+        .limit(100)
+        .snapshots()
+        .map((snap) {
+          final users = snap.docs
+              .map((d) => AdminUser.fromMap(d.id, d.data()))
+              .where((u) => allowed.contains(u.role))
+              .toList();
+          users.sort((a, b) => a.nickname.compareTo(b.nickname));
+          return users;
+        });
+  }
+
   Stream<List<Map<String, dynamic>>> auditStream() {
     if (Firebase.apps.isEmpty) return Stream.value(const []);
     return _db
@@ -848,28 +973,39 @@ class ManagerService {
     required String role,
     required String country,
   }) async {
-    if (!manager.isGlobalManager && !manager.isSuperAdmin) {
-      throw Exception(
-        'Only a Global Manager or Super Admin can give panel access.',
-      );
+    if (!(await _isHierarchyActor(manager))) {
+      throw Exception('This account cannot give center access.');
     }
     if (target.uid == manager.uid) {
-      throw Exception('You cannot change your own panel access.');
+      throw Exception('You cannot change your own center access.');
     }
     final cleanRole = AdminUser.normalizeRole(role);
-    if (manager.isSuperAdmin) {
-      // A Super Admin may only create Admin, Agency and BD panel
-      // roles, and may never change a Super Admin/Global Manager.
-      if (!['admin', 'agency', 'bd'].contains(cleanRole)) {
-        throw Exception(
-          'A Super Admin can only give Admin, Agency and BD access.',
-        );
+    if (!manager.isGlobalManager) {
+      // Hierarchy: Super Admin creates Admin/BD/Agency, Admin
+      // Center creates BD/Agency, BD Center creates Agency. A
+      // center may never change an equal or higher center.
+      final allowed = (await _allowedBundleRoles(
+        manager,
+      )).where((r) => r != 'host').toSet();
+      if (!allowed.contains(cleanRole)) {
+        throw Exception('This center cannot give that access.');
       }
       final existingRole = await _adminRoleOf(target.uid);
-      if (AdminUser.isGlobalRole(existingRole)) {
-        throw Exception(
-          'A Super Admin cannot change a Super Admin or Global Manager.',
-        );
+      if (existingRole.isNotEmpty && !allowed.contains(existingRole)) {
+        throw Exception('This center cannot change an equal or higher center.');
+      }
+      final targetTags = target.tags.map((t) => t.trim().toLowerCase()).toSet();
+      final protectedTags = <String>{
+        'global manager',
+        'super admin',
+        if (!allowed.contains('admin')) 'admin',
+        if (!allowed.contains('bd')) 'bd',
+      };
+      if (targetTags.intersection(protectedTags).isNotEmpty &&
+          !targetTags.contains(
+            hierarchyBundles[cleanRole]?.$1.toLowerCase() ?? '',
+          )) {
+        throw Exception('This center cannot change an equal or higher center.');
       }
     }
     if (!AdminUser.managerRoles.contains(cleanRole)) {
@@ -940,19 +1076,17 @@ class ManagerService {
     required String targetUid,
     String targetNickname = '',
   }) async {
-    if (!manager.isGlobalManager && !manager.isSuperAdmin) {
-      throw Exception(
-        'Only a Global Manager or Super Admin can remove panel access.',
-      );
+    if (!(await _isHierarchyActor(manager))) {
+      throw Exception('This account cannot remove center access.');
     }
     if (targetUid == manager.uid) {
-      throw Exception('You cannot remove your own panel access.');
+      throw Exception('You cannot remove your own center access.');
     }
     final existingRole = await _adminRoleOf(targetUid);
-    if (manager.isSuperAdmin &&
-        !['admin', 'agency', 'bd'].contains(existingRole)) {
+    if (!manager.isGlobalManager &&
+        !(await _allowedBundleRoles(manager)).contains(existingRole)) {
       throw Exception(
-        'A Super Admin can only remove Admin, Agency and BD access.',
+        'This center can only remove access it is allowed to create.',
       );
     }
     final batch = _db.batch();

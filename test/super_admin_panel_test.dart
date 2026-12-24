@@ -32,70 +32,65 @@ void main() {
     expect(gm.isSuperAdmin, isFalse);
   });
 
-  test('super admin may only send bundles, regular frames, VIP 1-5', () {
-    StoreItem item(String id) =>
-        EconomyCatalog.storeItems.firstWhere((i) => i.id == id);
-    for (final id in [
-      'admin-frame',
-      'agency-frame',
-      'bd-frame',
-      'host-frame',
-      'joker-frame',
-      'black-gold-royal-frame',
-    ]) {
-      expect(
-        ManagerService.superAdminCanGrantItem(item(id)),
-        isTrue,
-        reason: id,
-      );
-    }
-    for (final tier in [1, 2, 3, 4, 5]) {
-      expect(
-        ManagerService.superAdminCanGrantItem(EconomyCatalog.vipItem(tier)),
-        isTrue,
-      );
-    }
-    for (final tier in [6, 7, 8]) {
-      expect(
-        ManagerService.superAdminCanGrantItem(EconomyCatalog.vipItem(tier)),
-        isFalse,
-      );
-    }
-    for (var tier = 1; tier <= 5; tier++) {
-      expect(
-        ManagerService.superAdminCanGrantItem(EconomyCatalog.svipItem(tier)),
-        isFalse,
-      );
-    }
-    for (final id in [
-      'super-admin-frame',
-      'global-manager-frame',
-      'owner-frame',
-      'official-frame',
-      'cs-frame',
-    ]) {
-      expect(
-        ManagerService.superAdminCanGrantItem(item(id)),
-        isFalse,
-        reason: id,
-      );
-    }
-    expect(ManagerService.superAdminBundles.keys, [
-      'admin',
-      'agency',
-      'bd',
-      'host',
-    ]);
-  });
+  test(
+    'super admin may only send bundles, regular frames, VIP 1-8 no SVIP',
+    () {
+      StoreItem item(String id) =>
+          EconomyCatalog.storeItems.firstWhere((i) => i.id == id);
+      for (final id in [
+        'admin-frame',
+        'agency-frame',
+        'bd-frame',
+        'host-frame',
+        'joker-frame',
+        'black-gold-royal-frame',
+      ]) {
+        expect(
+          ManagerService.superAdminCanGrantItem(item(id)),
+          isTrue,
+          reason: id,
+        );
+      }
+      for (var tier = 1; tier <= 8; tier++) {
+        expect(
+          ManagerService.superAdminCanGrantItem(EconomyCatalog.vipItem(tier)),
+          isTrue,
+          reason: 'VIP $tier',
+        );
+      }
+      for (var tier = 1; tier <= 5; tier++) {
+        expect(
+          ManagerService.superAdminCanGrantItem(EconomyCatalog.svipItem(tier)),
+          isFalse,
+        );
+      }
+      for (final id in [
+        'super-admin-frame',
+        'global-manager-frame',
+        'owner-frame',
+        'official-frame',
+        'cs-frame',
+      ]) {
+        expect(
+          ManagerService.superAdminCanGrantItem(item(id)),
+          isFalse,
+          reason: id,
+        );
+      }
+      expect(ManagerService.superAdminBundles.keys, [
+        'admin',
+        'agency',
+        'bd',
+        'host',
+      ]);
+    },
+  );
 
   test('rules limit the super admin panel powers', () {
     final rules = File('firestore.rules').readAsStringSync();
     expect(rules, contains('function isSuperAdmin()'));
     expect(rules, contains("managerData().get('role','') == 'globalmanager'"));
-    expect(
-      rules,
-      contains("itemId in ['vip-1','vip-2','vip-3','vip-4','vip-5']"),
-    );
+    expect(rules, contains("'vip-6','vip-7','vip-8'"));
     expect(
       rules,
       contains("request.resource.data.role in ['admin', 'agency', 'bd']"),
@@ -107,7 +102,7 @@ void main() {
     expect(service, contains('setRoleBundle'));
   });
 
-  testWidgets('super admin panel shows bundles, frames and VIP 1-5 only', (
+  testWidgets('super admin panel shows bundles, frames and VIP 1-8 only', (
     tester,
   ) async {
     final state = AppState();
@@ -137,16 +132,15 @@ void main() {
     expect(find.text('BD tag + BD frame'), findsOneWidget);
     expect(find.text('Host tag + Host frame'), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.text('VIP 1 to VIP 5'),
+      find.text('VIP 1 to VIP 8'),
       300,
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pump();
-    for (var tier = 1; tier <= 5; tier++) {
+    for (var tier = 1; tier <= 8; tier++) {
       expect(find.text('VIP $tier'), findsWidgets);
     }
-    expect(find.textContaining('SVIP'), findsNothing);
-    expect(find.text('VIP 6'), findsNothing);
+    expect(find.textContaining('SVIP is not available'), findsOneWidget);
   });
 
   test('global manager keeps manager and admin panels with SA tag', () {
@@ -182,10 +176,11 @@ void main() {
     expect(sa.canSeeManagerPanel, isFalse);
     expect(sa.canSeeAdminPanel, isFalse);
 
-    // Plain admin/manager roles keep their panels.
+    // Plain Admin gets the Admin Center, not the Manager panel.
     final admin = stateFor('admin');
-    expect(admin.canSeeManagerPanel, isTrue);
+    expect(admin.canSeeManagerPanel, isFalse);
     expect(admin.canSeeAdminPanel, isTrue);
+    expect(admin.canSeeAdminCenter, isTrue);
 
     // Normal user: no panels.
     final normal = AppState();
