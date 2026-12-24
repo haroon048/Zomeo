@@ -28,6 +28,16 @@ void main() {
       final file = File('assets/cards/medal-$name.png');
       expect(file.existsSync(), isTrue, reason: name);
       expect(file.lengthSync(), greaterThan(100000), reason: name);
+      // Every medal shares one normalized canvas/centre so the gold
+      // frames align in the grid (PNG IHDR width/height at bytes 16-24).
+      final bytes = file.readAsBytesSync();
+      int be32(int offset) =>
+          (bytes[offset] << 24) |
+          (bytes[offset + 1] << 16) |
+          (bytes[offset + 2] << 8) |
+          bytes[offset + 3];
+      expect(be32(16), 440, reason: '$name width');
+      expect(be32(20), 524, reason: '$name height');
     }
   });
 

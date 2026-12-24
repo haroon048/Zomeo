@@ -192,62 +192,76 @@ class MedalGalleryScreen extends StatelessWidget {
                 ),
               const SizedBox(height: 2),
               Expanded(
-                child: GridView.builder(
-                  padding: const EdgeInsets.fromLTRB(8, 2, 8, 18),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 3,
-                    crossAxisSpacing: 2,
-                    mainAxisSpacing: 12,
-                    childAspectRatio: 0.64,
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 560),
+                    child: GridView.builder(
+                      padding: const EdgeInsets.fromLTRB(10, 4, 10, 20),
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 3,
+                            crossAxisSpacing: 6,
+                            mainAxisSpacing: 14,
+                            // Artwork is 440x524; cell height leaves exact
+                            // room for the gold name + ornament below it.
+                            childAspectRatio: 0.68,
+                          ),
+                      itemCount: medals.length,
+                      itemBuilder: (_, i) {
+                        final m = medals[i];
+                        final locked = !m.earned;
+                        return InkWell(
+                          onTap: () => ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                locked
+                                    ? '${m.name}: ${m.description}. ${m.progress}.'
+                                    : '${m.name} earned: ${m.description}. ${m.progress}.',
+                              ),
+                            ),
+                          ),
+                          borderRadius: BorderRadius.circular(24),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.start,
+                            children: [
+                              AspectRatio(
+                                aspectRatio: 440 / 524,
+                                child: _MedalArtwork(
+                                  asset: m.asset,
+                                  locked: locked,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  m.name,
+                                  maxLines: 1,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontFamily: 'serif',
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: locked
+                                        ? const Color(0xFFD8B45E)
+                                        : const Color(0xFFFFD970),
+                                    shadows: const [
+                                      Shadow(
+                                        color: Color(0xCC000000),
+                                        blurRadius: 5,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              const _GoldOrnament(),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
                   ),
-                  itemCount: medals.length,
-                  itemBuilder: (_, i) {
-                    final m = medals[i];
-                    final locked = !m.earned;
-                    return InkWell(
-                      onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            locked
-                                ? '${m.name}: ${m.description}. ${m.progress}.'
-                                : '${m.name} earned: ${m.description}. ${m.progress}.',
-                          ),
-                        ),
-                      ),
-                      borderRadius: BorderRadius.circular(24),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Expanded(
-                            child: _MedalArtwork(
-                              asset: m.asset,
-                              locked: locked,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            m.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontFamily: 'serif',
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: locked
-                                  ? const Color(0xFFD8B45E)
-                                  : const Color(0xFFFFD970),
-                              shadows: const [
-                                Shadow(color: Color(0xCC000000), blurRadius: 5),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          const _GoldOrnament(),
-                        ],
-                      ),
-                    );
-                  },
                 ),
               ),
             ],
