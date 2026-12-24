@@ -222,210 +222,266 @@ class _RoomScreenState extends State<RoomScreen> {
         return Align(
           alignment: Alignment.centerRight,
           child: Material(
-            color: const Color(0xFF17171C),
+            color: Colors.transparent,
             child: SizedBox(
               width: width,
               height: double.infinity,
-              child: SafeArea(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: [
-                          _drawerCircle(
-                            icon: Icons.open_in_full,
-                            label: 'Minimize',
-                            onTap: () {
-                              Navigator.of(dialogContext).pop();
-                              state.minimiseRoom();
-                              Navigator.of(context).pop();
-                            },
-                          ),
-                          _drawerCircle(
-                            icon: Icons.logout,
-                            label: 'Logout',
-                            onTap: () {
-                              Navigator.of(dialogContext).pop();
-                              state.leaveRoom();
-                              Navigator.of(context).pop();
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-                      child: Text(
-                        'More Rooms',
-                        style: AppTheme.display(
-                          19,
-                        ).copyWith(color: Colors.white),
-                      ),
-                    ),
-                    Expanded(
-                      child: moreRooms.isEmpty
-                          ? Padding(
-                              padding: const EdgeInsets.all(16),
-                              child: Text(
-                                'No other live rooms right now.',
-                                style: AppTheme.body(
-                                  13,
-                                  color: Colors.white.withValues(alpha: 0.7),
-                                ),
-                              ),
-                            )
-                          : ListView.builder(
-                              padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
-                              itemCount: moreRooms.length,
-                              itemBuilder: (_, i) {
-                                final room = moreRooms[i];
-                                return Padding(
-                                  padding: const EdgeInsets.only(bottom: 12),
-                                  child: InkWell(
-                                    onTap: () {
-                                      Navigator.of(dialogContext).pop();
-                                      _closeInput();
-                                      state.enterRoomModel(room);
-                                    },
-                                    borderRadius: BorderRadius.circular(16),
-                                    child: Container(
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFF23232B),
-                                        borderRadius: BorderRadius.circular(16),
-                                      ),
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          ClipRRect(
-                                            borderRadius:
-                                                const BorderRadius.vertical(
-                                                  top: Radius.circular(16),
-                                                ),
-                                            child: Stack(
-                                              children: [
-                                                SizedBox(
-                                                  height: 128,
-                                                  width: double.infinity,
-                                                  child:
-                                                      CloudinaryService.isValidAvatarUrl(
-                                                        room.coverUrl,
-                                                      )
-                                                      ? Image.network(
-                                                          room.coverUrl,
-                                                          fit: BoxFit.cover,
-                                                          cacheWidth: 480,
-                                                          errorBuilder: (_, _, _) =>
-                                                              _moreRoomFallback(
-                                                                room,
-                                                              ),
-                                                        )
-                                                      : _moreRoomFallback(room),
-                                                ),
-                                                Positioned(
-                                                  right: 8,
-                                                  bottom: 8,
-                                                  child: Container(
-                                                    padding:
-                                                        const EdgeInsets.symmetric(
-                                                          horizontal: 7,
-                                                          vertical: 3,
-                                                        ),
-                                                    decoration: BoxDecoration(
-                                                      color: Colors.black
-                                                          .withValues(
-                                                            alpha: 0.45,
-                                                          ),
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                            999,
-                                                          ),
-                                                    ),
-                                                    child: Row(
-                                                      mainAxisSize:
-                                                          MainAxisSize.min,
-                                                      children: [
-                                                        const Icon(
-                                                          Icons
-                                                              .local_fire_department,
-                                                          size: 15,
-                                                          color: Color(
-                                                            0xFFFF5722,
-                                                          ),
-                                                        ),
-                                                        const SizedBox(
-                                                          width: 2,
-                                                        ),
-                                                        Text(
-                                                          '${room.online}',
-                                                          style: AppTheme.body(
-                                                            12,
-                                                            weight:
-                                                                FontWeight.w800,
-                                                            color: Colors.white,
-                                                          ),
-                                                        ),
-                                                      ],
-                                                    ),
-                                                  ),
-                                                ),
-                                                if (room.locked)
-                                                  const Positioned(
-                                                    left: 8,
-                                                    top: 8,
-                                                    child: Icon(
-                                                      Icons.lock,
-                                                      size: 18,
-                                                      color: Color(0xFFFFD54F),
-                                                    ),
-                                                  ),
-                                              ],
-                                            ),
-                                          ),
-                                          Padding(
-                                            padding: const EdgeInsets.fromLTRB(
-                                              10,
-                                              8,
-                                              10,
-                                              10,
-                                            ),
-                                            child: Row(
-                                              children: [
-                                                Text(
-                                                  _flagEmoji(room.country),
-                                                  style: const TextStyle(
-                                                    fontSize: 15,
-                                                  ),
-                                                ),
-                                                const SizedBox(width: 6),
-                                                Expanded(
-                                                  child: Text(
-                                                    room.title,
-                                                    maxLines: 1,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                    style: AppTheme.body(
-                                                      13.5,
-                                                      weight: FontWeight.w800,
-                                                      color: Colors.white,
-                                                    ),
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                );
+              child: Container(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color(0xFF4A060D),
+                      Color(0xFF2B0B10),
+                      Color(0xFF180307),
+                    ],
+                  ),
+                  border: Border(
+                    left: BorderSide(color: AppTheme.gold, width: 1.5),
+                  ),
+                ),
+                child: SafeArea(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                          children: [
+                            _drawerCircle(
+                              icon: Icons.open_in_full,
+                              label: 'Minimize',
+                              onTap: () {
+                                Navigator.of(dialogContext).pop();
+                                state.minimiseRoom();
+                                Navigator.of(context).pop();
                               },
                             ),
-                    ),
-                  ],
+                            _drawerCircle(
+                              icon: Icons.logout,
+                              label: 'Logout',
+                              onTap: () {
+                                Navigator.of(dialogContext).pop();
+                                state.leaveRoom();
+                                Navigator.of(context).pop();
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+                        child: Text(
+                          'More Rooms',
+                          style: AppTheme.display(
+                            19,
+                          ).copyWith(color: AppTheme.gold2),
+                        ),
+                      ),
+                      Expanded(
+                        child: moreRooms.isEmpty
+                            ? Padding(
+                                padding: const EdgeInsets.all(16),
+                                child: Text(
+                                  'No other live rooms right now.',
+                                  style: AppTheme.body(
+                                    13,
+                                    color: Colors.white.withValues(alpha: 0.7),
+                                  ),
+                                ),
+                              )
+                            : ListView.builder(
+                                padding: const EdgeInsets.fromLTRB(
+                                  12,
+                                  0,
+                                  12,
+                                  16,
+                                ),
+                                itemCount: moreRooms.length,
+                                itemBuilder: (_, i) {
+                                  final room = moreRooms[i];
+                                  return Padding(
+                                    padding: const EdgeInsets.only(bottom: 12),
+                                    child: InkWell(
+                                      onTap: () {
+                                        Navigator.of(dialogContext).pop();
+                                        _closeInput();
+                                        state.enterRoomModel(room);
+                                      },
+                                      borderRadius: BorderRadius.circular(16),
+                                      child: Container(
+                                        decoration: BoxDecoration(
+                                          gradient: const LinearGradient(
+                                            begin: Alignment.topLeft,
+                                            end: Alignment.bottomRight,
+                                            colors: [
+                                              Color(0xFF5C0E18),
+                                              Color(0xFF2B0B10),
+                                            ],
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            16,
+                                          ),
+                                          border: Border.all(
+                                            color: AppTheme.gold.withValues(
+                                              alpha: 0.75,
+                                            ),
+                                          ),
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            ClipRRect(
+                                              borderRadius:
+                                                  const BorderRadius.vertical(
+                                                    top: Radius.circular(16),
+                                                  ),
+                                              child: Stack(
+                                                children: [
+                                                  AspectRatio(
+                                                    aspectRatio: 1.55,
+                                                    child: SizedBox.expand(
+                                                      child:
+                                                          CloudinaryService.isValidAvatarUrl(
+                                                            room.coverUrl,
+                                                          )
+                                                          ? Image.network(
+                                                              room.coverUrl,
+                                                              fit: BoxFit.cover,
+                                                              alignment:
+                                                                  Alignment
+                                                                      .center,
+                                                              filterQuality:
+                                                                  FilterQuality
+                                                                      .high,
+                                                              cacheWidth: 480,
+                                                              errorBuilder:
+                                                                  (_, _, _) =>
+                                                                      _moreRoomFallback(
+                                                                        room,
+                                                                      ),
+                                                            )
+                                                          : _moreRoomFallback(
+                                                              room,
+                                                            ),
+                                                    ),
+                                                  ),
+                                                  Positioned(
+                                                    right: 8,
+                                                    bottom: 8,
+                                                    child: Container(
+                                                      padding:
+                                                          const EdgeInsets.symmetric(
+                                                            horizontal: 7,
+                                                            vertical: 3,
+                                                          ),
+                                                      decoration: BoxDecoration(
+                                                        color:
+                                                            const Color(
+                                                              0xFF2B0B10,
+                                                            ).withValues(
+                                                              alpha: 0.82,
+                                                            ),
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                              999,
+                                                            ),
+                                                        border: Border.all(
+                                                          color: AppTheme.gold,
+                                                        ),
+                                                      ),
+                                                      child: Row(
+                                                        mainAxisSize:
+                                                            MainAxisSize.min,
+                                                        children: [
+                                                          const Icon(
+                                                            Icons
+                                                                .local_fire_department,
+                                                            size: 15,
+                                                            color: Color(
+                                                              0xFFFF5722,
+                                                            ),
+                                                          ),
+                                                          const SizedBox(
+                                                            width: 2,
+                                                          ),
+                                                          Text(
+                                                            '${room.online}',
+                                                            style:
+                                                                AppTheme.body(
+                                                                  12,
+                                                                  weight:
+                                                                      FontWeight
+                                                                          .w800,
+                                                                  color: Colors
+                                                                      .white,
+                                                                ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  if (room.locked)
+                                                    const Positioned(
+                                                      left: 8,
+                                                      top: 8,
+                                                      child: Icon(
+                                                        Icons.lock,
+                                                        size: 18,
+                                                        color: Color(
+                                                          0xFFFFD54F,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                ],
+                                              ),
+                                            ),
+                                            Padding(
+                                              padding:
+                                                  const EdgeInsets.fromLTRB(
+                                                    10,
+                                                    8,
+                                                    10,
+                                                    10,
+                                                  ),
+                                              child: Row(
+                                                children: [
+                                                  Text(
+                                                    _flagEmoji(room.country),
+                                                    style: const TextStyle(
+                                                      fontSize: 15,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 6),
+                                                  Expanded(
+                                                    child: Text(
+                                                      room.title,
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: AppTheme.body(
+                                                        13.5,
+                                                        weight: FontWeight.w800,
+                                                        color: Colors.white,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -450,16 +506,29 @@ class _RoomScreenState extends State<RoomScreen> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Material(
-          color: const Color(0xFF14B8A6),
-          shape: const CircleBorder(),
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: onTap,
-            child: SizedBox(
-              width: 62,
-              height: 62,
-              child: Icon(icon, size: 28, color: Colors.white),
+        Container(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: AppTheme.goldGradient,
+            border: Border.all(color: AppTheme.champagne, width: 1.5),
+            boxShadow: [
+              BoxShadow(
+                color: AppTheme.gold.withValues(alpha: 0.35),
+                blurRadius: 12,
+              ),
+            ],
+          ),
+          child: Material(
+            color: Colors.transparent,
+            shape: const CircleBorder(),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: onTap,
+              child: SizedBox(
+                width: 62,
+                height: 62,
+                child: Icon(icon, size: 28, color: const Color(0xFF4A060D)),
+              ),
             ),
           ),
         ),
@@ -469,7 +538,7 @@ class _RoomScreenState extends State<RoomScreen> {
           style: AppTheme.body(
             12,
             weight: FontWeight.w700,
-            color: Colors.white,
+            color: AppTheme.champagne,
           ),
         ),
       ],
@@ -477,23 +546,29 @@ class _RoomScreenState extends State<RoomScreen> {
   }
 
   Widget _moreRoomFallback(RoomModel room) {
+    const gradients = <List<Color>>[
+      [Color(0xFF7A0E18), Color(0xFFE51B23)],
+      [Color(0xFF4A060D), Color(0xFFB4001E)],
+      [Color(0xFF8E1220), Color(0xFFFF7A2F)],
+      [Color(0xFF5C0E18), Color(0xFFD9A514)],
+      [Color(0xFF3D1016), Color(0xFF9A7408)],
+    ];
     return Container(
       alignment: Alignment.center,
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors:
-              AppTheme.roomGradients[room.title.hashCode.abs() %
-                  AppTheme.roomGradients.length],
+          colors: gradients[room.title.hashCode.abs() % gradients.length],
         ),
       ),
       child: Text(
-        room.title.isEmpty ? 'Z' : room.title.characters.first.toUpperCase(),
+        room.title.isEmpty ? 'M' : room.title.characters.first.toUpperCase(),
         style: const TextStyle(
-          color: Colors.white,
+          color: AppTheme.champagne,
           fontSize: 34,
           fontWeight: FontWeight.w900,
+          shadows: [Shadow(color: Color(0xFF4A060D), blurRadius: 8)],
         ),
       ),
     );

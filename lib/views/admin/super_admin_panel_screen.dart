@@ -239,8 +239,9 @@ class _SuperAdminPanelScreenState extends State<SuperAdminPanelScreen> {
                       children: [
                         AnimatedDecorationFrame(
                           frameId: entry.value.$2,
-                          size: 44,
+                          size: 40,
                           animate: true,
+                          profileMode: true,
                           child: const CircleAvatar(
                             radius: 22,
                             child: Icon(Icons.person, size: 22),
@@ -264,7 +265,7 @@ class _SuperAdminPanelScreenState extends State<SuperAdminPanelScreen> {
                           ),
                         ),
                         SizedBox(
-                          width: 86,
+                          width: 78,
                           child: _goldButton(
                             'Give',
                             _target == null || _busy
@@ -289,7 +290,7 @@ class _SuperAdminPanelScreenState extends State<SuperAdminPanelScreen> {
                         ),
                         const SizedBox(width: 8),
                         SizedBox(
-                          width: 86,
+                          width: 78,
                           child: _redButton(
                             'Remove',
                             _target == null || _busy
@@ -328,7 +329,7 @@ class _SuperAdminPanelScreenState extends State<SuperAdminPanelScreen> {
                       GestureDetector(
                         onTap: () => setState(() => _selectedFrame = item),
                         child: Container(
-                          width: 86,
+                          width: 92,
                           padding: const EdgeInsets.all(6),
                           decoration: BoxDecoration(
                             color: const Color(0xFF241806),
@@ -344,20 +345,24 @@ class _SuperAdminPanelScreenState extends State<SuperAdminPanelScreen> {
                             children: [
                               AnimatedDecorationFrame(
                                 frameId: item.id,
-                                size: 42,
+                                size: 44,
                                 animate: true,
+                                profileMode: true,
                                 child: const CircleAvatar(
                                   radius: 21,
                                   child: Icon(Icons.person),
                                 ),
                               ),
+                              const SizedBox(height: 4),
                               Text(
                                 item.name,
-                                maxLines: 2,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(
                                   color: Colors.white,
-                                  fontSize: 10,
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ],
@@ -418,7 +423,7 @@ class _SuperAdminPanelScreenState extends State<SuperAdminPanelScreen> {
                       GestureDetector(
                         onTap: () => setState(() => _vipTier = tier),
                         child: Container(
-                          width: 76,
+                          width: 84,
                           padding: const EdgeInsets.all(6),
                           decoration: BoxDecoration(
                             color: const Color(0xFF171006),
@@ -432,25 +437,22 @@ class _SuperAdminPanelScreenState extends State<SuperAdminPanelScreen> {
                           ),
                           child: Column(
                             children: [
-                              Stack(
-                                alignment: Alignment.center,
-                                children: [
-                                  const CircleAvatar(
-                                    radius: 18,
-                                    child: Icon(Icons.person, size: 18),
-                                  ),
-                                  Image.asset(
-                                    VipStyle.frameAsset(tier),
-                                    width: 56,
-                                    height: 56,
-                                    errorBuilder: (_, _, _) =>
-                                        const SizedBox(width: 56, height: 56),
-                                  ),
-                                ],
+                              VipFrameOverlay(
+                                tier: tier,
+                                size: 40,
+                                profileMode: true,
+                                child: const CircleAvatar(
+                                  radius: 18,
+                                  child: Icon(Icons.person, size: 18),
+                                ),
                               ),
+                              const SizedBox(height: 4),
                               Image.asset(
                                 VipStyle.tagAsset(tier),
-                                height: 16,
+                                width: 58,
+                                height: 17,
+                                fit: BoxFit.contain,
+                                filterQuality: FilterQuality.high,
                                 errorBuilder: (_, _, _) => Text(
                                   'VIP $tier',
                                   style: const TextStyle(
@@ -460,6 +462,7 @@ class _SuperAdminPanelScreenState extends State<SuperAdminPanelScreen> {
                                   ),
                                 ),
                               ),
+                              const SizedBox(height: 2),
                               Text(
                                 'VIP $tier',
                                 style: const TextStyle(

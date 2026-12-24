@@ -219,6 +219,37 @@ void main() {
     expect(find.textContaining('panel access is not synced yet'), findsNothing);
   });
 
+  test('tag and frame images fit whole inside panel tiles', () {
+    final panel = File(
+      'lib/views/admin/super_admin_panel_screen.dart',
+    ).readAsStringSync();
+    // Profile-fit mode keeps the whole supplied frame (crown to
+    // banner) inside its reserved box instead of spilling/clipping.
+    expect(
+      'profileMode: true'.allMatches(panel).length,
+      greaterThanOrEqualTo(3),
+    );
+    expect(panel, contains('VipFrameOverlay('));
+    expect(panel, contains('fit: BoxFit.contain'));
+    expect(panel, contains('width: 92'));
+    expect(panel, contains('width: 84'));
+  });
+
+  test('more rooms drawer is red gold with fitted cover image', () {
+    final room = File('lib/views/room/room_screen.dart').readAsStringSync();
+    final drawer = room.substring(
+      room.indexOf('void _leaveOrMinimiseSheet'),
+      room.indexOf('Widget _drawerCircle'),
+    );
+    expect(drawer, contains("'More Rooms'"));
+    expect(drawer, contains('AppTheme.gold2'));
+    expect(drawer, contains('aspectRatio: 1.55'));
+    expect(drawer, contains('fit: BoxFit.cover'));
+    expect(drawer, isNot(contains('0xFF17171C')));
+    expect(drawer, isNot(contains('0xFF23232B')));
+    expect(room, isNot(contains('0xFF14B8A6')));
+  });
+
   testWidgets('panel is hidden from non super admin accounts', (tester) async {
     final state = AppState();
     addTearDown(state.dispose);
