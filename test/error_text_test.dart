@@ -16,6 +16,26 @@ void main() {
     expect(text, isNot(contains('Quota')));
   });
 
+  test('RangeError never shows raw internal text', () {
+    final text = friendlyErrorText(
+      'Seat update failed',
+      RangeError.range(5, 0, 4, 'length'),
+    );
+    expect(text, contains('Seat update failed'));
+    expect(text, isNot(contains('RangeError')));
+    expect(text, isNot(contains('Invalid value')));
+    expect(text, isNot(contains('inclusive range')));
+    final wrapped = friendlyErrorText(
+      'Room mode could not save',
+      Exception(
+        'RangeError (length): Invalid value: '
+        'Not in inclusive range 0..4: 5',
+      ),
+    );
+    expect(wrapped, isNot(contains('RangeError')));
+    expect(wrapped, isNot(contains('0..4')));
+  });
+
   test('domain message stays clean without exception prefix', () {
     final text = friendlyErrorText(
       'Purchase could not complete',

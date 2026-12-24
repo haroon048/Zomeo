@@ -2515,7 +2515,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     List<RoomMember> rawMembers, {
     bool force = false,
   }) {
-    if (currentRoom?.id != room.id) return;
+    final liveRoom = currentRoom;
+    if (liveRoom == null || liveRoom.id != room.id) return;
+    // Room Mode can shrink/grow the seats after joining (e.g. 15 -> 5).
+    // The captured join-time room still has the old count, so building
+    // seats from it made seats longer than seatLocked and the seat UI
+    // threw a RangeError. Always use the live room's seat count.
+    final seatCount = liveRoom.seatCount;
     _lastRawMembers = rawMembers;
     // Members whose heartbeat stopped (app killed while seated) are gone:
     // hide their seat/online presence and clean their doc up best-effort.
@@ -2620,7 +2626,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
     final bySeat = <int, List<RoomMember>>{};
     for (final member in rawMembers) {
-      if (member.seatIndex >= 0 && member.seatIndex < room.seatCount) {
+      if (member.seatIndex >= 0 && member.seatIndex < seatCount) {
         bySeat.putIfAbsent(member.seatIndex, () => []).add(member);
       }
     }
@@ -2648,7 +2654,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     // admin has to write another member's doc.
     members = members
         .map(
-          (member) => member.seatIndex >= room.seatCount
+          (member) => member.seatIndex >= seatCount
               ? _copyMember(member, seatIndex: -1, muted: true)
               : member,
         )
@@ -2666,6 +2672,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       final intentAt = _seatIntentAt;
       final intentFresh =
           !force &&
+          _seatIntentIndex < seatCount &&
           intentAt != null &&
           DateTime.now().difference(intentAt) < const Duration(seconds: 15) &&
           (self.seatIndex != _seatIntentIndex ||
@@ -2702,9 +2709,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (members.any((member) => member.uid == authUid && member.online)) {
       _clearStaleJoinError();
     }
-    final nextSeats = List<AppUser?>.filled(room.seatCount, null);
+    final nextSeats = List<AppUser?>.filled(seatCount, null);
     for (final member in members) {
-      if (member.seatIndex >= 0 && member.seatIndex < room.seatCount) {
+      if (member.seatIndex >= 0 && member.seatIndex < seatCount) {
         nextSeats[member.seatIndex] = AppUser(
           id: int.tryParse(member.zomeoId) ?? 0,
           uid: member.uid,
@@ -2735,6 +2742,16 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       }
     }
     seats = nextSeats;
+    if (seatLocked.length != seatCount) {
+      seatLocked = List<bool>.generate(
+        seatCount,
+        (index) => index < seatLocked.length && seatLocked[index],
+      );
+    }
+    if (micIndex >= seatCount) {
+      _forceLeaveSeat('The room mode changed, so that mic seat was removed.');
+      return;
+    }
     if (micIndex >= 0 && micIndex < seatLocked.length && seatLocked[micIndex]) {
       _forceLeaveSeat('That seat was locked by the host.');
       return;
@@ -2752,7 +2769,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Future<String?> sendEmojiReaction(String emoji) async {
     final room = currentRoom;
     if (room == null || authUid == null) return 'Join a room first.';
-    if (micIndex < 0) {
+    if (micIndex < 0 || micIndex >= seats.length) {
       return 'Take a mic seat first, then send a reaction.';
     }
     if (!EmojiReactions.isValid(emoji)) return 'Unknown emoji.';
@@ -3280,12 +3297,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         index < 0 ||
         index >= seats.length ||
         seats[index] != null ||
-        seatLocked[index] ||
+        (index < seatLocked.length && seatLocked[index]) ||
         micIndex == index) {
       return;
     }
     final previousIndex = micIndex;
-    if (micIndex >= 0) seats[micIndex] = null;
+    if (micIndex >= 0 && micIndex < seats.length) seats[micIndex] = null;
     seats[index] = me;
     micIndex = index;
     muted = startMuted;
@@ -3305,7 +3322,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       if (ok) {
         _syncSeat(index, startMuted);
       } else {
-        seats[index] = null;
+        if (index < seats.length) seats[index] = null;
         micIndex = -1;
         muted = true;
         me.muted = true;
@@ -3319,7 +3336,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   void leaveMic() {
     if (micIndex < 0) return;
-    seats[micIndex] = null;
+    if (micIndex < seats.length) seats[micIndex] = null;
     micIndex = -1;
     muted = true;
     me.muted = true;
@@ -3334,7 +3351,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       final free = seats
           .asMap()
           .entries
-          .where((e) => e.value == null && !seatLocked[e.key])
+          .where(
+            (e) =>
+                e.value == null &&
+                (e.key >= seatLocked.length || !seatLocked[e.key]),
+          )
           .map((e) => e.key)
           .toList();
       if (free.isEmpty) return;
@@ -3377,7 +3398,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void toggleSeatLock(int index) {
-    if (index < 0 || index >= seats.length) return;
+    if (index < 0 || index >= seats.length || index >= seatLocked.length) {
+      return;
+    }
     if (currentRoom?.isReal == true && !canChangeRoomMode) return;
     final occupant = seats[index];
     seatLocked[index] = !seatLocked[index];
@@ -3414,7 +3437,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     for (var i = 0; i < seats.length; i++) {
       if (seats[i] == null) {
         hasEmptySeat = true;
-        if (!seatLocked[i]) return false;
+        if (i >= seatLocked.length || !seatLocked[i]) return false;
       }
     }
     return hasEmptySeat;
@@ -3424,7 +3447,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (currentRoom?.isReal == true && !canChangeRoomMode) return;
     var changed = false;
     for (var i = 0; i < seats.length; i++) {
-      if (seats[i] == null && seatLocked[i] != locked) {
+      if (i < seatLocked.length &&
+          seats[i] == null &&
+          seatLocked[i] != locked) {
         seatLocked[i] = locked;
         changed = true;
       }
@@ -3446,6 +3471,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void toggleMuteUser(int index) {
+    if (index < 0 || index >= seats.length) return;
     final u = seats[index];
     if (u == null) return;
     if (currentRoom?.isReal == true &&
@@ -3461,6 +3487,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void kickFromSeat(int index) {
+    if (index < 0 || index >= seats.length) return;
     final occupant = seats[index];
     if (occupant == null) return;
     if (currentRoom?.isReal == true &&
@@ -3834,8 +3861,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (!_isRoomHost) return;
     final index = seatRequestByUid[member.uid] ?? -1;
     if (index < 0 || index >= seats.length) return;
-    if (seats[index] != null || seatLocked[index]) {
-      backendError = seatLocked[index]
+    if (seats[index] != null ||
+        (index < seatLocked.length && seatLocked[index])) {
+      backendError = index < seatLocked.length && seatLocked[index]
           ? 'Unlock that seat before approving.'
           : 'That seat is already taken.';
       notifyListeners();
@@ -3858,7 +3886,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (index < 0 ||
         index >= seats.length ||
         seats[index] != null ||
-        seatLocked[index]) {
+        (index < seatLocked.length && seatLocked[index])) {
       return;
     }
     await _updateMemberFields(member.uid, {
@@ -3874,7 +3902,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       'seatInviteIndex': -1,
       'seatInviteFromUid': '',
     });
-    if (index >= seats.length || seats[index] != null || seatLocked[index]) {
+    if (index >= seats.length ||
+        seats[index] != null ||
+        (index < seatLocked.length && seatLocked[index])) {
       backendError = 'That invited seat is no longer free.';
       notifyListeners();
       return;

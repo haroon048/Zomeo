@@ -3121,8 +3121,8 @@ class _RoomScreenState extends State<RoomScreen> {
     int i, [
     Set<String> cpUids = const {},
   ]) {
-    final user = state.seats[i];
-    final locked = state.seatLocked[i];
+    final user = i < state.seats.length ? state.seats[i] : null;
+    final locked = i < state.seatLocked.length && state.seatLocked[i];
     final member = user == null
         ? null
         : state.roomMembers.where((m) => m.uid == user.uid).firstOrNull;
@@ -5002,7 +5002,7 @@ class _RoomScreenState extends State<RoomScreen> {
     final isHost = state.currentRoom?.isReal == true
         ? state.currentRoom!.hostUid == state.authUid
         : state.currentRoom?.hostId == 0;
-    final locked = state.seatLocked[i];
+    final locked = i < state.seatLocked.length && state.seatLocked[i];
     final allLocked = state.allEmptySeatsLocked;
 
     Future<void> runAction(
@@ -5843,7 +5843,9 @@ class _RoomScreenState extends State<RoomScreen> {
                               children: [
                                 _modBtn(
                                   context,
-                                  seat != null && state.seatLocked[seat]
+                                  seat != null &&
+                                          seat < state.seatLocked.length &&
+                                          state.seatLocked[seat]
                                       ? Icons.lock_open
                                       : Icons.lock_outline,
                                   'Lock seat',
@@ -6057,12 +6059,12 @@ class _RoomScreenState extends State<RoomScreen> {
   }
 
   void _seatSheet(BuildContext context, AppState state, int i) {
-    final user = state.seats[i];
+    final user = i < state.seats.length ? state.seats[i] : null;
     if (user != null) {
       _profilePopup(context, state, user, seatIndex: i);
       return;
     }
-    final locked = state.seatLocked[i];
+    final locked = i < state.seatLocked.length && state.seatLocked[i];
     final isHost = state.currentRoom?.isReal == true
         ? state.currentRoom!.hostUid == state.authUid
         : state.currentRoom?.hostId == 0;

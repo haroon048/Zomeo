@@ -21,6 +21,11 @@ String friendlyErrorText(String action, Object error) {
       _ => '$action. Please try again in a little while.',
     };
   }
+  // Programming errors (RangeError, TypeError, StateError, ...) carry
+  // raw internal text that must never reach the user.
+  if (error is Error) {
+    return '$action. Please try again in a little while.';
+  }
   var text = error.toString().trim();
   var stripped = true;
   while (stripped) {
@@ -41,6 +46,11 @@ String friendlyErrorText(String action, Object error) {
       text.contains('Quota exceeded')) {
     return '$action. The service is busy right now, '
         'please try again in a little while.';
+  }
+  if (text.contains('RangeError') ||
+      text.contains('Invalid value') ||
+      text.contains('Not in inclusive range')) {
+    return '$action. Please try again in a little while.';
   }
   if (text.contains('cloud_firestore') ||
       text.contains('PERMISSION_DENIED') ||

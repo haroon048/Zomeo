@@ -200,4 +200,44 @@ void main() {
     );
     expect(member.currentRoom!.seatCount, 15);
   });
+
+  test('shrinking to 5 seats leaves no stale seat index to crash on', () async {
+    final owner = AppState()
+      ..authUid = 'owner'
+      ..currentRoom = RoomModel(
+        id: 'room1',
+        title: 'Room',
+        hostId: 0,
+        hostUid: 'owner',
+        category: 'Chat',
+        online: 2,
+      )
+      ..seats = List.filled(15, null)
+      ..seatLocked = List.filled(15, false)
+      ..micIndex = 12;
+    expect(
+      await owner.changeRoomMode(
+        roomMode: RoomModel.modeChat,
+        micSeatCount: 5,
+        bossSeat: false,
+      ),
+      isNull,
+    );
+    expect(owner.seats.length, 5);
+    expect(owner.seatLocked.length, 5);
+    expect(owner.micIndex, -1);
+    // Stale indexes from the old 15-seat layout must be ignored,
+    // never throw a RangeError.
+    owner.toggleMuteUser(12);
+    owner.kickFromSeat(12);
+    owner.toggleSeatLock(12);
+    owner.leaveMic();
+    owner.micIndex = 12;
+    expect(
+      await owner.sendEmojiReaction('😀'),
+      contains('Take a mic seat first'),
+    );
+    owner.leaveMic();
+    expect(owner.micIndex, -1);
+  });
 }
