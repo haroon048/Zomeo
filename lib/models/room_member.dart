@@ -30,6 +30,7 @@ class RoomMember {
   final double speakingLevel;
   final DateTime? speakingAt;
   final List<String> tags;
+  final String familyId;
 
   /// A member whose heartbeat is older than this is treated as gone
   /// (app killed / crashed) even if their doc still says online.
@@ -65,6 +66,7 @@ class RoomMember {
     this.speakingLevel = 0,
     this.speakingAt,
     this.tags = const [],
+    this.familyId = '',
   });
 
   String activeReaction([DateTime? now]) => EmojiReactions.activeEmoji(
@@ -131,6 +133,7 @@ class RoomMember {
       tags: data['tags'] is List
           ? (data['tags'] as List).map((e) => '$e').toList()
           : const [],
+      familyId: data['familyId'] as String? ?? '',
     );
   }
 }

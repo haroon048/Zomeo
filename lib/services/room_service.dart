@@ -365,6 +365,7 @@ class RoomService {
     'svipTier',
     'goldenId',
     'tags',
+    'familyId',
     'avatarUrl',
     'avatarPreset',
     'seatRequestIndex',
@@ -513,6 +514,7 @@ class RoomService {
       'goldenId': profile.goldenId,
     },
     {'tags': rulesTags(profile.tags)},
+    {'familyId': profile.familyId},
     {
       'avatarUrl': Phase2Service.safeAvatarUrl(profile.avatarUrl),
       'avatarPreset': profile.avatarPreset,

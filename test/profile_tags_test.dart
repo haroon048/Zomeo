@@ -291,8 +291,53 @@ void main() {
       ),
     );
     expect(find.byType(PremiumHonorsBadge), findsNWidgets(2));
-    expect(find.byType(PremiumFamilyCrest), findsOneWidget);
+    expect(find.byType(Image), findsNWidgets(3));
     expect(find.text('Sweet Family'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+  testWidgets('sweet family tag exact emblem animated places', (tester) async {
+    expect(File(FamilyPill.sweetFamilyAsset).existsSync(), isTrue);
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              ProfileTags(level: 10, familyName: 'Sweet Family'),
+              FamilyPill(name: 'Sweet Family', compact: true),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(FamilyPill), findsNWidgets(2));
+    expect(find.text('Sweet Family'), findsNWidgets(2));
+    final room = File('lib/views/room/room_screen.dart').readAsStringSync();
+    final chatStart = room.indexOf('Widget _chatCard');
+    final chatCard = room.substring(
+      chatStart,
+      room.indexOf('void _emojiSheet', chatStart),
+    );
+    expect(chatCard, contains("familyName:"));
+    expect(chatCard, contains("'Sweet Family'"));
+    final privateChat = File(
+      'lib/views/messages/chat_screen.dart',
+    ).readAsStringSync();
+    expect(
+      privateChat,
+      contains("FamilyPill(name: 'Sweet Family', compact: true)"),
+    );
+    for (final path in [
+      'lib/views/profile/me_screen.dart',
+      'lib/views/profile/user_profile_screen.dart',
+    ]) {
+      expect(
+        File(path).readAsStringSync(),
+        contains("'Sweet Family'"),
+        reason: path,
+      );
+    }
+    final rules = File('firestore.rules').readAsStringSync();
+    expect(rules, contains("'familyId'"));
+    expect(rules, contains("profileData(uid).get('familyId', '')"));
   });
 }

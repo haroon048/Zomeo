@@ -926,12 +926,13 @@ service cloud.firestore {
             'uid', 'zomeoId', 'nickname', 'country', 'level', 'role', 'seatIndex', 'muted',
             'online', 'joinedAt', 'lastSeenAt', 'seatSinceAt', 'equippedFrameId',
             'equippedSeatFrameId', 'equippedMicWaveId', 'equippedVehicleId',
-            'equippedEntryId', 'vipTier', 'svipTier', 'goldenId', 'tags', 'avatarUrl', 'avatarPreset', 'seatRequestIndex',
+            'equippedEntryId', 'vipTier', 'svipTier', 'goldenId', 'tags', 'familyId', 'avatarUrl', 'avatarPreset', 'seatRequestIndex',
             'seatInviteIndex', 'seatInviteFromUid', 'reactionEmoji', 'reactionAt',
             'speakingLevel', 'speakingAt', 'liveSeconds', 'updatedAt'
           ])
           && validSeatFields(request.resource.data)
           && (!('tags' in request.resource.data) || request.resource.data.tags == profileData(uid).get('tags', []))
+          && (!('familyId' in request.resource.data) || request.resource.data.familyId == profileData(uid).get('familyId', ''))
           && validReactionFields(request.resource.data)
           && validAvatarField(request.resource.data, 'avatarUrl')
           && validMemberEquipped(uid, request.resource.data, 'equippedFrameId')
@@ -955,7 +956,7 @@ service cloud.firestore {
               'uid', 'zomeoId', 'nickname', 'country', 'level', 'role', 'seatIndex', 'muted', 'online',
               'joinedAt', 'lastSeenAt', 'seatSinceAt', 'equippedFrameId',
               'equippedSeatFrameId', 'equippedMicWaveId', 'equippedVehicleId',
-              'equippedEntryId', 'vipTier', 'svipTier', 'goldenId', 'tags', 'avatarUrl', 'avatarPreset', 'seatRequestIndex',
+              'equippedEntryId', 'vipTier', 'svipTier', 'goldenId', 'tags', 'familyId', 'avatarUrl', 'avatarPreset', 'seatRequestIndex',
               'seatInviteIndex', 'seatInviteFromUid', 'reactionEmoji',
               'reactionAt', 'speakingLevel', 'speakingAt', 'liveSeconds',
               'updatedAt'
@@ -970,6 +971,7 @@ service cloud.firestore {
             && request.resource.data.get('speakingLevel', 0) <= 1
             && validSeatFieldsOrUnchanged(request.resource.data, resource.data)
             && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['tags']) || request.resource.data.get('tags', []) == profileData(uid).get('tags', []))
+            && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['familyId']) || request.resource.data.get('familyId', '') == profileData(uid).get('familyId', ''))
             && validReactionOrUnchanged(request.resource.data, resource.data)
             && (
               (

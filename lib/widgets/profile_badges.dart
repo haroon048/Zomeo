@@ -585,61 +585,82 @@ class FamilyPill extends StatelessWidget {
   final bool compact;
   const FamilyPill({super.key, required this.name, this.compact = false});
 
+  static const String sweetFamilyAsset = 'assets/tags/sweet-family-tag.jpg';
+
+  bool get _isSweetFamily => name.trim().toLowerCase() == 'sweet family';
+
   @override
-  Widget build(BuildContext context) => TagGlow(
-    seed: name.hashCode,
-    intensity: 1.25,
-    drift: 2.4,
-    shine: true,
-    child: Container(
-      padding: EdgeInsets.fromLTRB(
-        2,
-        compact ? 1 : 2,
-        compact ? 6 : 8,
-        compact ? 1 : 2,
-      ),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF8E1024), Color(0xFF4A0E16), Color(0xFFB4001E)],
+  Widget build(BuildContext context) => Semantics(
+    label: '$name family tag',
+    child: TagGlow(
+      seed: name.hashCode,
+      intensity: 1.25,
+      drift: 2.4,
+      shine: true,
+      child: Container(
+        padding: EdgeInsets.fromLTRB(
+          2,
+          compact ? 1 : 2,
+          compact ? 6 : 8,
+          compact ? 1 : 2,
         ),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: const Color(0xFFFFD54F), width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFFFFC107).withValues(alpha: 0.45),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFF8E1024), Color(0xFF4A0E16), Color(0xFFB4001E)],
           ),
-        ],
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          PremiumFamilyCrest(size: compact ? 16 : 21),
-          const SizedBox(width: 4),
-          Flexible(
-            child: Text(
-              name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style:
-                  AppTheme.body(
-                    compact ? 8.5 : 10,
-                    weight: FontWeight.w900,
-                    color: const Color(0xFFFFE9A8),
-                  ).copyWith(
-                    fontStyle: FontStyle.italic,
-                    shadows: const [
-                      Shadow(
-                        color: Color(0x99000000),
-                        offset: Offset(0, 1),
-                        blurRadius: 3,
-                      ),
-                    ],
-                  ),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: const Color(0xFFFFD54F), width: 1.2),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFFFFC107).withValues(alpha: 0.45),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
             ),
-          ),
-        ],
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_isSweetFamily)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(compact ? 5 : 6),
+                child: Image.asset(
+                  sweetFamilyAsset,
+                  width: compact ? 18 : 24,
+                  height: compact ? 18 : 24,
+                  fit: BoxFit.cover,
+                  filterQuality: FilterQuality.high,
+                  errorBuilder: (_, _, _) =>
+                      PremiumFamilyCrest(size: compact ? 16 : 21),
+                ),
+              )
+            else
+              PremiumFamilyCrest(size: compact ? 16 : 21),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style:
+                    AppTheme.body(
+                      compact ? 8.5 : 10,
+                      weight: FontWeight.w900,
+                      color: const Color(0xFFFFE9A8),
+                    ).copyWith(
+                      fontStyle: FontStyle.italic,
+                      shadows: const [
+                        Shadow(
+                          color: Color(0x99000000),
+                          offset: Offset(0, 1),
+                          blurRadius: 3,
+                        ),
+                      ],
+                    ),
+              ),
+            ),
+          ],
+        ),
       ),
     ),
   );

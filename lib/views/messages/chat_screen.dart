@@ -12,6 +12,7 @@ import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/vip_decor.dart';
 import '../../widgets/avatar_widget.dart';
+import '../../widgets/profile_badges.dart';
 import '../../widgets/pro_widgets.dart';
 import '../profile/user_profile_screen.dart';
 import '../room/gift_sheet.dart';
@@ -286,7 +287,9 @@ class _ChatScreenState extends State<ChatScreen> {
                           : widget.profile.country,
                       const Color(0xFFF0A58A),
                     ),
-                    if (widget.profile.familyId.isNotEmpty)
+                    if (widget.profile.familyId == 'sweet-family')
+                      const FamilyPill(name: 'Sweet Family', compact: true)
+                    else if (widget.profile.familyId.isNotEmpty)
                       _badge(Icons.people, 'Family', const Color(0xFFF2B544)),
                   ],
                 ),
