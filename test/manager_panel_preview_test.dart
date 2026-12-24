@@ -40,7 +40,7 @@ void main() {
     addTearDown(state.dispose);
     state.adminUser = const AdminUser(
       uid: 'mgr',
-      role: 'superadmin',
+      role: 'globalmanager',
       country: 'PK',
       global: true,
     );

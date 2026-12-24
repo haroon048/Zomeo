@@ -345,7 +345,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final manager = state.adminUser;
-    if (manager == null || !manager.isManager) {
+    if (manager == null || !manager.isManager || manager.isSuperAdmin) {
       return const Scaffold(
         body: ProBackground(
           child: Center(
@@ -1348,6 +1348,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
           for (final entry in const [
             ('owner', 'Owner'),
             ('manager', 'Manager'),
+            ('superadmin', 'Super Admin'),
             ('admin', 'Admin'),
             ('host', 'Host'),
             ('cohost', 'Co-Host'),
@@ -1358,7 +1359,10 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
               onPressed:
                   _target == null ||
                       _busy ||
-                      ((entry.$1 == 'owner' || entry.$1 == 'manager') && !owner)
+                      ((entry.$1 == 'owner' ||
+                              entry.$1 == 'manager' ||
+                              entry.$1 == 'superadmin') &&
+                          !owner)
                   ? null
                   : () async {
                       final ok = await _confirm(
@@ -1377,7 +1381,10 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
             ),
         ],
       ),
-      if (!owner) _note('Only the Owner can give the Owner/Manager role.'),
+      if (!owner)
+        _note(
+          'Only the Global Manager can give the Owner, Manager or Super Admin role.',
+        ),
       const SizedBox(height: 12),
       _label('Mute / Unmute (1 day)'),
       Row(
@@ -2731,10 +2738,13 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
       ),
       const SizedBox(height: 8),
       _note(
-        'Owner (Super Admin): full access; can give/remove Owner/Manager '
+        'Owner (Global Manager): full access; can give/remove Owner/Manager/'
+        'Super Admin '
         'access.\n'
         'Global Manager: all countries, VIP/SVIP grants, free coins, rooms, and '
         'settings — but cannot change the Owner or another Manager.\n'
+        'Super Admin: own panel only — Admin, Agency, BD and Host tag+frame, '
+        'regular frames, and VIP 1 to VIP 5. No SVIP.\n'
         'Admin / Moderator / CS / Agency / BD: only users in their own country, '
         'tags, frames/entries, and bans. No VIP/SVIP or panel access.\n'
         'Host / Co-Host / normal user: the panel is not shown.',

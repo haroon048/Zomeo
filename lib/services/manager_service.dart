@@ -85,7 +85,51 @@ class ManagerService {
     return null;
   }
 
-  bool isOwner(AdminUser manager) => manager.role == 'superadmin';
+  // The Global Manager is the top role. Super Admin is a separate
+  // limited panel role granted by the Global Manager.
+  bool isOwner(AdminUser manager) => manager.isGlobalManager;
+
+  /// Role tag+frame bundles a Super Admin may give or remove.
+  static const Map<String, (String, String)> superAdminBundles = {
+    'admin': ('Admin', 'admin-frame'),
+    'agency': ('Agency', 'agency-frame'),
+    'bd': ('BD', 'bd-frame'),
+    'host': ('Host', 'host-frame'),
+  };
+
+  /// Frames a Super Admin may send: the four role frames above plus
+  /// the regular supplied store frames. No official/owner/global
+  /// manager/super admin frames, no entries, cars or other items.
+  static bool superAdminCanGrantItem(StoreItem item) {
+    if (item.category == 'VIP') {
+      final tier = int.tryParse(item.id.replaceFirst('vip-', '')) ?? 0;
+      return tier >= 1 && tier <= 5;
+    }
+    if (item.category != 'Frame') return false;
+    if (superAdminBundles.values.any((b) => b.$2 == item.id)) return true;
+    return EconomyCatalog.storeItemsFor(
+      'Frame',
+    ).any((frame) => frame.id == item.id);
+  }
+
+  void _requireSuperAdminItem(AdminUser manager, StoreItem item) {
+    if (manager.isSuperAdmin && !superAdminCanGrantItem(item)) {
+      throw Exception(
+        'A Super Admin can only send Admin, Agency, BD and Host '
+        'frames, regular frames and VIP 1 to VIP 5.',
+      );
+    }
+    if (item.id == 'super-admin-frame' && !manager.isGlobalManager) {
+      throw Exception(
+        'Only a Global Manager can grant or remove the Super Admin frame.',
+      );
+    }
+  }
+
+  Future<String> _adminRoleOf(String uid) async {
+    final snap = await _db.collection('adminUsers').doc(uid).get();
+    return AdminUser.normalizeRole(snap.data()?['role'] as String?);
+  }
 
   void _requireGlobal(AdminUser manager, String what) {
     if (!manager.isGlobalManager) {
@@ -115,8 +159,10 @@ class ManagerService {
     required StoreItem item,
     int days = 30,
     bool equip = false,
+    bool syncSuperAdmin = true,
   }) async {
     _scope(manager, target);
+    _requireSuperAdminItem(manager, item);
     if (item.id == 'global-manager-frame' && !manager.isGlobalManager) {
       throw Exception(
         'Only global manager can grant the Global Manager frame.',
@@ -125,9 +171,13 @@ class ManagerService {
     if (item.id == 'owner-frame' && !manager.isGlobalManager) {
       throw Exception('Only global manager can grant the Owner frame.');
     }
-    if ((item.category == 'VIP' || item.category == 'SVIP') &&
-        !manager.isGlobalManager) {
-      throw Exception('Only global manager can grant VIP/SVIP.');
+    if (item.category == 'SVIP' && !manager.isGlobalManager) {
+      throw Exception('Only global manager can grant SVIP.');
+    }
+    if (item.category == 'VIP' &&
+        !manager.isGlobalManager &&
+        !manager.isSuperAdmin) {
+      throw Exception('Only global manager can grant VIP.');
     }
     final effectiveDays = item.perDay ? days : 0;
     final ref = _db
@@ -158,12 +208,15 @@ class ManagerService {
           item.equipField: item.id,
           'updatedAt': FieldValue.serverTimestamp(),
         });
+        await _syncSuperAdminAfterGrant(manager, target, item, syncSuperAdmin);
         return '${item.name} sent and equipped on ${target.nickname}.';
-      } catch (_) {
+      } catch (e) {
+        if (item.id == 'super-admin-frame') rethrow;
         return '${item.name} sent to ${target.nickname} inventory. '
             'Auto-equip is blocked by the rules; the user will equip it from My Dress.';
       }
     }
+    await _syncSuperAdminAfterGrant(manager, target, item, syncSuperAdmin);
     return '${item.name} sent to ${target.nickname} inventory.';
   }
 
@@ -171,8 +224,10 @@ class ManagerService {
     required AdminUser manager,
     required UserProfile target,
     required StoreItem item,
+    bool syncSuperAdmin = true,
   }) async {
     _scope(manager, target);
+    _requireSuperAdminItem(manager, item);
     if (item.id == 'global-manager-frame' && !manager.isGlobalManager) {
       throw Exception(
         'Only global manager can remove the Global Manager frame.',
@@ -181,9 +236,13 @@ class ManagerService {
     if (item.id == 'owner-frame' && !manager.isGlobalManager) {
       throw Exception('Only global manager can remove the Owner frame.');
     }
-    if ((item.category == 'VIP' || item.category == 'SVIP') &&
-        !manager.isGlobalManager) {
-      throw Exception('Only global manager can remove VIP/SVIP.');
+    if (item.category == 'SVIP' && !manager.isGlobalManager) {
+      throw Exception('Only global manager can remove SVIP.');
+    }
+    if (item.category == 'VIP' &&
+        !manager.isGlobalManager &&
+        !manager.isSuperAdmin) {
+      throw Exception('Only global manager can remove VIP.');
     }
     await _db
         .collection('users')
@@ -217,7 +276,58 @@ class ManagerService {
             'be cleared because of the rules; it will sync as soon as the user opens the app.';
       }
     }
+    if (syncSuperAdmin &&
+        item.id == 'super-admin-frame' &&
+        manager.isGlobalManager) {
+      await _syncSuperAdminAfterRevoke(manager, target);
+    }
     return '${item.name} removed from ${target.nickname}.';
+  }
+
+  // Giving the Super Admin tag or frame also gives the Super Admin
+  // panel; removing either one removes the panel again.
+  Future<void> _syncSuperAdminAfterGrant(
+    AdminUser manager,
+    UserProfile target,
+    StoreItem item,
+    bool sync,
+  ) async {
+    if (!sync || item.id != 'super-admin-frame') return;
+    if (!manager.isGlobalManager) return;
+    if (await _adminRoleOf(target.uid) != 'superadmin') {
+      await grantRole(
+        manager: manager,
+        target: target,
+        role: 'superadmin',
+        country: '',
+      );
+    }
+  }
+
+  Future<void> _syncSuperAdminAfterRevoke(
+    AdminUser manager,
+    UserProfile target,
+  ) async {
+    if (await _adminRoleOf(target.uid) == 'superadmin') {
+      await revokeRole(
+        manager: manager,
+        targetUid: target.uid,
+        targetNickname: target.nickname,
+      );
+    } else if (target.tags.any(
+      (t) => t.trim().toLowerCase() == 'super admin',
+    )) {
+      await setTags(
+        manager: manager,
+        target: target,
+        tags: target.tags
+            .where((t) => t.trim().toLowerCase() != 'super admin')
+            .toList(),
+        agencyId: target.agencyId,
+        bdId: target.bdId,
+        syncSuperAdmin: false,
+      );
+    }
   }
 
   Future<String> grantTier({
@@ -229,7 +339,14 @@ class ManagerService {
     StoreItem? frameItem,
     StoreItem? entryItem,
   }) async {
-    _requireGlobal(manager, 'grant VIP/SVIP');
+    if (svip || tier > 5) {
+      _requireGlobal(manager, 'grant VIP 6-8 or SVIP');
+    } else if (!manager.isGlobalManager && !manager.isSuperAdmin) {
+      throw Exception('Only global manager can grant VIP.');
+    }
+    if (manager.isSuperAdmin && entryItem != null) {
+      throw Exception('A Super Admin cannot grant entries.');
+    }
     final label = svip ? 'SVIP $tier' : 'VIP $tier';
     await grantItem(
       manager: manager,
@@ -281,7 +398,11 @@ class ManagerService {
     required bool svip,
     required int tier,
   }) async {
-    _requireGlobal(manager, 'remove VIP/SVIP');
+    if (svip || tier > 5) {
+      _requireGlobal(manager, 'remove VIP 6-8 or SVIP');
+    } else if (!manager.isGlobalManager && !manager.isSuperAdmin) {
+      throw Exception('Only global manager can remove VIP.');
+    }
     final label = svip ? 'SVIP $tier' : 'VIP $tier';
     await revokeItem(
       manager: manager,
@@ -320,8 +441,21 @@ class ManagerService {
     required List<String> tags,
     String agencyId = '',
     String bdId = '',
+    bool syncSuperAdmin = true,
   }) async {
     _scope(manager, target);
+    if (manager.isSuperAdmin) {
+      final before = target.tags.map((t) => t.trim().toLowerCase()).toSet();
+      final after = tags.map((t) => t.trim().toLowerCase()).toSet();
+      final changed = before.difference(after).union(after.difference(before));
+      const allowed = {'admin', 'agency', 'bd', 'host'};
+      if (!changed.every(allowed.contains)) {
+        throw Exception(
+          'A Super Admin can only give or remove Admin, Agency, BD '
+          'and Host tags.',
+        );
+      }
+    }
     final hasGm = tags.any((t) => t.trim().toLowerCase() == 'global manager');
     final hadGm = target.tags.any(
       (t) => t.trim().toLowerCase() == 'global manager',
@@ -336,12 +470,104 @@ class ManagerService {
     if ((hasOwner || hadOwner) && !manager.isGlobalManager) {
       throw Exception('Only global manager can grant or remove the Owner tag.');
     }
+    final hasSuperAdmin = tags.any(
+      (t) => t.trim().toLowerCase() == 'super admin',
+    );
+    final hadSuperAdmin = target.tags.any(
+      (t) => t.trim().toLowerCase() == 'super admin',
+    );
+    if (hasSuperAdmin != hadSuperAdmin && !manager.isGlobalManager) {
+      throw Exception(
+        'Only a Global Manager can grant or remove the Super Admin tag.',
+      );
+    }
     await _db.collection('users').doc(target.uid).update({
       'tags': cleanTags(tags),
       'agencyId': agencyId.trim(),
       'bdId': bdId.trim(),
       'updatedAt': FieldValue.serverTimestamp(),
     });
+    if (syncSuperAdmin && manager.isGlobalManager) {
+      if (hasSuperAdmin && !hadSuperAdmin) {
+        if (await _adminRoleOf(target.uid) != 'superadmin') {
+          final refreshed = await findUser(target.uid) ?? target;
+          await grantRole(
+            manager: manager,
+            target: refreshed,
+            role: 'superadmin',
+            country: '',
+          );
+        }
+      } else if (!hasSuperAdmin && hadSuperAdmin) {
+        await _syncSuperAdminAfterRevoke(manager, target);
+      }
+    }
+  }
+
+  /// Give or remove one Admin/Agency/BD/Host tag+frame bundle.
+  /// Admin, Agency and BD also get their panel role; Host is the
+  /// tag+frame only. Used by the Super Admin panel (and the Global
+  /// Manager may use it too).
+  Future<String> setRoleBundle({
+    required AdminUser manager,
+    required UserProfile target,
+    required String role,
+    required bool grant,
+  }) async {
+    final bundle = superAdminBundles[role];
+    if (bundle == null) throw Exception('Select a valid role.');
+    if (!manager.isGlobalManager && !manager.isSuperAdmin) {
+      throw Exception('Only a Super Admin can give these roles.');
+    }
+    _scope(manager, target);
+    final frame = EconomyCatalog.storeItems.firstWhere(
+      (item) => item.id == bundle.$2,
+    );
+    if (grant) {
+      if (role != 'host') {
+        await grantRole(
+          manager: manager,
+          target: target,
+          role: role,
+          country: target.country,
+        );
+      }
+      final refreshed = await findUser(target.uid) ?? target;
+      await setTags(
+        manager: manager,
+        target: refreshed,
+        tags: cleanTags([...refreshed.tags, bundle.$1]),
+        agencyId: refreshed.agencyId,
+        bdId: refreshed.bdId,
+      );
+      final afterTags = await findUser(target.uid) ?? refreshed;
+      await grantItem(
+        manager: manager,
+        target: afterTags,
+        item: frame,
+        equip: true,
+      );
+      return '${bundle.$1} tag and frame applied to ${target.nickname}.';
+    }
+    await setTags(
+      manager: manager,
+      target: target,
+      tags: target.tags
+          .where((t) => t.trim().toLowerCase() != bundle.$1.toLowerCase())
+          .toList(),
+      agencyId: target.agencyId,
+      bdId: target.bdId,
+    );
+    final refreshed = await findUser(target.uid) ?? target;
+    await revokeItem(manager: manager, target: refreshed, item: frame);
+    if (role != 'host' && await _adminRoleOf(target.uid) == role) {
+      await revokeRole(
+        manager: manager,
+        targetUid: target.uid,
+        targetNickname: target.nickname,
+      );
+    }
+    return '${bundle.$1} tag and frame removed from ${target.nickname}.';
   }
 
   Future<void> ban({
@@ -442,10 +668,19 @@ class ManagerService {
         await grantRole(
           manager: manager,
           target: target,
+          role: 'globalmanager',
+          country: '',
+        );
+        return '${target.nickname} is now Owner (Global Manager).';
+      case 'superadmin':
+        await grantRole(
+          manager: manager,
+          target: target,
           role: 'superadmin',
           country: '',
         );
-        return '${target.nickname} is now Owner (Super Admin).';
+        return '${target.nickname} is now Super Admin. '
+            'The Super Admin panel, tag and frame are applied.';
       case 'manager':
         await grantRole(
           manager: manager,
@@ -611,28 +846,27 @@ class ManagerService {
     required String role,
     required String country,
   }) async {
-    if (!manager.isGlobalManager) {
+    if (!manager.isGlobalManager && !manager.isSuperAdmin) {
       throw Exception(
-        'Only Super Admin / Global Manager can give panel access.',
+        'Only a Global Manager or Super Admin can give panel access.',
       );
     }
     if (target.uid == manager.uid) {
       throw Exception('You cannot change your own panel access.');
     }
     final cleanRole = AdminUser.normalizeRole(role);
-    if (!isOwner(manager)) {
-      if (AdminUser.isGlobalRole(cleanRole)) {
+    if (manager.isSuperAdmin) {
+      // A Super Admin may only create Admin, Agency and BD panel
+      // roles, and may never change a Super Admin/Global Manager.
+      if (!['admin', 'agency', 'bd'].contains(cleanRole)) {
         throw Exception(
-          'A Manager cannot give Owner/Global Manager access; only the Owner can.',
+          'A Super Admin can only give Admin, Agency and BD access.',
         );
       }
-      final existing = await _db.collection('adminUsers').doc(target.uid).get();
-      final existingRole = AdminUser.normalizeRole(
-        existing.data()?['role'] as String?,
-      );
+      final existingRole = await _adminRoleOf(target.uid);
       if (AdminUser.isGlobalRole(existingRole)) {
         throw Exception(
-          'A Manager cannot change the Owner or another Manager.',
+          'A Super Admin cannot change a Super Admin or Global Manager.',
         );
       }
     }
@@ -664,6 +898,14 @@ class ManagerService {
         'updatedAt': FieldValue.serverTimestamp(),
       });
     }
+    if (cleanRole == 'superadmin' &&
+        !target.tags.any((t) => t.toLowerCase() == 'super admin')) {
+      final tags = cleanTags([...target.tags, 'Super Admin']);
+      batch.update(_db.collection('users').doc(target.uid), {
+        'tags': tags,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    }
     batch.set(_db.collection('adminAuditLog').doc(), {
       'action': 'grant_role',
       'actorUid': manager.uid,
@@ -674,6 +916,21 @@ class ManagerService {
       'createdAt': FieldValue.serverTimestamp(),
     });
     await batch.commit();
+    if (cleanRole == 'superadmin') {
+      // Panel + tag + frame together: the Super Admin frame is
+      // granted and equipped with the panel access.
+      final refreshed = await findUser(target.uid) ?? target;
+      final frame = EconomyCatalog.storeItems.firstWhere(
+        (item) => item.id == 'super-admin-frame',
+      );
+      await grantItem(
+        manager: manager,
+        target: refreshed,
+        item: frame,
+        equip: true,
+        syncSuperAdmin: false,
+      );
+    }
   }
 
   Future<void> revokeRole({
@@ -681,24 +938,20 @@ class ManagerService {
     required String targetUid,
     String targetNickname = '',
   }) async {
-    if (!manager.isGlobalManager) {
+    if (!manager.isGlobalManager && !manager.isSuperAdmin) {
       throw Exception(
-        'Only Super Admin / Global Manager can remove panel access.',
+        'Only a Global Manager or Super Admin can remove panel access.',
       );
     }
     if (targetUid == manager.uid) {
       throw Exception('You cannot remove your own panel access.');
     }
-    if (!isOwner(manager)) {
-      final existing = await _db.collection('adminUsers').doc(targetUid).get();
-      final existingRole = AdminUser.normalizeRole(
-        existing.data()?['role'] as String?,
+    final existingRole = await _adminRoleOf(targetUid);
+    if (manager.isSuperAdmin &&
+        !['admin', 'agency', 'bd'].contains(existingRole)) {
+      throw Exception(
+        'A Super Admin can only remove Admin, Agency and BD access.',
       );
-      if (AdminUser.isGlobalRole(existingRole)) {
-        throw Exception(
-          'A Manager cannot remove access from the Owner or another Manager.',
-        );
-      }
     }
     final batch = _db.batch();
     batch.delete(_db.collection('adminUsers').doc(targetUid));
@@ -712,6 +965,34 @@ class ManagerService {
       'createdAt': FieldValue.serverTimestamp(),
     });
     await batch.commit();
+    if (existingRole == 'superadmin' && manager.isGlobalManager) {
+      // Removing the panel also removes the Super Admin tag+frame.
+      final target = await findUser(targetUid);
+      if (target != null) {
+        if (target.tags.any((t) => t.trim().toLowerCase() == 'super admin')) {
+          await setTags(
+            manager: manager,
+            target: target,
+            tags: target.tags
+                .where((t) => t.trim().toLowerCase() != 'super admin')
+                .toList(),
+            agencyId: target.agencyId,
+            bdId: target.bdId,
+            syncSuperAdmin: false,
+          );
+        }
+        final refreshed = await findUser(targetUid) ?? target;
+        final frame = EconomyCatalog.storeItems.firstWhere(
+          (item) => item.id == 'super-admin-frame',
+        );
+        await revokeItem(
+          manager: manager,
+          target: refreshed,
+          item: frame,
+          syncSuperAdmin: false,
+        );
+      }
+    }
   }
 
   Future<ManagerDashboard> dashboard() async {

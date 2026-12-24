@@ -1682,6 +1682,7 @@ class _RoomScreenState extends State<RoomScreen> {
       ...(member?.tags ?? const <String>[]),
       if (isSelfMsg) ...(state.myProfile?.tags ?? const <String>[]),
       if (isSelfMsg && state.isGlobalManager) 'Global Manager',
+      if (isSelfMsg && state.isSuperAdmin) 'Super Admin',
       if (isHostMsg) 'Host',
       if (!isHostMsg && member?.role == 'cohost') 'Co-Host',
       if (m.isGift) 'Gift',

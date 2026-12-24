@@ -1,0 +1,540 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../data/economy_catalog.dart';
+import '../../models/store_item.dart';
+import '../../models/user_profile.dart';
+import '../../providers/app_state.dart';
+import '../../services/error_text.dart';
+import '../../services/manager_service.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/decoration_frame.dart';
+import '../../widgets/pro_widgets.dart';
+import '../../widgets/profile_badges.dart';
+import '../../widgets/vip_decor.dart';
+
+/// Dedicated Super Admin panel. Only an account granted the Super
+/// Admin role (with its tag and frame) sees this panel. Inside it
+/// there are only: Admin, Agency, BD and Host tag+frame, regular
+/// frames, and VIP 1 to VIP 5.
+class SuperAdminPanelScreen extends StatefulWidget {
+  const SuperAdminPanelScreen({super.key});
+
+  @override
+  State<SuperAdminPanelScreen> createState() => _SuperAdminPanelScreenState();
+}
+
+class _SuperAdminPanelScreenState extends State<SuperAdminPanelScreen> {
+  final _idCtrl = TextEditingController();
+  final _service = ManagerService();
+  UserProfile? _target;
+  StoreItem? _selectedFrame;
+  int _vipTier = 1;
+  int _vipDays = 30;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _idCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _run(Future<String> Function() fn) async {
+    setState(() => _busy = true);
+    try {
+      final message = await fn();
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(message)));
+      }
+      if (_target != null) {
+        final refreshed = await _service.findUser(_target!.uid);
+        if (mounted && refreshed != null) {
+          setState(() => _target = refreshed);
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(friendlyErrorText('Action could not complete', e)),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<bool> _confirm(String title, String message) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Confirm'),
+          ),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
+  Widget _card(String title, List<Widget> children) => Container(
+    margin: const EdgeInsets.only(bottom: 14),
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: const Color(0xFF2A0A10).withValues(alpha: 0.92),
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: const Color(0xFF8A6D1F)),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(
+            color: Color(0xFFFFD76A),
+            fontSize: 16,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        const SizedBox(height: 12),
+        ...children,
+      ],
+    ),
+  );
+
+  Widget _goldButton(String label, VoidCallback? onPressed) => ElevatedButton(
+    onPressed: onPressed,
+    style: ElevatedButton.styleFrom(
+      backgroundColor: const Color(0xFFFFC400),
+      foregroundColor: const Color(0xFF2A0A10),
+      disabledBackgroundColor: Colors.white24,
+      padding: const EdgeInsets.symmetric(vertical: 13),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    ),
+    child: Text(label, style: const TextStyle(fontWeight: FontWeight.w900)),
+  );
+
+  Widget _redButton(String label, VoidCallback? onPressed) => OutlinedButton(
+    onPressed: onPressed,
+    style: OutlinedButton.styleFrom(
+      foregroundColor: const Color(0xFFFF8A80),
+      side: const BorderSide(color: Color(0xFFB71C1C)),
+      padding: const EdgeInsets.symmetric(vertical: 13),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    ),
+    child: Text(label, style: const TextStyle(fontWeight: FontWeight.w800)),
+  );
+
+  Widget _note(String text) =>
+      Text(text, style: const TextStyle(color: Colors.white60, fontSize: 12));
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    final manager = state.adminUser;
+    if (manager == null || !manager.isSuperAdmin) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Super Admin Panel')),
+        body: const ProBackground(
+          child: Center(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Text(
+                'Super Admin access is not enabled for this account.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    final frames = EconomyCatalog.storeItemsFor('Frame');
+    return Scaffold(
+      backgroundColor: const Color(0xFF171006),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF171006),
+        foregroundColor: Colors.white,
+        title: const Text('Super Admin Panel'),
+      ),
+      body: ProBackground(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _card('Find User by Email / ID', [
+                TextField(
+                  controller: _idCtrl,
+                  style: const TextStyle(color: Colors.white),
+                  decoration: const InputDecoration(
+                    hintText: 'Email / User Short ID / UID / nickname',
+                    hintStyle: TextStyle(color: Colors.white38),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _goldButton(
+                  'Search ID',
+                  _busy
+                      ? null
+                      : () => _run(() async {
+                          final user = await _service.findUser(_idCtrl.text);
+                          if (user == null) {
+                            throw Exception('User ID not found.');
+                          }
+                          setState(() => _target = user);
+                          return 'User loaded.';
+                        }),
+                ),
+                if (_target != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    '${_target!.nickname} • ID '
+                    '${_target!.zomeoId.isEmpty ? _target!.uid : _target!.zomeoId}'
+                    ' • ${_target!.country}',
+                    style: AppTheme.body(
+                      14,
+                      color: const Color(0xFFFFD76A),
+                      weight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      for (final tag in _target!.tags)
+                        RoleTagPill(label: tag, height: 22),
+                      if (_target!.tags.isEmpty) _note('No role tags yet.'),
+                    ],
+                  ),
+                ],
+              ]),
+              _card('Admin / Agency / BD / Host — Tag + Frame', [
+                _note(
+                  'Search for a user first. Giving a role applies its '
+                  'tag and frame together. Admin, Agency and BD also '
+                  'get their panel access.',
+                ),
+                const SizedBox(height: 12),
+                for (final entry in ManagerService.superAdminBundles.entries)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Row(
+                      children: [
+                        AnimatedDecorationFrame(
+                          frameId: entry.value.$2,
+                          size: 44,
+                          animate: true,
+                          child: const CircleAvatar(
+                            radius: 22,
+                            child: Icon(Icons.person, size: 22),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              RoleTagPill(label: entry.value.$1, height: 24),
+                              const SizedBox(height: 4),
+                              Text(
+                                '${entry.value.$1} tag + ${entry.value.$1} frame',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        SizedBox(
+                          width: 86,
+                          child: _goldButton(
+                            'Give',
+                            _target == null || _busy
+                                ? null
+                                : () async {
+                                    final ok = await _confirm(
+                                      'Give ${entry.value.$1}?',
+                                      '${entry.value.$1} tag and frame will '
+                                          'be applied to ${_target!.nickname}.',
+                                    );
+                                    if (!ok || !mounted) return;
+                                    await _run(
+                                      () => _service.setRoleBundle(
+                                        manager: manager,
+                                        target: _target!,
+                                        role: entry.key,
+                                        grant: true,
+                                      ),
+                                    );
+                                  },
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        SizedBox(
+                          width: 86,
+                          child: _redButton(
+                            'Remove',
+                            _target == null || _busy
+                                ? null
+                                : () async {
+                                    final ok = await _confirm(
+                                      'Remove ${entry.value.$1}?',
+                                      '${entry.value.$1} tag and frame will '
+                                          'be removed from '
+                                          '${_target!.nickname}.',
+                                    );
+                                    if (!ok || !mounted) return;
+                                    await _run(
+                                      () => _service.setRoleBundle(
+                                        manager: manager,
+                                        target: _target!,
+                                        role: entry.key,
+                                        grant: false,
+                                      ),
+                                    );
+                                  },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ]),
+              _card('Frames', [
+                _note('Select a frame and send it to the searched ID.'),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    for (final item in frames)
+                      GestureDetector(
+                        onTap: () => setState(() => _selectedFrame = item),
+                        child: Container(
+                          width: 86,
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF241806),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: _selectedFrame?.id == item.id
+                                  ? const Color(0xFFFFC400)
+                                  : Colors.white24,
+                              width: 2,
+                            ),
+                          ),
+                          child: Column(
+                            children: [
+                              AnimatedDecorationFrame(
+                                frameId: item.id,
+                                size: 42,
+                                animate: true,
+                                child: const CircleAvatar(
+                                  radius: 21,
+                                  child: Icon(Icons.person),
+                                ),
+                              ),
+                              Text(
+                                item.name,
+                                maxLines: 2,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _goldButton(
+                        _selectedFrame == null
+                            ? 'Select a frame'
+                            : 'Send ${_selectedFrame!.name} to ID',
+                        _target == null || _selectedFrame == null || _busy
+                            ? null
+                            : () => _run(
+                                () => _service.grantItem(
+                                  manager: manager,
+                                  target: _target!,
+                                  item: _selectedFrame!,
+                                  equip: true,
+                                ),
+                              ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _redButton(
+                        'Remove from ID',
+                        _target == null || _selectedFrame == null || _busy
+                            ? null
+                            : () => _run(
+                                () => _service.revokeItem(
+                                  manager: manager,
+                                  target: _target!,
+                                  item: _selectedFrame!,
+                                ),
+                              ),
+                      ),
+                    ),
+                  ],
+                ),
+              ]),
+              _card('VIP 1 to VIP 5', [
+                _note(
+                  'Only VIP 1 to VIP 5 can be given from this panel. '
+                  'Select a level, then send it to the searched ID.',
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    for (var tier = 1; tier <= 5; tier++)
+                      GestureDetector(
+                        onTap: () => setState(() => _vipTier = tier),
+                        child: Container(
+                          width: 76,
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF171006),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: _vipTier == tier
+                                  ? const Color(0xFFFFC400)
+                                  : Colors.white24,
+                              width: 2,
+                            ),
+                          ),
+                          child: Column(
+                            children: [
+                              Stack(
+                                alignment: Alignment.center,
+                                children: [
+                                  const CircleAvatar(
+                                    radius: 18,
+                                    child: Icon(Icons.person, size: 18),
+                                  ),
+                                  Image.asset(
+                                    VipStyle.frameAsset(tier),
+                                    width: 56,
+                                    height: 56,
+                                    errorBuilder: (_, _, _) =>
+                                        const SizedBox(width: 56, height: 56),
+                                  ),
+                                ],
+                              ),
+                              Image.asset(
+                                VipStyle.tagAsset(tier),
+                                height: 16,
+                                errorBuilder: (_, _, _) => Text(
+                                  'VIP $tier',
+                                  style: const TextStyle(
+                                    color: Color(0xFFFFD76A),
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                'VIP $tier',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final days in const [7, 30, 90, 0])
+                      ChoiceChip(
+                        label: Text(days == 0 ? 'Permanent' : '$days days'),
+                        selected: _vipDays == days,
+                        selectedColor: const Color(0xFFFFC400),
+                        onSelected: (_) => setState(() => _vipDays = days),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _goldButton(
+                        _target == null
+                            ? 'Search for a user ID first'
+                            : 'Send VIP $_vipTier to ${_target!.nickname}',
+                        _target == null || _busy
+                            ? null
+                            : () async {
+                                final ok = await _confirm(
+                                  'Give VIP $_vipTier?',
+                                  'VIP $_vipTier frame and tag will be '
+                                      'applied to ${_target!.nickname}.',
+                                );
+                                if (!ok || !mounted) return;
+                                await _run(
+                                  () => _service.grantTier(
+                                    manager: manager,
+                                    target: _target!,
+                                    svip: false,
+                                    tier: _vipTier,
+                                    days: _vipDays,
+                                  ),
+                                );
+                              },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _redButton(
+                        'Remove VIP $_vipTier',
+                        _target == null || _busy
+                            ? null
+                            : () => _run(
+                                () => _service.removeTier(
+                                  manager: manager,
+                                  target: _target!,
+                                  svip: false,
+                                  tier: _vipTier,
+                                ),
+                              ),
+                      ),
+                    ),
+                  ],
+                ),
+              ]),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -52,13 +52,16 @@ class AdminUser {
   static bool isGlobalRole(String? role) =>
       ['superadmin', 'globalmanager'].contains(normalizeRole(role));
 
-  bool get isSuperAdmin => role == 'superadmin' || global;
-  bool get isGlobalManager => isSuperAdmin || role == 'globalmanager';
+  // Super Admin is its own limited panel role (Admin/Agency/BD/Host
+  // tag+frame, regular frames, VIP 1-5). It is NOT the Global
+  // Manager: only role 'globalmanager' gets the full panel.
+  bool get isSuperAdmin => role == 'superadmin';
+  bool get isGlobalManager => role == 'globalmanager';
   bool get isManager => managerRoles.contains(role);
   bool get isAdmin => isManager;
   String get roleLabel => labelForRole(role);
   bool canManageCountry(String c) =>
-      isGlobalManager || country.isEmpty || country == c;
+      isGlobalManager || isSuperAdmin || country.isEmpty || country == c;
   factory AdminUser.fromMap(String uid, Map<String, dynamic> data) => AdminUser(
     uid: uid,
     role: normalizeRole(data['role'] as String?),

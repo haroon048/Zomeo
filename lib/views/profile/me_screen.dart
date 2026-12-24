@@ -17,6 +17,7 @@ import '../../widgets/profile_badges.dart';
 import '../agency/agency_screen.dart';
 import '../admin/admin_panel_screen.dart';
 import '../admin/manager_panel_screen.dart';
+import '../admin/super_admin_panel_screen.dart';
 import '../community/community_screen.dart';
 import '../family/family_screen.dart';
 import '../host/host_center_screen.dart';
@@ -301,7 +302,18 @@ class MeScreen extends StatelessWidget {
                         'Avatar preset',
                         () => _avatarPresetSheet(context, state),
                       ),
-                      if (state.isAdmin)
+                      if (state.isSuperAdmin)
+                        _menuRow(
+                          context,
+                          Icons.admin_panel_settings,
+                          'Super Admin panel',
+                          () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const SuperAdminPanelScreen(),
+                            ),
+                          ),
+                        ),
+                      if (state.isAdmin && !state.isSuperAdmin)
                         _menuRow(
                           context,
                           Icons.workspace_premium_outlined,
@@ -312,7 +324,7 @@ class MeScreen extends StatelessWidget {
                             ),
                           ),
                         ),
-                      if (state.isAdmin)
+                      if (state.isAdmin && !state.isSuperAdmin)
                         _menuRow(
                           context,
                           Icons.admin_panel_settings_outlined,
@@ -614,6 +626,7 @@ class MeScreen extends StatelessWidget {
             tags: [
               ...(state.myProfile?.tags ?? const <String>[]),
               if (state.isGlobalManager) 'Global Manager',
+              if (state.isSuperAdmin) 'Super Admin',
             ],
             agencyId: state.myProfile?.agencyId ?? '',
             bdId: state.myProfile?.bdId ?? '',

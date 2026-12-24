@@ -1,0 +1,161 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:zomeo/data/economy_catalog.dart';
+import 'package:zomeo/models/admin_user.dart';
+import 'package:zomeo/models/store_item.dart';
+import 'package:zomeo/providers/app_state.dart';
+import 'package:zomeo/services/manager_service.dart';
+import 'package:zomeo/views/admin/super_admin_panel_screen.dart';
+
+void main() {
+  test('super admin is a limited role, not the global manager', () {
+    const sa = AdminUser(uid: 'sa', role: 'superadmin', global: true);
+    const gm = AdminUser(uid: 'gm', role: 'globalmanager', global: true);
+    expect(sa.isSuperAdmin, isTrue);
+    expect(sa.isGlobalManager, isFalse);
+    expect(sa.canManageCountry('AE'), isTrue);
+    expect(gm.isGlobalManager, isTrue);
+    expect(gm.isSuperAdmin, isFalse);
+  });
+
+  test('super admin may only send bundles, regular frames, VIP 1-5', () {
+    StoreItem item(String id) =>
+        EconomyCatalog.storeItems.firstWhere((i) => i.id == id);
+    for (final id in [
+      'admin-frame',
+      'agency-frame',
+      'bd-frame',
+      'host-frame',
+      'joker-frame',
+      'black-gold-royal-frame',
+    ]) {
+      expect(
+        ManagerService.superAdminCanGrantItem(item(id)),
+        isTrue,
+        reason: id,
+      );
+    }
+    for (final tier in [1, 2, 3, 4, 5]) {
+      expect(
+        ManagerService.superAdminCanGrantItem(EconomyCatalog.vipItem(tier)),
+        isTrue,
+      );
+    }
+    for (final tier in [6, 7, 8]) {
+      expect(
+        ManagerService.superAdminCanGrantItem(EconomyCatalog.vipItem(tier)),
+        isFalse,
+      );
+    }
+    for (var tier = 1; tier <= 5; tier++) {
+      expect(
+        ManagerService.superAdminCanGrantItem(EconomyCatalog.svipItem(tier)),
+        isFalse,
+      );
+    }
+    for (final id in [
+      'super-admin-frame',
+      'global-manager-frame',
+      'owner-frame',
+      'official-frame',
+      'cs-frame',
+    ]) {
+      expect(
+        ManagerService.superAdminCanGrantItem(item(id)),
+        isFalse,
+        reason: id,
+      );
+    }
+    expect(ManagerService.superAdminBundles.keys, [
+      'admin',
+      'agency',
+      'bd',
+      'host',
+    ]);
+  });
+
+  test('rules limit the super admin panel powers', () {
+    final rules = File('firestore.rules').readAsStringSync();
+    expect(rules, contains('function isSuperAdmin()'));
+    expect(rules, contains("managerData().get('role','') == 'globalmanager'"));
+    expect(
+      rules,
+      contains("itemId in ['vip-1','vip-2','vip-3','vip-4','vip-5']"),
+    );
+    expect(
+      rules,
+      contains("request.resource.data.role in ['admin', 'agency', 'bd']"),
+    );
+    final service = File(
+      'lib/services/manager_service.dart',
+    ).readAsStringSync();
+    expect(service, contains("'super-admin-frame'"));
+    expect(service, contains('setRoleBundle'));
+  });
+
+  testWidgets('super admin panel shows bundles, frames and VIP 1-5 only', (
+    tester,
+  ) async {
+    final state = AppState();
+    addTearDown(state.dispose);
+    state.adminUser = const AdminUser(
+      uid: 'sa',
+      role: 'superadmin',
+      global: true,
+    );
+    tester.view.physicalSize = const Size(450, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: state,
+        child: const MaterialApp(home: SuperAdminPanelScreen()),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Super Admin Panel'), findsOneWidget);
+    expect(
+      find.text('Admin / Agency / BD / Host — Tag + Frame'),
+      findsOneWidget,
+    );
+    expect(find.text('Admin tag + Admin frame'), findsOneWidget);
+    expect(find.text('Agency tag + Agency frame'), findsOneWidget);
+    expect(find.text('BD tag + BD frame'), findsOneWidget);
+    expect(find.text('Host tag + Host frame'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('VIP 1 to VIP 5'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pump();
+    for (var tier = 1; tier <= 5; tier++) {
+      expect(find.text('VIP $tier'), findsWidgets);
+    }
+    expect(find.textContaining('SVIP'), findsNothing);
+    expect(find.text('VIP 6'), findsNothing);
+  });
+
+  testWidgets('panel is hidden from non super admin accounts', (tester) async {
+    final state = AppState();
+    addTearDown(state.dispose);
+    state.adminUser = const AdminUser(
+      uid: 'gm',
+      role: 'globalmanager',
+      global: true,
+    );
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: state,
+        child: const MaterialApp(home: SuperAdminPanelScreen()),
+      ),
+    );
+    await tester.pump();
+    expect(
+      find.text('Super Admin access is not enabled for this account.'),
+      findsOneWidget,
+    );
+  });
+}

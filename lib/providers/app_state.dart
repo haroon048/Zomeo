@@ -362,11 +362,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   ModerationStatus? moderationStatus;
   bool get isAdmin => adminUser?.isAdmin ?? false;
   bool get isGlobalManager => adminUser?.isGlobalManager ?? false;
+  bool get isSuperAdmin => adminUser?.isSuperAdmin ?? false;
 
   /// Maintenance mode from the Global Manager Panel. Normal users see
   /// the maintenance screen; a global manager keeps full access so
   /// the mode can be switched off again from the panel.
-  bool get maintenanceBlocked => appConfig.maintenanceMode && !isGlobalManager;
+  bool get maintenanceBlocked =>
+      appConfig.maintenanceMode && !isGlobalManager && !isSuperAdmin;
 
   int vipPrice(int tier) => appConfig.priceFor(
     svip: false,
