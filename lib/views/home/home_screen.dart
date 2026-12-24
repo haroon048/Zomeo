@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/app_catalog.dart';
+import '../../models/app_user.dart';
 import '../../models/family_model.dart';
 import '../../models/group_member.dart';
 import '../../models/room_model.dart';
@@ -71,13 +72,13 @@ class _HomeScreenState extends State<HomeScreen> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 8, 14, 2),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           _headerFrame(state),
           const SizedBox(width: 4),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.only(top: 24),
+              padding: const EdgeInsets.only(top: 2),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -86,8 +87,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTheme.body(
-                      15,
-                      weight: FontWeight.w800,
+                      11,
+                      weight: FontWeight.w700,
                       color: AppTheme.champagne,
                     ),
                   ),
@@ -134,67 +135,47 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // Exact supplied gold crown/wings frame (header_advance preview).
-  // The artwork was measured pixel by pixel: after cropping its
-  // transparent margins it is 1326x849 and the ring hole is a
-  // 358px circle centred at (663, 580) in that crop. The profile
-  // picture is placed on that exact centre at the hole diameter,
-  // slightly under the ring's inner edge, so the face sits inside
-  // the frame with the gold ring clean around it -- never over the
-  // wings/crown and never cut by the ring.
+  // The user's real profile frame, big: equipped store/official
+  // frame first, then SVIP, then VIP (AvatarWidget order), whole
+  // and uncropped in profile fit with the DP in its measured
+  // hole. No generic header frame any more; an account with no
+  // frame gets the plain DP with a thin gold ring.
   Widget _headerFrame(AppState state) {
-    const frameWidth = 148.0;
-    const frameHeight = frameWidth * 849 / 1326;
-    const holeDiameter = frameWidth * 358 / 1326;
-    const holeCenterX = frameWidth * 663 / 1326;
-    const holeCenterY = frameHeight * 580 / 849;
-    final svipTier = state.svipTier;
+    final profile = state.myProfile;
+    final me = state.me;
+    final user = AppUser(
+      id: me.id,
+      uid: me.uid,
+      name: profile?.nickname.isNotEmpty == true ? profile!.nickname : me.name,
+      level: me.level,
+      country: me.country,
+      bio: me.bio,
+      equippedFrameId: profile?.equippedFrameId ?? me.equippedFrameId,
+      avatarPreset: profile?.avatarPreset ?? me.avatarPreset,
+      avatarUrl: profile?.avatarUrl.isNotEmpty == true
+          ? profile!.avatarUrl
+          : me.avatarUrl,
+      vipTier: state.vipTier,
+      svipTier: state.svipTier,
+      zomeoId: me.zomeoId,
+      tags: me.tags,
+    );
     return SizedBox(
-      width: frameWidth,
-      height: frameHeight + 13,
-      child: Stack(
-        clipBehavior: Clip.none,
+      width: 128,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          if (SvipDecor.isValid(svipTier))
-            // An SVIP account gets that exact level's supplied
-            // frame on Home, whole and uncropped in profile fit,
-            // with the DP centred in its measured hole. The
-            // generic header frame is only for non-SVIP accounts.
-            Positioned(
-              left: 0,
-              right: 0,
-              top: 0,
-              child: Center(
-                child: SvipFrameOverlay(
-                  key: const ValueKey('home-header-svip-frame'),
-                  tier: svipTier,
-                  size: 58,
-                  profileMode: true,
-                  child: AvatarWidget(user: state.me, size: 58),
-                ),
-              ),
-            )
-          else ...[
-            Positioned(
-              left: holeCenterX - holeDiameter / 2,
-              top: holeCenterY - holeDiameter / 2,
-              child: AvatarWidget(user: state.me, size: holeDiameter),
-            ),
-            Image.asset(
-              'assets/theme/home-header-gold-frame.png',
-              key: const ValueKey('home-header-gold-frame'),
-              width: frameWidth,
-              height: frameHeight,
-              fit: BoxFit.fill,
-              filterQuality: FilterQuality.high,
-            ),
-          ],
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: Center(child: _svipPill(state)),
+          AvatarWidget(
+            key: const ValueKey('home-header-profile-frame'),
+            user: user,
+            size: 76,
+            ring: true,
+            framed: true,
+            profileMode: true,
+            svipTier: state.svipTier,
           ),
+          const SizedBox(height: 4),
+          _svipPill(state),
         ],
       ),
     );

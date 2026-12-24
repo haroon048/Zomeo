@@ -51,6 +51,18 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final state = AppState();
     addTearDown(state.dispose);
+    state.myProfile = const UserProfile(
+      uid: 'haroon1',
+      email: '',
+      nickname: 'Haroon',
+      gender: 'male',
+      country: 'PK',
+      level: 9,
+      bio: '',
+      isAnonymous: false,
+      zomeoId: '1000',
+      equippedFrameId: 'joker-frame',
+    );
     state.liveRooms = [
       RoomModel(
         id: 'room1',
@@ -71,20 +83,25 @@ void main() {
     );
     await tester.pump();
     expect(find.text('Welcome back'), findsOneWidget);
+    expect(tester.widget<Text>(find.text('Welcome back')).style?.fontSize, 11);
     expect(find.text('SVIP'), findsOneWidget);
-    final frame = find.byKey(const ValueKey('home-header-gold-frame'));
+    // No generic header frame: the real equipped profile frame
+    // shows big instead.
+    expect(find.byKey(const ValueKey('home-header-gold-frame')), findsNothing);
+    final frame = find.byKey(const ValueKey('home-header-profile-frame'));
     expect(frame, findsOneWidget);
+    expect(tester.widget<AvatarWidget>(frame).size, 76);
+    expect(tester.getRect(frame).width, greaterThan(110));
     expect(
-      (tester.widget<Image>(frame).image as AssetImage).assetName,
-      'assets/theme/home-header-gold-frame.png',
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Image &&
+            widget.image is AssetImage &&
+            (widget.image as AssetImage).assetName ==
+                'assets/frames/joker-frame.png',
+      ),
+      findsOneWidget,
     );
-    // Profile pic centre sits on the measured ring-hole centre:
-    // frame 148 wide, hole centre (74, 64.8) from its top-left.
-    final frameRect = tester.getRect(frame);
-    final dpRect = tester.getRect(find.byType(AvatarWidget).first);
-    expect(dpRect.center.dx, closeTo(frameRect.left + 74, 0.6));
-    expect(dpRect.center.dy, closeTo(frameRect.top + 64.8, 0.6));
-    expect(dpRect.width, closeTo(148 * 358 / 1326, 0.6));
     expect(find.text('Search rooms, users...'), findsOneWidget);
     expect(find.text('Go'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('Room ranking')), findsOneWidget);
@@ -128,9 +145,15 @@ void main() {
     );
     await tester.pump();
     expect(find.byKey(const ValueKey('home-header-gold-frame')), findsNothing);
-    final frame = find.byKey(const ValueKey('home-header-svip-frame'));
+    final frame = find.byKey(const ValueKey('home-header-profile-frame'));
     expect(frame, findsOneWidget);
-    expect(tester.widget<SvipFrameOverlay>(frame).tier, 4);
+    expect(tester.widget<AvatarWidget>(frame).size, 76);
+    expect(tester.getRect(frame).width, greaterThan(110));
+    expect(find.byType(SvipFrameOverlay), findsOneWidget);
+    expect(
+      tester.widget<SvipFrameOverlay>(find.byType(SvipFrameOverlay)).tier,
+      4,
+    );
     expect(
       find.byWidgetPredicate(
         (widget) =>
