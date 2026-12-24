@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
+import '../../models/user_profile.dart';
 import '../../providers/app_state.dart';
 import '../../services/cloudinary_service.dart';
 import '../../services/error_text.dart';
@@ -154,6 +155,52 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 decoration: const InputDecoration(hintText: 'About you'),
               ),
               const SizedBox(height: 20),
+              Text(
+                'Profile details',
+                style: AppTheme.body(12, color: AppTheme.muted),
+              ),
+              const SizedBox(height: 6),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppTheme.card,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppTheme.line),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _detailRow(
+                      Icons.person_outline,
+                      'Gender',
+                      state.myProfile?.gender.trim().isNotEmpty == true
+                          ? state.myProfile!.gender.trim()
+                          : 'Not set',
+                    ),
+                    const SizedBox(height: 10),
+                    _detailRow(
+                      Icons.cake_outlined,
+                      'Date of birth',
+                      state.myProfile?.birthdayLabel ?? 'Birthday not set',
+                    ),
+                    const SizedBox(height: 10),
+                    _detailRow(
+                      Icons.public_outlined,
+                      'Country',
+                      state.myProfile?.countryLabel ??
+                          UserProfile.countryOptions[me.country] ??
+                          me.country,
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      'These details are set once during profile setup.',
+                      style: AppTheme.body(12, color: AppTheme.muted),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
               SizedBox(
                 width: double.infinity,
                 child: GoldButton(
@@ -165,6 +212,27 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _detailRow(IconData icon, String label, String value) {
+    return Row(
+      children: [
+        Icon(icon, size: 19, color: AppTheme.gold2),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(label, style: AppTheme.body(13, color: AppTheme.muted)),
+        ),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style: AppTheme.body(13.5, weight: FontWeight.w700),
+          ),
+        ),
+        const SizedBox(width: 6),
+        const Icon(Icons.lock_outline, size: 15, color: AppTheme.muted),
+      ],
     );
   }
 

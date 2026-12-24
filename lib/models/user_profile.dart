@@ -4,6 +4,7 @@ class UserProfile {
   final String nickname;
   final String gender;
   final String country;
+  final String dateOfBirth;
   final int level;
   final String bio;
   final bool isAnonymous;
@@ -33,6 +34,7 @@ class UserProfile {
     required this.nickname,
     required this.gender,
     required this.country,
+    this.dateOfBirth = '',
     required this.level,
     required this.bio,
     required this.isAnonymous,
@@ -59,6 +61,9 @@ class UserProfile {
 
   UserProfile copyWith({
     String? nickname,
+    String? gender,
+    String? country,
+    String? dateOfBirth,
     String? bio,
     String? avatarUrl,
     String? avatarPreset,
@@ -73,8 +78,9 @@ class UserProfile {
     uid: uid,
     email: email,
     nickname: nickname ?? this.nickname,
-    gender: gender,
-    country: country,
+    gender: gender ?? this.gender,
+    country: country ?? this.country,
+    dateOfBirth: dateOfBirth ?? this.dateOfBirth,
     level: level,
     bio: bio ?? this.bio,
     isAnonymous: isAnonymous,
@@ -99,6 +105,64 @@ class UserProfile {
     profileComplete: profileComplete ?? this.profileComplete,
   );
 
+  static const Map<String, String> countryOptions = {
+    'PK': 'Pakistan',
+    'IN': 'India',
+    'BD': 'Bangladesh',
+    'AF': 'Afghanistan',
+    'AE': 'UAE',
+    'SA': 'Saudi Arabia',
+    'QA': 'Qatar',
+    'KW': 'Kuwait',
+    'OM': 'Oman',
+    'TR': 'Turkey',
+    'GB': 'United Kingdom',
+    'US': 'United States',
+    'CA': 'Canada',
+    'MY': 'Malaysia',
+    'ID': 'Indonesia',
+    'NP': 'Nepal',
+    'LK': 'Sri Lanka',
+  };
+
+  String get countryLabel =>
+      countryOptions[country.trim().toUpperCase()] ??
+      (country.trim().isEmpty ? 'Country not set' : country.trim());
+
+  DateTime? get birthDate => DateTime.tryParse(dateOfBirth.trim());
+
+  int get ageYears {
+    final dob = birthDate;
+    if (dob == null) return age;
+    final now = DateTime.now();
+    var years = now.year - dob.year;
+    if (now.month < dob.month ||
+        (now.month == dob.month && now.day < dob.day)) {
+      years--;
+    }
+    return years < 0 ? 0 : years;
+  }
+
+  String get birthdayLabel {
+    final dob = birthDate;
+    if (dob == null) return 'Birthday not set';
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    return '${dob.day} ${months[dob.month - 1]} ${dob.year}';
+  }
+
   /// The single equipped item id for an equip field ('' = none).
   /// Each category holds exactly one id, so equipping a new item
   /// replaces the previous one — decorations never stack.
@@ -115,7 +179,10 @@ class UserProfile {
   // later partial profile load is missing gender/nickname.
   bool get needsSetup =>
       !profileComplete &&
-      (nickname.trim().length < 2 || gender.trim().isEmpty);
+      (nickname.trim().length < 2 ||
+          gender.trim().isEmpty ||
+          country.trim().isEmpty ||
+          birthDate == null);
 
   factory UserProfile.fromMap(String uid, Map<String, dynamic> data) {
     // Tolerant parsing: one legacy field with a wrong type must
@@ -139,7 +206,8 @@ class UserProfile {
       email: str('email'),
       nickname: nickname,
       gender: gender,
-      country: str('country', 'PK'),
+      country: str('country', 'PK').toUpperCase(),
+      dateOfBirth: str('dateOfBirth'),
       level: num_('level', 1),
       bio: str('bio', 'New to Mini Voice Party.'),
       isAnonymous: data['isAnonymous'] == true,
@@ -167,9 +235,15 @@ class UserProfile {
       goldenId: data['goldenId'] == true,
       // Legacy accounts completed setup before this flag existed:
       // a real nickname + gender already means setup is done.
+      // An explicit false means the one-time setup is still
+      // pending, even if nickname/gender were saved earlier.
+      // Legacy documents without the flag and with nickname +
+      // gender are already complete and must not be asked again.
       profileComplete:
           data['profileComplete'] == true ||
-          (nickname.trim().length >= 2 && gender.trim().isNotEmpty),
+          (!data.containsKey('profileComplete') &&
+              nickname.trim().length >= 2 &&
+              gender.trim().isNotEmpty),
     );
   }
 }

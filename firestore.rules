@@ -502,12 +502,43 @@ service cloud.firestore {
           || s.language in ['English', 'Urdu', 'Arabic', 'Turkish']);
     }
 
+
+    function validProfileIdentity(data) {
+      return data.get('gender', '') in ['', 'Female', 'Male', 'Other', 'female', 'male', 'other']
+        && data.get('country', '') is string
+        && (data.get('country', '') == ''
+          || data.get('country', '').matches('^[A-Za-z ]{2,40}$'))
+        && data.get('dateOfBirth', '') is string
+        && (data.get('dateOfBirth', '') == ''
+          || data.get('dateOfBirth', '').matches(
+            '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))
+        && data.get('age', 0) is int
+        && data.get('age', 0) >= 0
+        && data.get('age', 0) <= 150;
+    }
+
+    // Gender, date of birth and country are chosen once in the
+    // one-time profile setup. After profileComplete is true they
+    // cannot be changed by the user, and profileComplete cannot
+    // be switched back off to bypass the lock.
+    function profileIdentityLocked() {
+      return resource.data.get('profileComplete', false) != true
+        || (request.resource.data.get('profileComplete', false) == true
+          && request.resource.data.get('gender', '')
+            == resource.data.get('gender', '')
+          && request.resource.data.get('country', '')
+            == resource.data.get('country', '')
+          && request.resource.data.get('dateOfBirth', '')
+            == resource.data.get('dateOfBirth', ''));
+    }
+
     match /users/{uid} {
       allow read: if signedIn();
 
       allow create: if isSelf(uid)
         && request.resource.data.keys().hasOnly([
-          'nickname', 'nicknameLower', 'gender', 'profileComplete', 'country', 'level', 'bio',
+          'nickname', 'nicknameLower', 'gender', 'profileComplete', 'country',
+          'dateOfBirth', 'age', 'level', 'bio',
           'isAnonymous', 'avatarUrl', 'familyId', 'equippedFrameId',
           'equippedSeatFrameId', 'equippedMicWaveId', 'equippedVehicleId',
           'equippedEntryId', 'avatarPreset', 'createdAt', 'updatedAt'
@@ -516,6 +547,7 @@ service cloud.firestore {
         && request.resource.data.nickname.size() <= 40
         && request.resource.data.nicknameLower == request.resource.data.nickname.lower()
         && (!('profileComplete' in request.resource.data) || request.resource.data.profileComplete is bool)
+        && validProfileIdentity(request.resource.data)
         && request.resource.data.level == 1
         && equippedValue(request.resource.data, 'equippedFrameId') == ''
         && equippedValue(request.resource.data, 'equippedSeatFrameId') == ''
@@ -539,7 +571,8 @@ service cloud.firestore {
 
       allow update: if isSelf(uid)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'email', 'nickname', 'nicknameLower', 'gender', 'profileComplete', 'country', 'bio',
+          'email', 'nickname', 'nicknameLower', 'gender', 'profileComplete', 'country',
+          'dateOfBirth', 'age', 'bio',
           'isAnonymous', 'avatarUrl', 'familyId', 'equippedFrameId',
           'equippedSeatFrameId', 'equippedMicWaveId', 'equippedVehicleId',
           'equippedEntryId', 'avatarPreset', 'currentRoomId', 'settings', 'updatedAt'
@@ -552,6 +585,8 @@ service cloud.firestore {
         && request.resource.data.nickname.size() <= 40
         && request.resource.data.nicknameLower == request.resource.data.nickname.lower()
         && (!('profileComplete' in request.resource.data) || request.resource.data.profileComplete is bool)
+        && validProfileIdentity(request.resource.data)
+        && profileIdentityLocked()
         && validAvatarField(request.resource.data, 'avatarUrl')
         && (!('avatarPreset' in request.resource.data)
           || request.resource.data.avatarPreset in ['', 'preset-1', 'preset-2', 'preset-3', 'preset-4', 'preset-5', 'preset-6', 'preset-7', 'preset-8'])

@@ -11,6 +11,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/pro_widgets.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../models/app_user.dart';
+import '../../models/user_profile.dart';
 import '../../widgets/gold_button.dart';
 import '../shell/app_shell.dart';
 
@@ -27,8 +28,11 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   Uint8List? _photoBytes;
   bool _uploadingPhoto = false;
   String? _gender;
+  String _country = 'PK';
+  DateTime? _dateOfBirth;
   String? _nickError;
   String? _genderError;
+  String? _dobError;
   bool _busy = false;
   @override
   void dispose() {
@@ -75,7 +79,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                                 ? 'You'
                                 : _nickCtrl.text,
                             level: 6,
-                            country: 'PK',
+                            country: _country,
                             bio: '',
                           ),
                           size: 84,
@@ -176,6 +180,101 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                     style: AppTheme.body(12, color: AppTheme.err),
                   ),
                 ),
+              const SizedBox(height: 16),
+              Text(
+                'Date of birth',
+                style: AppTheme.body(12, color: AppTheme.muted),
+              ),
+              const SizedBox(height: 6),
+              InkWell(
+                onTap: _busy ? null : _pickDateOfBirth,
+                borderRadius: BorderRadius.circular(14),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 16,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppTheme.card,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: _dobError == null ? AppTheme.line : AppTheme.err,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.cake_outlined,
+                        color: AppTheme.gold2,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          _dateOfBirth == null
+                              ? 'Select your date of birth'
+                              : _formatDate(_dateOfBirth!),
+                          style: AppTheme.body(
+                            14,
+                            weight: FontWeight.w600,
+                            color: _dateOfBirth == null
+                                ? AppTheme.muted
+                                : AppTheme.text,
+                          ),
+                        ),
+                      ),
+                      const Icon(
+                        Icons.calendar_month_outlined,
+                        color: AppTheme.muted,
+                        size: 20,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (_dobError != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    _dobError!,
+                    style: AppTheme.body(12, color: AppTheme.err),
+                  ),
+                ),
+              const SizedBox(height: 16),
+              Text('Country', style: AppTheme.body(12, color: AppTheme.muted)),
+              const SizedBox(height: 6),
+              DropdownButtonFormField<String>(
+                initialValue: _country,
+                isExpanded: true,
+                dropdownColor: AppTheme.card,
+                iconEnabledColor: AppTheme.gold2,
+                style: AppTheme.body(14, weight: FontWeight.w600),
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(
+                    Icons.public_outlined,
+                    color: AppTheme.gold2,
+                  ),
+                ),
+                items: UserProfile.countryOptions.entries
+                    .map(
+                      (entry) => DropdownMenuItem<String>(
+                        value: entry.key,
+                        child: Text(entry.value),
+                      ),
+                    )
+                    .toList(),
+                onChanged: _busy
+                    ? null
+                    : (value) {
+                        if (value != null) setState(() => _country = value);
+                      },
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Gender, date of birth and country are set once and shown on your profile.',
+                style: AppTheme.body(12, color: AppTheme.muted),
+              ),
               const SizedBox(height: 18),
               SizedBox(
                 width: double.infinity,
@@ -189,6 +288,40 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
         ),
       ),
     );
+  }
+
+  String _formatDate(DateTime date) {
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    return '${date.day} ${months[date.month - 1]} ${date.year}';
+  }
+
+  Future<void> _pickDateOfBirth() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _dateOfBirth ?? DateTime(now.year - 20, now.month, now.day),
+      firstDate: DateTime(1900),
+      lastDate: now,
+      helpText: 'Select date of birth',
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _dateOfBirth = picked;
+      _dobError = null;
+    });
   }
 
   Future<void> _pickPhoto() async {
@@ -228,8 +361,14 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
           ? 'Nickname needs at least 2 characters.'
           : null;
       _genderError = _gender == null ? 'Pick one option.' : null;
+      _dobError = _dateOfBirth == null ? 'Select your date of birth.' : null;
     });
-    if (_nickError != null || _genderError != null || _busy) return;
+    if (_nickError != null ||
+        _genderError != null ||
+        _dobError != null ||
+        _busy) {
+      return;
+    }
     setState(() => _busy = true);
     try {
       var avatarUrl = '';
@@ -251,6 +390,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       final profile = await AuthService().saveProfile(
         nickname: nick,
         gender: _gender!,
+        country: _country,
+        dateOfBirth: _dateOfBirth!,
         bio: _bioCtrl.text,
         avatarUrl: avatarUrl,
       );

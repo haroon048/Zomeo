@@ -146,7 +146,9 @@ class AuthService {
     final email = user.email ?? '';
     final nickname = (user.displayName ?? '').trim().isNotEmpty
         ? user.displayName!.trim()
-        : (email.contains('@') ? email.split('@').first : 'Mini Voice Party user');
+        : (email.contains('@')
+              ? email.split('@').first
+              : 'Mini Voice Party user');
     return UserProfile(
       uid: user.uid,
       email: email,
@@ -191,7 +193,7 @@ class AuthService {
         data.remove('email');
       }
       final gender = (data['gender'] as String? ?? '').trim();
-      if (data['profileComplete'] != true &&
+      if (!data.containsKey('profileComplete') &&
           nickname.trim().length >= 2 &&
           gender.isNotEmpty) {
         updates['profileComplete'] = true;
@@ -220,6 +222,9 @@ class AuthService {
       'nicknameLower': nickname.toLowerCase(),
       'gender': '',
       'country': 'PK',
+      'dateOfBirth': '',
+      'age': 0,
+      'profileComplete': false,
       'level': 1,
       'bio': 'New to Mini Voice Party.',
       'isAnonymous': user.isAnonymous,
@@ -274,6 +279,8 @@ class AuthService {
   Future<UserProfile> saveProfile({
     required String nickname,
     required String gender,
+    required String country,
+    required DateTime dateOfBirth,
     String bio = '',
     String avatarUrl = '',
   }) async {
@@ -288,6 +295,18 @@ class AuthService {
       await user.updateDisplayName(nickname.trim());
     } catch (_) {}
     final ref = firestore.collection('users').doc(user.uid);
+    final cleanCountry = country.trim().toUpperCase();
+    final dob =
+        '${dateOfBirth.year.toString().padLeft(4, '0')}-'
+        '${dateOfBirth.month.toString().padLeft(2, '0')}-'
+        '${dateOfBirth.day.toString().padLeft(2, '0')}';
+    final now = DateTime.now();
+    var age = now.year - dateOfBirth.year;
+    if (now.month < dateOfBirth.month ||
+        (now.month == dateOfBirth.month && now.day < dateOfBirth.day)) {
+      age--;
+    }
+    if (age < 0) age = 0;
     try {
       await ref.set({
         'email': FieldValue.delete(),
@@ -295,7 +314,9 @@ class AuthService {
         'nicknameLower': nickname.trim().toLowerCase(),
         'gender': gender,
         'profileComplete': true,
-        'country': 'PK',
+        'country': cleanCountry,
+        'dateOfBirth': dob,
+        'age': age,
         'bio': bio.trim().isEmpty ? 'New to Mini Voice Party.' : bio.trim(),
         if (avatarUrl.isNotEmpty) 'avatarUrl': avatarUrl,
         'isAnonymous': user.isAnonymous,
@@ -309,19 +330,23 @@ class AuthService {
           'nicknameLower': nickname.trim().toLowerCase(),
           'gender': gender,
           'profileComplete': true,
+          'country': cleanCountry,
+          'dateOfBirth': dob,
+          'age': age,
           if (bio.trim().isNotEmpty) 'bio': bio.trim(),
           if (avatarUrl.isNotEmpty) 'avatarUrl': avatarUrl,
           'updatedAt': FieldValue.serverTimestamp(),
         });
       } on FirebaseException catch (retryError) {
-        // Rules not published yet may reject the new flag; saving
-        // nickname+gender still completes setup (legacy-complete
-        // detection), and the flag backfills after rules publish.
+        // Rules not published yet may reject dateOfBirth; saving
+        // nickname+gender+country still lets the user enter, and
+        // the full identity saves once the new rules are published.
         if (retryError.code != 'permission-denied') rethrow;
         await ref.update({
           'nickname': nickname.trim(),
           'nicknameLower': nickname.trim().toLowerCase(),
           'gender': gender,
+          'country': cleanCountry,
           if (bio.trim().isNotEmpty) 'bio': bio.trim(),
           if (avatarUrl.isNotEmpty) 'avatarUrl': avatarUrl,
           'updatedAt': FieldValue.serverTimestamp(),

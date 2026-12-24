@@ -79,6 +79,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       nickname: pick(live.nickname, partial.nickname),
       gender: pick(live.gender, partial.gender),
       country: pick(live.country, partial.country),
+      dateOfBirth: pick(live.dateOfBirth, partial.dateOfBirth),
       level: live.level > 1 ? live.level : partial.level,
       bio: pick(live.bio, partial.bio),
       isAnonymous: live.isAnonymous,
@@ -113,6 +114,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           ? live.svipTier
           : partial.svipTier,
       goldenId: live.goldenId || partial.goldenId,
+      profileComplete: live.profileComplete || partial.profileComplete,
       settings: live.settings,
     );
   }
@@ -366,7 +368,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                               const SizedBox(width: 4),
                               Flexible(
                                 child: Text(
-                                  'Birthday not set',
+                                  profile?.birthdayLabel ?? 'Birthday not set',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: AppTheme.body(
@@ -387,6 +389,35 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                                 weight: FontWeight.w500,
                                 color: AppTheme.muted,
                               ),
+                            ),
+                          ],
+                          if (profile != null) ...[
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                if (profile!.gender.trim().isNotEmpty)
+                                  _identityChip(
+                                    profile!.gender.toLowerCase() == 'female'
+                                        ? Icons.female
+                                        : profile!.gender.toLowerCase() ==
+                                              'male'
+                                        ? Icons.male
+                                        : Icons.person_outline,
+                                    profile!.gender.trim(),
+                                  ),
+                                _identityChip(
+                                  Icons.public_outlined,
+                                  profile!.countryLabel,
+                                ),
+                                _identityChip(
+                                  Icons.cake_outlined,
+                                  profile!.birthDate == null
+                                      ? 'Birthday not set'
+                                      : '${profile!.birthdayLabel} • ${profile!.ageYears} years',
+                                ),
+                              ],
                             ),
                           ],
                           const SizedBox(height: 10),
@@ -516,6 +547,32 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _identityChip(IconData icon, String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: AppTheme.card.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: AppTheme.gold.withValues(alpha: 0.45)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 15, color: AppTheme.gold2),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: AppTheme.body(
+              12.5,
+              weight: FontWeight.w700,
+              color: AppTheme.text,
+            ),
+          ),
+        ],
       ),
     );
   }

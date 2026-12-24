@@ -4553,25 +4553,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (myProfile == null) return;
     await phase5Service.saveAvatarPreset(myProfile!.uid, presetId);
     final profile = myProfile!;
-    myProfile = UserProfile(
-      uid: profile.uid,
-      email: profile.email,
-      nickname: profile.nickname,
-      gender: profile.gender,
-      country: profile.country,
-      level: profile.level,
-      bio: profile.bio,
-      isAnonymous: profile.isAnonymous,
-      avatarUrl: profile.avatarUrl,
-      familyId: profile.familyId,
-      equippedFrameId: profile.equippedFrameId,
-      equippedSeatFrameId: profile.equippedSeatFrameId,
-      equippedMicWaveId: profile.equippedMicWaveId,
-      equippedVehicleId: profile.equippedVehicleId,
-      equippedEntryId: profile.equippedEntryId,
-      avatarPreset: presetId,
-      profileComplete: profile.profileComplete,
-    );
+    myProfile = profile.copyWith(avatarPreset: presetId);
     me = AppUser(
       id: me.id,
       uid: me.uid,

@@ -568,6 +568,25 @@ class MeScreen extends StatelessWidget {
                         CharmPill(value: state.receiverLevel),
                       ],
                     ),
+                    if (state.myProfile != null) ...[
+                      const SizedBox(height: 7),
+                      Text(
+                        [
+                          if (state.myProfile!.gender.trim().isNotEmpty)
+                            state.myProfile!.gender.trim(),
+                          state.myProfile!.countryLabel,
+                          if (state.myProfile!.birthDate != null)
+                            state.myProfile!.birthdayLabel,
+                        ].join(' • '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTheme.body(
+                          12.5,
+                          weight: FontWeight.w600,
+                          color: AppTheme.muted,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
