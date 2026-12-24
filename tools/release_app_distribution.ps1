@@ -284,8 +284,29 @@ if ($agoraOk) {
 } else {
   Write-Host "Agora OFF for this build (-AllowWebRtc); WebRTC voice."
 }
-flutter @buildArgs
-Assert-LastExit "flutter build apk --release"
+# Keep the full build output in a log file: when Gradle fails, the
+# real error scrolls far above the final "exit code 1" line, so print
+# the failure section again at the end where it can be screenshotted.
+$buildLog = "build/release-build.log"
+New-Item -ItemType Directory -Force "build" | Out-Null
+flutter @buildArgs 2>&1 | Tee-Object -FilePath $buildLog
+$buildExit = $LASTEXITCODE
+if ($buildExit -ne 0) {
+  Write-Host ""
+  Write-Host "===== BUILD FAILED - real Gradle error below (full log: $buildLog) =====" -ForegroundColor Red
+  $logLines = Get-Content $buildLog
+  $failIndex = -1
+  for ($i = 0; $i -lt $logLines.Count; $i++) {
+    if ($logLines[$i] -match "FAILURE: Build failed|What went wrong") { $failIndex = $i; break }
+  }
+  if ($failIndex -ge 0) {
+    $logLines[$failIndex..([math]::Min($failIndex + 40, $logLines.Count - 1))] | ForEach-Object { Write-Host $_ }
+  } else {
+    $logLines | Select-Object -Last 40 | ForEach-Object { Write-Host $_ }
+  }
+  Write-Host "===== END BUILD ERROR =====" -ForegroundColor Red
+  throw "flutter build apk --release failed (exit code $buildExit). Nothing was distributed. Screenshot the BUILD FAILED section above."
+}
 
 if (-not (Test-Path $apk)) {
   throw "Build finished but $apk was not found. Nothing was distributed."
