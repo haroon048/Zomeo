@@ -391,6 +391,9 @@ class AnimatedDecorationFrame extends StatelessWidget {
     'crimson-royal-frame': (0.502, 0.532, 0.263, 1.0752),
     'violet-royal-frame': (0.502, 0.532, 0.263, 1.0752),
     'emerald-dragon-frame': (0.469, 0.484, 0.297, 1.0435),
+    // Exact supplied 24 Dec frames, hole measured from artwork.
+    'black-gold-royal-frame': (0.493, 0.442, 0.312, 0.8335),
+    'pink-pearl-royal-frame': (0.511, 0.504, 0.345, 1.0171),
     'cp-matching-frame': (0.5, 0.523, 0.388, 0.9302),
     'official-cs-team-frame': (0.5, 0.492, 0.283, 0.9781),
     'official-assistant-frame': (0.502, 0.48, 0.251, 0.9953),
@@ -905,9 +908,9 @@ class DecorationPreview extends StatelessWidget {
                       children: [
                         Image.asset(
                           'assets/frames/${item.id}.png',
-                          cacheWidth: 320,
+                          cacheWidth: 512,
                           fit: BoxFit.fill,
-                          filterQuality: FilterQuality.medium,
+                          filterQuality: FilterQuality.high,
                           errorBuilder: (_, _, _) => AnimatedDecorationFrame(
                             frameId: item.id,
                             size: 58,

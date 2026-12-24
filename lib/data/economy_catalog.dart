@@ -859,6 +859,25 @@ class EconomyCatalog {
       icon: Icons.crop_portrait,
       colors: [Color(0xFF6EE7B7), Color(0xFF064E3B)],
     ),
+    // Exact supplied premium frames (24 Dec): black/gold crown
+    // wing frame and pink pearl crown frame. Normal store frames,
+    // so they show in Store, My Dress and the manager panel grid.
+    StoreItem(
+      id: 'black-gold-royal-frame',
+      name: 'Black Gold Royal',
+      price: 11999,
+      category: 'Frame',
+      icon: Icons.crop_portrait,
+      colors: [Color(0xFFF5D76E), Color(0xFF0A0906)],
+    ),
+    StoreItem(
+      id: 'pink-pearl-royal-frame',
+      name: 'Pink Pearl Royal',
+      price: 9999,
+      category: 'Frame',
+      icon: Icons.crop_portrait,
+      colors: [Color(0xFFFFB7D5), Color(0xFF9D2C5F)],
+    ),
     // Grant-only frames: real supplied artwork, assigned by
     // managers/admins only. storeItemsFor() excludes these, so
     // they never appear in the store or My Dress.
