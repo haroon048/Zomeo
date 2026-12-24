@@ -1,10 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
-/// Dark red/gold bottom bar: Home, Game, Create,
-/// Message, Me.
-/// Create (index 2) is an action that opens the create-room sheet, never a
-/// page, so it is never shown selected.
 class BottomNav extends StatelessWidget {
   final int index;
   final ValueChanged<int> onTap;
@@ -24,21 +20,24 @@ class BottomNav extends StatelessWidget {
       top: false,
       minimum: const EdgeInsets.only(bottom: 8),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(10, 10, 10, 2),
+        padding: const EdgeInsets.fromLTRB(10, 22, 10, 2),
         child: Container(
-          height: 72,
+          height: 86,
           decoration: BoxDecoration(
             gradient: const LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [Color(0xFF3D1016), Color(0xFF1E0509)],
+              colors: [Color(0xFF7A0D1D), Color(0xFF4A0510), Color(0xFF2B0208)],
+              stops: [0, 0.55, 1],
             ),
-            borderRadius: BorderRadius.circular(36),
-            border: Border.all(
-              color: AppTheme.gold.withValues(alpha: 0.65),
-              width: 1.3,
-            ),
+            borderRadius: BorderRadius.circular(43),
+            border: Border.all(color: const Color(0xFFF2C14E), width: 1.6),
             boxShadow: [
+              BoxShadow(
+                color: AppTheme.gold2.withValues(alpha: 0.45),
+                blurRadius: 18,
+                spreadRadius: 1,
+              ),
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.55),
                 blurRadius: 20,
@@ -48,11 +47,11 @@ class BottomNav extends StatelessWidget {
           ),
           child: Row(
             children: [
-              _item(0, 'Home', Icons.home_rounded),
-              _item(1, 'Game', Icons.sports_esports_rounded),
-              _item(2, 'Create', Icons.add_rounded, action: true),
-              _item(3, 'Message', Icons.mail_rounded),
-              _item(4, 'Me', Icons.person_rounded),
+              _item(0, 'Home', 'assets/icons/nav-home.png'),
+              _item(1, 'Game', 'assets/icons/nav-game.png'),
+              _item(2, 'Create', 'assets/icons/nav-create.png', action: true),
+              _item(3, 'Message', 'assets/icons/nav-message.png'),
+              _item(4, 'Me', 'assets/icons/nav-me.png'),
             ],
           ),
         ),
@@ -60,10 +59,8 @@ class BottomNav extends StatelessWidget {
     );
   }
 
-  Widget _item(int i, String label, IconData icon, {bool action = false}) {
+  Widget _item(int i, String label, String asset, {bool action = false}) {
     final selected = !action && index == i;
-    final raised = selected || action;
-    final color = selected ? AppTheme.gold2 : AppTheme.muted;
     return Expanded(
       child: Semantics(
         button: true,
@@ -71,53 +68,76 @@ class BottomNav extends StatelessWidget {
         label: label,
         child: InkWell(
           onTap: () => action ? onCreate() : onTap(i),
-          borderRadius: BorderRadius.circular(28),
+          borderRadius: BorderRadius.circular(43),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               SizedBox(
-                height: 46,
+                height: 50,
                 child: Stack(
                   clipBehavior: Clip.none,
                   alignment: Alignment.center,
                   children: [
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 220),
-                      curve: Curves.easeOutBack,
-                      width: raised ? 46 : 38,
-                      height: raised ? 46 : 38,
-                      transform: Matrix4.translationValues(
-                        0,
-                        raised ? -10 : 0,
-                        0,
-                      ),
-                      decoration: raised
-                          ? BoxDecoration(
-                              gradient: AppTheme.goldGradient,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: AppTheme.gold2.withValues(alpha: 0.9),
+                    if (action)
+                      Transform.translate(
+                        offset: const Offset(0, -20),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppTheme.gold2.withValues(alpha: 0.55),
+                                blurRadius: 18,
+                                spreadRadius: 2,
                               ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AppTheme.gold2.withValues(alpha: 0.55),
-                                  blurRadius: 14,
-                                  offset: const Offset(0, 5),
+                            ],
+                          ),
+                          child: Image.asset(
+                            asset,
+                            width: 64,
+                            height: 68,
+                            fit: BoxFit.contain,
+                            filterQuality: FilterQuality.high,
+                          ),
+                        ),
+                      )
+                    else
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 220),
+                        width: 52,
+                        height: 52,
+                        decoration: selected
+                            ? BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: RadialGradient(
+                                  colors: [
+                                    AppTheme.gold2.withValues(alpha: 0.55),
+                                    AppTheme.gold2.withValues(alpha: 0),
+                                  ],
                                 ),
-                              ],
-                            )
-                          : null,
-                      alignment: Alignment.center,
-                      child: Icon(
-                        icon,
-                        size: action ? 30 : selected ? 26 : 24,
-                        color: raised ? AppTheme.darkText : color,
+                              )
+                            : null,
+                        alignment: Alignment.center,
+                        child: AnimatedScale(
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOutBack,
+                          scale: selected ? 1.1 : 1,
+                          child: Opacity(
+                            opacity: selected ? 1 : 0.85,
+                            child: Image.asset(
+                              asset,
+                              width: 38,
+                              height: 38,
+                              fit: BoxFit.contain,
+                              filterQuality: FilterQuality.high,
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
                     if (i == 3 && unread > 0)
                       Positioned(
-                        top: -6,
-                        right: -2,
+                        top: 0,
+                        right: 2,
                         child: Container(
                           constraints: const BoxConstraints(
                             minWidth: 18,
@@ -126,10 +146,10 @@ class BottomNav extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 5),
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
-                            color: AppTheme.festiveRed,
+                            color: Colors.white,
                             borderRadius: BorderRadius.circular(999),
                             border: Border.all(
-                              color: AppTheme.gold2,
+                              color: AppTheme.festiveRed,
                               width: 1.2,
                             ),
                           ),
@@ -139,7 +159,7 @@ class BottomNav extends StatelessWidget {
                             style: AppTheme.body(
                               9,
                               weight: FontWeight.w800,
-                              color: Colors.white,
+                              color: AppTheme.festiveRed,
                             ),
                           ),
                         ),
@@ -147,28 +167,37 @@ class BottomNav extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 2),
               FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
                   label,
                   maxLines: 1,
                   softWrap: false,
-                  style: AppTheme.body(
-                    10,
-                    weight: selected ? FontWeight.w800 : FontWeight.w700,
-                    color: raised ? AppTheme.gold2 : AppTheme.muted,
+                  style: AppTheme.display(
+                    11,
+                    weight: FontWeight.w800,
+                    color: selected || action
+                        ? const Color(0xFFFFD98A)
+                        : AppTheme.muted,
                   ),
                 ),
               ),
               AnimatedContainer(
                 duration: const Duration(milliseconds: 220),
-                width: selected ? 16 : 0,
+                width: selected ? 18 : 0,
                 height: 3,
-                margin: const EdgeInsets.only(top: 2),
+                margin: const EdgeInsets.only(top: 3),
                 decoration: BoxDecoration(
-                  gradient: AppTheme.festiveGradient,
+                  color: const Color(0xFFFFD98A),
                   borderRadius: BorderRadius.circular(999),
+                  boxShadow: selected
+                      ? [
+                          BoxShadow(
+                            color: AppTheme.gold2.withValues(alpha: 0.8),
+                            blurRadius: 6,
+                          ),
+                        ]
+                      : null,
                 ),
               ),
             ],

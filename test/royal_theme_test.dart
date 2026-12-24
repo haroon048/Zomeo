@@ -161,7 +161,7 @@ void main() {
     );
     final decoration = container.decoration! as BoxDecoration;
     final gradient = decoration.gradient! as LinearGradient;
-    expect(gradient.colors.first, const Color(0xFF3D1016));
+    expect(gradient.colors.first, const Color(0xFF7A0D1D));
     expect(find.text('Home'), findsOneWidget);
     expect(find.text('Me'), findsOneWidget);
   });

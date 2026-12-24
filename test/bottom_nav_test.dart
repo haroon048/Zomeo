@@ -29,6 +29,17 @@ void main() {
       expect(find.text('Live'), findsNothing);
       expect(find.text('Ranking'), findsNothing);
       expect(find.text('99+'), findsOneWidget);
+      final assets = tester
+          .widgetList<Image>(find.byType(Image))
+          .map((image) => (image.image as AssetImage).assetName)
+          .toList();
+      expect(assets, [
+        'assets/icons/nav-home.png',
+        'assets/icons/nav-game.png',
+        'assets/icons/nav-create.png',
+        'assets/icons/nav-message.png',
+        'assets/icons/nav-me.png',
+      ]);
       expect(tester.takeException(), isNull);
       final centers = [
         for (final label in labels) tester.getCenter(find.text(label)).dx,
