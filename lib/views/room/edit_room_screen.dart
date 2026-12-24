@@ -3,6 +3,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/app_catalog.dart';
+import '../../models/room_model.dart';
 import '../../providers/app_state.dart';
 import '../../services/cloudinary_service.dart';
 import '../../services/error_text.dart';
@@ -111,6 +112,25 @@ class _EditRoomScreenState extends State<EditRoomScreen> {
       _snack('${AppCatalog.roomThemes[index].name} background applied');
     } catch (error) {
       _snack(friendlyErrorText('Background could not save', error));
+    } finally {
+      if (mounted) setState(() => _busy = null);
+    }
+  }
+
+  Future<void> _applyMode(String mode) async {
+    final state = context.read<AppState>();
+    final room = state.currentRoom;
+    if (room == null || room.roomMode == mode) return;
+    setState(() => _busy = 'mode');
+    try {
+      await state.roomService.updateRoomSettings(room.id, roomMode: mode);
+      _snack(
+        mode == RoomModel.modeBirthday
+            ? 'Birthday mode applied to all 15 seats'
+            : 'Chat mode applied to all 15 seats',
+      );
+    } catch (error) {
+      _snack(friendlyErrorText('Room mode could not save', error));
     } finally {
       if (mounted) setState(() => _busy = null);
     }
@@ -244,6 +264,35 @@ class _EditRoomScreenState extends State<EditRoomScreen> {
                               ),
                             ],
                           ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 26),
+                  _sectionTitle('Room mode'),
+                  Text(
+                    'Chat and Birthday both use the same 15 voice seats. '
+                    'Video rooms are not available.',
+                    style: AppTheme.body(12.5, color: AppTheme.muted),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _modeButton(
+                          room: room,
+                          mode: RoomModel.modeChat,
+                          icon: Icons.forum,
+                          label: 'Chat',
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _modeButton(
+                          room: room,
+                          mode: RoomModel.modeBirthday,
+                          icon: Icons.cake,
+                          label: 'Birthday',
                         ),
                       ),
                     ],
@@ -415,6 +464,26 @@ class _EditRoomScreenState extends State<EditRoomScreen> {
                   ),
                 ],
               ),
+      ),
+    );
+  }
+
+  Widget _modeButton({
+    required RoomModel room,
+    required String mode,
+    required IconData icon,
+    required String label,
+  }) {
+    final selected = room.roomMode == mode;
+    return OutlinedButton.icon(
+      onPressed: _busy == null ? () => _applyMode(mode) : null,
+      icon: Icon(icon, size: 19),
+      label: Text(selected ? '$label ✓' : label),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: selected ? AppTheme.darkText : AppTheme.text,
+        backgroundColor: selected ? AppTheme.gold2 : AppTheme.card2,
+        side: BorderSide(color: selected ? AppTheme.gold : AppTheme.line),
+        padding: const EdgeInsets.symmetric(vertical: 13),
       ),
     );
   }

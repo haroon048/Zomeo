@@ -121,6 +121,36 @@ class RoomCard extends StatelessWidget {
     );
   }
 
+  Widget _modePill() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: AppTheme.gold2.withValues(alpha: 0.85)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            room.isBirthday ? Icons.cake : Icons.forum,
+            size: 12,
+            color: AppTheme.gold2,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            room.isBirthday ? 'Birthday' : 'Chat',
+            style: AppTheme.body(
+              10.5,
+              weight: FontWeight.w800,
+              color: Colors.white,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _joinButton(BuildContext context, AppState state) {
     return Material(
       color: Colors.transparent,
@@ -190,6 +220,7 @@ class RoomCard extends StatelessWidget {
                   children: [
                     _cover(host, height: 96),
                     Positioned(left: 8, bottom: 8, child: _livePill()),
+                    Positioned(right: 8, bottom: 8, child: _modePill()),
                     if (pinned)
                       const Positioned(
                         right: 8,
@@ -376,6 +407,7 @@ class RoomCard extends StatelessWidget {
                             style: const TextStyle(fontSize: 13),
                           ),
                           _livePill(),
+                          _modePill(),
                           Text(
                             'Room:${room.displayRoomId}',
                             style: AppTheme.body(
@@ -451,9 +483,7 @@ class RoomCard extends StatelessWidget {
                             width: 32,
                             height: 32,
                             child: Icon(
-                              pinned
-                                  ? Icons.push_pin
-                                  : Icons.push_pin_outlined,
+                              pinned ? Icons.push_pin : Icons.push_pin_outlined,
                               size: 17,
                               color: AppTheme.gold2,
                             ),

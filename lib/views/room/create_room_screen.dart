@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../data/app_catalog.dart';
+import '../../models/room_model.dart';
 import '../../providers/app_state.dart';
 import '../../services/room_service.dart';
 import '../../theme/app_theme.dart';
@@ -16,6 +17,7 @@ class CreateRoomSheet extends StatefulWidget {
 class _CreateRoomSheetState extends State<CreateRoomSheet> {
   final _nameCtrl = TextEditingController();
   String _category = 'Chat';
+  String _roomMode = RoomModel.modeChat;
   bool _locked = false;
   bool _busy = false;
   int _bg = AppCatalog.defaultRoomThemeIndex;
@@ -124,6 +126,42 @@ class _CreateRoomSheetState extends State<CreateRoomSheet> {
                           }).toList(),
                         ),
                         const SizedBox(height: 14),
+                        Text(
+                          'Room mode',
+                          style: AppTheme.body(
+                            12,
+                            weight: FontWeight.w700,
+                            color: AppTheme.muted,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _modeCard(
+                                mode: RoomModel.modeChat,
+                                icon: Icons.forum,
+                                title: 'Chat',
+                                subtitle: '15 mic seats + live chat',
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _modeCard(
+                                mode: RoomModel.modeBirthday,
+                                icon: Icons.cake,
+                                title: 'Birthday',
+                                subtitle: '15 celebration seats',
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Voice only. Video rooms are not available.',
+                          style: AppTheme.body(12, color: AppTheme.muted),
+                        ),
+                        const SizedBox(height: 14),
                         Row(
                           children: [
                             const Icon(
@@ -218,6 +256,61 @@ class _CreateRoomSheetState extends State<CreateRoomSheet> {
     );
   }
 
+  Widget _modeCard({
+    required String mode,
+    required IconData icon,
+    required String title,
+    required String subtitle,
+  }) {
+    final selected = _roomMode == mode;
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: () => setState(() => _roomMode = mode),
+        borderRadius: BorderRadius.circular(16),
+        child: Ink(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          decoration: BoxDecoration(
+            color: selected
+                ? AppTheme.gold2.withValues(alpha: 0.18)
+                : AppTheme.card2,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: selected ? AppTheme.gold : AppTheme.line,
+              width: selected ? 1.8 : 1,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    icon,
+                    size: 22,
+                    color: selected ? AppTheme.gold : AppTheme.muted,
+                  ),
+                  const Spacer(),
+                  if (selected)
+                    const Icon(
+                      Icons.check_circle,
+                      size: 18,
+                      color: AppTheme.gold,
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(title, style: AppTheme.body(15, weight: FontWeight.w800)),
+              const SizedBox(height: 2),
+              Text(subtitle, style: AppTheme.body(11.5, color: AppTheme.muted)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _create() async {
     final name = _nameCtrl.text.trim();
     if (name.length < 3) {
@@ -238,9 +331,9 @@ class _CreateRoomSheetState extends State<CreateRoomSheet> {
       final room = await RoomService().createRoom(
         host: profile,
         title: name,
-        category: _category,
+        category: _roomMode == RoomModel.modeBirthday ? 'Birthday' : _category,
         isLocked: _locked,
-        isVideo: false,
+        roomMode: _roomMode,
         themeIndex: _bg,
       );
       if (!mounted) return;

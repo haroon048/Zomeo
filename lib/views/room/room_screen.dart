@@ -843,6 +843,56 @@ class _RoomScreenState extends State<RoomScreen> {
                                                     ],
                                                   ),
                                                 ),
+                                                const SizedBox(width: 5),
+                                                Container(
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: 7,
+                                                        vertical: 2,
+                                                      ),
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.black
+                                                        .withValues(
+                                                          alpha: 0.45,
+                                                        ),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          999,
+                                                        ),
+                                                    border: Border.all(
+                                                      color: const Color(
+                                                        0xFFFFD54F,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  child: Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      Icon(
+                                                        room.isBirthday
+                                                            ? Icons.cake
+                                                            : Icons.forum,
+                                                        size: 11,
+                                                        color: const Color(
+                                                          0xFFFFD54F,
+                                                        ),
+                                                      ),
+                                                      const SizedBox(width: 3),
+                                                      Text(
+                                                        room.isBirthday
+                                                            ? 'Birthday'
+                                                            : 'Chat',
+                                                        style: AppTheme.body(
+                                                          11,
+                                                          weight:
+                                                              FontWeight.w800,
+                                                          color: Colors.white,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
                                               ],
                                             ),
                                           ),
@@ -2690,6 +2740,7 @@ class _RoomScreenState extends State<RoomScreen> {
       // locked seat shows a golden lock instead of the mic.
       avatarCore = _RoyalHexSeat(
         locked: locked,
+        birthday: state.currentRoom?.isBirthday ?? false,
         width: seatBoxW + 4,
         height: seatBoxH + 8,
       );
@@ -6592,10 +6643,12 @@ class _CrownPainter extends CustomPainter {
 
 class _RoyalHexSeat extends StatelessWidget {
   final bool locked;
+  final bool birthday;
   final double width;
   final double height;
   const _RoyalHexSeat({
     required this.locked,
+    this.birthday = false,
     required this.width,
     required this.height,
   });
@@ -6616,7 +6669,11 @@ class _RoyalHexSeat extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Icon(
-              locked ? Icons.lock : Icons.mic,
+              locked
+                  ? Icons.lock
+                  : birthday
+                  ? Icons.cake
+                  : Icons.mic,
               size: 27,
               color: const Color(0xFFFFC107),
               shadows: const [Shadow(color: Color(0xFFFF8F00), blurRadius: 9)],

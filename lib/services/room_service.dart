@@ -103,7 +103,8 @@ class RoomService {
     required String title,
     required String category,
     required bool isLocked,
-    required bool isVideo,
+    bool isVideo = false,
+    String roomMode = RoomModel.modeChat,
     required int themeIndex,
   }) async {
     final cleanTitle = title.trim();
@@ -135,14 +136,18 @@ class RoomService {
             'country': host.country,
             'themeIndex': themeIndex,
             'themeImageUrl': '',
-            'isVideo': isVideo,
+            'roomMode': RoomModel.normalizeMode(roomMode),
+            'isVideo': false,
             'isLocked': isLocked,
             'onlineCount': 0,
             'heat': 0,
             'giftCoinsTotal': 0,
             'lastGiftTransactionId': '',
             'seatLocks': List<bool>.filled(15, false),
-            'announcement': 'Welcome! Tell people what your room is about.',
+            'announcement':
+                RoomModel.normalizeMode(roomMode) == RoomModel.modeBirthday
+                ? 'Welcome to the birthday celebration!'
+                : 'Welcome! Tell people what your room is about.',
             'createdAt': FieldValue.serverTimestamp(),
             'updatedAt': FieldValue.serverTimestamp(),
           });
@@ -210,6 +215,7 @@ class RoomService {
         'themeIndex': 6,
         'themeImageUrl': '',
         'coverUrl': cover,
+        'roomMode': RoomModel.modeChat,
         'isVideo': false,
         'isLocked': false,
         'onlineCount': 0,
@@ -299,6 +305,7 @@ class RoomService {
     String? coverUrl,
     String? title,
     String? announcement,
+    String? roomMode,
     bool? isLocked,
   }) {
     final data = <String, dynamic>{'updatedAt': FieldValue.serverTimestamp()};
@@ -310,6 +317,10 @@ class RoomService {
       data['titleLower'] = title.trim().toLowerCase();
     }
     if (announcement != null) data['announcement'] = announcement;
+    if (roomMode != null) {
+      data['roomMode'] = RoomModel.normalizeMode(roomMode);
+      data['isVideo'] = false;
+    }
     if (isLocked != null) data['isLocked'] = isLocked;
     return _rooms.doc(roomId).update(data);
   }

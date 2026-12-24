@@ -1,4 +1,11 @@
 class RoomModel {
+  static const String modeChat = 'chat';
+  static const String modeBirthday = 'birthday';
+  static const List<String> modes = [modeChat, modeBirthday];
+
+  static String normalizeMode(Object? value) =>
+      value == modeBirthday ? modeBirthday : modeChat;
+
   final String id;
   final String roomNumber;
   final String hostZomeoId;
@@ -13,6 +20,7 @@ class RoomModel {
   final int online;
   final bool locked;
   final String hostLine;
+  final String roomMode;
   final bool isVideo;
   final int coins;
   final int themeIndex;
@@ -37,6 +45,7 @@ class RoomModel {
     required this.online,
     this.locked = false,
     this.hostLine = '',
+    this.roomMode = modeChat,
     this.isVideo = false,
     this.coins = 0,
     this.themeIndex = 6,
@@ -48,6 +57,10 @@ class RoomModel {
   });
 
   bool get isReal => hostUid.isNotEmpty;
+
+  bool get isBirthday => roomMode == modeBirthday;
+
+  String get modeLabel => isBirthday ? 'Birthday room' : 'Chat room';
 
   String get displayRoomId {
     if (roomNumber.isNotEmpty) return roomNumber;
@@ -68,6 +81,7 @@ class RoomModel {
     String? themeImageUrl,
     String? coverUrl,
     String? announcement,
+    String? roomMode,
     bool? locked,
     List<bool>? seatLocks,
     int? online,
@@ -88,7 +102,8 @@ class RoomModel {
       online: online ?? this.online,
       locked: locked ?? this.locked,
       hostLine: hostLine,
-      isVideo: isVideo,
+      roomMode: normalizeMode(roomMode ?? this.roomMode),
+      isVideo: false,
       coins: coins ?? this.coins,
       themeIndex: themeIndex ?? this.themeIndex,
       themeImageUrl: themeImageUrl ?? this.themeImageUrl,
@@ -117,7 +132,13 @@ class RoomModel {
       online: (data['onlineCount'] as num?)?.toInt() ?? 0,
       locked: data['isLocked'] as bool? ?? false,
       hostLine: data['hostLine'] as String? ?? '',
-      isVideo: data['isVideo'] as bool? ?? false,
+      roomMode: normalizeMode(
+        data['roomMode'] ??
+            ((data['category'] as String?)?.toLowerCase() == 'birthday'
+                ? modeBirthday
+                : modeChat),
+      ),
+      isVideo: false,
       coins: (data['giftCoinsTotal'] as num?)?.toInt() ?? 0,
       themeIndex: (data['themeIndex'] as num?)?.toInt() ?? 6,
       themeImageUrl: data['themeImageUrl'] as String? ?? '',

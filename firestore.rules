@@ -808,7 +808,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly([
           'title', 'titleLower', 'roomNumber', 'hostZomeoId', 'hostUid', 'hostName', 'hostCountry',
           'hostLevel', 'hostLine', 'category', 'country', 'themeIndex', 'themeImageUrl', 'coverUrl',
-          'isVideo', 'isLocked', 'onlineCount', 'heat', 'seatLocks',
+          'roomMode', 'isVideo', 'isLocked', 'onlineCount', 'heat', 'seatLocks',
           'announcement', 'giftCoinsTotal', 'lastGiftTransactionId',
           'createdAt', 'updatedAt'
         ])
@@ -820,6 +820,8 @@ service cloud.firestore {
         && request.resource.data.title.size() >= 3
         && request.resource.data.title.size() <= 60
         && request.resource.data.titleLower == request.resource.data.title.lower()
+        && request.resource.data.get('roomMode', 'chat') in ['chat', 'birthday']
+        && request.resource.data.get('isVideo', false) == false
         && request.resource.data.onlineCount == 0
         && request.resource.data.heat == 0
         && request.resource.data.seatLocks.size() == 15
@@ -833,11 +835,15 @@ service cloud.firestore {
           resource.data.hostUid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'title', 'titleLower', 'roomNumber', 'hostZomeoId', 'category', 'country', 'themeIndex', 'themeImageUrl', 'coverUrl',
-            'isVideo', 'isLocked', 'seatLocks', 'announcement', 'updatedAt',
+            'roomMode', 'isVideo', 'isLocked', 'seatLocks', 'announcement', 'updatedAt',
             'pkStatus', 'pkAuid', 'pkAName', 'pkBuid', 'pkBName',
             'pkStartedAt', 'pkEndsAt'
           ])
           && request.resource.data.get('titleLower', '') == request.resource.data.get('title', '').lower()
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['roomMode'])
+            || request.resource.data.roomMode in ['chat', 'birthday'])
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['isVideo'])
+            || request.resource.data.isVideo == false)
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['roomNumber'])
             || (resource.data.get('roomNumber','') == ''
               && request.resource.data.roomNumber.matches('^[1-9][0-9]{6}$')
@@ -914,7 +920,11 @@ service cloud.firestore {
       allow delete: if (signedIn() && resource.data.hostUid == request.auth.uid) || isAdmin();
 
       allow update: if isGlobalManager()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','titleLower','hostUid','hostName','hostZomeoId','hostCountry','hostLevel','themeIndex','themeImageUrl','coverUrl','isLocked','announcement','seatLocks','updatedAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','titleLower','hostUid','hostName','hostZomeoId','hostCountry','hostLevel','themeIndex','themeImageUrl','coverUrl','roomMode','isVideo','isLocked','announcement','seatLocks','updatedAt'])
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['roomMode'])
+          || request.resource.data.roomMode in ['chat', 'birthday'])
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['isVideo'])
+          || request.resource.data.isVideo == false)
         && request.resource.data.get('titleLower','') == request.resource.data.get('title','').lower();
 
       match /members/{uid} {
