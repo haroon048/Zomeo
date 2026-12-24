@@ -151,7 +151,10 @@ class _SuperAdminPanelScreenState extends State<SuperAdminPanelScreen> {
             child: Padding(
               padding: EdgeInsets.all(24),
               child: Text(
-                'Super Admin access is not enabled for this account.',
+                'Your Super Admin tag is present, but panel access is '
+                'not synced yet. Ask the Global Manager to apply the '
+                'Super Admin tag or frame once more, and make sure the '
+                'latest Firestore rules are published.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Colors.white),
               ),

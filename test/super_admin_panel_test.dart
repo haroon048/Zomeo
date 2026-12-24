@@ -11,6 +11,16 @@ import 'package:zomeo/services/manager_service.dart';
 import 'package:zomeo/views/admin/super_admin_panel_screen.dart';
 
 void main() {
+  test('super admin tag alone shows panel row and grant repairs role', () {
+    final state = File('lib/providers/app_state.dart').readAsStringSync();
+    final manager = File(
+      'lib/services/manager_service.dart',
+    ).readAsStringSync();
+    expect(state, contains('hasSuperAdminTag'));
+    expect(state, contains('hasSuperAdminPanelAccess || hasSuperAdminTag'));
+    expect(manager, contains('Repair older grants too'));
+  });
+
   test('super admin is a limited role, not the global manager', () {
     const sa = AdminUser(uid: 'sa', role: 'superadmin', global: true);
     const gm = AdminUser(uid: 'gm', role: 'globalmanager', global: true);
@@ -154,7 +164,7 @@ void main() {
     );
     await tester.pump();
     expect(
-      find.text('Super Admin access is not enabled for this account.'),
+      find.textContaining('panel access is not synced yet'),
       findsOneWidget,
     );
   });

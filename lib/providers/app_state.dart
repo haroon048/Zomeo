@@ -362,7 +362,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   ModerationStatus? moderationStatus;
   bool get isAdmin => adminUser?.isAdmin ?? false;
   bool get isGlobalManager => adminUser?.isGlobalManager ?? false;
-  bool get isSuperAdmin => adminUser?.isSuperAdmin ?? false;
+  bool get hasSuperAdminTag =>
+      myProfile?.tags.any((t) => t.trim().toLowerCase() == 'super admin') ??
+      false;
+  bool get hasSuperAdminPanelAccess => adminUser?.isSuperAdmin ?? false;
+  // Tag present means the Super Admin panel row must show in Me
+  // even if an older grant left the adminUsers role doc missing.
+  bool get isSuperAdmin => hasSuperAdminPanelAccess || hasSuperAdminTag;
 
   /// Maintenance mode from the Global Manager Panel. Normal users see
   /// the maintenance screen; a global manager keeps full access so

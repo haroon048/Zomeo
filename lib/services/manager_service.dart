@@ -488,7 +488,9 @@ class ManagerService {
       'updatedAt': FieldValue.serverTimestamp(),
     });
     if (syncSuperAdmin && manager.isGlobalManager) {
-      if (hasSuperAdmin && !hadSuperAdmin) {
+      if (hasSuperAdmin) {
+        // Repair older grants too: tag already present but the
+        // adminUsers panel role missing must still be created.
         if (await _adminRoleOf(target.uid) != 'superadmin') {
           final refreshed = await findUser(target.uid) ?? target;
           await grantRole(
