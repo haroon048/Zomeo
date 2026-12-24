@@ -28,6 +28,7 @@ class EconomyService {
   // trip to Send. Once it has succeeded for a uid it never needs
   // to run again in this session.
   final Set<String> _walletReadyUids = {};
+  final Map<String, Stream<WalletModel?>> _walletStreams = {};
 
   FirebaseFirestore get firestore => _firestore ?? FirebaseFirestore.instance;
 
@@ -192,10 +193,17 @@ class EconomyService {
 
   Stream<WalletModel?> walletStream(String uid) {
     if (!isReady || uid.isEmpty) return Stream.value(null);
-    return _walletRef(uid).snapshots().map((snapshot) {
-      final data = snapshot.data();
-      return data == null ? null : WalletModel.fromMap(uid, data);
-    });
+    // One shared live stream per user: room chat, seat profile and
+    // profile screens all read the same wallet totals, so a gift
+    // updates Sending/Receiving levels and tags everywhere at once
+    // instead of each screen holding its own stale copy.
+    return _walletStreams.putIfAbsent(
+      uid,
+      () => _walletRef(uid).snapshots().map((snapshot) {
+        final data = snapshot.data();
+        return data == null ? null : WalletModel.fromMap(uid, data);
+      }).asBroadcastStream(),
+    );
   }
 
   Stream<List<LedgerEntry>> ledgerStream(String uid) {

@@ -445,6 +445,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   // confirmed total when its chat line lands, never double.
   final Map<String, int> _sessionSeatGiftTotals = {};
   final Set<String> _countedSeatGiftIds = {};
+  final Map<String, ({int amount, bool selfGift})> _optimisticGiftTotals = {};
   final Map<String, int> _optimisticSeatGiftAmounts = {};
   // Centre gift popup: the gift just sent (its real artwork, e.g.
   // Lion), who sent it, to whom and for how much. Shows briefly
@@ -879,6 +880,21 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }) {
     _pendingRoomChat.removeWhere((m) => m.id == key);
     roomChat = roomChat.where((m) => m.id != key).toList();
+    final optimisticTotal = _optimisticGiftTotals.remove(key);
+    if (optimisticTotal != null && wallet != null) {
+      wallet = wallet!.copyWith(
+        totalGiftSent: (wallet!.totalGiftSent - optimisticTotal.amount).clamp(
+          0,
+          1 << 62,
+        ),
+        totalGiftReceived: optimisticTotal.selfGift
+            ? (wallet!.totalGiftReceived - optimisticTotal.amount).clamp(
+                0,
+                1 << 62,
+              )
+            : wallet!.totalGiftReceived,
+      );
+    }
     if (_countedSeatGiftIds.remove(key) && amount > 0) {
       final left = (_sessionSeatGiftTotals[recipientUid] ?? 0) - amount;
       if (left > 0) {
@@ -4223,6 +4239,21 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     final key =
         '${authUid}_${DateTime.now().microsecondsSinceEpoch}_${_random.nextInt(1 << 30)}';
     final total = gift.price * quantity;
+    // Sending/Receiving totals move NOW, so the LV/heart tag,
+    // milestone badge and Level screen progress change with the
+    // gift instead of waiting for the wallet stream. The server
+    // transaction writes the same totals; failure rolls this back.
+    if (wallet != null && _optimisticGiftTotals[key] == null) {
+      final selfGift = recipientUid == authUid;
+      _optimisticGiftTotals[key] = (amount: total, selfGift: selfGift);
+      wallet = wallet!.copyWith(
+        totalGiftSent: wallet!.totalGiftSent + total,
+        totalGiftReceived: selfGift
+            ? wallet!.totalGiftReceived + total
+            : wallet!.totalGiftReceived,
+      );
+      notifyListeners();
+    }
     // Everything the sender sees happens NOW, before any network
     // await: seat gift box + total, centre popup, room chat line
     // and the WIN banner (which reads the latest gift chat line).
@@ -4369,6 +4400,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     // room, not just this one. Spam limit: one banner per sender
     // per 20 seconds (multi/whole-room sends announce once), and
     // the doc id is the gift transaction key (create-only rules).
+    _optimisticGiftTotals.remove(key);
     final giftTotal = sentTotal;
     if (room != null &&
         giftTotal >= GlobalGiftBanner.minCoins &&

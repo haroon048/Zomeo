@@ -15,6 +15,7 @@ import '../../models/room_member.dart';
 import '../../models/room_model.dart';
 import '../../models/private_chat.dart';
 import '../../models/user_profile.dart';
+import '../../models/wallet_model.dart';
 import '../../providers/app_state.dart';
 import '../../services/cloudinary_service.dart';
 import '../../services/error_text.dart';
@@ -1642,6 +1643,50 @@ class _RoomScreenState extends State<RoomScreen> {
     );
   }
 
+  /// Live Sending/Receiving tags for any user. Levels come from
+  /// that user's wallet totals (totalGiftSent/totalGiftReceived),
+  /// never from the static profile.level, so a gift changes the
+  /// LV/heart tag and milestone badge on every phone at once.
+  Widget _liveProfileTags(
+    AppState state, {
+    required String uid,
+    required int vipTier,
+    required int svipTier,
+    String familyName = '',
+    List<String> tags = const [],
+    String agencyId = '',
+    String bdId = '',
+    String hostAgencyId = '',
+    bool showTierTag = true,
+    bool compact = false,
+    WrapAlignment alignment = WrapAlignment.center,
+  }) {
+    Widget buildTags(int level, int charm) => ProfileTags(
+      level: level,
+      charm: charm,
+      vipTier: vipTier,
+      svipTier: svipTier,
+      familyName: familyName,
+      tags: tags,
+      agencyId: agencyId,
+      bdId: bdId,
+      hostAgencyId: hostAgencyId,
+      showTierTag: showTierTag,
+      compact: compact,
+      alignment: alignment,
+    );
+    if (uid.isEmpty || uid == state.authUid) {
+      return buildTags(state.senderLevel, state.receiverLevel);
+    }
+    return StreamBuilder<WalletModel?>(
+      stream: state.economyService.walletStream(uid),
+      builder: (context, snapshot) => buildTags(
+        state.senderLevelForWallet(snapshot.data),
+        state.receiverLevelForWallet(snapshot.data),
+      ),
+    );
+  }
+
   Widget _chatCard(AppState state, ChatMessage m) {
     final member = state.roomMembers
         .where((e) => e.uid == m.senderUid)
@@ -1822,11 +1867,9 @@ class _RoomScreenState extends State<RoomScreen> {
                           // Screenshot style: name, then SVIP/VIP
                           // tag + level badges, role tags, message
                           // below.
-                          ProfileTags(
-                            level: isSelfMsg
-                                ? state.senderLevel
-                                : (member?.level ?? m.level),
-                            charm: isSelfMsg ? state.receiverLevel : 0,
+                          _liveProfileTags(
+                            state,
+                            uid: m.senderUid,
                             vipTier: vipTier,
                             svipTier: svipTier,
                             familyName:
@@ -5462,7 +5505,6 @@ class _RoomScreenState extends State<RoomScreen> {
               final liveCountry = (profile?.country ?? '').isNotEmpty
                   ? profile!.country
                   : user.country;
-              final liveLevel = profile?.level ?? user.level;
               final liveVipTier = user.vipTier > 0
                   ? user.vipTier
                   : (profile?.vipTier ?? 0);
@@ -5562,9 +5604,9 @@ class _RoomScreenState extends State<RoomScreen> {
                             ],
                             const SizedBox(height: 9),
                             _GlowPulse(
-                              child: ProfileTags(
-                                level: isSelf ? state.senderLevel : liveLevel,
-                                charm: isSelf ? state.receiverLevel : 0,
+                              child: _liveProfileTags(
+                                state,
+                                uid: user.uid,
                                 vipTier: liveVipTier,
                                 svipTier: liveSvipTier,
                                 familyName: familyName,

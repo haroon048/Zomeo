@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../models/app_user.dart';
 import '../../models/user_profile.dart';
+import '../../models/wallet_model.dart';
 import '../../providers/app_state.dart';
 import '../../services/profile_stats_service.dart';
 import '../../services/social_service.dart';
@@ -367,7 +368,30 @@ class _ProfileStatsScreenState extends State<ProfileStatsScreen> {
                     runSpacing: 4,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      LevelPill(level: profile?.level ?? 1),
+                      StreamBuilder<WalletModel?>(
+                        stream: isMe
+                            ? null
+                            : state.economyService.walletStream(row.uid),
+                        builder: (context, walletSnapshot) {
+                          final level = isMe
+                              ? state.senderLevel
+                              : state.senderLevelForWallet(walletSnapshot.data);
+                          final charm = isMe
+                              ? state.receiverLevel
+                              : state.receiverLevelForWallet(
+                                  walletSnapshot.data,
+                                );
+                          return Wrap(
+                            spacing: 5,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              if (level > 0) LevelPill(level: level),
+                              if (charm > 0) CharmPill(value: charm),
+                            ],
+                          );
+                        },
+                      ),
                       if ((profile?.age ?? 0) > 0)
                         BadgePill(
                           icon: Icons.cake_outlined,

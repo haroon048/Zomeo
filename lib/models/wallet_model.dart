@@ -23,6 +23,26 @@ class WalletModel {
     this.vipTier = 0,
   });
 
+  WalletModel copyWith({
+    int? coins,
+    int? beans,
+    int? totalGiftSent,
+    int? totalGiftReceived,
+  }) {
+    return WalletModel(
+      uid: uid,
+      nickname: nickname,
+      country: country,
+      level: level,
+      coins: coins ?? this.coins,
+      beans: beans ?? this.beans,
+      totalGiftSent: totalGiftSent ?? this.totalGiftSent,
+      totalGiftReceived: totalGiftReceived ?? this.totalGiftReceived,
+      lastDailyCheckInDate: lastDailyCheckInDate,
+      vipTier: vipTier,
+    );
+  }
+
   factory WalletModel.fromMap(String uid, Map<String, dynamic> data) {
     return WalletModel(
       uid: uid,
