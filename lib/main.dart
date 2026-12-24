@@ -7,6 +7,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'services/push_service.dart';
 import 'theme/app_theme.dart';
 import 'views/splash/splash_screen.dart';
+import 'widgets/ban_popup.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -29,6 +30,10 @@ Future<void> main() async {
 
 class ZomeoApp extends StatelessWidget {
   const ZomeoApp({super.key});
+
+  static final GlobalKey<NavigatorState> navigatorKey =
+      GlobalKey<NavigatorState>();
+
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
@@ -37,6 +42,11 @@ class ZomeoApp extends StatelessWidget {
         title: 'Mini Voice Party',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.theme,
+        navigatorKey: navigatorKey,
+        // BanGate shows the ban popup over any screen, then logs
+        // the banned user out to the login screen.
+        builder: (context, child) =>
+            BanGate(navigatorKey: navigatorKey, child: child!),
         home: const SplashScreen(),
       ),
     );

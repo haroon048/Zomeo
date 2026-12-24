@@ -364,6 +364,30 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   bool adminLoaded = false;
   AppConfig appConfig = const AppConfig();
   ModerationStatus? moderationStatus;
+
+  /// The ban that logged this user out. Kept across logout so the
+  /// login screen can show why the account is banned and keep the
+  /// Contact Manager appeal available there.
+  ModerationStatus? banNotice;
+  String banEmail = '';
+  String banZomeoId = '';
+  bool banPopupPending = false;
+  String _banPopupShownKey = '';
+
+  void markBanPopupShown() {
+    banPopupPending = false;
+    _banPopupShownKey = banNotice?.banKey ?? '';
+  }
+
+  void clearBanNotice() {
+    banNotice = null;
+    banEmail = '';
+    banZomeoId = '';
+    banPopupPending = false;
+    _banPopupShownKey = '';
+    notifyListeners();
+  }
+
   bool get isAdmin => adminUser?.isAdmin ?? false;
   bool get isGlobalManager => adminUser?.isGlobalManager ?? false;
   bool get hasSuperAdminTag =>
@@ -1882,9 +1906,25 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         );
     _moderationSub = phase5Service.moderationStream(authUid!).listen((value) {
       moderationStatus = value;
-      if (value.isSuspended && inRoom) {
-        leaveRoom(silent: true);
-        backendError = value.message;
+      if (value.isSuspended) {
+        // Banned by the manager: leave the room, show the ban
+        // popup (BanGate), then log out to the login screen where
+        // Contact Manager stays available for the appeal.
+        if (inRoom) leaveRoom(silent: true);
+        banNotice = value;
+        banEmail = authEmail;
+        banZomeoId = myProfile?.zomeoId ?? '';
+        if (_banPopupShownKey != value.banKey) {
+          banPopupPending = true;
+        }
+      } else if (banNotice != null && banNotice!.uid == value.uid) {
+        // Unbanned (or the ban expired): the notice no longer
+        // applies to this account.
+        banNotice = null;
+        banEmail = '';
+        banZomeoId = '';
+        banPopupPending = false;
+        _banPopupShownKey = '';
       }
       notifyListeners();
     }, onError: (Object error) {});

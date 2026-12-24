@@ -2798,6 +2798,34 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Ban appeals from Contact Manager (ban popup / login screen).
+    // A banned user has just been logged out, so creating an appeal
+    // must work signed out too; only managers can read or review.
+    match /banAppeals/{appealId} {
+      allow read: if isManager();
+      allow create: if request.resource.data.keys().hasOnly([
+          'email', 'zomeoId', 'message', 'status', 'createdAt'
+        ])
+        && request.resource.data.email is string
+        && request.resource.data.email.size() <= 160
+        && request.resource.data.zomeoId is string
+        && request.resource.data.zomeoId.size() <= 20
+        && (request.resource.data.email.size() > 0
+          || request.resource.data.zomeoId.size() > 0)
+        && request.resource.data.message is string
+        && request.resource.data.message.size() >= 1
+        && request.resource.data.message.size() <= 500
+        && request.resource.data.status == 'open'
+        && request.resource.data.createdAt == request.time;
+      allow update: if isManager()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'reviewedAt'
+        ])
+        && request.resource.data.status == 'reviewed'
+        && request.resource.data.reviewedAt == request.time;
+      allow delete: if false;
+    }
+
     match /agencies/{ownerUid} {
       allow read: if isSelf(ownerUid) || isGlobalManager()
         || (signedIn()

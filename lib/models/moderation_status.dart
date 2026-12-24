@@ -38,6 +38,24 @@ class ModerationStatus {
         'You cannot send chat messages while the mute is active.';
   }
 
+  bool get isPermanentBan => status == 'suspended' && suspendedUntil == null;
+
+  /// Stable identity of one ban, so the ban popup shows once per ban
+  /// and not again on every moderation stream update.
+  String get banKey =>
+      '$uid|$status|${suspendedUntil?.toIso8601String() ?? 'permanent'}|'
+      '${reason.trim()}';
+
+  String get banTitle =>
+      isPermanentBan ? 'Account banned permanently' : 'Account banned';
+
+  String get banUntilText {
+    final until = suspendedUntil;
+    if (until == null) return 'This ban is permanent.';
+    return 'Your account is banned until '
+        '${until.day}/${until.month}/${until.year}.';
+  }
+
   String get message {
     final until = suspendedUntil;
     final untilText = until == null
@@ -45,7 +63,7 @@ class ModerationStatus {
         : 'until ${until.day}/${until.month}/${until.year}';
     final reasonText = reason.trim().isEmpty ? '' : ' Reason: $reason';
     return 'Your account is suspended $untilText.$reasonText '
-        'You can still contact Team Contacts to appeal.';
+        'You can still contact the manager to appeal.';
   }
 
   factory ModerationStatus.fromMap(String uid, Map<String, dynamic> data) {

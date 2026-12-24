@@ -6,6 +6,7 @@ import '../../providers/app_state.dart';
 import '../../services/auth_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_logo.dart';
+import '../../widgets/ban_popup.dart';
 import '../../widgets/gold_button.dart';
 import '../../widgets/pro_widgets.dart';
 import '../shell/app_shell.dart';
@@ -40,6 +41,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final banNotice = context.watch<AppState>().banNotice;
     return Scaffold(
       backgroundColor: AppTheme.bg,
       body: ProBackground(
@@ -63,6 +65,10 @@ class _LoginScreenState extends State<LoginScreen> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           _hero(),
+                          if (banNotice != null) ...[
+                            const SizedBox(height: 16),
+                            _banNoticeCard(context),
+                          ],
                           const SizedBox(height: 16),
                           ProCard(
                             padding: const EdgeInsets.all(20),
@@ -274,6 +280,29 @@ class _LoginScreenState extends State<LoginScreen> {
                                   label: 'Continue as guest',
                                   ghost: true,
                                   onPressed: _busy ? null : _guest,
+                                ),
+                                const SizedBox(height: 12),
+                                OutlinedButton.icon(
+                                  onPressed: _busy
+                                      ? null
+                                      : () => _contactManager(context),
+                                  icon: const Icon(
+                                    Icons.support_agent_rounded,
+                                    size: 19,
+                                  ),
+                                  label: const Text('Contact Manager'),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: AppTheme.selection,
+                                    side: const BorderSide(
+                                      color: AppTheme.line,
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 13,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                  ),
                                 ),
                                 const SizedBox(height: 14),
                                 Text(
@@ -673,6 +702,91 @@ class _LoginScreenState extends State<LoginScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  void _contactManager(BuildContext context) {
+    final state = context.read<AppState>();
+    showContactManagerSheet(
+      context,
+      email: state.banEmail.isNotEmpty
+          ? state.banEmail
+          : _emailCtrl.text.trim(),
+      zomeoId: state.banZomeoId,
+    );
+  }
+
+  /// Shown after a banned user has been logged out: why the account
+  /// is banned, with Contact Manager for the appeal.
+  Widget _banNoticeCard(BuildContext context) {
+    final state = context.read<AppState>();
+    final notice = state.banNotice!;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppTheme.card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppTheme.err, width: 1.2),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.block_rounded,
+                color: AppTheme.err,
+                size: 22,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  notice.banTitle,
+                  style: AppTheme.display(16, color: AppTheme.champagne),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Dismiss',
+                onPressed: state.clearBanNotice,
+                icon: const Icon(
+                  Icons.close_rounded,
+                  color: AppTheme.muted,
+                  size: 19,
+                ),
+              ),
+            ],
+          ),
+          Text(
+            notice.banUntilText,
+            style: AppTheme.body(13, color: AppTheme.muted),
+          ),
+          if (notice.reason.trim().isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Reason: ${notice.reason.trim()}',
+              style: AppTheme.body(
+                13,
+                weight: FontWeight.w700,
+                color: AppTheme.champagne,
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: () => _contactManager(context),
+            icon: const Icon(Icons.support_agent_rounded, size: 18),
+            label: const Text('Contact Manager'),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppTheme.selection,
+              foregroundColor: AppTheme.darkText,
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   void _openProfile(UserProfile profile) {

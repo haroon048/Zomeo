@@ -13,6 +13,7 @@ import '../../models/store_item.dart';
 import '../../models/user_profile.dart';
 import '../../providers/app_state.dart';
 import '../../services/error_text.dart';
+import '../../services/ban_appeal_service.dart';
 import '../../services/manager_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/pro_widgets.dart';
@@ -745,6 +746,89 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                       ),
                     ),
                   ],
+                ),
+              ]),
+              _card('Ban Appeals — Contact Manager', [
+                StreamBuilder<List<BanAppeal>>(
+                  stream: BanAppealService().appealsStream(),
+                  builder: (context, snapshot) {
+                    if (snapshot.hasError) {
+                      return const Text(
+                        'Ban appeals could not load. Publish the latest '
+                        'Firestore rules, then reopen this panel.',
+                        style: TextStyle(color: AppTheme.muted, fontSize: 12.5),
+                      );
+                    }
+                    final appeals = snapshot.data ?? const <BanAppeal>[];
+                    if (appeals.isEmpty) {
+                      return const Text(
+                        'No ban appeals yet. When a banned user contacts '
+                        'the manager from the ban popup or the login '
+                        'screen, the appeal will show here.',
+                        style: TextStyle(color: AppTheme.muted, fontSize: 12.5),
+                      );
+                    }
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final appeal in appeals.take(20)) ...[
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: AppTheme.card2,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: AppTheme.line),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  [
+                                    if (appeal.zomeoId.isNotEmpty)
+                                      'ID ${appeal.zomeoId}',
+                                    if (appeal.email.isNotEmpty) appeal.email,
+                                    appeal.status == 'open'
+                                        ? 'Open'
+                                        : 'Reviewed',
+                                  ].join('  •  '),
+                                  style: const TextStyle(
+                                    color: AppTheme.champagne,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  appeal.message,
+                                  style: const TextStyle(
+                                    color: AppTheme.muted,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                                if (appeal.status == 'open') ...[
+                                  const SizedBox(height: 8),
+                                  Align(
+                                    alignment: Alignment.centerRight,
+                                    child: TextButton(
+                                      onPressed: _busy
+                                          ? null
+                                          : () => _run(
+                                              () => BanAppealService()
+                                                  .markReviewed(appeal.id),
+                                              'Appeal marked reviewed.',
+                                            ),
+                                      child: const Text('Mark reviewed'),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                        ],
+                      ],
+                    );
+                  },
                 ),
               ]),
               if (manager.isGlobalManager)
