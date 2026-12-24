@@ -318,7 +318,7 @@ class MeScreen extends StatelessWidget {
                         _menuRow(
                           context,
                           Icons.workspace_premium_outlined,
-                          'Manager panel',
+                          'Global Manager Panel',
                           () => Navigator.of(context).push(
                             MaterialPageRoute(
                               builder: (_) => const ManagerPanelScreen(),
