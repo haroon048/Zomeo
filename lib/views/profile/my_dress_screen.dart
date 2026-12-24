@@ -167,24 +167,23 @@ class _MyDressScreenState extends State<MyDressScreen> {
                             children: [
                               Container(
                                 decoration: BoxDecoration(
-                                  gradient: LinearGradient(
+                                  // Clean uniform deep-red card,
+                                  // same as Store: exact frame art
+                                  // with no colour tint behind it.
+                                  gradient: const LinearGradient(
                                     begin: Alignment.topLeft,
                                     end: Alignment.bottomRight,
                                     colors: [
-                                      Color.alphaBlend(
-                                        item.colors.first.withValues(
-                                          alpha: owned ? 0.42 : 0.22,
-                                        ),
-                                        const Color(0xFF141126),
-                                      ),
-                                      const Color(0xFF0D0B1E),
+                                      Color(0xFF2B0B10),
+                                      Color(0xFF180307),
+                                      Color(0xFF3D1016),
                                     ],
                                   ),
                                   border: Border.all(
                                     color: using
                                         ? AppTheme.gold
-                                        : Colors.transparent,
-                                    width: 2,
+                                        : Colors.white.withValues(alpha: 0.14),
+                                    width: using ? 2 : 1,
                                   ),
                                   borderRadius: BorderRadius.circular(16),
                                   boxShadow: AppTheme.cardShadow,

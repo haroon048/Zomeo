@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -63,5 +65,41 @@ void main() {
     expect(p.vipTier, 8);
     expect(p.svipTier, 5);
     expect(p.tags, ['Admin', '7']);
+  });
+
+  testWidgets('royal ID badge never stretches across the column', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 320,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: RoyalIdBadge(id: '87447025'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    final size = tester.getSize(find.byType(RoyalIdBadge));
+    expect(size.width, lessThanOrEqualTo(204));
+    expect(size.height, closeTo(size.width * 209 / 855, 0.1));
+    expect(find.text('87447025'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('Me header and Store frames stay clean', () {
+    final me = File('lib/views/profile/me_screen.dart').readAsStringSync();
+    expect(me.contains('GoldenWingsBackdrop'), isFalse);
+    final store = File('lib/views/store/store_screen.dart').readAsStringSync();
+    expect(store.contains('item.colors.first.withValues'), isFalse);
+    expect(store.contains('0xFF17CBA6'), isFalse);
+    final dress = File(
+      'lib/views/profile/my_dress_screen.dart',
+    ).readAsStringSync();
+    expect(dress.contains('item.colors.first.withValues'), isFalse);
   });
 }

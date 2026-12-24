@@ -896,23 +896,8 @@ class DecorationPreview extends StatelessWidget {
                             child: sampleAvatar,
                           ),
                         ),
-                        CustomPaint(
-                          painter: _AssetSparklePainter(
-                            t: t,
-                            colors: item.colors,
-                            holeCenter: Offset(
-                              AnimatedDecorationFrame._geometry[item.id]?.$1 ??
-                                  0.5,
-                              AnimatedDecorationFrame._geometry[item.id]?.$2 ??
-                                  0.5,
-                            ),
-                            holeRadius:
-                                AnimatedDecorationFrame
-                                    ._geometry[item.id]
-                                    ?.$3 ??
-                                0.3,
-                          ),
-                        ),
+                        // Clean preview: exact supplied frame art
+                        // only, no sparkle overlay drawn over it.
                       ],
                     ),
                   ),

@@ -126,7 +126,12 @@ class RoyalIdBadge extends StatelessWidget {
     final digits = id.trim().isEmpty ? '—' : id.trim();
     return LayoutBuilder(
       builder: (context, c) {
-        final w = width ?? (c.maxWidth.isFinite ? c.maxWidth : 220.0);
+        // Clean layout: the plate keeps its designed proportions
+        // and never stretches across the whole column (Me header
+        // photo 24 Dec: badge covered DP and details line).
+        final w =
+            width ??
+            (c.maxWidth.isFinite ? c.maxWidth.clamp(0.0, 204.0) : 204.0);
         final h = w * 209 / 855;
         return TagGlow(
           seed: 37,

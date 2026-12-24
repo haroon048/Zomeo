@@ -439,10 +439,6 @@ class MeScreen extends StatelessWidget {
     final familyName = state.myProfile?.familyId == 'sweet-family'
         ? 'Sweet Family'
         : 'No family';
-    final hasOwnFrame =
-        me.equippedFrameId.isNotEmpty ||
-        (me.vipTier >= 1 && me.vipTier <= 8) ||
-        SvipDecor.isValid(state.svipTier);
     return Padding(
       padding: EdgeInsets.fromLTRB(14, topInset + 18, 14, 4),
       child: Column(
@@ -451,71 +447,72 @@ class MeScreen extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  if (!hasOwnFrame)
-                    const Positioned(
-                      left: 0,
-                      top: 8,
-                      width: 84 * 1.62,
-                      child: GoldenWingsBackdrop(height: 110),
-                    ),
-                  GestureDetector(
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => UserProfileScreen(
-                          userId: me.id,
-                          profile: state.myProfile,
+              // Clean header (Haroon photo 24 Dec): fixed DP box,
+              // no added wings backdrop, nothing overlaps the
+              // name / ID badge / details column.
+              SizedBox(
+                width: 112,
+                height: 112,
+                child: Stack(
+                  children: [
+                    Center(
+                      child: GestureDetector(
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => UserProfileScreen(
+                              userId: me.id,
+                              profile: state.myProfile,
+                            ),
+                          ),
+                        ),
+                        child: AvatarWidget(
+                          user: me,
+                          size: 68,
+                          ring: true,
+                          framed: true,
+                          profileMode: true,
+                          svipTier: state.svipTier,
                         ),
                       ),
                     ),
-                    child: AvatarWidget(
-                      user: me,
-                      size: 84,
-                      ring: true,
-                      framed: true,
-                      profileMode: true,
-                      svipTier: state.svipTier,
-                    ),
-                  ),
-                  Positioned(
-                    right: 8,
-                    bottom: 12,
-                    child: InkWell(
-                      onTap: state.avatarUploading
-                          ? null
-                          : () => _photoSheet(context, state),
-                      customBorder: const CircleBorder(),
-                      child: Container(
-                        width: 28,
-                        height: 28,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          gradient: AppTheme.goldGradient,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 1.4),
-                          boxShadow: AppTheme.cardShadow,
-                        ),
-                        child: state.avatarUploading
-                            ? const Padding(
-                                padding: EdgeInsets.all(6),
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
+                    Positioned(
+                      right: 10,
+                      bottom: 10,
+                      child: InkWell(
+                        onTap: state.avatarUploading
+                            ? null
+                            : () => _photoSheet(context, state),
+                        customBorder: const CircleBorder(),
+                        child: Container(
+                          width: 28,
+                          height: 28,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            gradient: AppTheme.goldGradient,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 1.4),
+                            boxShadow: AppTheme.cardShadow,
+                          ),
+                          child: state.avatarUploading
+                              ? const Padding(
+                                  padding: EdgeInsets.all(6),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: AppTheme.darkText,
+                                  ),
+                                )
+                              : const Icon(
+                                  Icons.camera_alt,
+                                  size: 15,
                                   color: AppTheme.darkText,
                                 ),
-                              )
-                            : const Icon(
-                                Icons.camera_alt,
-                                size: 15,
-                                color: AppTheme.darkText,
-                              ),
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -562,18 +559,10 @@ class MeScreen extends StatelessWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 7),
-                    _idBadge(context, me.id),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        if (state.senderLevel > 0)
-                          LevelPill(level: state.senderLevel),
-                        if (state.senderLevel > 0 && state.receiverLevel > 0)
-                          const SizedBox(width: 8),
-                        if (state.receiverLevel > 0)
-                          CharmPill(value: state.receiverLevel),
-                      ],
+                    const SizedBox(height: 6),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: _idBadge(context, me.id),
                     ),
                     if (state.myProfile != null) ...[
                       const SizedBox(height: 7),
@@ -592,6 +581,19 @@ class MeScreen extends StatelessWidget {
                           weight: FontWeight.w600,
                           color: AppTheme.muted,
                         ),
+                      ),
+                    ],
+                    if (state.senderLevel > 0 || state.receiverLevel > 0) ...[
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          if (state.senderLevel > 0)
+                            LevelPill(level: state.senderLevel),
+                          if (state.senderLevel > 0 && state.receiverLevel > 0)
+                            const SizedBox(width: 8),
+                          if (state.receiverLevel > 0)
+                            CharmPill(value: state.receiverLevel),
+                        ],
                       ),
                     ],
                   ],

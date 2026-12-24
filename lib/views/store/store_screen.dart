@@ -452,21 +452,16 @@ class _StoreScreenState extends State<StoreScreen> {
                 child: Container(
                   width: double.infinity,
                   decoration: BoxDecoration(
-                    // Dark jewel card: premium frames read as luxury
-                    // cosmetics, not pastel toys.
-                    gradient: LinearGradient(
+                    // Clean card (Haroon photo 24 Dec): one uniform
+                    // deep-red card for every item, no per-item
+                    // colour tint behind the exact frame artwork.
+                    gradient: const LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                       colors: [
-                        Color.alphaBlend(
-                          item.colors.first.withValues(alpha: 0.38),
-                          const Color(0xFF2B0B10),
-                        ),
-                        const Color(0xFF180307),
-                        Color.alphaBlend(
-                          item.colors.last.withValues(alpha: 0.45),
-                          const Color(0xFF3D1016),
-                        ),
+                        Color(0xFF2B0B10),
+                        Color(0xFF180307),
+                        Color(0xFF3D1016),
                       ],
                     ),
                     borderRadius: radius,
@@ -494,7 +489,7 @@ class _StoreScreenState extends State<StoreScreen> {
                     children: [
                       Positioned.fill(
                         child: Padding(
-                          padding: const EdgeInsets.all(6),
+                          padding: const EdgeInsets.all(10),
                           // DecorationPreview has fixed intrinsic sizes (up to
                           // 88x82 for Mic Wave); scale it down to the cell on
                           // narrow screens instead of clipping/overflowing.
@@ -526,7 +521,10 @@ class _StoreScreenState extends State<StoreScreen> {
                                         Color(0xFFF5D76E),
                                         Color(0xFFD4AF37),
                                       ]
-                                    : const [Color(0xFF17CBA6), _tealDark],
+                                    : const [
+                                        Color(0xFF4A0E16),
+                                        Color(0xFF2B0B10),
+                                      ],
                               ),
                               borderRadius: BorderRadius.circular(999),
                             ),
@@ -538,7 +536,7 @@ class _StoreScreenState extends State<StoreScreen> {
                                 weight: FontWeight.w800,
                                 color: equipped
                                     ? const Color(0xFF2A1A05)
-                                    : Colors.white,
+                                    : const Color(0xFFF5D76E),
                               ),
                             ),
                           ),
