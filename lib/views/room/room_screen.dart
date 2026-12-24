@@ -1277,7 +1277,31 @@ class _RoomScreenState extends State<RoomScreen> {
                       if (!keyboardOpen && !_showInput)
                         Container(
                           margin: const EdgeInsets.fromLTRB(8, 2, 8, 8),
-                          padding: const EdgeInsets.fromLTRB(2, 4, 2, 0),
+                          padding: const EdgeInsets.fromLTRB(4, 5, 4, 2),
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                const Color(0xFF5C1220).withValues(alpha: 0.72),
+                                const Color(0xFF180307).withValues(alpha: 0.82),
+                              ],
+                            ),
+                            borderRadius: BorderRadius.circular(28),
+                            border: Border.all(
+                              color: const Color(
+                                0xFFFFC107,
+                              ).withValues(alpha: 0.55),
+                              width: 1.2,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.35),
+                                blurRadius: 14,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
@@ -2283,6 +2307,69 @@ class _RoomScreenState extends State<RoomScreen> {
     );
   }
 
+  /// Shared glass background for the room bottom icons and the
+  /// Tools sheet icons: jewel gradient oval, gold rim and a top
+  /// glass sheen, with the icon fitted centred inside it.
+  Widget _glassIconBackground({
+    required List<Color> colors,
+    required double width,
+    required double height,
+    required Widget child,
+    bool emphasized = false,
+  }) {
+    return Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: colors,
+        ),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: const Color(0xFFFFC107),
+          width: emphasized ? 2 : 1.4,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: colors.last.withValues(alpha: emphasized ? 0.55 : 0.35),
+            blurRadius: emphasized ? 14 : 9,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(999),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Positioned(
+              left: width * 0.12,
+              right: width * 0.12,
+              top: height * 0.07,
+              height: height * 0.38,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.white.withValues(alpha: 0.38),
+                      Colors.white.withValues(alpha: 0),
+                    ],
+                  ),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
+            ),
+            child,
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _bottomAction(
     IconData icon,
     String label,
@@ -2324,35 +2411,13 @@ class _RoomScreenState extends State<RoomScreen> {
                     clipBehavior: Clip.none,
                     alignment: Alignment.center,
                     children: [
-                      Container(
+                      _glassIconBackground(
                         width: isGift ? 52 : 47,
                         height: isGift ? 46 : 42,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: active
-                                ? const [Color(0xFFFFD54F), Color(0xFFB8860B)]
-                                : gradientColors,
-                          ),
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(
-                            color: const Color(0xFFFFC107),
-                            width: isGift ? 2 : 1.4,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color:
-                                  (isGift
-                                          ? const Color(0xFFFF8F00)
-                                          : const Color(0xFF7A0E18))
-                                      .withValues(alpha: isGift ? 0.55 : 0.30),
-                              blurRadius: isGift ? 14 : 8,
-                              offset: const Offset(0, 3),
-                            ),
-                          ],
-                        ),
+                        emphasized: isGift,
+                        colors: active
+                            ? const [Color(0xFFFFD54F), Color(0xFFB8860B)]
+                            : gradientColors,
                         child: (label == 'Mute' || label == 'Unmute')
                             // Ayome mic is short and thick, not the
                             // long thin Material mic: wide capsule
@@ -4277,123 +4342,124 @@ class _RoomScreenState extends State<RoomScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppTheme.card,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (_) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(18, 16, 18, 22),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Icon(Icons.build, size: 18, color: Color(0xFF6D4C00)),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Tools',
-                    style: AppTheme.display(18).copyWith(color: Colors.black87),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 4,
-                  mainAxisSpacing: 18,
-                  crossAxisSpacing: 8,
-                  childAspectRatio: 0.70,
+      backgroundColor: Colors.transparent,
+      builder: (_) => Container(
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF3D1016), Color(0xFF180307)],
+          ),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          border: Border(
+            top: BorderSide(
+              color: const Color(0xFFFFC107).withValues(alpha: 0.65),
+              width: 1.4,
+            ),
+          ),
+        ),
+        child: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.build, size: 18, color: Color(0xFFFFD54F)),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Tools',
+                      style: AppTheme.display(
+                        18,
+                      ).copyWith(color: const Color(0xFFFFF3DC)),
+                    ),
+                  ],
                 ),
-                itemCount: tools.length,
-                itemBuilder: (_, i) {
-                  final (icon, label, colors) = tools[i];
-                  final on = toolOn(label);
-                  return InkWell(
-                    onTap: () => _toolAction(context, state, label),
-                    borderRadius: BorderRadius.circular(16),
-                    child: Column(
-                      children: [
-                        Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            Container(
-                              width: 52,
-                              height: 52,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: colors,
+                const SizedBox(height: 16),
+                GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 4,
+                    mainAxisSpacing: 18,
+                    crossAxisSpacing: 8,
+                    childAspectRatio: 0.70,
+                  ),
+                  itemCount: tools.length,
+                  itemBuilder: (_, i) {
+                    final (icon, label, colors) = tools[i];
+                    final on = toolOn(label);
+                    return InkWell(
+                      onTap: () => _toolAction(context, state, label),
+                      borderRadius: BorderRadius.circular(16),
+                      child: Column(
+                        children: [
+                          Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              _glassIconBackground(
+                                width: 56,
+                                height: 50,
+                                colors: colors,
+                                child: Icon(
+                                  icon,
+                                  size: 27,
+                                  color: const Color(0xFFFFF3DC),
                                 ),
-                                borderRadius: BorderRadius.circular(18),
-                                border: Border.all(
-                                  color: Colors.white.withValues(alpha: 0.65),
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: colors.last.withValues(alpha: 0.45),
-                                    blurRadius: 10,
-                                    offset: const Offset(0, 4),
-                                  ),
-                                ],
                               ),
-                              child: Icon(icon, size: 28, color: Colors.white),
-                            ),
-                            if (label == 'Mute' ||
-                                label == 'Gift effect' ||
-                                label == 'Entry effect')
-                              Positioned(
-                                right: -3,
-                                bottom: -3,
-                                child: Container(
-                                  width: 20,
-                                  height: 12,
-                                  padding: const EdgeInsets.all(2),
-                                  alignment: on
-                                      ? Alignment.centerRight
-                                      : Alignment.centerLeft,
-                                  decoration: BoxDecoration(
-                                    color: on
-                                        ? const Color(0xFF22C55E)
-                                        : const Color(0xFFBDBDBD),
-                                    borderRadius: BorderRadius.circular(999),
-                                    border: Border.all(color: Colors.white),
-                                  ),
+                              if (label == 'Mute' ||
+                                  label == 'Gift effect' ||
+                                  label == 'Entry effect')
+                                Positioned(
+                                  right: -3,
+                                  bottom: -3,
                                   child: Container(
-                                    width: 7,
-                                    height: 7,
-                                    decoration: const BoxDecoration(
-                                      color: Colors.white,
-                                      shape: BoxShape.circle,
+                                    width: 20,
+                                    height: 12,
+                                    padding: const EdgeInsets.all(2),
+                                    alignment: on
+                                        ? Alignment.centerRight
+                                        : Alignment.centerLeft,
+                                    decoration: BoxDecoration(
+                                      color: on
+                                          ? const Color(0xFF22C55E)
+                                          : const Color(0xFFBDBDBD),
+                                      borderRadius: BorderRadius.circular(999),
+                                      border: Border.all(color: Colors.white),
+                                    ),
+                                    child: Container(
+                                      width: 7,
+                                      height: 7,
+                                      decoration: const BoxDecoration(
+                                        color: Colors.white,
+                                        shape: BoxShape.circle,
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          label,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTheme.body(
-                            11.5,
-                            weight: FontWeight.w700,
-                            color: Colors.black87,
+                            ],
                           ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            ],
+                          const SizedBox(height: 6),
+                          Text(
+                            label,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTheme.body(
+                              11.5,
+                              weight: FontWeight.w700,
+                              color: const Color(0xFFFFF3DC),
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
           ),
         ),
       ),

@@ -46,6 +46,11 @@ void main() {
       ),
     );
     expect(room, contains('width: isGift ? 52 : 47'));
+    // Bottom icons sit on a glass bar and Tools icons reuse the
+    // same fitted glass oval background.
+    expect(room, contains('_glassIconBackground'));
+    expect(room, contains('width: 56'));
+    expect(room, contains('height: 50'));
   });
 
   test('framed DP stays centred in the hole under tight parents', () {
