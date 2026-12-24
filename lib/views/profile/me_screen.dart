@@ -211,9 +211,9 @@ class MeScreen extends StatelessWidget {
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            LevelPill(level: state.me.level),
+                            LevelPill(level: state.senderLevel),
                             const SizedBox(width: 4),
-                            CharmPill(value: state.fansCount),
+                            CharmPill(value: state.receiverLevel),
                             const SizedBox(width: 6),
                             const Icon(
                               Icons.chevron_right,
@@ -563,9 +563,9 @@ class MeScreen extends StatelessWidget {
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        LevelPill(level: me.level),
+                        LevelPill(level: state.senderLevel),
                         const SizedBox(width: 6),
-                        CharmPill(value: state.fansCount),
+                        CharmPill(value: state.receiverLevel),
                       ],
                     ),
                   ],
@@ -577,8 +577,8 @@ class MeScreen extends StatelessWidget {
           // Tags full width below DP + name/ID, wrapping like the
           // reference (SVIP/VIP first, then every role tag).
           ProfileTags(
-            level: me.level,
-            charm: state.fansCount,
+            level: state.senderLevel,
+            charm: state.receiverLevel,
             vipTier: state.vipTier,
             svipTier: state.svipTier,
             familyName: familyName,

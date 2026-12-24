@@ -1707,7 +1707,7 @@ class _RoomScreenState extends State<RoomScreen> {
               id: int.tryParse(member?.zomeoId ?? '') ?? 0,
               uid: m.senderUid,
               name: displayName,
-              level: member?.level ?? m.level,
+              level: isSelfMsg ? state.senderLevel : (member?.level ?? m.level),
               country: member?.country ?? 'PK',
               bio: '',
               muted: member?.muted ?? false,
@@ -1756,7 +1756,7 @@ class _RoomScreenState extends State<RoomScreen> {
                         id: int.tryParse(member?.zomeoId ?? '') ?? 0,
                         uid: m.senderUid,
                         name: displayName,
-                        level: member?.level ?? m.level,
+                        level: isSelfMsg ? state.senderLevel : (member?.level ?? m.level),
                         country: member?.country ?? 'PK',
                         bio: '',
                         avatarUrl: avatarUrl,
@@ -1828,8 +1828,8 @@ class _RoomScreenState extends State<RoomScreen> {
                         // tag + level badges, role tags, message
                         // below.
                         ProfileTags(
-                          level: member?.level ?? m.level,
-                          charm: isSelfMsg ? state.fansCount : 0,
+                          level: isSelfMsg ? state.senderLevel : (member?.level ?? m.level),
+                          charm: isSelfMsg ? state.receiverLevel : 0,
                           vipTier: vipTier,
                           svipTier: svipTier,
                           tags: roleTags,
@@ -5147,8 +5147,8 @@ class _RoomScreenState extends State<RoomScreen> {
                             const SizedBox(height: 9),
                             _GlowPulse(
                               child: ProfileTags(
-                                level: liveLevel,
-                                charm: isSelf ? state.fansCount : 0,
+                                level: isSelf ? state.senderLevel : liveLevel,
+                                charm: isSelf ? state.receiverLevel : 0,
                                 vipTier: liveVipTier,
                                 svipTier: liveSvipTier,
                                 familyName: familyName,

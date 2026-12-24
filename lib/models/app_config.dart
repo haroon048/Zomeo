@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'gift_model.dart';
 
 /// One gift's panel setting: a price override and/or ON/OFF.
@@ -27,6 +29,8 @@ class AppConfig {
   final String bannerText;
   final String notice;
   final Map<String, GiftOverride> giftOverrides;
+  final Map<int, int> senderLevelThresholds;
+  final Map<int, int> receiverLevelThresholds;
 
   /// Words masked in room chat and private chat. When the panel has
   /// never saved a list, [defaultBadWords] apply; a saved list (even
@@ -46,6 +50,8 @@ class AppConfig {
     this.bannerText = '',
     this.notice = '',
     this.giftOverrides = const {},
+    this.senderLevelThresholds = const {},
+    this.receiverLevelThresholds = const {},
     this.badWords = defaultBadWords,
   });
 
@@ -86,6 +92,30 @@ class AppConfig {
             price != null &&
             price > 0) {
           result[tier] = price;
+        }
+      }
+    }
+    return result;
+  }
+
+  static const int maxLevel = 70;
+  static const int maxLevelThreshold = 10000000000;
+
+  static Map<int, int> _thresholdMap(Object? value) {
+    final result = <int, int>{};
+    if (value is Map) {
+      for (final entry in value.entries) {
+        final level = int.tryParse('${entry.key}');
+        final coins = entry.value is num
+            ? (entry.value as num).toInt()
+            : int.tryParse('${entry.value}');
+        if (level != null &&
+            level >= 1 &&
+            level <= maxLevel &&
+            coins != null &&
+            coins >= (level == 1 ? 0 : 1) &&
+            coins <= maxLevelThreshold) {
+          result[level] = coins;
         }
       }
     }
@@ -158,8 +188,51 @@ class AppConfig {
       bannerText: _text(data['bannerText']),
       notice: _text(data['notice']),
       giftOverrides: _giftOverrides(data['giftOverrides']),
+      senderLevelThresholds: _thresholdMap(data['senderLevelThresholds']),
+      receiverLevelThresholds: _thresholdMap(data['receiverLevelThresholds']),
       badWords: _badWords(data['badWords']),
     );
+  }
+
+  /// Built-in coin threshold until the panel saves its own value.
+  /// Level 1 starts at 0; higher levels grow steadily to level 70.
+  static int defaultLevelThreshold(int level) {
+    final safe = level.clamp(1, maxLevel);
+    if (safe == 1) return 0;
+    final raw = 1000 * math.pow(1.18, safe - 2).toDouble();
+    return (raw / 100).round() * 100;
+  }
+
+  /// Coins needed to reach [level]. Sending uses total gift coins
+  /// sent; receiving uses total gift coins received. Panel values
+  /// override defaults, and effective thresholds never go backwards
+  /// if a neighbouring panel value is out of order.
+  int levelThreshold({required bool receiving, required int level}) {
+    final safe = level.clamp(1, maxLevel);
+    final overrides = receiving
+        ? receiverLevelThresholds
+        : senderLevelThresholds;
+    var threshold = 0;
+    for (var current = 1; current <= safe; current++) {
+      final value = overrides[current] ?? defaultLevelThreshold(current);
+      // Strictly increasing: equal effective thresholds would let
+      // one coin total skip several levels at once.
+      final minimum = current == 1 ? 0 : threshold + 1;
+      threshold = value > minimum ? value : minimum;
+    }
+    return threshold;
+  }
+
+  int levelForCoins({required bool receiving, required int coins}) {
+    final safeCoins = coins < 0 ? 0 : coins;
+    var level = 1;
+    for (var current = 2; current <= maxLevel; current++) {
+      if (safeCoins < levelThreshold(receiving: receiving, level: current)) {
+        break;
+      }
+      level = current;
+    }
+    return level;
   }
 
   /// Panel price for a tier, or [fallback] (the catalog price) when the

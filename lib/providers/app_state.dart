@@ -978,6 +978,30 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   int get coins => wallet?.coins ?? 0;
   int get beans => wallet?.beans ?? 0;
   int get xp => (wallet?.totalGiftSent ?? 0) + (wallet?.totalGiftReceived ?? 0);
+
+  /// Sending (LV) level from lifetime gift coins sent, using the
+  /// thresholds set in the Global Manager Panel.
+  int get senderLevel => appConfig.levelForCoins(
+    receiving: false,
+    coins: wallet?.totalGiftSent ?? 0,
+  );
+
+  /// Receiving (heart) level from lifetime gift coins received,
+  /// using the panel thresholds. This is not the fans count.
+  int get receiverLevel => appConfig.levelForCoins(
+    receiving: true,
+    coins: wallet?.totalGiftReceived ?? 0,
+  );
+
+  int senderLevelForWallet(WalletModel? value) => appConfig.levelForCoins(
+    receiving: false,
+    coins: value?.totalGiftSent ?? 0,
+  );
+
+  int receiverLevelForWallet(WalletModel? value) => appConfig.levelForCoins(
+    receiving: true,
+    coins: value?.totalGiftReceived ?? 0,
+  );
   int _tierFor(String prefix, int max) {
     var best = 0;
     for (final item in inventoryItems) {

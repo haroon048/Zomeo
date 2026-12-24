@@ -71,6 +71,28 @@ void main() {
     expect(hidden.hasBanner, isFalse);
   });
 
+  test('sending and receiving levels use panel thresholds', () {
+    const defaults = AppConfig();
+    expect(defaults.levelForCoins(receiving: false, coins: 0), 1);
+    expect(defaults.levelForCoins(receiving: false, coins: 999), 1);
+    expect(defaults.levelForCoins(receiving: false, coins: 1000), 2);
+    expect(
+      defaults.levelThreshold(receiving: true, level: 70),
+      greaterThan(defaults.levelThreshold(receiving: true, level: 69)),
+    );
+
+    final config = AppConfig.fromMap({
+      'senderLevelThresholds': {'1': 0, '2': 5000, '3': 9000, '71': 1},
+      'receiverLevelThresholds': {'2': 200, '3': 300},
+    });
+    expect(config.levelForCoins(receiving: false, coins: 4999), 1);
+    expect(config.levelForCoins(receiving: false, coins: 5000), 2);
+    expect(config.levelForCoins(receiving: false, coins: 9000), 3);
+    expect(config.levelForCoins(receiving: true, coins: 250), 2);
+    expect(config.levelForCoins(receiving: true, coins: 300), 3);
+    expect(config.senderLevelThresholds.containsKey(71), isFalse);
+  });
+
   test('rules validate VIP/SVIP price against appConfig', () {
     final rules = File('firestore.rules').readAsStringSync();
     expect(rules, contains('function effectiveStorePrice(itemId)'));
@@ -87,5 +109,10 @@ void main() {
     );
     expect(rules, contains("'vipEntryEnabled','svipEntryEnabled'"));
     expect(rules, contains('allow create, update: if isGlobalManager()'));
+    expect(rules, contains('function validLevelThresholdMap(value)'));
+    expect(
+      rules,
+      contains("'senderLevelThresholds','receiverLevelThresholds'"),
+    );
   });
 }

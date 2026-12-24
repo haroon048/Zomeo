@@ -10,8 +10,6 @@ class LevelScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    final me = state.me;
-    final need = me.level * 100;
     final perks = [
       ['1-9', 'Bronze frame', 1, 9],
       ['10-24', 'Silver frame, entry sound', 10, 24],
@@ -68,71 +66,22 @@ class LevelScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            gradient: AppTheme.goldGradient,
-                            borderRadius: BorderRadius.circular(999),
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppTheme.gold.withValues(alpha: 0.45),
-                                blurRadius: 12,
-                              ),
-                            ],
-                          ),
-                          child: Text(
-                            'Lv ${me.level}',
-                            style: const TextStyle(
-                              fontFamily: AppTheme.displayFont,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                              color: AppTheme.darkText,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            '${state.xp} / $need XP',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTheme.body(
-                              15,
-                              weight: FontWeight.w800,
-                              color: AppTheme.champagne,
-                            ),
-                          ),
-                        ),
-                        const Icon(
-                          Icons.workspace_premium,
-                          color: AppTheme.gold2,
-                          size: 26,
-                        ),
-                      ],
+                    _levelProgress(
+                      state: state,
+                      receiving: false,
+                      title: 'Sending level',
+                      level: state.senderLevel,
+                      coins: state.wallet?.totalGiftSent ?? 0,
+                      icon: Icons.card_giftcard,
                     ),
-                    const SizedBox(height: 14),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(999),
-                      child: LinearProgressIndicator(
-                        value: need == 0
-                            ? 0
-                            : (state.xp / need).clamp(0.0, 1.0),
-                        backgroundColor: Colors.black.withValues(alpha: 0.45),
-                        valueColor: const AlwaysStoppedAnimation<Color>(
-                          AppTheme.gold2,
-                        ),
-                        minHeight: 9,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      'Send gifts and spend time in rooms to earn XP. Each coin spent on gifts gives 1 XP.',
-                      style: AppTheme.body(12.5, color: AppTheme.muted),
+                    const SizedBox(height: 18),
+                    _levelProgress(
+                      state: state,
+                      receiving: true,
+                      title: 'Receiving level',
+                      level: state.receiverLevel,
+                      coins: state.wallet?.totalGiftReceived ?? 0,
+                      icon: Icons.favorite,
                     ),
                   ],
                 ),
@@ -172,9 +121,7 @@ class LevelScreen extends StatelessWidget {
                         borderRadius: BorderRadius.circular(14),
                         boxShadow: [
                           BoxShadow(
-                            color: (earned
-                                    ? AppTheme.gold
-                                    : Colors.black)
+                            color: (earned ? AppTheme.gold : Colors.black)
                                 .withValues(alpha: earned ? 0.38 : 0.35),
                             blurRadius: earned ? 16 : 8,
                             offset: const Offset(0, 5),
@@ -234,7 +181,8 @@ class LevelScreen extends StatelessWidget {
               const SizedBox(height: 10),
               ...perks.map((p) {
                 final active =
-                    me.level >= (p[2] as int) && me.level <= (p[3] as int);
+                    state.senderLevel >= (p[2] as int) &&
+                    state.senderLevel <= (p[3] as int);
                 return Container(
                   margin: const EdgeInsets.only(bottom: 9),
                   padding: const EdgeInsets.symmetric(
@@ -285,9 +233,7 @@ class LevelScreen extends StatelessWidget {
                             fontFamily: AppTheme.bodyFont,
                             fontSize: 12.5,
                             fontWeight: FontWeight.w800,
-                            color: active
-                                ? AppTheme.darkText
-                                : AppTheme.gold2,
+                            color: active ? AppTheme.darkText : AppTheme.gold2,
                           ),
                         ),
                       ),
@@ -316,6 +262,78 @@ class LevelScreen extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _levelProgress({
+    required AppState state,
+    required bool receiving,
+    required String title,
+    required int level,
+    required int coins,
+    required IconData icon,
+  }) {
+    final current = state.appConfig.levelThreshold(
+      receiving: receiving,
+      level: level,
+    );
+    final isMax = level >= 70;
+    final next = isMax
+        ? current
+        : state.appConfig.levelThreshold(
+            receiving: receiving,
+            level: level + 1,
+          );
+    final progress = isMax || next <= current
+        ? 1.0
+        : ((coins - current) / (next - current)).clamp(0.0, 1.0);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(icon, color: AppTheme.gold2, size: 22),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                '$title  Lv $level',
+                style: AppTheme.body(
+                  15,
+                  weight: FontWeight.w800,
+                  color: AppTheme.champagne,
+                ),
+              ),
+            ),
+            Text(
+              isMax
+                  ? '${state.formatNumber(coins)} coins'
+                  : '${state.formatNumber(coins)} / ${state.formatNumber(next)} coins',
+              style: AppTheme.body(
+                12.5,
+                weight: FontWeight.w700,
+                color: AppTheme.muted,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 9),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(999),
+          child: LinearProgressIndicator(
+            value: progress,
+            backgroundColor: Colors.black.withValues(alpha: 0.45),
+            valueColor: const AlwaysStoppedAnimation<Color>(AppTheme.gold2),
+            minHeight: 9,
+          ),
+        ),
+        const SizedBox(height: 7),
+        Text(
+          isMax
+              ? 'Maximum level reached.'
+              : '${state.formatNumber(next - coins)} more ${receiving ? 'received' : 'sent'} gift coins for Lv ${level + 1}.',
+          style: AppTheme.body(12.5, color: AppTheme.muted),
+        ),
+      ],
     );
   }
 }

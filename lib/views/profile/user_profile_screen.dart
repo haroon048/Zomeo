@@ -390,24 +390,39 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                             ),
                           ],
                           const SizedBox(height: 10),
-                          ProfileTags(
-                            level: user.level,
-                            charm: isOwn ? state.fansCount : 0,
-                            vipTier: isOwn ? state.vipTier : user.vipTier,
-                            svipTier: isOwn
-                                ? state.svipTier
-                                : (profile?.svipTier ?? 0),
-                            familyName: profile?.familyId == 'sweet-family'
-                                ? 'Sweet Family'
-                                : '',
-                            tags: profile?.tags ?? const [],
-                            agencyId: profile?.agencyId ?? '',
-                            bdId: profile?.bdId ?? '',
-                            hostAgencyId: profile?.hostAgencyId ?? '',
-                            vipTag: VipTag(
-                              tier: isOwn ? state.vipTier : user.vipTier,
+                          StreamBuilder<WalletModel?>(
+                            stream: profile == null || Firebase.apps.isEmpty
+                                ? null
+                                : state.economyService.walletStream(
+                                    profile!.uid,
+                                  ),
+                            builder: (_, walletSnapshot) => ProfileTags(
+                              level: isOwn
+                                  ? state.senderLevel
+                                  : state.senderLevelForWallet(
+                                      walletSnapshot.data,
+                                    ),
+                              charm: isOwn
+                                  ? state.receiverLevel
+                                  : state.receiverLevelForWallet(
+                                      walletSnapshot.data,
+                                    ),
+                              vipTier: isOwn ? state.vipTier : user.vipTier,
+                              svipTier: isOwn
+                                  ? state.svipTier
+                                  : (profile?.svipTier ?? 0),
+                              familyName: profile?.familyId == 'sweet-family'
+                                  ? 'Sweet Family'
+                                  : '',
+                              tags: profile?.tags ?? const [],
+                              agencyId: profile?.agencyId ?? '',
+                              bdId: profile?.bdId ?? '',
+                              hostAgencyId: profile?.hostAgencyId ?? '',
+                              vipTag: VipTag(
+                                tier: isOwn ? state.vipTier : user.vipTier,
+                              ),
+                              showTierTag: false,
                             ),
-                            showTierTag: false,
                           ),
                         ],
                       ),

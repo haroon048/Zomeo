@@ -38,6 +38,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
   final _roomAnnouncementCtrl = TextEditingController();
   final _roomBgCtrl = TextEditingController();
   final _priceCtrl = TextEditingController();
+  final _levelThresholdCtrl = TextEditingController();
   final _giftIdCtrl = TextEditingController();
   final _giftNameCtrl = TextEditingController();
   final _giftPriceCtrl = TextEditingController();
@@ -64,6 +65,8 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
   StoreItem? _tierEntryItem;
   bool _priceSvip = false;
   int _priceTier = 1;
+  bool _levelReceiving = false;
+  int _levelTier = 2;
   bool _entryEnabled = true;
   bool _levelEntryEnabled = true;
   bool _bannerEnabled = true;
@@ -103,6 +106,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
     super.initState();
     _dashboard = _service.dashboard();
     _priceCtrl.text = '${EconomyCatalog.vipPrices.first}';
+    _syncLevelThresholdField();
     _configSub = _service.configStream().listen(
       (config) {
         if (!mounted || config.isEmpty) return;
@@ -116,6 +120,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
           _bannerEnabled = _config.bannerEnabled;
           _maintenance = config['maintenanceMode'] == true;
           _syncPriceField();
+          _syncLevelThresholdField();
           _badWordsCtrl.text = config['badWords'] is List
               ? (config['badWords'] as List).join(', ')
               : AppConfig.defaultBadWords.join(', ');
@@ -148,6 +153,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
       _roomAnnouncementCtrl,
       _roomBgCtrl,
       _priceCtrl,
+      _levelThresholdCtrl,
       _giftIdCtrl,
       _giftNameCtrl,
       _giftPriceCtrl,
@@ -178,6 +184,11 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
     final tier = _priceTier.clamp(1, _priceSvip ? 5 : 8);
     _priceCtrl.text = '${_panelPrice(_priceSvip, tier)}';
     _levelEntryEnabled = _config.entryEnabled(svip: _priceSvip, tier: tier);
+  }
+
+  void _syncLevelThresholdField() {
+    _levelThresholdCtrl.text =
+        '${_config.levelThreshold(receiving: _levelReceiving, level: _levelTier)}';
   }
 
   Future<void> _run(Future<void> Function() fn, String ok) async {
@@ -861,6 +872,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                 ]),
               _roomCard(manager),
               if (manager.isGlobalManager) _priceCard(manager),
+              if (manager.isGlobalManager) _levelThresholdCard(manager),
               if (manager.isGlobalManager) _giftCard(manager),
               _earningCard(manager),
               _settingsCard(manager),
@@ -1964,6 +1976,153 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                     },
                   ),
                   'The $label$tier price and entry setting have been saved.',
+                );
+              },
+      ),
+    ]);
+  }
+
+  Widget _levelThresholdCard(AdminUser manager) {
+    final side = _levelReceiving ? 'Receiving' : 'Sending';
+    final previous = _levelTier <= 1
+        ? null
+        : _config.levelThreshold(
+            receiving: _levelReceiving,
+            level: _levelTier - 1,
+          );
+    final next = _levelTier >= AppConfig.maxLevel
+        ? null
+        : _config.levelThreshold(
+            receiving: _levelReceiving,
+            level: _levelTier + 1,
+          );
+    return _card('Sending / Receiving Level Thresholds', [
+      _note(
+        'Set the lifetime gift coins needed for each level. '
+        'Sending (LV) uses total gift coins sent. Receiving (heart) '
+        'uses total gift coins received. The saved threshold applies '
+        'to every user immediately. Only a Global Manager can save it.',
+      ),
+      const SizedBox(height: 10),
+      Wrap(
+        spacing: 8,
+        children: [
+          ChoiceChip(
+            label: const Text('Sending LV'),
+            selected: !_levelReceiving,
+            selectedColor: const Color(0xFFFFC400),
+            onSelected: (_) => setState(() {
+              _levelReceiving = false;
+              _syncLevelThresholdField();
+            }),
+          ),
+          ChoiceChip(
+            label: const Text('Receiving Heart'),
+            selected: _levelReceiving,
+            selectedColor: const Color(0xFFFFC400),
+            onSelected: (_) => setState(() {
+              _levelReceiving = true;
+              _syncLevelThresholdField();
+            }),
+          ),
+        ],
+      ),
+      const SizedBox(height: 10),
+      _label('Level'),
+      DropdownButtonFormField<int>(
+        initialValue: _levelTier,
+        dropdownColor: const Color(0xFF241806),
+        style: const TextStyle(color: Colors.white),
+        decoration: InputDecoration(
+          filled: true,
+          fillColor: const Color(0xFF171006),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: Color(0xFF5C4300)),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: Color(0xFF5C4300)),
+          ),
+        ),
+        items: [
+          for (var level = 1; level <= AppConfig.maxLevel; level++)
+            DropdownMenuItem(value: level, child: Text('Level $level')),
+        ],
+        onChanged: (value) {
+          if (value == null) return;
+          setState(() {
+            _levelTier = value;
+            _syncLevelThresholdField();
+          });
+        },
+      ),
+      const SizedBox(height: 10),
+      _field(_levelThresholdCtrl, '$side Level $_levelTier coins needed'),
+      const SizedBox(height: 8),
+      _note(
+        _levelTier == 1
+            ? 'Level 1 always starts at 0 coins.'
+            : 'Must be more than Level ${_levelTier - 1} ($previous coins)'
+                  '${next == null ? '.' : ' and less than Level ${_levelTier + 1} ($next coins).'} '
+                  'Default: ${AppConfig.defaultLevelThreshold(_levelTier)} coins.',
+      ),
+      const SizedBox(height: 10),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          ActionChip(
+            label: const Text('Use Default'),
+            onPressed: () => setState(() {
+              _levelThresholdCtrl.text =
+                  '${AppConfig.defaultLevelThreshold(_levelTier)}';
+            }),
+          ),
+        ],
+      ),
+      const SizedBox(height: 10),
+      _goldButton(
+        'Save $side Level $_levelTier Threshold',
+        _busy || !manager.isGlobalManager
+            ? null
+            : () async {
+                final coins = int.tryParse(
+                  _levelThresholdCtrl.text.trim().replaceAll(',', ''),
+                );
+                final valid =
+                    coins != null &&
+                    coins >= 0 &&
+                    coins <= AppConfig.maxLevelThreshold &&
+                    (_levelTier == 1
+                        ? coins == 0
+                        : coins > (previous ?? 0) &&
+                              (next == null || coins < next));
+                if (!valid) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        _levelTier == 1
+                            ? 'Level 1 threshold must be 0 coins.'
+                            : 'Enter coins between ${previous! + 1} and '
+                                  '${next == null ? AppConfig.maxLevelThreshold : next - 1}.',
+                      ),
+                    ),
+                  );
+                  return;
+                }
+                await _run(
+                  () => _service.saveConfig(
+                    manager: manager,
+                    values: {
+                      _levelReceiving
+                          ? 'receiverLevelThresholds'
+                          : 'senderLevelThresholds': {
+                        '$_levelTier': coins,
+                      },
+                    },
+                  ),
+                  '$side Level $_levelTier threshold saved at $coins coins.',
                 );
               },
       ),
