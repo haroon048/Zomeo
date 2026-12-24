@@ -558,6 +558,7 @@ class ManagerService {
     String agencyId = '',
     String bdId = '',
     bool syncSuperAdmin = true,
+    bool syncRoles = true,
   }) async {
     _scope(manager, target);
     if (!manager.isGlobalManager) {
@@ -622,28 +623,67 @@ class ManagerService {
         'Only a Global Manager can grant or remove the Manager tag.',
       );
     }
+    // Removing a tag must also clear the field that used to
+    // re-create it on the profile. The panel passes the old
+    // Agency/BD code text back in, so honour the untick over the
+    // stale code. Host assignment is cleared by the Global
+    // Manager, the only actor allowed to remove the Host tag.
+    final removedTags = target.tags
+        .map((t) => t.trim().toLowerCase())
+        .toSet()
+        .difference(tags.map((t) => t.trim().toLowerCase()).toSet());
     await _db.collection('users').doc(target.uid).update({
       'tags': cleanTags(tags),
-      'agencyId': agencyId.trim(),
-      'bdId': bdId.trim(),
+      'agencyId': removedTags.contains('agency') ? '' : agencyId.trim(),
+      'bdId': removedTags.contains('bd') ? '' : bdId.trim(),
+      if (removedTags.contains('host') && manager.isGlobalManager)
+        'hostAgencyId': '',
       'updatedAt': FieldValue.serverTimestamp(),
     });
-    if (syncSuperAdmin && (manager.isGlobalManager || manager.isPanelManager)) {
-      if (hasSuperAdmin) {
-        // Repair older grants too: tag already present but the
-        // adminUsers panel role missing must still be created.
-        if (await _adminRoleOf(target.uid) != 'superadmin') {
-          final refreshed = await findUser(target.uid) ?? target;
-          await grantRole(
-            manager: manager,
-            target: refreshed,
-            role: 'superadmin',
-            country: '',
-          );
-        }
-      } else if (!hasSuperAdmin && hadSuperAdmin) {
-        await _syncSuperAdminAfterRevoke(manager, target);
+    if (!syncRoles || !syncSuperAdmin) return;
+    if (hasSuperAdmin && (manager.isGlobalManager || manager.isPanelManager)) {
+      // Repair older grants too: tag already present but the
+      // adminUsers panel role missing must still be created.
+      if (await _adminRoleOf(target.uid) != 'superadmin') {
+        final refreshed = await findUser(target.uid) ?? target;
+        await grantRole(
+          manager: manager,
+          target: refreshed,
+          role: 'superadmin',
+          country: '',
+        );
       }
+    }
+    // A removed role tag must also close its panel/center.
+    // Otherwise the role doc keeps the center open and Me keeps
+    // deriving the Global Manager / Super Admin tag from it.
+    const tagRoles = <String, String>{
+      'global manager': 'globalmanager',
+      'manager': 'manager',
+      'super admin': 'superadmin',
+      'admin': 'admin',
+      'bd': 'bd',
+      'agency': 'agency',
+      'cs': 'cs',
+      'cs leader': 'csleader',
+      'moderator': 'moderator',
+    };
+    final removedRoles = removedTags
+        .map((tag) => tagRoles[tag])
+        .whereType<String>()
+        .toSet();
+    if (removedRoles.isEmpty) return;
+    final existingRole = await _adminRoleOf(target.uid);
+    if (!removedRoles.contains(existingRole)) return;
+    final allowedSync = manager.isGlobalManager
+        ? removedRoles
+        : await _allowedBundleRoles(manager);
+    if (allowedSync.contains(existingRole)) {
+      await revokeRole(
+        manager: manager,
+        targetUid: target.uid,
+        targetNickname: target.nickname,
+      );
     }
   }
 
@@ -713,28 +753,27 @@ class ManagerService {
       };
       return '${bundle.$1} tag and frame applied to ${target.nickname}.$center';
     }
-    final ownCode = target.zomeoId.trim().isNotEmpty
-        ? target.zomeoId.trim()
-        : target.uid;
     await setTags(
       manager: manager,
       target: target,
       tags: target.tags
           .where((t) => t.trim().toLowerCase() != bundle.$1.toLowerCase())
           .toList(),
-      agencyId:
-          role == 'agency' &&
-              (target.agencyId.trim() == ownCode ||
-                  target.agencyId.trim() == target.uid)
-          ? ''
-          : target.agencyId,
-      bdId:
-          role == 'bd' &&
-              (target.bdId.trim() == ownCode ||
-                  target.bdId.trim() == target.uid)
-          ? ''
-          : target.bdId,
+      // Removing the bundle clears its code whatever value was
+      // saved; a leftover custom code used to bring the tag back.
+      agencyId: role == 'agency' ? '' : target.agencyId,
+      bdId: role == 'bd' ? '' : target.bdId,
+      syncRoles: false,
     );
+    if (role == 'host' && target.hostAgencyId.trim().isNotEmpty) {
+      final refreshedHost = await findUser(target.uid) ?? target;
+      await transfer(
+        manager: manager,
+        target: refreshedHost,
+        field: 'hostAgencyId',
+        value: '',
+      );
+    }
     final refreshed = await findUser(target.uid) ?? target;
     await revokeItem(manager: manager, target: refreshed, item: frame);
     if (role != 'host' && await _adminRoleOf(target.uid) == role) {
@@ -998,8 +1037,22 @@ class ManagerService {
       );
     if (!['hostAgencyId', 'agencyId', 'bdId'].contains(field))
       throw Exception('Invalid transfer field.');
+    // Keep the profile tag in step with the assignment: removing
+    // the host/agency/BD also removes its tag, transferring it
+    // keeps (or restores) the tag.
+    final tag = switch (field) {
+      'hostAgencyId' => 'Host',
+      'agencyId' => 'Agency',
+      _ => 'BD',
+    };
+    final tags = value.trim().isEmpty
+        ? target.tags
+              .where((t) => t.trim().toLowerCase() != tag.toLowerCase())
+              .toList()
+        : cleanTags([...target.tags, tag]);
     await _db.collection('users').doc(target.uid).update({
       field: value.trim(),
+      'tags': tags,
       'updatedAt': FieldValue.serverTimestamp(),
     });
   }
@@ -1194,49 +1247,50 @@ class ManagerService {
       'createdAt': FieldValue.serverTimestamp(),
     });
     await batch.commit();
-    if (existingRole == 'manager' && manager.isGlobalManager) {
-      final target = await findUser(targetUid);
-      if (target != null &&
-          target.tags.any((t) => t.trim().toLowerCase() == 'manager')) {
-        await setTags(
-          manager: manager,
-          target: target,
-          tags: target.tags
-              .where((t) => t.trim().toLowerCase() != 'manager')
-              .toList(),
-          agencyId: target.agencyId,
-          bdId: target.bdId,
-        );
-      }
+    // Removing panel/center access also removes its profile tag
+    // (and agency/BD code). Before, only Manager and Super Admin
+    // tags were cleaned, so a removed Admin/BD/Agency/Global
+    // Manager tag kept showing on the profile.
+    const roleTags = <String, String>{
+      'globalmanager': 'Global Manager',
+      'manager': 'Manager',
+      'superadmin': 'Super Admin',
+      'admin': 'Admin',
+      'bd': 'BD',
+      'agency': 'Agency',
+      'cs': 'CS',
+      'csleader': 'CS Leader',
+      'moderator': 'Moderator',
+    };
+    final roleTag = roleTags[existingRole];
+    final target = await findUser(targetUid);
+    if (target != null && roleTag != null) {
+      await setTags(
+        manager: manager,
+        target: target,
+        tags: target.tags
+            .where((t) => t.trim().toLowerCase() != roleTag.toLowerCase())
+            .toList(),
+        agencyId: existingRole == 'agency' ? '' : target.agencyId,
+        bdId: existingRole == 'bd' ? '' : target.bdId,
+        syncSuperAdmin: false,
+        syncRoles: false,
+      );
     }
     if (existingRole == 'superadmin' &&
-        (manager.isGlobalManager || manager.isPanelManager)) {
-      // Removing the panel also removes the Super Admin tag+frame.
-      final target = await findUser(targetUid);
-      if (target != null) {
-        if (target.tags.any((t) => t.trim().toLowerCase() == 'super admin')) {
-          await setTags(
-            manager: manager,
-            target: target,
-            tags: target.tags
-                .where((t) => t.trim().toLowerCase() != 'super admin')
-                .toList(),
-            agencyId: target.agencyId,
-            bdId: target.bdId,
-            syncSuperAdmin: false,
-          );
-        }
-        final refreshed = await findUser(targetUid) ?? target;
-        final frame = EconomyCatalog.storeItems.firstWhere(
-          (item) => item.id == 'super-admin-frame',
-        );
-        await revokeItem(
-          manager: manager,
-          target: refreshed,
-          item: frame,
-          syncSuperAdmin: false,
-        );
-      }
+        (manager.isGlobalManager || manager.isPanelManager) &&
+        target != null) {
+      // Removing the panel also removes the Super Admin frame.
+      final refreshed = await findUser(targetUid) ?? target;
+      final frame = EconomyCatalog.storeItems.firstWhere(
+        (item) => item.id == 'super-admin-frame',
+      );
+      await revokeItem(
+        manager: manager,
+        target: refreshed,
+        item: frame,
+        syncSuperAdmin: false,
+      );
     }
   }
 

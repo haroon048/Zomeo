@@ -1791,25 +1791,29 @@ class _RoomScreenState extends State<RoomScreen> {
         : (member?.nickname ?? '').isNotEmpty
         ? member!.nickname
         : m.sender;
-    // One tier everywhere: live profile/member tier wins over the
-    // tier snapshot saved in an old message doc.
+    // One tier everywhere: the live profile/member value wins over
+    // the snapshot saved in an old message doc, including zero /
+    // empty after a removal. Falling back to the snapshot (or
+    // unioning its tags) made removed VIP/tags/frames keep
+    // showing on every old chat card.
     final vipTier = isSelfMsg
         ? state.vipTier
-        : (member?.vipTier ?? 0) > 0
-        ? member!.vipTier
+        : member != null
+        ? member.vipTier
         : m.vipTier;
     final svipTier = isSelfMsg
         ? state.svipTier
-        : (member?.svipTier ?? 0) > 0
-        ? member!.svipTier
+        : member != null
+        ? member.svipTier
         : m.svipTier;
-    final frameId = (member?.equippedFrameId ?? '').isNotEmpty
-        ? member!.equippedFrameId
-        : m.equippedFrameId;
+    final frameId = member != null ? member.equippedFrameId : m.equippedFrameId;
     final roleTags = <String>[
-      ...m.senderTags,
-      ...(member?.tags ?? const <String>[]),
-      if (isSelfMsg) ...(state.myProfile?.tags ?? const <String>[]),
+      if (isSelfMsg)
+        ...(state.myProfile?.tags ?? const <String>[])
+      else if (member != null)
+        ...member.tags
+      else
+        ...m.senderTags,
       if (isSelfMsg && state.isGlobalManager) 'Global Manager',
       if (isSelfMsg && state.isSuperAdmin) 'Super Admin',
       if (isHostMsg) 'Host',

@@ -1720,7 +1720,25 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
             final data = snap.data();
             if (data == null) return;
             final profile = UserProfile.fromMap(profileUid, data);
+            final previous = myProfile;
             myProfile = profile;
+            // A panel tag/frame/tier removal must reach the room
+            // member doc too, or other phones keep rendering the
+            // removed tag from the stale member snapshot.
+            final room = currentRoom;
+            if (previous != null &&
+                room != null &&
+                room.isReal &&
+                (previous.tags.join('|') != profile.tags.join('|') ||
+                    previous.equippedFrameId != profile.equippedFrameId ||
+                    previous.equippedSeatFrameId !=
+                        profile.equippedSeatFrameId ||
+                    previous.vipTier != profile.vipTier ||
+                    previous.svipTier != profile.svipTier ||
+                    previous.familyId != profile.familyId ||
+                    previous.avatarUrl != profile.avatarUrl)) {
+              unawaited(roomService.syncMemberDecor(room.id, profile));
+            }
             me = AppUser(
               id: int.tryParse(profile.zomeoId) ?? me.id,
               uid: profile.uid,

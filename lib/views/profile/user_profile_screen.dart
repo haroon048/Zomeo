@@ -37,6 +37,10 @@ class UserProfileScreen extends StatefulWidget {
   final UserProfile? profile;
   const UserProfileScreen({super.key, required this.userId, this.profile});
 
+  @visibleForTesting
+  static UserProfile mergeProfiles(UserProfile? partial, UserProfile? live) =>
+      _UserProfileScreenState.mergeProfiles(partial, live);
+
   @override
   State<UserProfileScreen> createState() => _UserProfileScreenState();
 }
@@ -61,18 +65,18 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   UserProfile? get profile => _liveProfile ?? widget.profile;
 
   /// Merge the caller's partial snapshot (seat/chat/members, which
-  /// carries the numeric ID, VIP/SVIP tiers and role tags) with the
-  /// live users document. A field that is empty/zero on one side
-  /// must never erase the real value from the other side — that is
-  /// how the profile showed "ID 0" with no tags.
-  static UserProfile _merge(UserProfile? partial, UserProfile? live) {
+  /// carries the numeric ID) with the live users document. Identity
+  /// fields fall back to the snapshot so the profile never shows
+  /// "ID 0", but everything a panel can remove — tags, agency/BD/
+  /// host codes, VIP/SVIP tiers, family and equipped decor — comes
+  /// from the live document exactly. Unioning the snapshot tags (or
+  /// picking its codes/tiers when live is empty/zero) made removed
+  /// tags keep showing on the profile forever.
+  @visibleForTesting
+  static UserProfile mergeProfiles(UserProfile? partial, UserProfile? live) {
     if (partial == null) return live!;
     if (live == null) return partial;
     String pick(String a, String b) => a.trim().isNotEmpty ? a : b;
-    final tags = <String>[...live.tags];
-    for (final t in partial.tags) {
-      if (!tags.any((e) => e.toLowerCase() == t.toLowerCase())) tags.add(t);
-    }
     return UserProfile(
       uid: live.uid,
       email: pick(live.email, partial.email),
@@ -84,36 +88,25 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       bio: pick(live.bio, partial.bio),
       isAnonymous: live.isAnonymous,
       avatarUrl: pick(live.avatarUrl, partial.avatarUrl),
-      familyId: pick(live.familyId, partial.familyId),
-      equippedFrameId: pick(live.equippedFrameId, partial.equippedFrameId),
-      equippedSeatFrameId: pick(
-        live.equippedSeatFrameId,
-        partial.equippedSeatFrameId,
-      ),
-      equippedMicWaveId: pick(
-        live.equippedMicWaveId,
-        partial.equippedMicWaveId,
-      ),
-      equippedVehicleId: pick(
-        live.equippedVehicleId,
-        partial.equippedVehicleId,
-      ),
-      equippedEntryId: pick(live.equippedEntryId, partial.equippedEntryId),
+      familyId: live.familyId,
+      equippedFrameId: live.equippedFrameId,
+      equippedSeatFrameId: live.equippedSeatFrameId,
+      equippedMicWaveId: live.equippedMicWaveId,
+      equippedVehicleId: live.equippedVehicleId,
+      equippedEntryId: live.equippedEntryId,
       avatarPreset: pick(live.avatarPreset, partial.avatarPreset),
       age: live.age > 0 ? live.age : partial.age,
       zomeoId: pick(
         live.zomeoId == '0' ? '' : live.zomeoId,
         partial.zomeoId == '0' ? '' : partial.zomeoId,
       ),
-      tags: tags,
-      agencyId: pick(live.agencyId, partial.agencyId),
-      bdId: pick(live.bdId, partial.bdId),
-      hostAgencyId: pick(live.hostAgencyId, partial.hostAgencyId),
-      vipTier: live.vipTier > partial.vipTier ? live.vipTier : partial.vipTier,
-      svipTier: live.svipTier > partial.svipTier
-          ? live.svipTier
-          : partial.svipTier,
-      goldenId: live.goldenId || partial.goldenId,
+      tags: live.tags,
+      agencyId: live.agencyId,
+      bdId: live.bdId,
+      hostAgencyId: live.hostAgencyId,
+      vipTier: live.vipTier,
+      svipTier: live.svipTier,
+      goldenId: live.goldenId,
       profileComplete: live.profileComplete || partial.profileComplete,
       settings: live.settings,
     );
@@ -215,7 +208,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           state,
           snapshot.data == null
               ? profile
-              : _merge(widget.profile, snapshot.data),
+              : mergeProfiles(widget.profile, snapshot.data),
         ),
       );
     }

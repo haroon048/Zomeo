@@ -1237,10 +1237,11 @@ class ProfileTags extends StatelessWidget {
         roles.add(clean);
     }
 
+    // The saved tags list is the only source for role badges.
+    // Agency/BD/host codes must not re-create a badge here: when a
+    // panel removes the Agency, BD or Host tag, the profile has to
+    // stop showing it even if an old code field is still present.
     for (final t in tags) add(t);
-    if (hostAgencyId.isNotEmpty) add('Host');
-    if (agencyId.isNotEmpty) add('Agency');
-    if (bdId.isNotEmpty) add('BD');
     const order = [
       'owner',
       'super admin',

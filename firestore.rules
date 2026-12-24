@@ -803,7 +803,21 @@ service cloud.firestore {
           (
             isAgencyManagerOfHost(uid)
             && request.resource.data.get('hostAgencyId','') in ['', request.auth.uid]
-            && request.resource.data.get('tags', []) == resource.data.get('tags', [])
+            && (
+              request.resource.data.get('tags', []) == resource.data.get('tags', [])
+              || (
+                // Removing the host also removes only the Host
+                // tag, so it stops showing on their profile.
+                request.resource.data.get('hostAgencyId','') == ''
+                && request.resource.data.get('tags', []) is list
+                && request.resource.data.get('tags', [])
+                      .removeAll(resource.data.get('tags', []))
+                      .size() == 0
+                && resource.data.get('tags', [])
+                      .removeAll(request.resource.data.get('tags', []))
+                      .hasOnly(['Host'])
+              )
+            )
           )
           || (
             (resource.data.get('hostAgencyId','') == ''

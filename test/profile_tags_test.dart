@@ -17,7 +17,7 @@ void main() {
             charm: 29,
             svipTier: 5,
             familyName: 'Sweet Family',
-            tags: ['Owner', 'BD', 'Agent', 'Admin', 'CS'],
+            tags: ['Owner', 'BD', 'Agent', 'Admin', 'CS', 'Host', 'Agency'],
             agencyId: 'A1',
             bdId: 'B1',
             hostAgencyId: 'H1',

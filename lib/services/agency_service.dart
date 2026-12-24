@@ -476,6 +476,9 @@ class AgencyService {
     final batch = firestore.batch();
     batch.update(firestore.collection('users').doc(host.uid), {
       'hostAgencyId': '',
+      // The Host tag goes with the assignment; leaving it in the
+      // tags list kept it on the removed host's profile.
+      'tags': host.tags.where((t) => t.trim().toLowerCase() != 'host').toList(),
       'updatedAt': FieldValue.serverTimestamp(),
     });
     batch.set(
@@ -496,6 +499,9 @@ class AgencyService {
     for (final host in hosts) {
       batch.update(firestore.collection('users').doc(host.uid), {
         'hostAgencyId': '',
+        'tags': host.tags
+            .where((t) => t.trim().toLowerCase() != 'host')
+            .toList(),
         'updatedAt': FieldValue.serverTimestamp(),
       });
       batch.set(
