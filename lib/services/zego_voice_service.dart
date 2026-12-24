@@ -34,6 +34,8 @@ class ZegoVoiceService {
   final Map<String, double> _levels = {};
   int _generation = 0;
   int _publishRetries = 0;
+  bool _permissionGranted = false;
+  Future<void> _syncChain = Future.value();
 
   VoiceStatus get status => _status;
   String? get roomId => _roomId;
@@ -46,8 +48,11 @@ class ZegoVoiceService {
     final mic = _localMuted ? 'mic muted' : 'mic open';
     final login = _loggedIn ? 'room joined' : 'room not joined';
     final publish = _publishing ? 'publishing' : 'not publishing';
+    final permission = _permissionGranted
+        ? 'mic permission granted'
+        : 'mic permission NOT granted';
     return '${ZegoConfig.buildDiagnostic}, $login, $seat, $mic, '
-        '$publish, streams ${_remoteStreams.length} remote'
+        '$publish, $permission, streams ${_remoteStreams.length} remote'
         '${_lastError == null ? '' : ', last error $_lastError'}';
   }
 
@@ -130,7 +135,15 @@ class ZegoVoiceService {
           config: ZegoRoomConfig.defaultConfig()..isUserStatusNotify = true,
         );
       }
-      if (generation != _generation) return false;
+      if (generation != _generation) {
+        // Login may have completed natively after stop()/timeout
+        // raced us. Leaving that session alive makes the next
+        // loginRoom fail (already logged in) and voice stays dead.
+        try {
+          await engine.logoutRoom();
+        } catch (_) {}
+        return false;
+      }
       if (result.errorCode != 0) {
         _lastError = 'Zego login ${result.errorCode}';
         await stop();
@@ -179,9 +192,15 @@ class ZegoVoiceService {
             }
             if (updateType == ZegoUpdateType.Add) {
               _remoteStreams[stream.streamID] = stream.user.userID;
-              unawaited(
-                ZegoExpressEngine.instance.startPlayingStream(stream.streamID),
-              );
+              unawaited(() async {
+                await ZegoExpressEngine.instance.startPlayingStream(
+                  stream.streamID,
+                );
+                await ZegoExpressEngine.instance.setPlayVolume(
+                  stream.streamID,
+                  100,
+                );
+              }());
             } else {
               _remoteStreams.remove(stream.streamID);
               _levels.remove(stream.user.userID);
@@ -197,6 +216,11 @@ class ZegoVoiceService {
           if (generation != _generation) return;
           if (state == ZegoPublisherState.Publishing) {
             _publishRetries = 0;
+            _publishing = true;
+            // Re-apply the mute state now the stream is really up:
+            // a mute set before publishing started is not guaranteed
+            // to survive publish start on every SDK build.
+            unawaited(ZegoExpressEngine.instance.muteMicrophone(_localMuted));
           } else if (state == ZegoPublisherState.NoPublish && errorCode != 0) {
             _publishing = false;
             if (_loggedIn && _localSeated && _publishRetries < 3) {
@@ -228,8 +252,14 @@ class ZegoVoiceService {
     ZegoExpressEngine.onRoomStateUpdate =
         (roomID, state, errorCode, extendedData) {
           if (generation != _generation) return;
-          if (state == ZegoRoomState.Disconnected && errorCode != 0) {
-            _setStatus(VoiceStatus.error, 'Zego room $errorCode');
+          if (state == ZegoRoomState.Disconnected) {
+            // Kicked / repeated login (same account on two phones) /
+            // network drop all land here, sometimes with errorCode 0.
+            // Ignoring it left a logged-out engine that looked
+            // connected in the UI and never carried voice again.
+            _loggedIn = false;
+            _publishing = false;
+            _setStatus(VoiceStatus.error, 'Zego room disconnected $errorCode');
           } else if (state == ZegoRoomState.Connected) {
             _refreshStatus();
           }
@@ -270,9 +300,12 @@ class ZegoVoiceService {
     // (online flag / seat not yet mirrored), and gating on it left
     // the mic silent with no error. Zego handles all 15 seats.
     _localAllowed = localSeated && _myUid != null;
-    if (!_loggedIn) return true;
     if (requestPermission && localSeated) {
+      // Request even while login is still in flight: returning early
+      // here meant unmute during login never asked, the UI showed
+      // mic open, and publish later ran without permission (silence).
       final permission = await Permission.microphone.request();
+      _permissionGranted = permission.isGranted;
       if (!permission.isGranted) {
         _setStatus(
           VoiceStatus.permissionDenied,
@@ -281,22 +314,50 @@ class ZegoVoiceService {
         return false;
       }
     }
+    if (!_loggedIn) return true;
     await _syncPublish();
     _refreshStatus();
     return true;
   }
 
-  Future<void> _syncPublish() async {
+  /// Serialized: heartbeat member updates, seat changes and mute
+  /// toggles all call this; concurrent runs raced start/stop
+  /// publishing against each other and could leave the stream
+  /// stopped while _publishing said true (or the reverse).
+  Future<void> _syncPublish() {
+    final run = _syncChain.then((_) => _syncPublishNow());
+    _syncChain = run.then((_) {}, onError: (Object _) {});
+    return run;
+  }
+
+  Future<void> _syncPublishNow() async {
     if (!_loggedIn || _myUid == null) return;
     final engine = ZegoExpressEngine.instance;
     final shouldPublish = _localSeated && _localAllowed;
     try {
       if (shouldPublish && !_publishing) {
+        // Never start publishing before mic permission is granted.
+        // Auto-seat (host personal room, muted) used to publish a
+        // silent stream with no permission; unmuting afterwards only
+        // flipped muteMicrophone on that dead capture, so voice
+        // never went out. Publish fresh once permission exists.
+        final permission = await Permission.microphone.status;
+        _permissionGranted = permission.isGranted;
+        if (!permission.isGranted) {
+          if (!_localMuted) {
+            _setStatus(
+              VoiceStatus.permissionDenied,
+              'Microphone permission denied',
+            );
+          }
+          return;
+        }
         await engine.enableCamera(false);
         await engine.enableAudioCaptureDevice(true);
-        await engine.startPublishingStream(ZegoConfig.streamIdFor(_myUid!));
         await engine.muteMicrophone(_localMuted);
+        await engine.startPublishingStream(ZegoConfig.streamIdFor(_myUid!));
         _publishing = true;
+        await engine.muteMicrophone(_localMuted);
       } else if (!shouldPublish && _publishing) {
         await engine.stopPublishingStream();
         _publishing = false;
@@ -326,7 +387,6 @@ class ZegoVoiceService {
 
   Future<void> stop() async {
     _generation++;
-    final wasLoggedIn = _loggedIn;
     _loggedIn = false;
     _publishing = false;
     _roomId = null;
@@ -336,10 +396,13 @@ class ZegoVoiceService {
     _localAllowed = false;
     _remoteStreams.clear();
     _levels.clear();
-    if (!wasLoggedIn || !_engineCreated) {
+    if (!_engineCreated) {
       _setStatus(VoiceStatus.idle);
       return;
     }
+    // Always release the native session, even when _loggedIn is
+    // false: login can complete natively after a timeout/stop race,
+    // and that leaked session makes every later loginRoom fail.
     try {
       final engine = ZegoExpressEngine.instance;
       await engine.stopPublishingStream();

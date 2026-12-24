@@ -57,6 +57,7 @@ class HybridVoiceService {
   String? _roomId;
   String? _myUid;
   List<RoomMember> _lastMembers = [];
+  bool _hasMemberUpdate = false;
   bool _lastSeated = false;
   bool _lastMuted = true;
   bool _lastRequestPermission = false;
@@ -82,6 +83,15 @@ class HybridVoiceService {
     _roomId = roomId;
     _myUid = myUid;
     _fellBack = false;
+    // Always tear down BOTH engines first. After a mid-room fallback
+    // the WebRTC engine holds an open mic track and live peers in the
+    // old room; starting Zego on top of it left two engines fighting
+    // over the microphone and voice went silent on the next join.
+    // The seat/member state lives here and is replayed below, so
+    // stopping both loses nothing.
+    await _webrtc.stop();
+    await _zego.stop();
+    if (generation != _generation) return;
     if (_preferZego) {
       _usingZego = true;
       _zegoLive = false;
@@ -89,14 +99,7 @@ class HybridVoiceService {
       if (generation != _generation) return;
       if (ok) {
         _zegoLive = true;
-        if (_lastMembers.isNotEmpty) {
-          await _zego.updateMembers(
-            _lastMembers,
-            localSeated: _lastSeated,
-            localMuted: _lastMuted,
-            requestPermission: _lastRequestPermission,
-          );
-        }
+        await _replayMembers();
         return;
       }
       _usingZego = false;
@@ -104,6 +107,36 @@ class HybridVoiceService {
     }
     if (generation != _generation) return;
     await _webrtc.start(roomId, myUid);
+    if (generation != _generation) return;
+    // The initial-Zego-failure path used to skip this replay, so the
+    // WebRTC fallback started with no members and sat at peers 0/0
+    // (voice neither way) until some later member change arrived.
+    await _replayMembers();
+  }
+
+  /// Re-send the latest seat/member state to whichever engine is
+  /// live. Updates that arrive while an engine is still starting
+  /// (Zego login, WebRTC init) only update the stored state, so the
+  /// engine must be told again once it is actually up. Replay even
+  /// with an empty member list when seated: publish depends on the
+  /// local seat flag, not on the list being non-empty.
+  Future<void> _replayMembers() async {
+    if (!_hasMemberUpdate && !_lastSeated) return;
+    if (_usingZego) {
+      await _zego.updateMembers(
+        _lastMembers,
+        localSeated: _lastSeated,
+        localMuted: _lastMuted,
+        requestPermission: _lastRequestPermission,
+      );
+    } else {
+      await _webrtc.updateMembers(
+        _lastMembers,
+        localSeated: _lastSeated,
+        localMuted: _lastMuted,
+        requestPermission: _lastRequestPermission,
+      );
+    }
   }
 
   Future<void> _fallbackToWebRtc() async {
@@ -115,14 +148,7 @@ class HybridVoiceService {
     _zegoLive = false;
     await _zego.stop();
     await _webrtc.start(_roomId!, _myUid!);
-    if (_lastMembers.isNotEmpty) {
-      await _webrtc.updateMembers(
-        _lastMembers,
-        localSeated: _lastSeated,
-        localMuted: _lastMuted,
-        requestPermission: _lastRequestPermission,
-      );
-    }
+    await _replayMembers();
   }
 
   Future<bool> updateMembers(
@@ -132,6 +158,7 @@ class HybridVoiceService {
     bool requestPermission = false,
   }) {
     _lastMembers = members;
+    _hasMemberUpdate = true;
     _lastSeated = localSeated;
     _lastMuted = localMuted;
     _lastRequestPermission = requestPermission;
@@ -169,13 +196,15 @@ class HybridVoiceService {
     _roomId = null;
     _myUid = null;
     _lastMembers = [];
-    if (_usingZego) {
-      _usingZego = false;
-      _zegoLive = false;
-      await _zego.stop();
-    } else {
-      await _webrtc.stop();
-    }
+    _hasMemberUpdate = false;
+    _lastSeated = false;
+    _lastMuted = true;
+    _usingZego = false;
+    _zegoLive = false;
+    // Stop both: a start may still be in flight on the other engine,
+    // and a leaked native session/mic track silences the next join.
+    await _zego.stop();
+    await _webrtc.stop();
   }
 
   void dispose() {

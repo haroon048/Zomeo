@@ -2100,15 +2100,16 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         } catch (_) {}
       }
       // Start voice before member subscription and personal-room
-      // auto-seat: updates arriving before start were dropped, so no
-      // peer was created until a later member change. A slow or failed
-      // voice start must never block members/chat subscriptions below,
-      // so it is time-boxed and its errors are swallowed here.
-      try {
-        await voiceService
-            .start(room.id, authUid!)
-            .timeout(const Duration(seconds: 8));
-      } catch (_) {}
+      // auto-seat, but do not await it: Zego login (with its retries)
+      // can take longer than any sane timeout, and the old 8s
+      // time-box let join continue while login was still in flight,
+      // racing seat/unmute updates against a half-started engine.
+      // HybridVoiceService stores seat/member state and replays it
+      // to the engine once it is actually up, so fire-and-forget is
+      // safe and members/chat subscriptions are never blocked.
+      unawaited(
+        voiceService.start(room.id, authUid!).catchError((Object _) {}),
+      );
       if (currentRoom?.id == room.id && session == _roomSession) {
         _startPresenceHeartbeat(room.id, authUid!);
         // Host entering their own personal room sits on seat 1 (muted),
