@@ -64,12 +64,14 @@ class RoomService {
         .limit(50)
         .snapshots()
         .map(
-          (snapshot) => snapshot.docs.map((doc) {
-            final data = Map<String, dynamic>.from(doc.data());
-            final created = data['createdAt'];
-            if (created is Timestamp) data['createdAt'] = created.toDate();
-            return RoomModel.fromMap(doc.id, data);
-          }).toList(),
+          (snapshot) => RoomModel.dedupe(
+            snapshot.docs.map((doc) {
+              final data = Map<String, dynamic>.from(doc.data());
+              final created = data['createdAt'];
+              if (created is Timestamp) data['createdAt'] = created.toDate();
+              return RoomModel.fromMap(doc.id, data);
+            }).toList(),
+          ),
         );
   }
 
@@ -82,7 +84,7 @@ class RoomService {
           .limit(10)
           .get();
       if (byNumber.docs.isNotEmpty) {
-        return byNumber.docs.map(_roomFromSnapshot).toList();
+        return RoomModel.dedupe(byNumber.docs.map(_roomFromSnapshot).toList());
       }
     }
     final snapshot = await _rooms
@@ -90,12 +92,14 @@ class RoomService {
         .where('titleLower', isLessThan: '$q\uf8ff')
         .limit(30)
         .get();
-    return snapshot.docs.map((doc) {
-      final data = Map<String, dynamic>.from(doc.data());
-      final created = data['createdAt'];
-      if (created is Timestamp) data['createdAt'] = created.toDate();
-      return RoomModel.fromMap(doc.id, data);
-    }).toList();
+    return RoomModel.dedupe(
+      snapshot.docs.map((doc) {
+        final data = Map<String, dynamic>.from(doc.data());
+        final created = data['createdAt'];
+        if (created is Timestamp) data['createdAt'] = created.toDate();
+        return RoomModel.fromMap(doc.id, data);
+      }).toList(),
+    );
   }
 
   Future<RoomModel> createRoom({
@@ -108,6 +112,21 @@ class RoomService {
     required int themeIndex,
   }) async {
     final cleanTitle = title.trim();
+    // Double-tap / retry must not create the same room twice: if this
+    // host already has a room with this name, open that one instead.
+    try {
+      final existing = await _rooms
+          .where('hostUid', isEqualTo: host.uid)
+          .where('titleLower', isEqualTo: cleanTitle.toLowerCase())
+          .limit(5)
+          .get();
+      if (existing.docs.isNotEmpty) {
+        final copies = existing.docs.map(_roomFromSnapshot).toList();
+        return RoomModel.dedupe(copies).first;
+      }
+    } catch (_) {
+      // Lookup is a guard only; creation below still works without it.
+    }
     final random = math.Random.secure();
     for (var attempt = 0; attempt < 12; attempt++) {
       final ref = _rooms.doc();
@@ -170,6 +189,21 @@ class RoomService {
 
   static bool isPersonalRoom(String roomId, String uid) =>
       roomId == personalRoomId(uid);
+
+  /// Delete a useless/duplicate room and free its room number.
+  /// Rules allow the host (or an admin) to delete the room and the
+  /// host/global manager/admin to delete the number reservation.
+  /// The personal room is protected in rules and in the UI.
+  Future<void> deleteRoom(RoomModel room) async {
+    final batch = firestore.batch();
+    batch.delete(_rooms.doc(room.id));
+    if (room.roomNumber.trim().isNotEmpty) {
+      batch.delete(
+        firestore.collection('roomNumbers').doc(room.roomNumber.trim()),
+      );
+    }
+    await batch.commit();
+  }
 
   RoomModel _roomFromSnapshot(DocumentSnapshot<Map<String, dynamic>> snapshot) {
     final data = Map<String, dynamic>.from(snapshot.data() ?? {});

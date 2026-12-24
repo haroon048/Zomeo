@@ -855,7 +855,7 @@ service cloud.firestore {
         && existsAfter(/databases/$(database)/documents/rooms/$(request.resource.data.roomId))
         && getAfter(/databases/$(database)/documents/rooms/$(request.resource.data.roomId)).data.get('roomNumber','') == number
         && getAfter(/databases/$(database)/documents/rooms/$(request.resource.data.roomId)).data.hostUid == request.auth.uid;
-      allow delete: if isGlobalManager()
+      allow delete: if isGlobalManager() || isAdmin()
         || (signedIn() && resource.data.hostUid == request.auth.uid);
       allow update: if false;
     }
@@ -986,7 +986,14 @@ service cloud.firestore {
         )
       );
 
-      allow delete: if (signedIn() && resource.data.hostUid == request.auth.uid) || isAdmin();
+      // Duplicate/useless rooms: host or admin may delete, but the
+      // personal room (personal_<uid>) is protected so a main room
+      // is never deleted by mistake. Global manager can still do it.
+      allow delete: if isGlobalManager()
+        || (
+          !roomId.matches('personal_.*')
+          && ((signedIn() && resource.data.hostUid == request.auth.uid) || isAdmin())
+        );
 
       allow update: if isGlobalManager()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','titleLower','hostUid','hostName','hostZomeoId','hostCountry','hostLevel','themeIndex','themeImageUrl','coverUrl','roomMode','micSeatCount','bossSeat','isVideo','isLocked','announcement','seatLocks','updatedAt'])

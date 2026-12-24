@@ -30,100 +30,106 @@ class RoomMusicMiniPlayer extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final music = state.roomMusic;
-    return Container(
-      margin: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.38),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
-      ),
-      child: Row(
-        children: [
-          _MusicDisc(playing: music?.playing ?? false, size: 34),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              music?.title ?? 'No music playing',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTheme.body(
-                12.5,
-                weight: FontWeight.w800,
-                color: Colors.white,
-              ),
-            ),
-          ),
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            onPressed: music != null && state.isRoomMusicOwner
-                ? () => state.playAdjacentRoomMusic(-1)
-                : null,
-            icon: const Icon(Icons.skip_previous, color: Colors.white),
-          ),
-          IconButton(
-            key: const ValueKey('room-music-play-pause'),
-            visualDensity: VisualDensity.compact,
-            tooltip: music?.playing == true ? 'Pause music' : 'Play music',
-            onPressed: music != null && state.canControlRoomMusic
-                ? () => state.toggleRoomMusicPlayback()
-                : () => showRoomMusicSheet(context),
-            icon: Icon(
-              music?.playing == true
-                  ? Icons.pause_circle_filled
-                  : Icons.play_circle_filled,
-              color: AppTheme.gold2,
-              size: 34,
-            ),
-          ),
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            onPressed: music != null && state.isRoomMusicOwner
-                ? () => state.playAdjacentRoomMusic(1)
-                : null,
-            icon: const Icon(Icons.skip_next, color: Colors.white),
-          ),
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            tooltip: 'Music library',
-            onPressed: () => showRoomMusicSheet(context),
-            icon: const Icon(Icons.queue_music, color: Colors.white),
-          ),
-          if (music != null && state.canControlRoomMusic)
-            IconButton(
-              key: const ValueKey('room-music-close'),
-              visualDensity: VisualDensity.compact,
-              tooltip: 'Close music for everyone',
-              onPressed: () async {
-                try {
-                  await state.stopRoomMusic();
-                  onClose?.call();
-                } catch (_) {
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Could not close the music. Please try again.',
-                        ),
-                      ),
-                    );
-                  }
-                }
-              },
-              icon: Container(
-                width: 28,
-                height: 28,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.16),
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.35),
-                  ),
+    return GestureDetector(
+      key: const ValueKey('room-song-option'),
+      onTap: music == null ? () => showRoomMusicSheet(context) : null,
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.38),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
+        ),
+        child: Row(
+          children: [
+            _MusicDisc(playing: music?.playing ?? false, size: 34),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                music?.title ?? 'Song — tap to add / play a song',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTheme.body(
+                  12.5,
+                  weight: FontWeight.w800,
+                  color: Colors.white,
                 ),
-                child: const Icon(Icons.close, color: Colors.white, size: 18),
               ),
             ),
-        ],
+            if (music != null)
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                onPressed: state.isRoomMusicOwner
+                    ? () => state.playAdjacentRoomMusic(-1)
+                    : null,
+                icon: const Icon(Icons.skip_previous, color: Colors.white),
+              ),
+            IconButton(
+              key: const ValueKey('room-music-play-pause'),
+              visualDensity: VisualDensity.compact,
+              tooltip: music?.playing == true ? 'Pause music' : 'Play music',
+              onPressed: music != null && state.canControlRoomMusic
+                  ? () => state.toggleRoomMusicPlayback()
+                  : () => showRoomMusicSheet(context),
+              icon: Icon(
+                music?.playing == true
+                    ? Icons.pause_circle_filled
+                    : Icons.play_circle_filled,
+                color: AppTheme.gold2,
+                size: 34,
+              ),
+            ),
+            if (music != null)
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                onPressed: state.isRoomMusicOwner
+                    ? () => state.playAdjacentRoomMusic(1)
+                    : null,
+                icon: const Icon(Icons.skip_next, color: Colors.white),
+              ),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: 'Music library',
+              onPressed: () => showRoomMusicSheet(context),
+              icon: const Icon(Icons.queue_music, color: Colors.white),
+            ),
+            if (music != null && state.canControlRoomMusic)
+              IconButton(
+                key: const ValueKey('room-music-close'),
+                visualDensity: VisualDensity.compact,
+                tooltip: 'Close music for everyone',
+                onPressed: () async {
+                  try {
+                    await state.stopRoomMusic();
+                    onClose?.call();
+                  } catch (_) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Could not close the music. Please try again.',
+                          ),
+                        ),
+                      );
+                    }
+                  }
+                },
+                icon: Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.16),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: const Icon(Icons.close, color: Colors.white, size: 18),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

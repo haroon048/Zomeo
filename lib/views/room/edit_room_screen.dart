@@ -190,6 +190,44 @@ class _EditRoomScreenState extends State<EditRoomScreen> {
     }
   }
 
+  Future<void> _deleteRoom() async {
+    final state = context.read<AppState>();
+    final room = state.currentRoom;
+    if (room == null || room.isPersonalRoom) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete this room?'),
+        content: Text(
+          '"${room.title}" will be deleted for everyone. '
+          'Use this for a duplicate or useless room. '
+          'This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Delete room'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _busy = 'delete');
+    try {
+      await state.deleteCurrentRoom();
+      if (!mounted) return;
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    } catch (error) {
+      _snack(friendlyErrorText('Room could not delete', error));
+    } finally {
+      if (mounted) setState(() => _busy = null);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
@@ -488,6 +526,35 @@ class _EditRoomScreenState extends State<EditRoomScreen> {
                     label: _busy == 'text' ? 'Saving...' : 'Save details',
                     onPressed: _busy == null ? _saveText : null,
                   ),
+                  const SizedBox(height: 26),
+                  _sectionTitle('Delete room'),
+                  Text(
+                    room.isPersonalRoom
+                        ? 'This is your personal room, so it cannot be '
+                              'deleted. Duplicate or useless rooms you '
+                              'created can be deleted from their Edit room '
+                              'screen.'
+                        : 'Delete this duplicate or useless room for '
+                              'everyone. Home already shows each room only '
+                              'once, even if a copy exists.',
+                    style: AppTheme.body(12.5, color: AppTheme.muted),
+                  ),
+                  if (!room.isPersonalRoom) ...[
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      key: const ValueKey('delete-room-button'),
+                      onPressed: _busy == null ? _deleteRoom : null,
+                      icon: const Icon(Icons.delete_outline),
+                      label: Text(
+                        _busy == 'delete' ? 'Deleting...' : 'Delete room',
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppTheme.err,
+                        side: BorderSide(color: AppTheme.err),
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                      ),
+                    ),
+                  ],
                 ],
               ),
       ),

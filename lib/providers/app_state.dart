@@ -2917,6 +2917,27 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (!silent && !_disposed) notifyListeners();
   }
 
+  /// Host deletes their own useless/duplicate room from Edit room.
+  /// The personal room can never be deleted this way. Leaves first
+  /// so voice/music/membership stop cleanly, then deletes the room
+  /// document and frees its room number.
+  Future<void> deleteCurrentRoom() async {
+    final room = currentRoom;
+    if (room == null || !room.isReal) {
+      throw StateError('No room is open.');
+    }
+    if (room.isPersonalRoom) {
+      throw StateError('Your personal room cannot be deleted.');
+    }
+    if (room.hostUid != authUid) {
+      throw StateError('Only the room host can delete this room.');
+    }
+    await leaveRoom(silent: true);
+    await roomService.deleteRoom(room);
+    liveRooms = liveRooms.where((r) => r.id != room.id).toList();
+    notifyListeners();
+  }
+
   void _syncLiveSession() {
     if (micIndex >= 0 && inRoom && authUid != null && !isGuest) {
       if (_liveSessionStart == null) {

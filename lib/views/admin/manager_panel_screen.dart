@@ -1611,9 +1611,18 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
           }
           final rooms = snapshot.data!;
           if (rooms.isEmpty) return _note('There are no rooms yet.');
+          // Panel lists every copy (Home dedupes) so duplicate /
+          // useless rooms can be selected and deleted here.
+          final duplicateIds = RoomModel.duplicateIds(rooms);
           return Column(
             children: [
-              for (final room in rooms.take(20))
+              if (duplicateIds.isNotEmpty)
+                _note(
+                  '${duplicateIds.length} duplicate room copies found. '
+                  'Select a Duplicate room below and tap Delete Room. '
+                  'Home already shows each room only once.',
+                ),
+              for (final room in rooms.take(50))
                 ListTile(
                   dense: true,
                   contentPadding: EdgeInsets.zero,
@@ -1632,6 +1641,10 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                   ),
                   trailing: _selectedRoom?.id == room.id
                       ? const Chip(label: Text('Selected'))
+                      : duplicateIds.contains(room.id)
+                      ? const Chip(label: Text('Duplicate'))
+                      : room.isPersonalRoom
+                      ? const Chip(label: Text('Personal'))
                       : null,
                   onTap: () => setState(() {
                     _selectedRoom = room;
@@ -1743,13 +1756,15 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
             const SizedBox(width: 8),
             Expanded(
               child: _redButton(
-                'Close Room',
-                _busy
+                'Delete Room',
+                _busy || _selectedRoom!.isPersonalRoom
                     ? null
                     : () async {
                         final ok = await _confirm(
-                          'Close room?',
-                          '${_selectedRoom!.title} will be closed.',
+                          'Delete room?',
+                          '${_selectedRoom!.title} will be deleted for '
+                              'everyone. Use this for a duplicate or '
+                              'useless room.',
                         );
                         if (!ok || !mounted) return;
                         await _run(
@@ -1757,7 +1772,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                             manager: manager,
                             room: _selectedRoom!,
                           ),
-                          'Room has been closed.',
+                          'Room has been deleted.',
                         );
                         if (mounted) setState(() => _selectedRoom = null);
                       },

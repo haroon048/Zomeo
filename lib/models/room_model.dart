@@ -108,6 +108,96 @@ class RoomModel {
 
   bool get isReal => hostUid.isNotEmpty;
 
+  bool get isPersonalRoom => id.startsWith('personal_');
+
+  /// Two room documents are the same room showing double when they
+  /// share a reserved room number, OR when the same host has two
+  /// rooms with the same name (personal room + a created copy, or a
+  /// double-tap/retry create). Copies usually have different room
+  /// numbers, so both keys must be checked together. Different
+  /// hosts may reuse a name.
+  String get _numberKey => 'number:${roomNumber.trim()}';
+
+  String get _hostTitleKey {
+    final name = title.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+    return 'host:$hostUid:$name';
+  }
+
+  static bool _isBetterCopy(RoomModel a, RoomModel b) {
+    if (a.online != b.online) return a.online > b.online;
+    if (a.coins != b.coins) return a.coins > b.coins;
+    if (a.isPersonalRoom != b.isPersonalRoom) return a.isPersonalRoom;
+    final aTime = a.createdAt?.millisecondsSinceEpoch ?? 0;
+    final bTime = b.createdAt?.millisecondsSinceEpoch ?? 0;
+    return aTime > bTime;
+  }
+
+  /// Group indexes of duplicate copies (union by number / host+name).
+  static List<List<int>> _duplicateGroups(List<RoomModel> rooms) {
+    final parent = List.generate(rooms.length, (i) => i);
+    int find(int i) => parent[i] == i ? i : parent[i] = find(parent[i]);
+    void union(int a, int b) {
+      final ra = find(a);
+      final rb = find(b);
+      if (ra != rb) parent[rb] = ra;
+    }
+
+    final firstByKey = <String, int>{};
+    for (var i = 0; i < rooms.length; i++) {
+      final keys = [
+        if (rooms[i].roomNumber.trim().isNotEmpty) rooms[i]._numberKey,
+        if (rooms[i].hostUid.isNotEmpty) rooms[i]._hostTitleKey,
+      ];
+      for (final key in keys) {
+        final first = firstByKey[key];
+        if (first == null) {
+          firstByKey[key] = i;
+        } else {
+          union(first, i);
+        }
+      }
+    }
+    final groups = <int, List<int>>{};
+    for (var i = 0; i < rooms.length; i++) {
+      groups.putIfAbsent(find(i), () => []).add(i);
+    }
+    return groups.values.toList();
+  }
+
+  /// Home/search/ranking show each room once. The copy with people
+  /// inside (then most gift coins, then the personal room) wins, so
+  /// tapping the card always opens the live copy. Order is kept.
+  /// The manager panel deliberately does NOT use this: it must list
+  /// every copy so useless duplicates can be deleted there.
+  static List<RoomModel> dedupe(List<RoomModel> rooms) {
+    final groups = _duplicateGroups(rooms);
+    final winnerByFirstIndex = <int, RoomModel>{};
+    final firstIndexByMember = <int, int>{};
+    for (final group in groups) {
+      var winner = group.first;
+      for (final i in group.skip(1)) {
+        if (_isBetterCopy(rooms[i], rooms[winner])) winner = i;
+      }
+      winnerByFirstIndex[group.first] = rooms[winner];
+      for (final i in group) {
+        firstIndexByMember[i] = group.first;
+      }
+    }
+    final emitted = <int>{};
+    return [
+      for (var i = 0; i < rooms.length; i++)
+        if (emitted.add(firstIndexByMember[i]!))
+          winnerByFirstIndex[firstIndexByMember[i]!]!,
+    ];
+  }
+
+  /// Ids of rooms that have a duplicate copy in [rooms] (panel use).
+  static Set<String> duplicateIds(List<RoomModel> rooms) => {
+    for (final group in _duplicateGroups(rooms))
+      if (group.length > 1)
+        for (final i in group) rooms[i].id,
+  };
+
   bool get isBirthday => roomMode == modeBirthday;
 
   String get modeLabel => isBirthday ? 'Birthday room' : 'Chat room';

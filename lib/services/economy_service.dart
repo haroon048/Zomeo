@@ -267,15 +267,19 @@ class EconomyService {
         .limit(50)
         .snapshots()
         .map(
-          (snapshot) => snapshot.docs
-              .map((doc) {
-                final data = Map<String, dynamic>.from(doc.data());
-                final created = data['createdAt'];
-                if (created is Timestamp) data['createdAt'] = created.toDate();
-                return RoomModel.fromMap(doc.id, data);
-              })
-              .where((room) => room.coins > 0)
-              .toList(),
+          (snapshot) => RoomModel.dedupe(
+            snapshot.docs
+                .map((doc) {
+                  final data = Map<String, dynamic>.from(doc.data());
+                  final created = data['createdAt'];
+                  if (created is Timestamp) {
+                    data['createdAt'] = created.toDate();
+                  }
+                  return RoomModel.fromMap(doc.id, data);
+                })
+                .where((room) => room.coins > 0)
+                .toList(),
+          ),
         );
   }
 

@@ -129,7 +129,8 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.text('No music playing'), findsWidgets);
+    expect(find.text('Song — tap to add / play a song'), findsOneWidget);
+    expect(find.text('No music playing'), findsOneWidget);
     expect(find.text('My Music'), findsOneWidget);
     expect(find.text('Trending'), findsOneWidget);
     expect(find.text('Love'), findsWidgets);
@@ -152,10 +153,7 @@ void main() {
     await tester.pump();
     expect(find.byKey(const ValueKey('room-music-close')), findsOneWidget);
     expect(find.byIcon(Icons.close), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('room-music-play-pause')),
-      findsOneWidget,
-    );
+    expect(find.byKey(const ValueKey('room-music-play-pause')), findsOneWidget);
     expect(
       find.descendant(
         of: find.byType(RoomMusicMiniPlayer),

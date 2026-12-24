@@ -55,7 +55,6 @@ class _RoomScreenState extends State<RoomScreen> {
   final _inputFocus = FocusNode();
   bool _showInput = false;
   ChatMessage? _replyTo;
-  bool _showMusicBar = false;
   int _lastChatCount = -1;
   String _chatTab = 'All';
   // Seat positions for the gift-combo fly animation (sender mic
@@ -1256,10 +1255,10 @@ class _RoomScreenState extends State<RoomScreen> {
                           },
                         ),
                       ],
-                      if (_showMusicBar || state.roomMusic != null)
-                        RoomMusicMiniPlayer(
-                          onClose: () => setState(() => _showMusicBar = false),
-                        ),
+                      // Song option is always visible in the room (not
+                      // buried in Tools): tap it to add/play a song for
+                      // everyone; controls appear while a song plays.
+                      const RoomMusicMiniPlayer(),
                       Expanded(
                         flex: 4,
                         child: _inlineChatPanel(state, chat, broadcastText),
@@ -4485,7 +4484,6 @@ class _RoomScreenState extends State<RoomScreen> {
   }
 
   void _playMusicSheet(BuildContext context, AppState state) {
-    setState(() => _showMusicBar = true);
     showRoomMusicSheet(context);
   }
 

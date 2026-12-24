@@ -855,7 +855,14 @@ class ManagerService {
     required RoomModel room,
   }) async {
     _roomScope(manager, room);
-    await _db.collection('rooms').doc(room.id).delete();
+    // Delete the useless/duplicate room and free its room number so
+    // no orphan reservation is left behind.
+    final batch = _db.batch();
+    batch.delete(_db.collection('rooms').doc(room.id));
+    if (room.roomNumber.trim().isNotEmpty) {
+      batch.delete(_db.collection('roomNumbers').doc(room.roomNumber.trim()));
+    }
+    await batch.commit();
   }
 
   Future<void> kickRoomUser({
