@@ -123,12 +123,22 @@ class _EditRoomScreenState extends State<EditRoomScreen> {
     if (room == null || room.roomMode == mode) return;
     setState(() => _busy = 'mode');
     try {
-      await state.roomService.updateRoomSettings(room.id, roomMode: mode);
-      _snack(
-        mode == RoomModel.modeBirthday
-            ? 'Birthday mode applied to all 15 seats'
-            : 'Chat mode applied to all 15 seats',
+      final error = await state.changeRoomMode(
+        roomMode: mode,
+        micSeatCount: mode == RoomModel.modeBirthday
+            ? RoomModel.birthdaySeatCount
+            : room.seatCount,
+        bossSeat: false,
       );
+      if (error != null) {
+        _snack(error);
+      } else {
+        _snack(
+          mode == RoomModel.modeBirthday
+              ? 'Birthday mode applied'
+              : 'Chat mode applied',
+        );
+      }
     } catch (error) {
       _snack(friendlyErrorText('Room mode could not save', error));
     } finally {
@@ -271,7 +281,7 @@ class _EditRoomScreenState extends State<EditRoomScreen> {
                   const SizedBox(height: 26),
                   _sectionTitle('Room mode'),
                   Text(
-                    'Chat and Birthday both use the same 15 voice seats. '
+                    'Change mic seats (5, 9, 15 or 20) or the Birthday Boss seat from Tools inside the room. '
                     'Video rooms are not available.',
                     style: AppTheme.body(12.5, color: AppTheme.muted),
                   ),

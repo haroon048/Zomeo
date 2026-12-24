@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:zomeo/models/admin_user.dart';
 import 'package:zomeo/models/room_model.dart';
 import 'package:zomeo/providers/app_state.dart';
 import 'package:zomeo/theme/app_theme.dart';
@@ -85,6 +86,118 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Room mode'), findsOneWidget);
-    expect(find.text('Birthday room • 15 voice seats'), findsOneWidget);
+    expect(
+      find.text('Birthday room • No Boss Seat • 15 voice seats'),
+      findsOneWidget,
+    );
+  });
+
+  test('chat seat counts and birthday boss seat normalize', () {
+    for (final count in [5, 9, 15, 20]) {
+      final room = RoomModel.fromMap('r$count', {
+        'title': 'Room',
+        'hostUid': 'host',
+        'roomMode': 'chat',
+        'micSeatCount': count,
+      });
+      expect(room.seatCount, count);
+    }
+    final invalid = RoomModel.fromMap('rx', {
+      'title': 'Room',
+      'hostUid': 'host',
+      'roomMode': 'chat',
+      'micSeatCount': 12,
+    });
+    expect(invalid.seatCount, 15);
+    final boss = RoomModel.fromMap('rb', {
+      'title': 'Room',
+      'hostUid': 'host',
+      'roomMode': 'birthday',
+      'bossSeat': true,
+      'micSeatCount': 20,
+    });
+    expect(boss.seatCount, 16);
+    expect(boss.seatLabel, contains('Boss Seat'));
+  });
+
+  test('owner and admin change mic seats in room, member cannot', () async {
+    RoomModel room() => RoomModel(
+      id: 'room1',
+      title: 'Room',
+      hostId: 0,
+      hostUid: 'owner',
+      category: 'Chat',
+      online: 2,
+    );
+
+    final owner = AppState()
+      ..authUid = 'owner'
+      ..currentRoom = room()
+      ..seats = List.filled(15, null)
+      ..seatLocked = List.filled(15, false)
+      ..micIndex = 12;
+    expect(owner.canChangeRoomMode, isTrue);
+    expect(
+      await owner.changeRoomMode(
+        roomMode: RoomModel.modeChat,
+        micSeatCount: 15,
+        bossSeat: false,
+      ),
+      'The current room is already in this mode',
+    );
+    expect(
+      await owner.changeRoomMode(
+        roomMode: RoomModel.modeChat,
+        micSeatCount: 5,
+        bossSeat: false,
+      ),
+      isNull,
+    );
+    expect(owner.currentRoom!.seatCount, 5);
+    expect(owner.seats.length, 5);
+    expect(owner.seatLocked.length, 5);
+    expect(owner.micIndex, -1);
+
+    final admin = AppState()
+      ..authUid = 'admin1'
+      ..adminUser = const AdminUser(uid: 'admin1', role: 'admin')
+      ..currentRoom = room()
+      ..seats = List.filled(15, null)
+      ..seatLocked = List.filled(15, false);
+    expect(admin.canChangeRoomMode, isTrue);
+    expect(
+      await admin.changeRoomMode(
+        roomMode: RoomModel.modeBirthday,
+        micSeatCount: 16,
+        bossSeat: true,
+      ),
+      isNull,
+    );
+    expect(admin.currentRoom!.seatCount, 16);
+    expect(admin.seats.length, 16);
+
+    final moderator = AppState()
+      ..authUid = 'mod1'
+      ..adminUser = const AdminUser(uid: 'mod1', role: 'moderator')
+      ..currentRoom = room()
+      ..seats = List.filled(15, null)
+      ..seatLocked = List.filled(15, false);
+    expect(moderator.canChangeRoomMode, isFalse);
+
+    final member = AppState()
+      ..authUid = 'member1'
+      ..currentRoom = room()
+      ..seats = List.filled(15, null)
+      ..seatLocked = List.filled(15, false);
+    expect(member.canChangeRoomMode, isFalse);
+    expect(
+      await member.changeRoomMode(
+        roomMode: RoomModel.modeChat,
+        micSeatCount: 20,
+        bossSeat: false,
+      ),
+      contains('Only the room owner or an admin'),
+    );
+    expect(member.currentRoom!.seatCount, 15);
   });
 }

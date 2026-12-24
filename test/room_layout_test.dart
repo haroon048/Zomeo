@@ -11,7 +11,7 @@ void main() {
     expect(room, contains('mainAxisSpacing: 0'));
     expect(room, contains('crossAxisSpacing: 0'));
     expect(room, contains('childAspectRatio: 0.87'));
-    expect(room, contains('itemCount: 15'));
+    expect(room, contains('itemCount: count'));
     // Locked and empty seats are golden hexagonal crown seats with No.x below.
     expect(room, contains('Icons.lock'));
     expect(room, contains('_RoyalHexSeat'));

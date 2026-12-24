@@ -62,7 +62,7 @@ class ZegoVoiceService {
             .map((member) => member.uid)
             .toList()
           ..sort();
-    return seated.take(15).toSet();
+    return seated.take(20).toSet();
   }
 
   void _setStatus(VoiceStatus status, [String? error]) {
@@ -84,8 +84,11 @@ class ZegoVoiceService {
 
   /// Returns false when Zego cannot be used (not configured, login
   /// rejected, SDK error) so the caller can fall back to WebRTC.
-  Future<bool> start(String roomId, String myUid,
-      {bool isRetry = false}) async {
+  Future<bool> start(
+    String roomId,
+    String myUid, {
+    bool isRetry = false,
+  }) async {
     if (!ZegoConfig.isConfigured || roomId.isEmpty || myUid.isEmpty) {
       return false;
     }
@@ -114,9 +117,11 @@ class ZegoVoiceService {
         ZegoUser(ZegoConfig.sanitizeId(myUid), myUid),
         config: ZegoRoomConfig.defaultConfig()..isUserStatusNotify = true,
       );
-      for (var attempt = 0;
-          result.errorCode != 0 && attempt < 2 && generation == _generation;
-          attempt++) {
+      for (
+        var attempt = 0;
+        result.errorCode != 0 && attempt < 2 && generation == _generation;
+        attempt++
+      ) {
         await Future<void>.delayed(const Duration(seconds: 2));
         if (generation != _generation) return false;
         result = await engine.loginRoom(
@@ -192,8 +197,7 @@ class ZegoVoiceService {
           if (generation != _generation) return;
           if (state == ZegoPublisherState.Publishing) {
             _publishRetries = 0;
-          } else if (state == ZegoPublisherState.NoPublish &&
-              errorCode != 0) {
+          } else if (state == ZegoPublisherState.NoPublish && errorCode != 0) {
             _publishing = false;
             if (_loggedIn && _localSeated && _publishRetries < 3) {
               _publishRetries++;
@@ -207,22 +211,20 @@ class ZegoVoiceService {
             }
           }
         };
-    ZegoExpressEngine.onPlayerStateUpdate =
-        (streamID, state, errorCode, extendedData) {
-          if (generation != _generation) return;
-          if (state == ZegoPlayerState.NoPlay &&
-              errorCode != 0 &&
+    ZegoExpressEngine
+        .onPlayerStateUpdate = (streamID, state, errorCode, extendedData) {
+      if (generation != _generation) return;
+      if (state == ZegoPlayerState.NoPlay &&
+          errorCode != 0 &&
+          _remoteStreams.containsKey(streamID)) {
+        Future<void>.delayed(const Duration(seconds: 2), () {
+          if (generation == _generation &&
               _remoteStreams.containsKey(streamID)) {
-            Future<void>.delayed(const Duration(seconds: 2), () {
-              if (generation == _generation &&
-                  _remoteStreams.containsKey(streamID)) {
-                unawaited(
-                  ZegoExpressEngine.instance.startPlayingStream(streamID),
-                );
-              }
-            });
+            unawaited(ZegoExpressEngine.instance.startPlayingStream(streamID));
           }
-        };
+        });
+      }
+    };
     ZegoExpressEngine.onRoomStateUpdate =
         (roomID, state, errorCode, extendedData) {
           if (generation != _generation) return;
@@ -272,7 +274,10 @@ class ZegoVoiceService {
     if (requestPermission && localSeated) {
       final permission = await Permission.microphone.request();
       if (!permission.isGranted) {
-        _setStatus(VoiceStatus.permissionDenied, 'Microphone permission denied');
+        _setStatus(
+          VoiceStatus.permissionDenied,
+          'Microphone permission denied',
+        );
         return false;
       }
     }

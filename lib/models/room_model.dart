@@ -6,6 +6,26 @@ class RoomModel {
   static String normalizeMode(Object? value) =>
       value == modeBirthday ? modeBirthday : modeChat;
 
+  /// Ayome Room Mode mic counts. Chat rooms choose 5/9/15/20;
+  /// Birthday is a heart layout: 15 seats, or 16 with the large
+  /// central Boss seat. Voice only -- there is no Video mode.
+  static const List<int> chatSeatCounts = [5, 9, 15, 20];
+  static const int birthdaySeatCount = 15;
+  static const int bossSeatCount = 16;
+  static const int maxSeatCount = 20;
+
+  static int normalizeSeatCount(
+    Object? value, {
+    required String roomMode,
+    required bool bossSeat,
+  }) {
+    if (normalizeMode(roomMode) == modeBirthday) {
+      return bossSeat ? bossSeatCount : birthdaySeatCount;
+    }
+    final parsed = value is num ? value.toInt() : 15;
+    return chatSeatCounts.contains(parsed) ? parsed : 15;
+  }
+
   final String id;
   final String roomNumber;
   final String hostZomeoId;
@@ -21,6 +41,8 @@ class RoomModel {
   final bool locked;
   final String hostLine;
   final String roomMode;
+  final int micSeatCount;
+  final bool bossSeat;
   final bool isVideo;
   final int coins;
   final int themeIndex;
@@ -46,6 +68,8 @@ class RoomModel {
     this.locked = false,
     this.hostLine = '',
     this.roomMode = modeChat,
+    this.micSeatCount = 15,
+    this.bossSeat = false,
     this.isVideo = false,
     this.coins = 0,
     this.themeIndex = 6,
@@ -61,6 +85,15 @@ class RoomModel {
   bool get isBirthday => roomMode == modeBirthday;
 
   String get modeLabel => isBirthday ? 'Birthday room' : 'Chat room';
+
+  int get seatCount =>
+      normalizeSeatCount(micSeatCount, roomMode: roomMode, bossSeat: bossSeat);
+
+  String get seatLabel => isBirthday
+      ? (bossSeat
+            ? 'Boss Seat • $seatCount voice seats'
+            : 'No Boss Seat • $seatCount voice seats')
+      : '$seatCount mic seats';
 
   String get displayRoomId {
     if (roomNumber.isNotEmpty) return roomNumber;
@@ -82,6 +115,8 @@ class RoomModel {
     String? coverUrl,
     String? announcement,
     String? roomMode,
+    int? micSeatCount,
+    bool? bossSeat,
     bool? locked,
     List<bool>? seatLocks,
     int? online,
@@ -103,6 +138,12 @@ class RoomModel {
       locked: locked ?? this.locked,
       hostLine: hostLine,
       roomMode: normalizeMode(roomMode ?? this.roomMode),
+      micSeatCount: normalizeSeatCount(
+        micSeatCount ?? this.micSeatCount,
+        roomMode: roomMode ?? this.roomMode,
+        bossSeat: bossSeat ?? this.bossSeat,
+      ),
+      bossSeat: bossSeat ?? this.bossSeat,
       isVideo: false,
       coins: coins ?? this.coins,
       themeIndex: themeIndex ?? this.themeIndex,
@@ -117,6 +158,13 @@ class RoomModel {
   factory RoomModel.fromMap(String id, Map<String, dynamic> data) {
     final locks = data['seatLocks'];
     final created = data['createdAt'];
+    final mode = normalizeMode(
+      data['roomMode'] ??
+          ((data['category'] as String?)?.toLowerCase() == 'birthday'
+              ? modeBirthday
+              : modeChat),
+    );
+    final boss = data['bossSeat'] == true;
     return RoomModel(
       id: id,
       roomNumber: data['roomNumber']?.toString() ?? '',
@@ -132,12 +180,13 @@ class RoomModel {
       online: (data['onlineCount'] as num?)?.toInt() ?? 0,
       locked: data['isLocked'] as bool? ?? false,
       hostLine: data['hostLine'] as String? ?? '',
-      roomMode: normalizeMode(
-        data['roomMode'] ??
-            ((data['category'] as String?)?.toLowerCase() == 'birthday'
-                ? modeBirthday
-                : modeChat),
+      roomMode: mode,
+      micSeatCount: normalizeSeatCount(
+        data['micSeatCount'],
+        roomMode: mode,
+        bossSeat: boss,
       ),
+      bossSeat: boss,
       isVideo: false,
       coins: (data['giftCoinsTotal'] as num?)?.toInt() ?? 0,
       themeIndex: (data['themeIndex'] as num?)?.toInt() ?? 6,

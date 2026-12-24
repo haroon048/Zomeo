@@ -1932,9 +1932,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _localSentRoomMessageIds.clear();
     _pendingRoomChat.clear();
     currentRoom = room;
-    seats = List.filled(15, null);
+    seats = List.filled(room.seatCount, null);
     seatLocked = List<bool>.generate(
-      15,
+      room.seatCount,
       (index) => index < room.seatLocks.length && room.seatLocks[index],
     );
     micIndex = -1;
@@ -2108,14 +2108,30 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
               coverUrl: data['coverUrl'] as String? ?? liveRoom.coverUrl,
               announcement: announcement,
               locked: roomLocked,
+              roomMode: RoomModel.normalizeMode(
+                data['roomMode'] ?? liveRoom.roomMode,
+              ),
+              micSeatCount: (data['micSeatCount'] as num?)?.toInt(),
+              bossSeat: data['bossSeat'] == true,
             );
             roomBg = currentRoom!.themeIndex;
           }
           final locks = data['seatLocks'];
-          if (locks is List) {
-            seatLocked = List<bool>.generate(
-              15,
-              (index) => index < locks.length && locks[index] == true,
+          final liveSeatCount = currentRoom?.seatCount ?? 15;
+          if (seats.length != liveSeatCount) {
+            seats = List<AppUser?>.generate(
+              liveSeatCount,
+              (index) => index < seats.length ? seats[index] : null,
+            );
+          }
+          seatLocked = List<bool>.generate(
+            liveSeatCount,
+            (index) =>
+                locks is List && index < locks.length && locks[index] == true,
+          );
+          if (micIndex >= liveSeatCount) {
+            _forceLeaveSeat(
+              'The room mode changed, so that mic seat was removed.',
             );
           }
           final started = data['pkStartedAt'];
@@ -2604,7 +2620,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
     final bySeat = <int, List<RoomMember>>{};
     for (final member in rawMembers) {
-      if (member.seatIndex >= 0 && member.seatIndex < 15) {
+      if (member.seatIndex >= 0 && member.seatIndex < room.seatCount) {
         bySeat.putIfAbsent(member.seatIndex, () => []).add(member);
       }
     }
@@ -2622,6 +2638,17 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     var members = rawMembers
         .map(
           (member) => loserUids.contains(member.uid)
+              ? _copyMember(member, seatIndex: -1, muted: true)
+              : member,
+        )
+        .toList();
+    // Room Mode shrank the mic seats: anyone beyond the new count
+    // is off the mic on every phone. Their own client also writes
+    // seatIndex -1 (self-eviction in the room-doc listener), so no
+    // admin has to write another member's doc.
+    members = members
+        .map(
+          (member) => member.seatIndex >= room.seatCount
               ? _copyMember(member, seatIndex: -1, muted: true)
               : member,
         )
@@ -2675,9 +2702,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (members.any((member) => member.uid == authUid && member.online)) {
       _clearStaleJoinError();
     }
-    final nextSeats = List<AppUser?>.filled(15, null);
+    final nextSeats = List<AppUser?>.filled(room.seatCount, null);
     for (final member in members) {
-      if (member.seatIndex >= 0 && member.seatIndex < 15) {
+      if (member.seatIndex >= 0 && member.seatIndex < room.seatCount) {
         nextSeats[member.seatIndex] = AppUser(
           id: int.tryParse(member.zomeoId) ?? 0,
           uid: member.uid,
@@ -2757,7 +2784,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   void _forceLeaveSeat(String message) {
     if (micIndex < 0) return;
-    seats[micIndex] = null;
+    if (micIndex < seats.length) seats[micIndex] = null;
     micIndex = -1;
     muted = true;
     me.muted = true;
@@ -3065,6 +3092,104 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   /// rules enforce the same rank on the clear-chat system message.
   bool get canClearRoomChat => myRoomRank >= 50;
 
+  /// Room Mode (mic seat count / Birthday Boss seat) can be changed
+  /// from inside the room by the room owner (host) or an admin-and-
+  /// above post (Admin, Super Admin, Global Manager, Owner).
+  /// Moderator/co-host/member cannot. Firestore rules mirror this:
+  /// host branch or actorRoomRank >= 80 on the mode fields only.
+  bool get canChangeRoomMode =>
+      currentRoom != null && (_isRoomHost || myRoomRank >= 80);
+
+  bool isCurrentRoomMode({
+    required String roomMode,
+    required int micSeatCount,
+    required bool bossSeat,
+  }) {
+    final room = currentRoom;
+    if (room == null) return false;
+    final mode = RoomModel.normalizeMode(roomMode);
+    final count = RoomModel.normalizeSeatCount(
+      micSeatCount,
+      roomMode: mode,
+      bossSeat: bossSeat,
+    );
+    return room.roomMode == mode &&
+        room.seatCount == count &&
+        room.bossSeat == bossSeat;
+  }
+
+  /// Applies a Room Mode change live for everyone in the room.
+  /// Returns an English error to show, or null on success.
+  Future<String?> changeRoomMode({
+    required String roomMode,
+    required int micSeatCount,
+    required bool bossSeat,
+  }) async {
+    final room = currentRoom;
+    if (room == null) return 'Join a room first.';
+    if (!canChangeRoomMode) {
+      return 'Only the room owner or an admin can change the room mode.';
+    }
+    final mode = RoomModel.normalizeMode(roomMode);
+    final count = RoomModel.normalizeSeatCount(
+      micSeatCount,
+      roomMode: mode,
+      bossSeat: bossSeat,
+    );
+    if (isCurrentRoomMode(
+      roomMode: mode,
+      micSeatCount: count,
+      bossSeat: bossSeat,
+    )) {
+      return 'The current room is already in this mode';
+    }
+    final locks = List<bool>.generate(
+      count,
+      (index) => index < seatLocked.length && seatLocked[index],
+    );
+    if (room.isReal && Firebase.apps.isNotEmpty) {
+      try {
+        await roomService.updateRoomSettings(
+          room.id,
+          roomMode: mode,
+          micSeatCount: count,
+          bossSeat: bossSeat,
+          seatLocks: locks,
+        );
+      } catch (error) {
+        return friendlyErrorText('Room mode could not save', error);
+      }
+    }
+    currentRoom = room.copyWith(
+      roomMode: mode,
+      micSeatCount: count,
+      bossSeat: bossSeat,
+      seatLocks: locks,
+    );
+    seats = List<AppUser?>.generate(
+      count,
+      (index) => index < seats.length ? seats[index] : null,
+    );
+    seatLocked = locks;
+    roomMembers = roomMembers
+        .map(
+          (member) => member.seatIndex >= count
+              ? _copyMember(member, seatIndex: -1, muted: true)
+              : member,
+        )
+        .toList();
+    if (micIndex >= count) {
+      _forceLeaveSeat('The room mode changed, so that mic seat was removed.');
+    }
+    voiceService.updateMembers(
+      roomMembers,
+      localSeated: micIndex >= 0,
+      localMuted: muted,
+    );
+    notifyListeners();
+    return null;
+  }
+
   bool canModerateMember(
     RoomMember? member, {
     Iterable<String> targetTags = const [],
@@ -3252,7 +3377,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void toggleSeatLock(int index) {
-    if (currentRoom?.isReal == true && !_isRoomHost) return;
+    if (index < 0 || index >= seats.length) return;
+    if (currentRoom?.isReal == true && !canChangeRoomMode) return;
     final occupant = seats[index];
     seatLocked[index] = !seatLocked[index];
     if (seatLocked[index]) {
@@ -3271,7 +3397,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     final room = currentRoom;
     if (room != null &&
         room.isReal &&
-        room.hostUid == authUid &&
+        canChangeRoomMode &&
         Firebase.apps.isNotEmpty) {
       roomService
           .updateSeatLocks(room.id, seatLocked, title: room.title)
@@ -3295,7 +3421,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void setAllEmptySeatsLocked(bool locked) {
-    if (currentRoom?.isReal == true && !_isRoomHost) return;
+    if (currentRoom?.isReal == true && !canChangeRoomMode) return;
     var changed = false;
     for (var i = 0; i < seats.length; i++) {
       if (seats[i] == null && seatLocked[i] != locked) {
@@ -3307,7 +3433,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     final room = currentRoom;
     if (room != null &&
         room.isReal &&
-        room.hostUid == authUid &&
+        canChangeRoomMode &&
         Firebase.apps.isNotEmpty) {
       roomService
           .updateSeatLocks(room.id, seatLocked, title: room.title)
@@ -3694,7 +3820,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> requestSeat(int index) async {
-    if (authUid == null || micIndex >= 0 || index < 0 || index > 14) return;
+    if (authUid == null || micIndex >= 0 || index < 0 || index >= seats.length)
+      return;
     await _updateMemberFields(authUid!, {'seatRequestIndex': index});
   }
 
@@ -3706,7 +3833,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> approveSeatRequest(RoomMember member) async {
     if (!_isRoomHost) return;
     final index = seatRequestByUid[member.uid] ?? -1;
-    if (index < 0 || index > 14) return;
+    if (index < 0 || index >= seats.length) return;
     if (seats[index] != null || seatLocked[index]) {
       backendError = seatLocked[index]
           ? 'Unlock that seat before approving.'
@@ -3728,7 +3855,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> inviteToSeat(RoomMember member, int index) async {
     if (!_isRoomHost || member.seatIndex >= 0) return;
-    if (index < 0 || index > 14 || seats[index] != null || seatLocked[index]) {
+    if (index < 0 ||
+        index >= seats.length ||
+        seats[index] != null ||
+        seatLocked[index]) {
       return;
     }
     await _updateMemberFields(member.uid, {
@@ -3744,7 +3874,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       'seatInviteIndex': -1,
       'seatInviteFromUid': '',
     });
-    if (index > 14 || seats[index] != null || seatLocked[index]) {
+    if (index >= seats.length || seats[index] != null || seatLocked[index]) {
       backendError = 'That invited seat is no longer free.';
       notifyListeners();
       return;

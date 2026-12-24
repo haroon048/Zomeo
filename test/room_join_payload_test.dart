@@ -107,7 +107,7 @@ void main() {
       liveSeconds: -5,
     );
     expect(payload.containsKey('role'), isFalse);
-    expect(payload['seatIndex'], 14);
+    expect(payload['seatIndex'], 19);
     expect(payload['liveSeconds'], 0);
     expect(payload['country'], 'PK');
     expect(payload['level'], 1);

@@ -32,6 +32,29 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid));
     }
 
+    // Room Mode mic seats: Chat 5/9/15/20, Birthday heart 15 or
+    // 16 with the central Boss seat. Voice only, never Video.
+    function roomModeSeatCount(data) {
+      return data.get('roomMode', 'chat') == 'birthday'
+        ? (data.get('bossSeat', false) == true ? 16 : 15)
+        : data.get('micSeatCount', 15);
+    }
+    function validRoomMode(data) {
+      return data.get('roomMode', 'chat') in ['chat', 'birthday']
+        && data.get('bossSeat', false) is bool
+        && data.get('isVideo', false) == false
+        && (data.get('roomMode', 'chat') == 'birthday'
+          ? data.get('micSeatCount', roomModeSeatCount(data))
+              == roomModeSeatCount(data)
+          : data.get('micSeatCount', 15) in [5, 9, 15, 20])
+        && data.seatLocks.size() == roomModeSeatCount(data);
+    }
+    function roomModeFieldsChanged(data, old) {
+      return data.diff(old).affectedKeys().hasAny([
+        'roomMode', 'micSeatCount', 'bossSeat', 'isVideo', 'seatLocks'
+      ]);
+    }
+
     function profileEquippedValue(uid, field) {
       return exists(/databases/$(database)/documents/users/$(uid))
         ? get(/databases/$(database)/documents/users/$(uid)).data.get(field, '')
@@ -60,13 +83,13 @@ service cloud.firestore {
       return field in data ? data[field] : '';
     }
 
-    function validSeatFields(data) {
+    function validSeatFields(roomId, data) {
       return memberInt(data, 'seatRequestIndex') is int
         && memberInt(data, 'seatRequestIndex') >= -1
-        && memberInt(data, 'seatRequestIndex') < 15
+        && memberInt(data, 'seatRequestIndex') < roomModeSeatCount(roomData(roomId))
         && memberInt(data, 'seatInviteIndex') is int
         && memberInt(data, 'seatInviteIndex') >= -1
-        && memberInt(data, 'seatInviteIndex') < 15
+        && memberInt(data, 'seatInviteIndex') < roomModeSeatCount(roomData(roomId))
         && memberString(data, 'seatInviteFromUid') is string
         && memberString(data, 'seatInviteFromUid').size() <= 128;
     }
@@ -87,8 +110,8 @@ service cloud.firestore {
         );
     }
 
-    function validSeatFieldsOrUnchanged(data, old) {
-      return validSeatFields(data)
+    function validSeatFieldsOrUnchanged(roomId, data, old) {
+      return validSeatFields(roomId, data)
         || (
           memberInt(data, 'seatRequestIndex') == memberInt(old, 'seatRequestIndex')
           && memberInt(data, 'seatInviteIndex') == memberInt(old, 'seatInviteIndex')
@@ -843,7 +866,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly([
           'title', 'titleLower', 'roomNumber', 'hostZomeoId', 'hostUid', 'hostName', 'hostCountry',
           'hostLevel', 'hostLine', 'category', 'country', 'themeIndex', 'themeImageUrl', 'coverUrl',
-          'roomMode', 'isVideo', 'isLocked', 'onlineCount', 'heat', 'seatLocks',
+          'roomMode', 'micSeatCount', 'bossSeat', 'isVideo', 'isLocked', 'onlineCount', 'heat', 'seatLocks',
           'announcement', 'giftCoinsTotal', 'lastGiftTransactionId',
           'createdAt', 'updatedAt'
         ])
@@ -855,11 +878,9 @@ service cloud.firestore {
         && request.resource.data.title.size() >= 3
         && request.resource.data.title.size() <= 60
         && request.resource.data.titleLower == request.resource.data.title.lower()
-        && request.resource.data.get('roomMode', 'chat') in ['chat', 'birthday']
-        && request.resource.data.get('isVideo', false) == false
+        && validRoomMode(request.resource.data)
         && request.resource.data.onlineCount == 0
         && request.resource.data.heat == 0
-        && request.resource.data.seatLocks.size() == 15
         && request.resource.data.giftCoinsTotal == 0
         && request.resource.data.lastGiftTransactionId == ''
         && validAvatarField(request.resource.data, 'themeImageUrl')
@@ -870,21 +891,19 @@ service cloud.firestore {
           resource.data.hostUid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'title', 'titleLower', 'roomNumber', 'hostZomeoId', 'category', 'country', 'themeIndex', 'themeImageUrl', 'coverUrl',
-            'roomMode', 'isVideo', 'isLocked', 'seatLocks', 'announcement', 'updatedAt',
+            'roomMode', 'micSeatCount', 'bossSeat', 'isVideo', 'isLocked', 'seatLocks', 'announcement', 'updatedAt',
             'pkStatus', 'pkAuid', 'pkAName', 'pkBuid', 'pkBName',
             'pkStartedAt', 'pkEndsAt'
           ])
           && request.resource.data.get('titleLower', '') == request.resource.data.get('title', '').lower()
-          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['roomMode'])
-            || request.resource.data.roomMode in ['chat', 'birthday'])
-          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['isVideo'])
-            || request.resource.data.isVideo == false)
+          && (!roomModeFieldsChanged(request.resource.data, resource.data)
+            || validRoomMode(request.resource.data))
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['roomNumber'])
             || (resource.data.get('roomNumber','') == ''
               && request.resource.data.roomNumber.matches('^[1-9][0-9]{6}$')
               && existsAfter(/databases/$(database)/documents/roomNumbers/$(request.resource.data.roomNumber))
               && getAfter(/databases/$(database)/documents/roomNumbers/$(request.resource.data.roomNumber)).data.roomId == roomId))
-          && (request.resource.data.seatLocks.size() == 12 || request.resource.data.seatLocks.size() == 15)
+          && request.resource.data.seatLocks.size() in [5, 9, 12, 15, 16, 20]
           && validAvatarOrUnchanged(request.resource.data, resource.data, 'themeImageUrl')
           && validAvatarOrUnchanged(request.resource.data, resource.data, 'coverUrl')
           && (
@@ -940,6 +959,19 @@ service cloud.firestore {
         )
         ||
         (
+          // Room Mode only: an admin-and-above post (Admin, Super
+          // Admin, Global Manager, Owner) may change mic seats in
+          // any room. The room owner uses the host branch above.
+          // Moderator/co-host/member rank is below 80 and denied.
+          actorRoomRank(roomId) >= 80
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'roomMode', 'micSeatCount', 'bossSeat', 'isVideo',
+            'seatLocks', 'updatedAt'
+          ])
+          && validRoomMode(request.resource.data)
+        )
+        ||
+        (
           request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'giftCoinsTotal', 'lastGiftTransactionId', 'updatedAt'
           ])
@@ -955,11 +987,9 @@ service cloud.firestore {
       allow delete: if (signedIn() && resource.data.hostUid == request.auth.uid) || isAdmin();
 
       allow update: if isGlobalManager()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','titleLower','hostUid','hostName','hostZomeoId','hostCountry','hostLevel','themeIndex','themeImageUrl','coverUrl','roomMode','isVideo','isLocked','announcement','seatLocks','updatedAt'])
-        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['roomMode'])
-          || request.resource.data.roomMode in ['chat', 'birthday'])
-        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['isVideo'])
-          || request.resource.data.isVideo == false)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','titleLower','hostUid','hostName','hostZomeoId','hostCountry','hostLevel','themeIndex','themeImageUrl','coverUrl','roomMode','micSeatCount','bossSeat','isVideo','isLocked','announcement','seatLocks','updatedAt'])
+        && (!roomModeFieldsChanged(request.resource.data, resource.data)
+          || validRoomMode(request.resource.data))
         && request.resource.data.get('titleLower','') == request.resource.data.get('title','').lower();
 
       match /members/{uid} {
@@ -975,7 +1005,7 @@ service cloud.firestore {
             'seatInviteIndex', 'seatInviteFromUid', 'reactionEmoji', 'reactionAt',
             'speakingLevel', 'speakingAt', 'liveSeconds', 'updatedAt'
           ])
-          && validSeatFields(request.resource.data)
+          && validSeatFields(roomId, request.resource.data)
           && (!('tags' in request.resource.data) || request.resource.data.tags == profileData(uid).get('tags', []))
           && (!('familyId' in request.resource.data) || request.resource.data.familyId == profileData(uid).get('familyId', ''))
           && validReactionFields(request.resource.data)
@@ -986,7 +1016,7 @@ service cloud.firestore {
           && validMemberEquipped(uid, request.resource.data, 'equippedVehicleId')
           && validMemberEquipped(uid, request.resource.data, 'equippedEntryId')
           && request.resource.data.seatIndex >= -1
-          && request.resource.data.seatIndex < 15
+          && request.resource.data.seatIndex < roomModeSeatCount(roomData(roomId))
           && (
             (roomData(roomId).hostUid == uid && request.resource.data.role == 'host')
             || (roomData(roomId).hostUid != uid && request.resource.data.role == 'member')
@@ -1009,12 +1039,12 @@ service cloud.firestore {
             && request.resource.data.get('role', 'member') == resource.data.get('role', request.resource.data.get('role', 'member'))
             && request.resource.data.seatIndex is int
             && request.resource.data.seatIndex >= -1
-            && request.resource.data.seatIndex < 15
+            && request.resource.data.seatIndex < roomModeSeatCount(roomData(roomId))
             && request.resource.data.muted is bool
             && request.resource.data.get('speakingLevel', 0) is number
             && request.resource.data.get('speakingLevel', 0) >= 0
             && request.resource.data.get('speakingLevel', 0) <= 1
-            && validSeatFieldsOrUnchanged(request.resource.data, resource.data)
+            && validSeatFieldsOrUnchanged(roomId, request.resource.data, resource.data)
             && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['tags']) || request.resource.data.get('tags', []) == profileData(uid).get('tags', []))
             && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['familyId']) || request.resource.data.get('familyId', '') == profileData(uid).get('familyId', ''))
             && validReactionOrUnchanged(request.resource.data, resource.data)
@@ -1046,7 +1076,7 @@ service cloud.firestore {
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
               'seatInviteIndex', 'seatInviteFromUid', 'updatedAt'
             ])
-            && validSeatFieldsOrUnchanged(request.resource.data, resource.data)
+            && validSeatFieldsOrUnchanged(roomId, request.resource.data, resource.data)
             && (
               memberString(request.resource.data, 'seatInviteFromUid') == ''
               || memberString(request.resource.data, 'seatInviteFromUid')
@@ -1065,10 +1095,10 @@ service cloud.firestore {
             ])
             && request.resource.data.seatIndex is int
             && request.resource.data.seatIndex >= -1
-            && request.resource.data.seatIndex < 15
+            && request.resource.data.seatIndex < roomModeSeatCount(roomData(roomId))
             && request.resource.data.muted is bool
             && request.resource.data.get('chatMuted', false) is bool
-            && validSeatFieldsOrUnchanged(request.resource.data, resource.data)
+            && validSeatFieldsOrUnchanged(roomId, request.resource.data, resource.data)
             && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['tags']) || request.resource.data.get('tags', []) == profileData(uid).get('tags', []))
             && validReactionOrUnchanged(request.resource.data, resource.data)
             && (

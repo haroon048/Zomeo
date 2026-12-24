@@ -99,7 +99,7 @@ class RoomInformationScreen extends StatelessWidget {
               'Room announcement',
               room.announcement.isEmpty ? '—' : room.announcement,
             ),
-            row('Room mode', '${room.modeLabel} • 15 voice seats'),
+            row('Room mode', '${room.modeLabel} • ${room.seatLabel}'),
             row('Room topic', room.category),
             row('Host', room.hostName),
             const SizedBox(height: 14),

@@ -137,6 +137,12 @@ class RoomService {
             'themeIndex': themeIndex,
             'themeImageUrl': '',
             'roomMode': RoomModel.normalizeMode(roomMode),
+            'micSeatCount': RoomModel.normalizeSeatCount(
+              null,
+              roomMode: roomMode,
+              bossSeat: false,
+            ),
+            'bossSeat': false,
             'isVideo': false,
             'isLocked': isLocked,
             'onlineCount': 0,
@@ -216,6 +222,8 @@ class RoomService {
         'themeImageUrl': '',
         'coverUrl': cover,
         'roomMode': RoomModel.modeChat,
+        'micSeatCount': 15,
+        'bossSeat': false,
         'isVideo': false,
         'isLocked': false,
         'onlineCount': 0,
@@ -306,6 +314,9 @@ class RoomService {
     String? title,
     String? announcement,
     String? roomMode,
+    int? micSeatCount,
+    bool? bossSeat,
+    List<bool>? seatLocks,
     bool? isLocked,
   }) {
     final data = <String, dynamic>{'updatedAt': FieldValue.serverTimestamp()};
@@ -317,9 +328,23 @@ class RoomService {
       data['titleLower'] = title.trim().toLowerCase();
     }
     if (announcement != null) data['announcement'] = announcement;
-    if (roomMode != null) {
-      data['roomMode'] = RoomModel.normalizeMode(roomMode);
+    if (roomMode != null || micSeatCount != null || bossSeat != null) {
+      final mode = RoomModel.normalizeMode(roomMode);
+      final boss = bossSeat ?? false;
+      final count = RoomModel.normalizeSeatCount(
+        micSeatCount,
+        roomMode: mode,
+        bossSeat: boss,
+      );
+      data['roomMode'] = mode;
+      data['micSeatCount'] = count;
+      data['bossSeat'] = boss;
       data['isVideo'] = false;
+      if (seatLocks != null) {
+        data['seatLocks'] = normalizedSeatLocks(seatLocks, count);
+      }
+    } else if (seatLocks != null) {
+      data['seatLocks'] = normalizedSeatLocks(seatLocks, seatLocks.length);
     }
     if (isLocked != null) data['isLocked'] = isLocked;
     return _rooms.doc(roomId).update(data);
@@ -421,7 +446,7 @@ class RoomService {
       'level': profile.level.clamp(1, 100),
       'zomeoId': zomeoId.length > 32 ? zomeoId.substring(0, 32) : zomeoId,
       if (includeRole) 'role': isHost ? 'host' : 'member',
-      'seatIndex': seatIndex.clamp(-1, 14),
+      'seatIndex': seatIndex.clamp(-1, RoomModel.maxSeatCount - 1),
       'muted': muted,
       'online': true,
       'liveSeconds': liveSeconds < 0 ? 0 : liveSeconds,
@@ -470,7 +495,7 @@ class RoomService {
 
   static int normalizedSeatRequest(Object? value) {
     final parsed = value is num ? value.toInt() : -1;
-    return parsed >= -1 && parsed < 15 ? parsed : -1;
+    return parsed >= -1 && parsed < RoomModel.maxSeatCount ? parsed : -1;
   }
 
   static RoomJoinException _joinError(FirebaseException error) {
@@ -1091,7 +1116,7 @@ class RoomService {
     required bool muted,
     bool includeUpdatedAt = true,
   }) => {
-    'seatIndex': seatIndex.clamp(-1, 14),
+    'seatIndex': seatIndex.clamp(-1, RoomModel.maxSeatCount - 1),
     'muted': muted,
     // Taking a seat must also flip presence back online: stale
     // cleanup may have set online=false, and membersStream/voice
@@ -1101,8 +1126,11 @@ class RoomService {
     if (includeUpdatedAt) 'updatedAt': FieldValue.serverTimestamp(),
   };
 
-  static List<bool> normalizedSeatLocks(List<bool> locks) =>
-      List<bool>.generate(15, (index) => index < locks.length && locks[index]);
+  static List<bool> normalizedSeatLocks(List<bool> locks, [int count = 15]) =>
+      List<bool>.generate(
+        count,
+        (index) => index < locks.length && locks[index],
+      );
 
   Future<void> updateSeat({
     required String roomId,
@@ -1179,7 +1207,7 @@ class RoomService {
       'level': number('level', 1).clamp(1, 100),
       'zomeoId': text('zomeoId', ''),
       'role': isHost ? 'host' : 'member',
-      'seatIndex': seatIndex.clamp(-1, 14),
+      'seatIndex': seatIndex.clamp(-1, RoomModel.maxSeatCount - 1),
       'muted': muted,
       'online': true,
       'liveSeconds': number('liveSeconds', 0) < 0
@@ -1207,7 +1235,7 @@ class RoomService {
     String title = '',
   }) async {
     final ref = _rooms.doc(roomId);
-    final normalized = normalizedSeatLocks(locks);
+    final normalized = normalizedSeatLocks(locks, locks.length);
     final cleanTitle = title.trim();
     final attempts = <Map<String, dynamic>>[
       {'seatLocks': normalized, 'updatedAt': FieldValue.serverTimestamp()},
