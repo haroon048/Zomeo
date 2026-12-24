@@ -81,7 +81,7 @@ void main() {
     expect(panel, contains('Delete Room'));
   });
 
-  testWidgets('song option is visible in the room strip', (tester) async {
+  testWidgets('song bar is hidden when no song is on', (tester) async {
     final state = AppState();
     await tester.pumpWidget(
       ChangeNotifierProvider<AppState>.value(
@@ -90,8 +90,8 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.byKey(const ValueKey('room-song-option')), findsOneWidget);
-    expect(find.text('Song — tap to add / play a song'), findsOneWidget);
+    expect(find.byKey(const ValueKey('room-song-option')), findsNothing);
+    expect(find.text('Song — tap to add / play a song'), findsNothing);
     expect(find.byIcon(Icons.skip_next), findsNothing);
     expect(tester.takeException(), isNull);
   });

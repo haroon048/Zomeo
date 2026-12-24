@@ -129,7 +129,8 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.text('Song — tap to add / play a song'), findsOneWidget);
+    expect(find.text('Song — tap to add / play a song'), findsNothing);
+    expect(find.byKey(const ValueKey('room-song-option')), findsNothing);
     expect(find.text('No music playing'), findsOneWidget);
     expect(find.text('My Music'), findsOneWidget);
     expect(find.text('Trending'), findsOneWidget);
@@ -151,6 +152,7 @@ void main() {
     state.notifyListeners();
     await tester.pump();
     await tester.pump();
+    expect(find.byKey(const ValueKey('room-song-option')), findsOneWidget);
     expect(find.byKey(const ValueKey('room-music-close')), findsOneWidget);
     expect(find.byIcon(Icons.close), findsOneWidget);
     expect(find.byKey(const ValueKey('room-music-play-pause')), findsOneWidget);

@@ -1331,9 +1331,6 @@ class _RoomScreenState extends State<RoomScreen> {
                           },
                         ),
                       ],
-                      // Song option is always visible in the room (not
-                      // buried in Tools): tap it to add/play a song for
-                      // everyone; controls appear while a song plays.
                       const RoomMusicMiniPlayer(),
                       Expanded(
                         flex: 4,
