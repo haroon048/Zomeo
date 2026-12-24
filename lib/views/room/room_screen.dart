@@ -3284,6 +3284,40 @@ class _RoomScreenState extends State<RoomScreen> {
         );
       }
     }
+    // Emoji overlay inside the same container as the circular
+    // DP: the Stack is sized by avatarCore alone (the emoji is
+    // Positioned, so it never moves/resizes the seat, name or
+    // neighbours), Alignment.center puts it exactly on the DP
+    // centre for every seat/screen size, and as the last child
+    // it draws above the DP and its frame. The key carries the
+    // tap timestamp, so a new tap replaces the old emoji and
+    // restarts its 3 seconds.
+    if (user != null &&
+        EmojiReactions.activeEmoji(
+          emoji: user.reactionEmoji,
+          at: user.reactionAt,
+        ).isNotEmpty) {
+      avatarCore = Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.center,
+        children: [
+          avatarCore,
+          Positioned.fill(
+            child: Center(
+              child: _ReactionBubble(
+                key: ValueKey(
+                  '${user.uid}_${user.reactionEmoji}_'
+                  '${user.reactionAt?.millisecondsSinceEpoch}',
+                ),
+                emoji: user.reactionEmoji,
+                at: user.reactionAt!,
+                size: circleD,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
     final framedSeat = hasFrame;
     Widget decorated = SizedBox(
       width: seatBoxW,
@@ -3383,24 +3417,6 @@ class _RoomScreenState extends State<RoomScreen> {
                     ),
                   ),
                 ],
-                if (user != null &&
-                    EmojiReactions.activeEmoji(
-                      emoji: user.reactionEmoji,
-                      at: user.reactionAt,
-                    ).isNotEmpty)
-                  Positioned.fill(
-                    child: Center(
-                      child: _ReactionBubble(
-                        key: ValueKey(
-                          '${user.uid}_${user.reactionEmoji}_'
-                          '${user.reactionAt?.millisecondsSinceEpoch}',
-                        ),
-                        emoji: user.reactionEmoji,
-                        at: user.reactionAt!,
-                        size: circleD,
-                      ),
-                    ),
-                  ),
                 if (user != null)
                   Positioned(
                     left: 2,
@@ -7909,14 +7925,17 @@ class _ReactionBubbleState extends State<_ReactionBubble>
   @override
   Widget build(BuildContext context) {
     if (_hidden) return const SizedBox.shrink();
-    // Fit the mic seat itself: widget.size is the DP circle, so
-    // the emoji face fills that circle without covering the
-    // frame ring or spilling into neighbouring seats. The old
-    // 1.5x font was wider than the seat and hid the frame.
+    // widget.size is the DP circle diameter (not the crown
+    // frame). The emoji box is a square at 110% of the DP --
+    // the glyph ink is ~0.85-0.95em, so the face itself lands
+    // at ~100% of the DP -- centred on the DP by the parent
+    // Stack. OverflowBox keeps that exact size even when the
+    // seat box is shorter (gift total showing), and transforms
+    // never affect layout, so seat/name/neighbours stay put.
     return IgnorePointer(
       child: OverflowBox(
-        maxWidth: widget.size * 1.06,
-        maxHeight: widget.size * 1.06,
+        maxWidth: widget.size * 1.10,
+        maxHeight: widget.size * 1.10,
         child: AnimatedBuilder(
           animation: _controller,
           builder: (context, child) {
@@ -7925,30 +7944,27 @@ class _ReactionBubbleState extends State<_ReactionBubble>
                     .clamp(0.0, 1.0);
             final pop = Curves.elasticOut.transform(popT);
             final wave = sin(_controller.value * pi * 2);
-            return Transform.translate(
-              offset: Offset(0, wave * 1.0),
-              child: Transform.rotate(
-                angle: wave * 0.05,
-                child: Transform.scale(
-                  // Cap at 1.0 so the elastic pop never grows the
-                  // emoji past the seat circle.
-                  scale: min(1.0, (0.3 + 0.7 * pop) * (1 + wave * 0.03)),
-                  child: child,
-                ),
+            // Rotate/scale about the centre only -- no translate,
+            // so the emoji never drifts off the DP centre.
+            return Transform.rotate(
+              angle: wave * 0.05,
+              child: Transform.scale(
+                // Cap at 1.0 so the elastic pop never grows the
+                // emoji past its 110%-of-DP box.
+                scale: min(1.0, (0.3 + 0.7 * pop) * (1 + wave * 0.03)),
+                child: child,
               ),
             );
           },
           child: SizedBox(
-            width: widget.size * 1.06,
-            height: widget.size * 1.06,
+            width: widget.size * 1.10,
+            height: widget.size * 1.10,
             child: Center(
               child: Text(
                 widget.emoji,
                 textScaler: TextScaler.noScaling,
                 style: TextStyle(
-                  // Glyph ink is ~0.85-0.95em, so a 1.06x font
-                  // makes the face itself fit the DP circle.
-                  fontSize: widget.size * 1.06,
+                  fontSize: widget.size * 1.10,
                   height: 1.0,
                   shadows: const [
                     Shadow(

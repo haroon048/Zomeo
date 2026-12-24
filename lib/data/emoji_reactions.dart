@@ -1,5 +1,5 @@
 class EmojiReactions {
-  static const Duration visibleFor = Duration(seconds: 4);
+  static const Duration visibleFor = Duration(seconds: 3);
 
   static const Map<String, List<String>> categories = {
     'Faces': [
