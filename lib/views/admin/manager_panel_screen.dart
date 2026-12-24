@@ -670,7 +670,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                   ],
                 ),
               ]),
-              _card('Ban / Unban (3 or 7 Days)', [
+              _card('ID Ban / Unban', [
                 _field(_reasonCtrl, 'Reason'),
                 const SizedBox(height: 10),
                 Row(
@@ -998,7 +998,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
 
   Widget _panelAccessCard(AdminUser manager) {
     final isGlobalRole = AdminUser.isGlobalRole(_role);
-    return _card('Panel Access — Roles (Super Admin)', [
+    return _card('Panel Access — Roles (Manager / Super Admin)', [
       const Text(
         'You do not need to do this manually in Firebase every time. Search for the user above by email / ID, select a role and country, and give access. '
         'For email search, the user must have logged in to the app at least once. You cannot change your own access from here.',

@@ -90,9 +90,10 @@ void main() {
         'bd',
       ]);
       expect(ManagerService.hierarchyBundles.keys, [
+        'superadmin',
         'admin',
-        'agency',
         'bd',
+        'agency',
         'host',
       ]);
     },
@@ -106,7 +107,7 @@ void main() {
     expect(rules, isNot(contains("'vip-5',\n              'vip-6'")));
     expect(
       rules,
-      contains("request.resource.data.role in ['admin', 'agency', 'bd']"),
+      contains("request.resource.data.role in ['superadmin', 'admin', 'agency', 'bd']"),
     );
     expect(rules, contains("return ['admin-frame','agency-frame','bd-frame',"));
     expect(rules, isNot(contains(".hasOnly(['Admin','Agency','BD','Host'])")));

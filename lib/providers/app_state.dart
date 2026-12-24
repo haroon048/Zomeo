@@ -383,6 +383,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   // older grant whose adminUsers role was overwritten still works.
   // The full Manager panel stays with the Global Manager only.
   bool get canSeeManagerPanel => isGlobalManager;
+  bool get canSeeManagerRolePanel =>
+      isGlobalManager ||
+      (adminUser?.isPanelManager ?? false) ||
+      hasRoleTag('manager');
   bool get canSeeAdminPanel =>
       isGlobalManager ||
       (adminUser?.isAdminRole ?? false) ||

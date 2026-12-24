@@ -18,6 +18,7 @@ import '../agency/agency_screen.dart';
 import '../admin/admin_panel_screen.dart';
 import '../admin/bd_center_screen.dart';
 import '../admin/manager_panel_screen.dart';
+import '../admin/manager_role_panel_screen.dart';
 import '../admin/super_admin_panel_screen.dart';
 import '../community/community_screen.dart';
 import '../family/family_screen.dart';
@@ -311,6 +312,17 @@ class MeScreen extends StatelessWidget {
                           () => Navigator.of(context).push(
                             MaterialPageRoute(
                               builder: (_) => const SuperAdminPanelScreen(),
+                            ),
+                          ),
+                        ),
+                      if (state.canSeeManagerRolePanel)
+                        _menuRow(
+                          context,
+                          Icons.manage_accounts_outlined,
+                          'Manager Panel',
+                          () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const ManagerRolePanelScreen(),
                             ),
                           ),
                         ),
