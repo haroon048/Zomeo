@@ -16,7 +16,7 @@ import '../../widgets/vip_decor.dart';
 /// Dedicated Super Admin panel. Only an account granted the Super
 /// Admin role (with its tag and frame) sees this panel. Inside it
 /// there are only: Admin, Agency and BD tag+frame, regular
-/// frames, and VIP 1 to VIP 8. No Host and no SVIP.
+/// frames, and VIP 1 to VIP 5. No Host, VIP 6 to VIP 8, or SVIP.
 class SuperAdminPanelScreen extends StatefulWidget {
   const SuperAdminPanelScreen({super.key});
 
@@ -409,9 +409,9 @@ class _SuperAdminPanelScreenState extends State<SuperAdminPanelScreen> {
                   ],
                 ),
               ]),
-              _card('VIP 1 to VIP 8', [
+              _card('VIP 1 to VIP 5', [
                 _note(
-                  'Only VIP 1 to VIP 8 can be given from this panel. '
+                  'Only VIP 1 to VIP 5 can be given from this panel. '
                   'SVIP is not available here. '
                   'Select a level, then send it to the searched ID.',
                 ),
@@ -420,7 +420,7 @@ class _SuperAdminPanelScreenState extends State<SuperAdminPanelScreen> {
                   spacing: 10,
                   runSpacing: 10,
                   children: [
-                    for (var tier = 1; tier <= 8; tier++)
+                    for (var tier = 1; tier <= 5; tier++)
                       GestureDetector(
                         onTap: () => setState(() => _vipTier = tier),
                         child: Container(

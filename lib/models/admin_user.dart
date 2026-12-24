@@ -53,7 +53,7 @@ class AdminUser {
       ['superadmin', 'globalmanager'].contains(normalizeRole(role));
 
   // Super Admin is its own limited panel role (Admin/Agency/BD/Host
-  // tag+frame, regular frames, VIP 1-8, no SVIP). It is NOT the Global
+  // tag+frame, regular frames, VIP 1-5, no VIP 6-8 or SVIP). It is NOT the Global
   // Manager: only role 'globalmanager' gets the full panel.
   bool get isSuperAdmin => role == 'superadmin';
   bool get isGlobalManager => role == 'globalmanager';

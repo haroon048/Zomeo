@@ -153,7 +153,7 @@ service cloud.firestore {
     function isManager() { return signedIn() && exists(/databases/$(database)/documents/adminUsers/$(request.auth.uid)) && managerData().get('role','') in ['admin','moderator','superadmin','globalmanager','cs','csleader','agency','bd']; }
     // Hierarchy: Global Manager is the top role. Super Admin
     // creates Admin/BD/Agency and gives regular frames and
-    // VIP 1-8 (no SVIP). Admin Center creates BD/Agency. BD
+    // VIP 1-5 (no VIP 6-8 or SVIP). Admin Center creates BD/Agency. BD
     // Center creates Agency. Agency Center manages hosts. A role
     // tag also opens its center.
     function isGlobalManager() { return isManager() && managerData().get('role','') == 'globalmanager'; }
@@ -802,13 +802,15 @@ service cloud.firestore {
         && request.resource.data.get('svipTier',0) is int
         && request.resource.data.get('svipTier',0) >= 0
         && request.resource.data.get('svipTier',0) <= 5;
-      // Super Admin panel: VIP 1-8 (no SVIP) and allowed frames.
+      // Super Admin panel: VIP 1-5 (no VIP 6-8 or SVIP) and allowed frames.
       allow update: if isSuperAdmin()
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['vipTier','equippedFrameId','updatedAt'])
         && request.resource.data.get('vipTier',0) is int
         && request.resource.data.get('vipTier',0) >= 0
-        && request.resource.data.get('vipTier',0) <= 8
+        && (request.resource.data.get('vipTier',0) <= 5
+          || request.resource.data.get('vipTier',0)
+            == resource.data.get('vipTier',0))
         && (request.resource.data.get('equippedFrameId','') == ''
           || request.resource.data.get('equippedFrameId','')
             in superAdminFrameIds());
@@ -956,8 +958,7 @@ service cloud.firestore {
           && (itemId != 'global-manager-frame' || isGlobalManager())
           && (!isSuperAdmin()
             || itemId in superAdminFrameIds()
-            || itemId in ['vip-1','vip-2','vip-3','vip-4','vip-5',
-              'vip-6','vip-7','vip-8'])
+            || itemId in ['vip-1','vip-2','vip-3','vip-4','vip-5'])
           && (!(isHierarchyAdmin() && !isGlobalManager() && !isSuperAdmin())
             || itemId in ['bd-frame', 'agency-frame'])
           && (!(isHierarchyBd() && !isGlobalManager() && !isSuperAdmin()

@@ -33,7 +33,7 @@ void main() {
   });
 
   test(
-    'super admin may only send bundles, regular frames, VIP 1-8 no SVIP',
+    'super admin may only send bundles, regular frames, VIP 1-5 no VIP 6-8/SVIP',
     () {
       StoreItem item(String id) =>
           EconomyCatalog.storeItems.firstWhere((i) => i.id == id);
@@ -50,10 +50,17 @@ void main() {
           reason: id,
         );
       }
-      for (var tier = 1; tier <= 8; tier++) {
+      for (var tier = 1; tier <= 5; tier++) {
         expect(
           ManagerService.superAdminCanGrantItem(EconomyCatalog.vipItem(tier)),
           isTrue,
+          reason: 'VIP $tier',
+        );
+      }
+      for (var tier = 6; tier <= 8; tier++) {
+        expect(
+          ManagerService.superAdminCanGrantItem(EconomyCatalog.vipItem(tier)),
+          isFalse,
           reason: 'VIP $tier',
         );
       }
@@ -95,7 +102,8 @@ void main() {
     final rules = File('firestore.rules').readAsStringSync();
     expect(rules, contains('function isSuperAdmin()'));
     expect(rules, contains("managerData().get('role','') == 'globalmanager'"));
-    expect(rules, contains("'vip-6','vip-7','vip-8'"));
+    expect(rules, contains("itemId in ['vip-1','vip-2','vip-3','vip-4','vip-5'])"));
+    expect(rules, isNot(contains("'vip-5',\n              'vip-6'")));
     expect(
       rules,
       contains("request.resource.data.role in ['admin', 'agency', 'bd']"),
@@ -110,7 +118,7 @@ void main() {
   });
 
   testWidgets(
-    'super admin panel shows Admin Agency BD, no Host, VIP 1-8 only',
+    'super admin panel shows Admin Agency BD, no Host, VIP 1-5 only',
     (tester) async {
       final state = AppState();
       addTearDown(state.dispose);
@@ -140,13 +148,16 @@ void main() {
       expect(find.text('Host tag + Host frame'), findsNothing);
       expect(find.text('Frames'), findsOneWidget);
       await tester.scrollUntilVisible(
-        find.text('VIP 1 to VIP 8'),
+        find.text('VIP 1 to VIP 5'),
         300,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pump();
-      for (var tier = 1; tier <= 8; tier++) {
+      for (var tier = 1; tier <= 5; tier++) {
         expect(find.text('VIP $tier'), findsWidgets);
+      }
+      for (var tier = 6; tier <= 8; tier++) {
+        expect(find.text('VIP $tier'), findsNothing);
       }
       expect(find.textContaining('SVIP is not available'), findsOneWidget);
     },

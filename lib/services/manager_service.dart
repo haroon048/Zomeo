@@ -143,7 +143,7 @@ class ManagerService {
   static bool superAdminCanGrantItem(StoreItem item) {
     if (item.category == 'VIP') {
       final tier = int.tryParse(item.id.replaceFirst('vip-', '')) ?? 0;
-      return tier >= 1 && tier <= 8;
+      return tier >= 1 && tier <= 5;
     }
     if (item.category != 'Frame') return false;
     if (superAdminBundles.values.any((b) => b.$2 == item.id)) return true;
@@ -156,7 +156,7 @@ class ManagerService {
     if (manager.isSuperAdmin && !superAdminCanGrantItem(item)) {
       throw Exception(
         'A Super Admin can only send Admin, Agency and BD '
-        'frames, regular frames and VIP 1 to VIP 8. No Host or SVIP.',
+        'frames, regular frames and VIP 1 to VIP 5. No Host, VIP 6 to VIP 8, or SVIP.',
       );
     }
     if (item.id == 'super-admin-frame' && !manager.isGlobalManager) {
@@ -398,6 +398,8 @@ class ManagerService {
       throw Exception('VIP level must be between 1 and 8.');
     } else if (!manager.isGlobalManager && !manager.isSuperAdmin) {
       throw Exception('Only a Global Manager or Super Admin can grant VIP.');
+    } else if (manager.isSuperAdmin && tier > 5) {
+      throw Exception('A Super Admin can only grant VIP 1 to VIP 5.');
     }
     if (manager.isSuperAdmin && entryItem != null) {
       throw Exception('A Super Admin cannot grant entries.');
@@ -459,6 +461,8 @@ class ManagerService {
       throw Exception('VIP level must be between 1 and 8.');
     } else if (!manager.isGlobalManager && !manager.isSuperAdmin) {
       throw Exception('Only a Global Manager or Super Admin can remove VIP.');
+    } else if (manager.isSuperAdmin && tier > 5) {
+      throw Exception('A Super Admin can only remove VIP 1 to VIP 5.');
     }
     final label = svip ? 'SVIP $tier' : 'VIP $tier';
     await revokeItem(
