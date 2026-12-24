@@ -345,7 +345,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final manager = state.adminUser;
-    if (manager == null || !manager.isManager || manager.isSuperAdmin) {
+    if (manager == null || !state.canSeeManagerPanel) {
       return const Scaffold(
         body: ProBackground(
           child: Center(

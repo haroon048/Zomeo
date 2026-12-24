@@ -32,7 +32,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    if (!state.isAdmin || state.isSuperAdmin) {
+    if (!state.canSeeAdminPanel) {
       return Scaffold(
         appBar: AppBar(title: const Text('Admin panel')),
         body: ProBackground(

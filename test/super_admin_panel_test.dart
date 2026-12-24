@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:zomeo/data/economy_catalog.dart';
 import 'package:zomeo/models/admin_user.dart';
 import 'package:zomeo/models/store_item.dart';
+import 'package:zomeo/models/user_profile.dart';
 import 'package:zomeo/providers/app_state.dart';
 import 'package:zomeo/services/manager_service.dart';
 import 'package:zomeo/views/admin/super_admin_panel_screen.dart';
@@ -148,7 +149,55 @@ void main() {
     expect(find.text('VIP 6'), findsNothing);
   });
 
-  testWidgets('panel is hidden from non super admin accounts', (tester) async {
+  test('global manager keeps manager and admin panels with SA tag', () {
+    AppState stateFor(String role, {List<String> tags = const []}) {
+      final state = AppState();
+      addTearDown(state.dispose);
+      state.adminUser = AdminUser(uid: 'u', role: role, global: true);
+      state.myProfile = UserProfile(
+        uid: 'u',
+        email: '',
+        nickname: 'U',
+        gender: '',
+        country: '',
+        level: 1,
+        bio: '',
+        isAnonymous: false,
+        tags: tags,
+      );
+      return state;
+    }
+
+    // Haroon's case: Global Manager role + Super Admin tag on the
+    // profile. All three panels must show.
+    final gm = stateFor('globalmanager', tags: ['Super Admin']);
+    expect(gm.isSuperAdmin, isTrue);
+    expect(gm.isPureSuperAdmin, isFalse);
+    expect(gm.canSeeManagerPanel, isTrue);
+    expect(gm.canSeeAdminPanel, isTrue);
+
+    // Pure Super Admin: only the Super Admin panel.
+    final sa = stateFor('superadmin', tags: ['Super Admin']);
+    expect(sa.isPureSuperAdmin, isTrue);
+    expect(sa.canSeeManagerPanel, isFalse);
+    expect(sa.canSeeAdminPanel, isFalse);
+
+    // Plain admin/manager roles keep their panels.
+    final admin = stateFor('admin');
+    expect(admin.canSeeManagerPanel, isTrue);
+    expect(admin.canSeeAdminPanel, isTrue);
+
+    // Normal user: no panels.
+    final normal = AppState();
+    addTearDown(normal.dispose);
+    expect(normal.canSeeManagerPanel, isFalse);
+    expect(normal.canSeeAdminPanel, isFalse);
+    expect(normal.isSuperAdmin, isFalse);
+  });
+
+  testWidgets('global manager can also open the super admin panel', (
+    tester,
+  ) async {
     final state = AppState();
     addTearDown(state.dispose);
     state.adminUser = const AdminUser(
@@ -156,6 +205,24 @@ void main() {
       role: 'globalmanager',
       global: true,
     );
+    tester.view.physicalSize = const Size(450, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: state,
+        child: const MaterialApp(home: SuperAdminPanelScreen()),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Super Admin Panel'), findsOneWidget);
+    expect(find.textContaining('panel access is not synced yet'), findsNothing);
+  });
+
+  testWidgets('panel is hidden from non super admin accounts', (tester) async {
+    final state = AppState();
+    addTearDown(state.dispose);
+    state.adminUser = const AdminUser(uid: 'a', role: 'admin');
     await tester.pumpWidget(
       ChangeNotifierProvider.value(
         value: state,

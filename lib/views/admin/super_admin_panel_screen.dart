@@ -143,7 +143,8 @@ class _SuperAdminPanelScreenState extends State<SuperAdminPanelScreen> {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final manager = state.adminUser;
-    if (manager == null || !manager.isSuperAdmin) {
+    if (manager == null ||
+        (!manager.isSuperAdmin && !manager.isGlobalManager)) {
       return Scaffold(
         appBar: AppBar(title: const Text('Super Admin Panel')),
         body: const ProBackground(

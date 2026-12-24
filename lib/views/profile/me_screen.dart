@@ -313,7 +313,7 @@ class MeScreen extends StatelessWidget {
                             ),
                           ),
                         ),
-                      if (state.isAdmin && !state.isSuperAdmin)
+                      if (state.canSeeManagerPanel)
                         _menuRow(
                           context,
                           Icons.workspace_premium_outlined,
@@ -324,7 +324,7 @@ class MeScreen extends StatelessWidget {
                             ),
                           ),
                         ),
-                      if (state.isAdmin && !state.isSuperAdmin)
+                      if (state.canSeeAdminPanel)
                         _menuRow(
                           context,
                           Icons.admin_panel_settings_outlined,

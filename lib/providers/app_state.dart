@@ -369,6 +369,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   // Tag present means the Super Admin panel row must show in Me
   // even if an older grant left the adminUsers role doc missing.
   bool get isSuperAdmin => hasSuperAdminPanelAccess || hasSuperAdminTag;
+  // A pure Super Admin (role/tag without the Global Manager role)
+  // only gets the Super Admin panel. The Global Manager keeps the
+  // Manager and Admin panels too, even when the Super Admin tag is
+  // also on the account.
+  bool get isPureSuperAdmin => isSuperAdmin && !isGlobalManager;
+  bool get canSeeManagerPanel => isAdmin && !isPureSuperAdmin;
+  bool get canSeeAdminPanel => isAdmin && !isPureSuperAdmin;
 
   /// Maintenance mode from the Global Manager Panel. Normal users see
   /// the maintenance screen; a global manager keeps full access so
