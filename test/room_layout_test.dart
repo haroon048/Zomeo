@@ -70,9 +70,28 @@ void main() {
     expect(bottom, isNot(contains('BoxDecoration')));
     expect(room, contains('color: Colors.white'));
     expect(room, contains('color: Color(0xFFB3122E)'));
-    expect(room, contains('_glassIconBackground'));
-    expect(room, contains('width: 56'));
-    expect(room, contains('height: 50'));
+    // Tools sheet uses the exact supplied 3D icons, sectioned
+    // Games / Room / Settings as in the preview.
+    for (final asset in [
+      'tools-lucky_bag.png',
+      'tools-777.png',
+      'tools-dice.png',
+      'tools-mora.png',
+      'tools-gift_record.png',
+      'tools-host_data.png',
+      'tools-share_room.png',
+      'tools-clear_chat.png',
+      'tools-mute.png',
+      'tools-play_music.png',
+      'tools-gift_effect.png',
+      'tools-entry_effect.png',
+    ]) {
+      expect(room, contains(asset));
+      expect(File('assets/icons/$asset').existsSync(), isTrue);
+    }
+    for (final section in ["'Games'", "'Room'", "'Settings'"]) {
+      expect(room, contains(section));
+    }
   });
 
   test('framed DP stays centred in the hole under tight parents', () {

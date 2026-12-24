@@ -2275,69 +2275,6 @@ class _RoomScreenState extends State<RoomScreen> {
     );
   }
 
-  /// Shared glass background for the room bottom icons and the
-  /// Tools sheet icons: jewel gradient oval, gold rim and a top
-  /// glass sheen, with the icon fitted centred inside it.
-  Widget _glassIconBackground({
-    required List<Color> colors,
-    required double width,
-    required double height,
-    required Widget child,
-    bool emphasized = false,
-  }) {
-    return Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: colors,
-        ),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(
-          color: const Color(0xFFFFC107),
-          width: emphasized ? 2 : 1.4,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: colors.last.withValues(alpha: emphasized ? 0.55 : 0.35),
-            blurRadius: emphasized ? 14 : 9,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(999),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Positioned(
-              left: width * 0.12,
-              right: width * 0.12,
-              top: height * 0.07,
-              height: height * 0.38,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.white.withValues(alpha: 0.38),
-                      Colors.white.withValues(alpha: 0),
-                    ],
-                  ),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-              ),
-            ),
-            child,
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _bottomAction(
     String asset,
     String label,
@@ -2811,10 +2748,9 @@ class _RoomScreenState extends State<RoomScreen> {
                       child: heartPreview
                           ? LayoutBuilder(
                               builder: (context, constraints) {
-                                final points =
-                                    RoomModel.birthdaySeatPoints(
-                                      bossSeat: bossDot,
-                                    );
+                                final points = RoomModel.birthdaySeatPoints(
+                                  bossSeat: bossDot,
+                                );
                                 return Stack(
                                   clipBehavior: Clip.none,
                                   children: [
@@ -3014,8 +2950,7 @@ class _RoomScreenState extends State<RoomScreen> {
                                 SnackBar(
                                   content: Text(
                                     error ??
-                                        (appliedMode ==
-                                                RoomModel.modeBirthday
+                                        (appliedMode == RoomModel.modeBirthday
                                             ? 'Birthday mode applied • '
                                                   '$appliedCount voice seats'
                                             : 'Chat mode applied • '
@@ -4236,41 +4171,37 @@ class _RoomScreenState extends State<RoomScreen> {
   }
 
   void _toolsSheet(BuildContext context, AppState state) {
-    // Ayome video order: Lucky bag / 777 / Dice / Mora, then
-    // Gift record / Host data / Share room (voice-only, no video),
-    // Play music / Gift effect / Entry effect.
-    final tools = <(IconData, String, List<Color>)>[
-      (Icons.redeem, 'Lucky bag', [Color(0xFFFFB300), Color(0xFFE65100)]),
-      (Icons.casino, '777', [Color(0xFFFFD54F), Color(0xFFB8860B)]),
-      (Icons.grid_4x4, 'Dice', [Color(0xFFFFF3C4), Color(0xFFF59E0B)]),
-      (Icons.front_hand, 'Mora', [Color(0xFFFFCC80), Color(0xFFFF7043)]),
+    // Exact supplied 3D preview: Games / Room / Settings, four
+    // large icons per section on deep red with a gold border.
+    final sections = <(String, List<(String, String)>)>[
       (
-        Icons.receipt_long,
-        'Gift record',
-        [Color(0xFFF48FB1), Color(0xFFD81B60)],
+        'Games',
+        [
+          ('assets/icons/tools-lucky_bag.png', 'Lucky bag'),
+          ('assets/icons/tools-777.png', '777'),
+          ('assets/icons/tools-dice.png', 'Dice'),
+          ('assets/icons/tools-mora.png', 'Mora'),
+        ],
       ),
-      (Icons.bar_chart, 'Host data', [Color(0xFFF8BBD0), Color(0xFFEC407A)]),
-      (Icons.share, 'Share room', [Color(0xFFFF8A80), Color(0xFFD32F2F)]),
-      if (state.canChangeRoomMode)
-        (Icons.event_seat, 'Room Mode', [Color(0xFFFFD54F), Color(0xFFB8860B)]),
-      if (state.canClearRoomChat)
-        (
-          Icons.cleaning_services,
-          'Clear Chat',
-          [Color(0xFF81D4FA), Color(0xFF0288D1)],
-        ),
       (
-        state.muted ? Icons.volume_off : Icons.volume_up,
-        'Mute',
-        [Color(0xFFFFE082), Color(0xFFFF8F00)],
+        'Room',
+        [
+          ('assets/icons/tools-gift_record.png', 'Gift record'),
+          ('assets/icons/tools-host_data.png', 'Host data'),
+          ('assets/icons/tools-share_room.png', 'Share room'),
+          if (state.canClearRoomChat)
+            ('assets/icons/tools-clear_chat.png', 'Clear chat'),
+        ],
       ),
-      (Icons.music_note, 'Play music', [Color(0xFFFFCC80), Color(0xFFFB8C00)]),
       (
-        Icons.auto_awesome,
-        'Gift effect',
-        [Color(0xFFF48FB1), Color(0xFFAB47BC)],
+        'Settings',
+        [
+          ('assets/icons/tools-mute.png', 'Mute'),
+          ('assets/icons/tools-play_music.png', 'Play music'),
+          ('assets/icons/tools-gift_effect.png', 'Gift effect'),
+          ('assets/icons/tools-entry_effect.png', 'Entry effect'),
+        ],
       ),
-      (Icons.login, 'Entry effect', [Color(0xFFFFD54F), Color(0xFFFF6F00)]),
     ];
     bool toolOn(String label) => switch (label) {
       'Mute' => state.micIndex >= 0 && state.muted,
@@ -4278,125 +4209,162 @@ class _RoomScreenState extends State<RoomScreen> {
       'Entry effect' => state.entryEffectOn,
       _ => false,
     };
+    bool hasToggle(String label) =>
+        label == 'Mute' || label == 'Gift effect' || label == 'Entry effect';
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => Container(
+        margin: const EdgeInsets.fromLTRB(6, 0, 6, 6),
         decoration: BoxDecoration(
           gradient: const LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFF3D1016), Color(0xFF180307)],
+            colors: [Color(0xFF8E0E1E), Color(0xFF4A0208)],
           ),
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          border: Border(
-            top: BorderSide(
-              color: const Color(0xFFFFC107).withValues(alpha: 0.65),
-              width: 1.4,
-            ),
-          ),
+          borderRadius: BorderRadius.circular(28),
+          border: Border.all(color: const Color(0xFFE8B84B), width: 1.6),
         ),
         child: SafeArea(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 22),
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 22),
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    const Icon(Icons.build, size: 18, color: Color(0xFFFFD54F)),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Tools',
-                      style: AppTheme.display(
-                        18,
-                      ).copyWith(color: const Color(0xFFFFF3DC)),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 4,
-                    mainAxisSpacing: 18,
-                    crossAxisSpacing: 8,
-                    childAspectRatio: 0.70,
+                Container(
+                  width: 52,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE8B84B),
+                    borderRadius: BorderRadius.circular(999),
                   ),
-                  itemCount: tools.length,
-                  itemBuilder: (_, i) {
-                    final (icon, label, colors) = tools[i];
-                    final on = toolOn(label);
-                    return InkWell(
-                      onTap: () => _toolAction(context, state, label),
-                      borderRadius: BorderRadius.circular(16),
-                      child: Column(
-                        children: [
-                          Stack(
-                            clipBehavior: Clip.none,
-                            children: [
-                              _glassIconBackground(
-                                width: 56,
-                                height: 50,
-                                colors: colors,
-                                child: Icon(
-                                  icon,
-                                  size: 27,
-                                  color: const Color(0xFFFFF3DC),
+                ),
+                for (final (title, tools) in sections) ...[
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Divider(color: Color(0xFFB98A2E), thickness: 1),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 18),
+                        child: Text(
+                          title,
+                          style: AppTheme.display(
+                            19,
+                          ).copyWith(color: const Color(0xFFFFD54F)),
+                        ),
+                      ),
+                      const Expanded(
+                        child: Divider(color: Color(0xFFB98A2E), thickness: 1),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final (asset, label) in tools)
+                        Expanded(
+                          child: InkWell(
+                            onTap: () => _toolAction(context, state, label),
+                            borderRadius: BorderRadius.circular(16),
+                            child: Column(
+                              children: [
+                                Container(
+                                  width: 72,
+                                  height: 72,
+                                  decoration: const BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    gradient: RadialGradient(
+                                      colors: [
+                                        Color(0x66FF8A3D),
+                                        Color(0x00FF8A3D),
+                                      ],
+                                    ),
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(7),
+                                    child: Image.asset(
+                                      asset,
+                                      fit: BoxFit.contain,
+                                      filterQuality: FilterQuality.high,
+                                    ),
+                                  ),
                                 ),
-                              ),
-                              if (label == 'Mute' ||
-                                  label == 'Gift effect' ||
-                                  label == 'Entry effect')
-                                Positioned(
-                                  right: -3,
-                                  bottom: -3,
-                                  child: Container(
-                                    width: 20,
-                                    height: 12,
-                                    padding: const EdgeInsets.all(2),
-                                    alignment: on
+                                const SizedBox(height: 4),
+                                Text(
+                                  label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTheme.body(
+                                    12.5,
+                                    weight: FontWeight.w600,
+                                    color: Colors.white,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                                if (hasToggle(label)) ...[
+                                  const SizedBox(height: 6),
+                                  Container(
+                                    width: 34,
+                                    height: 19,
+                                    padding: const EdgeInsets.all(2.5),
+                                    alignment: toolOn(label)
                                         ? Alignment.centerRight
                                         : Alignment.centerLeft,
                                     decoration: BoxDecoration(
-                                      color: on
-                                          ? const Color(0xFF22C55E)
-                                          : const Color(0xFFBDBDBD),
+                                      color: toolOn(label)
+                                          ? const Color(0xFFFFD54F)
+                                          : const Color(0xFF8A7A7E),
                                       borderRadius: BorderRadius.circular(999),
-                                      border: Border.all(color: Colors.white),
                                     ),
                                     child: Container(
-                                      width: 7,
-                                      height: 7,
-                                      decoration: const BoxDecoration(
-                                        color: Colors.white,
+                                      width: 14,
+                                      height: 14,
+                                      decoration: BoxDecoration(
+                                        color: toolOn(label)
+                                            ? const Color(0xFF4A0208)
+                                            : Colors.white,
                                         shape: BoxShape.circle,
                                       ),
                                     ),
                                   ),
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            label,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTheme.body(
-                              11.5,
-                              weight: FontWeight.w700,
-                              color: const Color(0xFFFFF3DC),
+                                ],
+                              ],
                             ),
-                            textAlign: TextAlign.center,
                           ),
-                        ],
+                        ),
+                      // Keep the Room row aligned when Clear chat is
+                      // host-only and hidden for regular members.
+                      if (tools.length < 4)
+                        for (var i = tools.length; i < 4; i++)
+                          const Expanded(child: SizedBox.shrink()),
+                    ],
+                  ),
+                  if (title == 'Room' && state.canChangeRoomMode) ...[
+                    const SizedBox(height: 14),
+                    OutlinedButton.icon(
+                      onPressed: () => _toolAction(context, state, 'Room Mode'),
+                      icon: const Icon(
+                        Icons.event_seat,
+                        size: 18,
+                        color: Color(0xFFFFD54F),
                       ),
-                    );
-                  },
-                ),
+                      label: const Text(
+                        'Room Mode',
+                        style: TextStyle(color: Color(0xFFFFD54F)),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: Color(0xFFE8B84B)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ],
             ),
           ),
@@ -4463,7 +4431,7 @@ class _RoomScreenState extends State<RoomScreen> {
       case 'Share room':
         if (state.currentRoom != null)
           _shareRoom(context, state.currentRoom!.id);
-      case 'Clear Chat':
+      case 'Clear chat':
         _confirmClearChat(context, state);
       case 'Room Mode':
         _roomModeSheet(context, state);

@@ -1091,7 +1091,7 @@ void main() {
     }
     // A regular member cannot clear the room chat: the option is
     // hidden in Tools (host and above only).
-    expect(find.text('Clear Chat'), findsNothing);
+    expect(find.text('Clear chat'), findsNothing);
     expect(find.text('Share Video'), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
