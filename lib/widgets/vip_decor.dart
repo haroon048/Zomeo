@@ -260,7 +260,8 @@ class _VipFrameOverlayState extends State<VipFrameOverlay>
         if (constraints.maxHeight.isFinite) {
           eff = math.min(eff, constraints.maxHeight / divH);
         }
-        return _buildFrame(context, eff);
+        final framed = _buildFrame(context, eff);
+        return widget.profileMode ? ProfileFrameMotion(child: framed) : framed;
       },
     );
   }
@@ -769,6 +770,8 @@ class SvipBadge extends StatelessWidget {
     if (!SvipDecor.isValid(tier)) return const SizedBox.shrink();
     return TagGlow(
       seed: 20 + tier,
+      intensity: 1.7,
+      shine: true,
       child: Image.asset(
         SvipDecor.tagAsset(tier),
         height: 15 * scale,
@@ -869,7 +872,8 @@ class _SvipFrameOverlayState extends State<SvipFrameOverlay>
         if (constraints.maxHeight.isFinite) {
           eff = math.min(eff, constraints.maxHeight / divH);
         }
-        return _buildFrame(context, eff);
+        final framed = _buildFrame(context, eff);
+        return widget.profileMode ? ProfileFrameMotion(child: framed) : framed;
       },
     );
   }

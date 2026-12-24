@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../data/economy_catalog.dart';
 import '../models/store_item.dart';
 import 'entry_effect.dart';
+import 'tag_glow.dart';
 
 /// Premium decoration system for the Mini Voice Party earning platform.
 ///
@@ -436,7 +437,10 @@ class AnimatedDecorationFrame extends StatelessWidget {
         if (constraints.maxHeight.isFinite) {
           eff = math.min(eff, constraints.maxHeight / divH);
         }
-        return _buildFrame(context, eff);
+        final framed = _buildFrame(context, eff);
+        return profileMode && animate
+            ? ProfileFrameMotion(child: framed)
+            : framed;
       },
     );
   }

@@ -588,6 +588,9 @@ class FamilyPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TagGlow(
     seed: name.hashCode,
+    intensity: 1.25,
+    drift: 2.4,
+    shine: true,
     child: Container(
       padding: EdgeInsets.fromLTRB(
         2,
