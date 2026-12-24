@@ -71,7 +71,9 @@ class _UploadRoomThemeScreenState extends State<UploadRoomThemeScreen> {
                               )
                             : null,
                         border: Border.all(
-                          color: selected ? AppTheme.gold : Colors.transparent,
+                          color: selected
+                              ? AppTheme.selection
+                              : Colors.transparent,
                           width: 2.5,
                         ),
                         borderRadius: BorderRadius.circular(16),

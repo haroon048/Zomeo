@@ -293,7 +293,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
           color: selected ? const Color(0xFF3A2A05) : const Color(0xFF241806),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: selected ? const Color(0xFFFFC400) : Colors.white24,
+            color: selected ? AppTheme.selection : Colors.white24,
             width: 2,
           ),
         ),
@@ -318,7 +318,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: selected ? const Color(0xFFFFD76A) : Colors.white,
+                    color: selected ? AppTheme.selection : Colors.white,
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                   ),
@@ -332,7 +332,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                 child: Icon(
                   Icons.check_circle,
                   size: 16,
-                  color: Color(0xFFFFC400),
+                  color: AppTheme.selection,
                 ),
               ),
           ],
@@ -494,7 +494,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
                               color: _selectedItem?.id == item.id
-                                  ? const Color(0xFFFFC400)
+                                  ? AppTheme.selection
                                   : Colors.white24,
                               width: 2,
                             ),
@@ -552,7 +552,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
                               color: _selectedItem?.id == item.id
-                                  ? const Color(0xFFFFC400)
+                                  ? AppTheme.selection
                                   : Colors.white24,
                               width: 2,
                             ),
@@ -601,7 +601,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                         avatar: Icon(item.icon, size: 16),
                         label: Text(item.name),
                         selected: _selectedItem?.id == item.id,
-                        selectedColor: const Color(0xFFFFC400),
+                        selectedColor: AppTheme.selection,
                         onSelected: (_) => setState(() => _selectedItem = item),
                       ),
                   ],
@@ -614,7 +614,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                     style: TextStyle(color: Colors.white),
                   ),
                   value: _equipOnGrant,
-                  activeThumbColor: const Color(0xFFFFC400),
+                  activeThumbColor: AppTheme.selection,
                   onChanged: (v) => setState(() => _equipOnGrant = v),
                 ),
                 Row(
@@ -762,7 +762,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                       style: TextStyle(color: Colors.white60, fontSize: 12),
                     ),
                     value: _target?.goldenId ?? false,
-                    activeThumbColor: const Color(0xFFFFC400),
+                    activeThumbColor: AppTheme.selection,
                     onChanged: _target == null || _busy
                         ? null
                         : (v) => _run(
@@ -1018,7 +1018,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
             ChoiceChip(
               label: Text(entry.value),
               selected: _role == entry.key,
-              selectedColor: const Color(0xFFFFC400),
+              selectedColor: AppTheme.selection,
               onSelected:
                   !_service.isOwner(manager) &&
                       AdminUser.isGlobalRole(entry.key)
@@ -1044,7 +1044,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
             ChoiceChip(
               label: Text('${entry.value} (${entry.key})'),
               selected: !isGlobalRole && _roleCountry == entry.key,
-              selectedColor: const Color(0xFFFFC400),
+              selectedColor: AppTheme.selection,
               onSelected: isGlobalRole
                   ? null
                   : (_) => setState(() => _roleCountry = entry.key),
@@ -1295,7 +1295,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
           }
           if (!snapshot.hasData) {
             return const Center(
-              child: CircularProgressIndicator(color: Color(0xFFFFC400)),
+              child: CircularProgressIndicator(color: AppTheme.selection),
             );
           }
           final data = snapshot.data!;
@@ -1485,7 +1485,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
             ChoiceChip(
               label: const Text('VIP 1-8'),
               selected: !_grantSvip,
-              selectedColor: const Color(0xFFFFC400),
+              selectedColor: AppTheme.selection,
               onSelected: (_) => setState(() {
                 _grantSvip = false;
                 _grantTier = _grantTier.clamp(1, 8);
@@ -1494,7 +1494,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
             ChoiceChip(
               label: const Text('SVIP 1-5'),
               selected: _grantSvip,
-              selectedColor: const Color(0xFFFFC400),
+              selectedColor: AppTheme.selection,
               onSelected: (_) => setState(() {
                 _grantSvip = true;
                 _grantTier = _grantTier.clamp(1, 5);
@@ -1517,9 +1517,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                     color: const Color(0xFF171006),
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
-                      color: tier == t
-                          ? const Color(0xFFFFC400)
-                          : Colors.white24,
+                      color: tier == t ? AppTheme.selection : Colors.white24,
                       width: 2,
                     ),
                   ),
@@ -1592,7 +1590,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
               ChoiceChip(
                 label: Text(days == 0 ? 'Permanent' : '$days days'),
                 selected: _vipDays == days,
-                selectedColor: const Color(0xFFFFC400),
+                selectedColor: AppTheme.selection,
                 onSelected: (_) => setState(() => _vipDays = days),
               ),
           ],
@@ -1606,14 +1604,14 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
             ChoiceChip(
               label: const Text('No extra frame'),
               selected: _tierFrameItem == null,
-              selectedColor: const Color(0xFFFFC400),
+              selectedColor: AppTheme.selection,
               onSelected: (_) => setState(() => _tierFrameItem = null),
             ),
             for (final item in frames)
               ChoiceChip(
                 label: Text(item.name),
                 selected: _tierFrameItem?.id == item.id,
-                selectedColor: const Color(0xFFFFC400),
+                selectedColor: AppTheme.selection,
                 onSelected: (_) => setState(() => _tierFrameItem = item),
               ),
           ],
@@ -1627,14 +1625,14 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
             ChoiceChip(
               label: const Text('No entry'),
               selected: _tierEntryItem == null,
-              selectedColor: const Color(0xFFFFC400),
+              selectedColor: AppTheme.selection,
               onSelected: (_) => setState(() => _tierEntryItem = null),
             ),
             for (final item in entries)
               ChoiceChip(
                 label: Text(item.name),
                 selected: _tierEntryItem?.id == item.id,
-                selectedColor: const Color(0xFFFFC400),
+                selectedColor: AppTheme.selection,
                 onSelected: (_) => setState(() => _tierEntryItem = item),
               ),
           ],
@@ -1680,7 +1678,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
           if (snapshot.hasError) return _note('Could not load rooms.');
           if (!snapshot.hasData) {
             return const Center(
-              child: CircularProgressIndicator(color: Color(0xFFFFC400)),
+              child: CircularProgressIndicator(color: AppTheme.selection),
             );
           }
           final rooms = snapshot.data!;
@@ -1868,7 +1866,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
         if (snapshot.hasError) return _note('Could not load room users.');
         if (!snapshot.hasData) {
           return const Center(
-            child: CircularProgressIndicator(color: Color(0xFFFFC400)),
+            child: CircularProgressIndicator(color: AppTheme.selection),
           );
         }
         final members = snapshot.data!;
@@ -1979,7 +1977,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
           ChoiceChip(
             label: const Text('VIP'),
             selected: !_priceSvip,
-            selectedColor: const Color(0xFFFFC400),
+            selectedColor: AppTheme.selection,
             onSelected: (_) => setState(() {
               _priceSvip = false;
               _syncPriceField();
@@ -1988,7 +1986,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
           ChoiceChip(
             label: const Text('SVIP'),
             selected: _priceSvip,
-            selectedColor: const Color(0xFFFFC400),
+            selectedColor: AppTheme.selection,
             onSelected: (_) => setState(() {
               _priceSvip = true;
               _priceTier = _priceTier.clamp(1, 5);
@@ -1999,7 +1997,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
             ChoiceChip(
               label: Text('$label$t'),
               selected: tier == t,
-              selectedColor: const Color(0xFFFFC400),
+              selectedColor: AppTheme.selection,
               onSelected: (_) => setState(() {
                 _priceTier = t;
                 _syncPriceField();
@@ -2020,7 +2018,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
           style: TextStyle(color: Colors.white70),
         ),
         value: _levelEntryEnabled,
-        activeThumbColor: const Color(0xFFFFC400),
+        activeThumbColor: AppTheme.selection,
         onChanged: manager.isGlobalManager
             ? (v) => setState(() => _levelEntryEnabled = v)
             : null,
@@ -2036,7 +2034,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
           style: TextStyle(color: Colors.white70),
         ),
         value: _entryEnabled,
-        activeThumbColor: const Color(0xFFFFC400),
+        activeThumbColor: AppTheme.selection,
         onChanged: manager.isGlobalManager
             ? (v) => setState(() => _entryEnabled = v)
             : null,
@@ -2100,7 +2098,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
           ChoiceChip(
             label: const Text('Sending LV'),
             selected: !_levelReceiving,
-            selectedColor: const Color(0xFFFFC400),
+            selectedColor: AppTheme.selection,
             onSelected: (_) => setState(() {
               _levelReceiving = false;
               _syncLevelThresholdField();
@@ -2109,7 +2107,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
           ChoiceChip(
             label: const Text('Receiving Heart'),
             selected: _levelReceiving,
-            selectedColor: const Color(0xFFFFC400),
+            selectedColor: AppTheme.selection,
             onSelected: (_) => setState(() {
               _levelReceiving = true;
               _syncLevelThresholdField();
@@ -2149,7 +2147,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
                         color: _levelTier == milestone
-                            ? const Color(0xFFFFC400)
+                            ? AppTheme.selection
                             : Colors.white24,
                         width: _levelTier == milestone ? 1.6 : 1,
                       ),
@@ -2325,7 +2323,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
           style: TextStyle(color: Colors.white70),
         ),
         value: _giftEnabled,
-        activeThumbColor: const Color(0xFFFFC400),
+        activeThumbColor: AppTheme.selection,
         onChanged: manager.isGlobalManager
             ? (v) => setState(() => _giftEnabled = v)
             : null,
@@ -2420,7 +2418,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
             ChoiceChip(
               label: Text(entry.$2),
               selected: _reportDays == entry.$1,
-              selectedColor: const Color(0xFFFFC400),
+              selectedColor: AppTheme.selection,
               onSelected: (_) => setState(() => _reportDays = entry.$1),
             ),
         ],
@@ -2477,7 +2475,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
             }
             if (!snapshot.hasData) {
               return const Center(
-                child: CircularProgressIndicator(color: Color(0xFFFFC400)),
+                child: CircularProgressIndicator(color: AppTheme.selection),
               );
             }
             final report = snapshot.data!;
@@ -2549,7 +2547,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
           style: TextStyle(color: Colors.white70),
         ),
         value: _bannerEnabled,
-        activeThumbColor: const Color(0xFFFFC400),
+        activeThumbColor: AppTheme.selection,
         onChanged: manager.isGlobalManager
             ? (v) => setState(() => _bannerEnabled = v)
             : null,
@@ -2561,7 +2559,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
           style: TextStyle(color: Colors.white),
         ),
         value: _maintenance,
-        activeThumbColor: const Color(0xFFFFC400),
+        activeThumbColor: AppTheme.selection,
         onChanged: manager.isGlobalManager
             ? (v) => setState(() => _maintenance = v)
             : null,
@@ -2611,7 +2609,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
           }
           if (!snapshot.hasData) {
             return const Center(
-              child: CircularProgressIndicator(color: Color(0xFFFFC400)),
+              child: CircularProgressIndicator(color: AppTheme.selection),
             );
           }
           final reports = snapshot.data!;
@@ -2798,7 +2796,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
   Widget _goldButton(String label, VoidCallback? onTap) => ElevatedButton(
     onPressed: onTap,
     style: ElevatedButton.styleFrom(
-      backgroundColor: const Color(0xFFFFC400),
+      backgroundColor: AppTheme.selection,
       foregroundColor: Colors.black,
       padding: const EdgeInsets.symmetric(vertical: 14),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),

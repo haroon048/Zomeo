@@ -244,7 +244,7 @@ class _WalletScreenState extends State<WalletScreen> {
               style: AppTheme.body(
                 14,
                 weight: FontWeight.w800,
-                color: selected ? AppTheme.gold2 : AppTheme.muted,
+                color: selected ? AppTheme.selection : AppTheme.muted,
               ),
             ),
           ],
@@ -346,7 +346,7 @@ class _WalletScreenState extends State<WalletScreen> {
                 color: selected ? AppTheme.card2 : AppTheme.card,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: selected ? const Color(0xFFFFB03A) : AppTheme.line,
+                  color: selected ? AppTheme.selection : AppTheme.line,
                   width: selected ? 1.6 : 1,
                 ),
               ),

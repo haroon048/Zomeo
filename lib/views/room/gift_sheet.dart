@@ -20,7 +20,7 @@ import '../profile/my_dress_screen.dart';
 import '../wallet/recharge_screen.dart';
 
 const _panelBg = Color(0xFF0D1226);
-const _teal = Color(0xFFE8B923);
+const _teal = AppTheme.selection;
 const _sendBlue = Color(0xFF38BDF8);
 
 class GiftSheet extends StatefulWidget {

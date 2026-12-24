@@ -78,7 +78,9 @@ class _MyDressScreenState extends State<MyDressScreen> {
                           vertical: 9,
                         ),
                         decoration: BoxDecoration(
-                          gradient: selected ? AppTheme.goldGradient : null,
+                          gradient: selected
+                              ? AppTheme.selectionGradient
+                              : null,
                           color: selected ? null : AppTheme.card,
                           border: Border.all(
                             color: selected

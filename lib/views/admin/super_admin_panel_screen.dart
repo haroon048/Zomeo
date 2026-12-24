@@ -116,7 +116,7 @@ class _SuperAdminPanelScreenState extends State<SuperAdminPanelScreen> {
   Widget _goldButton(String label, VoidCallback? onPressed) => ElevatedButton(
     onPressed: onPressed,
     style: ElevatedButton.styleFrom(
-      backgroundColor: const Color(0xFFFFC400),
+      backgroundColor: AppTheme.selection,
       foregroundColor: const Color(0xFF2A0A10),
       disabledBackgroundColor: Colors.white24,
       padding: const EdgeInsets.symmetric(vertical: 13),
@@ -335,7 +335,7 @@ class _SuperAdminPanelScreenState extends State<SuperAdminPanelScreen> {
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
                               color: _selectedFrame?.id == item.id
-                                  ? const Color(0xFFFFC400)
+                                  ? AppTheme.selection
                                   : Colors.white24,
                               width: 2,
                             ),
@@ -425,7 +425,7 @@ class _SuperAdminPanelScreenState extends State<SuperAdminPanelScreen> {
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
                               color: _vipTier == tier
-                                  ? const Color(0xFFFFC400)
+                                  ? AppTheme.selection
                                   : Colors.white24,
                               width: 2,
                             ),
@@ -482,7 +482,7 @@ class _SuperAdminPanelScreenState extends State<SuperAdminPanelScreen> {
                       ChoiceChip(
                         label: Text(days == 0 ? 'Permanent' : '$days days'),
                         selected: _vipDays == days,
-                        selectedColor: const Color(0xFFFFC400),
+                        selectedColor: AppTheme.selection,
                         onSelected: (_) => setState(() => _vipDays = days),
                       ),
                   ],

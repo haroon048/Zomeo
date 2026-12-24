@@ -27,8 +27,8 @@ class StoreScreen extends StatefulWidget {
 
 class _StoreScreenState extends State<StoreScreen> {
   // Royal red/gold palette, kept local to this screen.
-  static const _teal = Color(0xFFD9A514);
-  static const _tealDark = Color(0xFFE8B923);
+  static const _teal = AppTheme.selection;
+  static const _tealDark = AppTheme.selection;
   static const _mintHeaderTop = Color(0xFF4A060D);
   static const _mintHeaderBottom = Color(0xFF180307);
   static const _palePill = Color(0xFF2B0B10);

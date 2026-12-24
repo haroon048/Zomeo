@@ -75,7 +75,7 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
                 return ChoiceChip(
                   label: Text(method),
                   selected: _method == method,
-                  selectedColor: AppTheme.gold2,
+                  selectedColor: AppTheme.selection,
                   onSelected: (_) => setState(() => _method = method),
                 );
               }).toList(),

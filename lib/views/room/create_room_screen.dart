@@ -116,10 +116,12 @@ class _CreateRoomSheetState extends State<CreateRoomSheet> {
                                 ),
                               ),
                               selected: selected,
-                              selectedColor: AppTheme.gold2,
+                              selectedColor: AppTheme.selection,
                               backgroundColor: AppTheme.card2,
                               side: BorderSide(
-                                color: selected ? AppTheme.gold : AppTheme.line,
+                                color: selected
+                                    ? AppTheme.selection
+                                    : AppTheme.line,
                               ),
                               onSelected: (_) => setState(() => _category = c),
                             );
@@ -193,7 +195,7 @@ class _CreateRoomSheetState extends State<CreateRoomSheet> {
                             ),
                             Switch(
                               value: _locked,
-                              activeThumbColor: AppTheme.gold,
+                              activeThumbColor: AppTheme.selection,
                               onChanged: (v) => setState(() => _locked = v),
                             ),
                           ],
@@ -226,10 +228,12 @@ class _CreateRoomSheetState extends State<CreateRoomSheet> {
                                 ),
                               ),
                               selected: selected,
-                              selectedColor: AppTheme.gold2,
+                              selectedColor: AppTheme.selection,
                               backgroundColor: AppTheme.card2,
                               side: BorderSide(
-                                color: selected ? AppTheme.gold : AppTheme.line,
+                                color: selected
+                                    ? AppTheme.selection
+                                    : AppTheme.line,
                               ),
                               onSelected: (_) => setState(() => _bg = e.key),
                             );
@@ -273,11 +277,11 @@ class _CreateRoomSheetState extends State<CreateRoomSheet> {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           decoration: BoxDecoration(
             color: selected
-                ? AppTheme.gold2.withValues(alpha: 0.18)
+                ? AppTheme.selection.withValues(alpha: 0.18)
                 : AppTheme.card2,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: selected ? AppTheme.gold : AppTheme.line,
+              color: selected ? AppTheme.selection : AppTheme.line,
               width: selected ? 1.8 : 1,
             ),
           ),
@@ -289,7 +293,7 @@ class _CreateRoomSheetState extends State<CreateRoomSheet> {
                   Icon(
                     icon,
                     size: 22,
-                    color: selected ? AppTheme.gold : AppTheme.muted,
+                    color: selected ? AppTheme.selection : AppTheme.muted,
                   ),
                   const Spacer(),
                   if (selected)

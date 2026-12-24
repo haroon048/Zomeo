@@ -2309,7 +2309,7 @@ class _RoomScreenState extends State<RoomScreen> {
             width: 24,
             height: 2,
             decoration: BoxDecoration(
-              color: selected ? const Color(0xFFFFC107) : Colors.transparent,
+              color: selected ? AppTheme.selection : Colors.transparent,
               borderRadius: BorderRadius.circular(2),
             ),
           ),
@@ -2735,7 +2735,7 @@ class _RoomScreenState extends State<RoomScreen> {
                     color: selected ? null : AppTheme.card2,
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
-                      color: selected ? AppTheme.gold : AppTheme.line,
+                      color: selected ? AppTheme.selection : AppTheme.line,
                       width: selected ? 1.6 : 1,
                     ),
                   ),
@@ -2745,7 +2745,7 @@ class _RoomScreenState extends State<RoomScreen> {
                       Icon(
                         icon,
                         size: 20,
-                        color: selected ? AppTheme.gold2 : AppTheme.muted,
+                        color: selected ? AppTheme.selection : AppTheme.muted,
                       ),
                       const SizedBox(width: 7),
                       Text(
@@ -2780,7 +2780,7 @@ class _RoomScreenState extends State<RoomScreen> {
                   color: selected ? const Color(0xFF4A2A08) : AppTheme.card2,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: selected ? AppTheme.gold : AppTheme.line,
+                    color: selected ? AppTheme.selection : AppTheme.line,
                     width: selected ? 1.8 : 1,
                   ),
                 ),
@@ -6826,10 +6826,10 @@ class _RoomScreenState extends State<RoomScreen> {
                       ),
                     ),
                     selected: selected,
-                    selectedColor: AppTheme.gold2,
+                    selectedColor: AppTheme.selection,
                     backgroundColor: AppTheme.card2,
                     side: BorderSide(
-                      color: selected ? AppTheme.gold : AppTheme.line,
+                      color: selected ? AppTheme.selection : AppTheme.line,
                     ),
                     onSelected: (_) {
                       state.roomBg = e.key;
@@ -7590,7 +7590,7 @@ class _EmojiPanelState extends State<_EmojiPanel>
         decoration: BoxDecoration(
           border: Border(
             bottom: BorderSide(
-              color: selected ? const Color(0xFFFFD54F) : Colors.transparent,
+              color: selected ? AppTheme.selection : Colors.transparent,
               width: 2.5,
             ),
           ),

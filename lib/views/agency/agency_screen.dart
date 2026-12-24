@@ -477,7 +477,7 @@ class _AgencyScreenState extends State<AgencyScreen> {
                   width: 34,
                   height: 3,
                   decoration: BoxDecoration(
-                    color: selected ? AppTheme.gold2 : Colors.transparent,
+                    color: selected ? AppTheme.selection : Colors.transparent,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),

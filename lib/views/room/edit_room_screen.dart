@@ -574,8 +574,8 @@ class _EditRoomScreenState extends State<EditRoomScreen> {
       label: Text(selected ? '$label ✓' : label),
       style: OutlinedButton.styleFrom(
         foregroundColor: selected ? AppTheme.darkText : AppTheme.text,
-        backgroundColor: selected ? AppTheme.gold2 : AppTheme.card2,
-        side: BorderSide(color: selected ? AppTheme.gold : AppTheme.line),
+        backgroundColor: selected ? AppTheme.selection : AppTheme.card2,
+        side: BorderSide(color: selected ? AppTheme.selection : AppTheme.line),
         padding: const EdgeInsets.symmetric(vertical: 13),
       ),
     );

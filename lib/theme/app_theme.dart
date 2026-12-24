@@ -14,6 +14,10 @@ class AppTheme {
   static const Color line = Color(0xFF7A4A1E);
   static const Color gold = Color(0xFFD9A514);
   static const Color gold2 = Color(0xFFE8B923);
+  // Professional antique-gold selection colour used app-wide instead
+  // of bright yellow selected chips, tabs, toggles and text selection.
+  static const Color selection = Color(0xFFD4AF37);
+  static const Color selectionDark = Color(0xFF9A7B24);
   static const Color darkGold = Color(0xFF9A7408);
   static const Color champagne = Color(0xFFF7E7CE);
   static const Color text = Color(0xFFFFF3DC);
@@ -56,6 +60,11 @@ class AppTheme {
     end: Alignment.bottomRight,
     colors: [Color(0xFFE8B923), Color(0xFFD9A514)],
   );
+  static const LinearGradient selectionGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFFE3C565), selection],
+  );
   static const LinearGradient headerGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
@@ -97,7 +106,9 @@ class AppTheme {
       scaffoldBackgroundColor: bg,
       colorScheme: base.colorScheme.copyWith(
         primary: gold,
-        secondary: gold2,
+        secondary: selection,
+        secondaryContainer: selection,
+        onSecondaryContainer: darkText,
         error: err,
       ),
       textTheme: _textTheme(base.textTheme),
@@ -143,6 +154,8 @@ class AppTheme {
         iconColor: violet,
         textColor: text,
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        selectedColor: selection,
+        selectedTileColor: selection.withValues(alpha: 0.14),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radiusMd),
         ),
@@ -160,7 +173,7 @@ class AppTheme {
         ),
       ),
       tabBarTheme: TabBarThemeData(
-        labelColor: gold2,
+        labelColor: selection,
         unselectedLabelColor: muted,
         labelStyle: const TextStyle(
           fontFamily: displayFont,
@@ -173,7 +186,7 @@ class AppTheme {
           fontWeight: FontWeight.w700,
         ),
         indicator: const UnderlineTabIndicator(
-          borderSide: BorderSide(color: gold2, width: 3),
+          borderSide: BorderSide(color: selection, width: 3),
           insets: EdgeInsets.symmetric(horizontal: 18),
         ),
         dividerColor: Colors.transparent,
@@ -279,19 +292,76 @@ class AppTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
       dividerTheme: const DividerThemeData(color: line, thickness: 1, space: 1),
-      progressIndicatorTheme: const ProgressIndicatorThemeData(color: gold2),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: selection,
+      ),
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: selection,
+        selectionColor: selection.withValues(alpha: 0.35),
+        selectionHandleColor: selection,
+      ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith(
           (states) =>
               states.contains(WidgetState.selected) ? Colors.white : null,
         ),
         trackColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected) ? gold : null,
+          (states) => states.contains(WidgetState.selected) ? selection : null,
         ),
       ),
       chipTheme: base.chipTheme.copyWith(
         backgroundColor: card,
+        selectedColor: selection,
+        checkmarkColor: darkText,
+        side: const BorderSide(color: line),
         labelStyle: const TextStyle(fontFamily: bodyFont, color: muted),
+        secondaryLabelStyle: const TextStyle(
+          fontFamily: bodyFont,
+          color: darkText,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+      checkboxTheme: CheckboxThemeData(
+        fillColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? selection : null,
+        ),
+        checkColor: const WidgetStatePropertyAll(darkText),
+        side: const BorderSide(color: line),
+      ),
+      radioTheme: RadioThemeData(
+        fillColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? selection : null,
+        ),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          backgroundColor: WidgetStateProperty.resolveWith(
+            (states) =>
+                states.contains(WidgetState.selected) ? selection : card,
+          ),
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (states) =>
+                states.contains(WidgetState.selected) ? darkText : muted,
+          ),
+          side: const WidgetStatePropertyAll(BorderSide(color: line)),
+        ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        indicatorColor: selection.withValues(alpha: 0.22),
+        iconTheme: WidgetStateProperty.resolveWith(
+          (states) => IconThemeData(
+            color: states.contains(WidgetState.selected) ? selection : muted,
+          ),
+        ),
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (states) => TextStyle(
+            fontFamily: bodyFont,
+            color: states.contains(WidgetState.selected) ? selection : muted,
+            fontWeight: states.contains(WidgetState.selected)
+                ? FontWeight.w800
+                : FontWeight.w600,
+          ),
+        ),
       ),
     );
   }

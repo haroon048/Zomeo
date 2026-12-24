@@ -14,7 +14,7 @@ import 'blocked_screen.dart';
 import 'help_screen.dart';
 import 'safety_screen.dart';
 
-const _teal = Color(0xFFD9A514);
+const _teal = AppTheme.selection;
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});

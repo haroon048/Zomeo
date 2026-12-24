@@ -139,7 +139,9 @@ class _SearchScreenState extends State<SearchScreen> {
                           vertical: 8,
                         ),
                         decoration: BoxDecoration(
-                          gradient: selected ? AppTheme.goldGradient : null,
+                          gradient: selected
+                              ? AppTheme.selectionGradient
+                              : null,
                           color: selected ? null : AppTheme.card2,
                           borderRadius: BorderRadius.circular(999),
                           border: Border.all(

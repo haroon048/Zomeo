@@ -478,7 +478,7 @@ class _LudoScreenState extends State<LudoScreen>
               style: AppTheme.body(17, weight: FontWeight.w900),
             ),
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFFFC312),
+              backgroundColor: AppTheme.selection,
               foregroundColor: const Color(0xFF1A1405),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(18),
@@ -514,7 +514,7 @@ class _LudoScreenState extends State<LudoScreen>
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: selected
-                ? const Color(0xFFFFC312)
+                ? AppTheme.selection
                 : Colors.white.withValues(alpha: 0.22),
             width: selected ? 2 : 1,
           ),
@@ -551,7 +551,7 @@ class _LudoScreenState extends State<LudoScreen>
             ),
             Icon(
               selected ? Icons.check_circle : Icons.circle_outlined,
-              color: selected ? const Color(0xFFFFC312) : Colors.white38,
+              color: selected ? AppTheme.selection : Colors.white38,
             ),
           ],
         ),
@@ -720,7 +720,7 @@ class _LudoScreenState extends State<LudoScreen>
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: i < finished
-                        ? const Color(0xFFFFC312)
+                        ? AppTheme.selection
                         : Colors.white.withValues(alpha: 0.25),
                   ),
                 ),
@@ -773,7 +773,7 @@ class _LudoScreenState extends State<LudoScreen>
             child: FilledButton(
               onPressed: canRoll ? _rollDice : null,
               style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFFFFC312),
+                backgroundColor: AppTheme.selection,
                 foregroundColor: const Color(0xFF1A1405),
                 disabledBackgroundColor: Colors.white24,
                 shape: RoundedRectangleBorder(
@@ -830,13 +830,13 @@ class _LudoScreenState extends State<LudoScreen>
         ),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: active ? const Color(0xFFFFC312) : Colors.white38,
+          color: active ? AppTheme.selection : Colors.white38,
           width: active ? 3 : 1,
         ),
         boxShadow: [
           BoxShadow(
             color: active
-                ? const Color(0xFFFFC312).withValues(alpha: 0.6)
+                ? AppTheme.selection.withValues(alpha: 0.6)
                 : Colors.black38,
             blurRadius: active ? 18 : 8,
             offset: const Offset(0, 4),
@@ -1088,7 +1088,7 @@ class _LudoScreenState extends State<LudoScreen>
                 stops: const [0.0, 0.35, 1.0],
               ),
               border: Border.all(
-                color: isLegal ? const Color(0xFFFFC312) : Colors.white,
+                color: isLegal ? AppTheme.selection : Colors.white,
                 width: isLegal ? 3 : 2,
               ),
               boxShadow: [

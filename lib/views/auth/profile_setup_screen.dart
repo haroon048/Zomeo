@@ -157,7 +157,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                     label: Text(g),
                     selected: on,
                     showCheckmark: false,
-                    selectedColor: AppTheme.gold,
+                    selectedColor: AppTheme.selection,
                     backgroundColor: AppTheme.card,
                     labelStyle: AppTheme.body(
                       13,

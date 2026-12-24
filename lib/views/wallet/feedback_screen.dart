@@ -174,11 +174,11 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                 ChoiceChip(
                   label: Text(c),
                   selected: _category == c,
-                  selectedColor: AppTheme.gold,
+                  selectedColor: AppTheme.selection,
                   labelStyle: AppTheme.body(
                     13,
                     weight: FontWeight.w700,
-                    color: _category == c ? Colors.white : AppTheme.text,
+                    color: _category == c ? AppTheme.darkText : AppTheme.text,
                   ),
                   onSelected: (_) => setState(() => _category = c),
                 ),

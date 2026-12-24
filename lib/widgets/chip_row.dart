@@ -26,7 +26,7 @@ class ChipRow extends StatelessWidget {
               selected: on,
               showCheckmark: false,
               onSelected: (_) => onSelected(c),
-              selectedColor: AppTheme.gold,
+              selectedColor: AppTheme.selection,
               backgroundColor: AppTheme.card,
               labelStyle: AppTheme.body(
                 13,

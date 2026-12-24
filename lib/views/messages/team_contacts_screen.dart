@@ -111,10 +111,10 @@ class _TeamContactsScreenState extends State<TeamContactsScreen> {
                     child: ChoiceChip(
                       label: Text(category),
                       selected: selected,
-                      selectedColor: AppTheme.gold2,
+                      selectedColor: AppTheme.selection,
                       backgroundColor: AppTheme.card,
                       side: BorderSide(
-                        color: selected ? AppTheme.gold : AppTheme.line,
+                        color: selected ? AppTheme.selection : AppTheme.line,
                       ),
                       onSelected: (_) => setState(() => _category = category),
                     ),
