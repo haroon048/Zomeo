@@ -74,7 +74,7 @@ Firebase does not provide live voice. To stay on Spark $0 with no paid RTC accou
 - Room UI shows voice connecting/connected/muted/permission-denied/limit/error status and speaking ring from WebRTC audio-level stats where available.
 - Mesh cap: maximum 8 seated publishers. A 9th seated publisher sees an honest voice-limit message instead of crashing.
 - ICE uses public STUN only. There is no TURN server in the $0 MVP, so some NAT/mobile-network combinations may fail to connect even when signaling works.
-- Mesh is for small rooms/testing. Professional scale still needs an SFU such as Agora, LiveKit or ZEGOCLOUD with Haroon-approved account/pricing and a token server. Do not put RTC secret keys inside the Flutter app.
+- Mesh is for small rooms/testing. Agora RTC is the primary voice engine when configured, with WebRTC fallback; see AGORA_VOICE.md. Do not put RTC secret keys inside the Flutter app.
 - Updated `firestore.rules` must be published before phone testing. Parent agent publishes rules; Phase 3 code push does not publish them automatically.
 
 Two-phone Phase 3 test after rules publish and `git pull`:

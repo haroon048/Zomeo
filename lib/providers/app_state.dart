@@ -279,7 +279,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   final RoomService roomService = RoomService();
   final SocialService socialService = SocialService();
   final Phase2Service phase2Service = Phase2Service();
-  // Zego while testing when configured, WebRTC fallback otherwise.
+  // Agora RTC when configured, WebRTC fallback otherwise.
   final HybridVoiceService voiceService = HybridVoiceService();
   final RoomMusicService roomMusicService = RoomMusicService();
   final EconomyService economyService = EconomyService();
@@ -2416,7 +2416,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         } catch (_) {}
       }
       // Start voice before member subscription and personal-room
-      // auto-seat, but do not await it: Zego login (with its retries)
+      // auto-seat, but do not await it: Agora join/token fetch
       // can take longer than any sane timeout, and the old 8s
       // time-box let join continue while login was still in flight,
       // racing seat/unmute updates against a half-started engine.

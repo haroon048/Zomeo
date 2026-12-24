@@ -13,13 +13,6 @@ subprojects {
 subprojects {
     project.evaluationDependsOn(":app")
 }
-subprojects {
-    if (name == "zego_express_engine") {
-        afterEvaluate {
-            extensions.findByType(com.android.build.gradle.LibraryExtension::class.java)?.compileSdk = 37
-        }
-    }
-}
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }

@@ -25,6 +25,8 @@ alert (and an email). The app version increases on every release.
 ```
 
 This automatically:
+- checks Agora voice config first and prints green `AGORA VOICE: ON`
+  (first run asks for the Agora App ID; see `AGORA_VOICE.md`),
 - bumps the version in `pubspec.yaml` (patch + build number, e.g.
   1.0.1+2 -> 1.0.2+3) and `lib/core/app_version.dart`,
 - prepends the notes to `RELEASE_NOTES.md` and writes

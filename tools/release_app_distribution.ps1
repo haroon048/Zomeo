@@ -61,83 +61,79 @@ function Assert-LastExit([string]$Step) {
   }
 }
 
-# --- Zego credentials check (runs BEFORE version bump/build) ---
-# $env:ZEGO_APP_ID / $env:ZEGO_APP_SIGN only live in the terminal
-# where they were set. Running the release from another terminal
-# used to build silently WITHOUT Zego, so the app fell back to
-# WebRTC and voice stayed dead. Now: env first, then the saved
-# local file tools/zego.local.env (gitignored, never committed);
-# if both are missing, ask once and save to that file. The check
-# result is always printed, and a build without valid Zego
-# credentials stops here instead of wasting a full build.
-# Pass -AllowWebRtc to intentionally build without Zego.
-$zegoLocalFile = Join-Path $PSScriptRoot "zego.local.env"
-function Clean-ZegoValue([string]$Value) {
+# --- Agora voice check (runs BEFORE version bump/build) ---
+# Agora App ID + token mode live in env or tools/agora.local.env
+# (gitignored, never committed). The Agora App Certificate is NEVER
+# asked for here and must never be put in the app: secure mode uses
+# the token server in functions/, free testing mode joins with an
+# empty token while the Agora project's App Certificate is disabled.
+# A build without a valid Agora setup stops here instead of silently
+# shipping WebRTC. Pass -AllowWebRtc to intentionally build WebRTC.
+$agoraLocalFile = Join-Path $PSScriptRoot "agora.local.env"
+function Clean-AgoraValue([string]$Value) {
   if (-not $Value) { return "" }
   return $Value.Trim().Trim('"').Trim("'").Trim()
 }
-$zegoAppId = Clean-ZegoValue $env:ZEGO_APP_ID
-$zegoAppSign = Clean-ZegoValue $env:ZEGO_APP_SIGN
-$zegoSource = "environment variables"
-if ((-not $zegoAppId -or -not $zegoAppSign) -and (Test-Path $zegoLocalFile)) {
-  foreach ($line in (Get-Content $zegoLocalFile)) {
-    if ($line -match "^\s*ZEGO_APP_ID\s*=\s*(.+)$") { $zegoAppId = Clean-ZegoValue $Matches[1] }
-    if ($line -match "^\s*ZEGO_APP_SIGN\s*=\s*(.+)$") { $zegoAppSign = Clean-ZegoValue $Matches[1] }
+$agoraAppId = Clean-AgoraValue $env:AGORA_APP_ID
+$agoraTokenEndpoint = Clean-AgoraValue $env:AGORA_TOKEN_ENDPOINT
+$agoraNoToken = Clean-AgoraValue $env:AGORA_ALLOW_NO_TOKEN_TESTING
+$agoraSource = "environment variables"
+if ((-not $agoraAppId) -and (Test-Path $agoraLocalFile)) {
+  foreach ($line in (Get-Content $agoraLocalFile)) {
+    if ($line -match "^\s*AGORA_APP_ID\s*=\s*(.+)$") { $agoraAppId = Clean-AgoraValue $Matches[1] }
+    if ($line -match "^\s*AGORA_TOKEN_ENDPOINT\s*=\s*(.+)$") { $agoraTokenEndpoint = Clean-AgoraValue $Matches[1] }
+    if ($line -match "^\s*AGORA_ALLOW_NO_TOKEN_TESTING\s*=\s*(.+)$") { $agoraNoToken = Clean-AgoraValue $Matches[1] }
   }
-  $zegoSource = "tools/zego.local.env"
+  $agoraSource = "tools/agora.local.env"
 }
-if ((-not $zegoAppId -or $zegoAppSign.Length -ne 64) -and -not $AllowWebRtc) {
+if (($agoraAppId -notmatch "^[0-9a-fA-F]{32}$") -and -not $AllowWebRtc) {
   Write-Host ""
-  Write-Host "Zego credentials missing or invalid - one-time setup:" -ForegroundColor Yellow
-  if (-not $zegoAppId) {
-    $enteredId = Read-Host "Zego AppID (Enter for 1216055125)"
-    $zegoAppId = Clean-ZegoValue $enteredId
-    if ($zegoAppId -match "\d+") { $zegoAppId = $Matches[0] }
-    if (-not $zegoAppId -or $zegoAppId -notmatch "^\d+$") { $zegoAppId = "1216055125" }
-  }
-  if ($zegoAppSign.Length -ne 64) {
-    # Visible prompt on purpose: the hidden -AsSecureString prompt
-    # breaks paste in the VS Code terminal (Ctrl+V arrives as a
-    # literal "^V" and right-click paste lands as a single "*"),
-    # so the AppSign never actually got entered. A normal Read-Host
-    # accepts paste; the value shows on screen while typing, which
-    # is fine on Haroon's own PC and it is saved only to the
-    # gitignored tools/zego.local.env.
-    for ($attempt = 1; $attempt -le 3 -and $zegoAppSign.Length -ne 64; $attempt++) {
-      $enteredSign = Read-Host "Zego AppSign (right-click to paste, visible)"
-      $enteredSign = Clean-ZegoValue $enteredSign
-      # If extra characters came along with the paste, keep the
-      # 64-character hex AppSign itself.
-      if ($enteredSign -match "[0-9a-fA-F]{64}") { $enteredSign = $Matches[0] }
-      $zegoAppSign = $enteredSign
-      if ($zegoAppSign.Length -ne 64) {
-        Write-Host "AppSign length is $($zegoAppSign.Length), must be 64. Copy it again from ZEGOCLOUD console and right-click to paste." -ForegroundColor Yellow
-      }
+  Write-Host "Agora voice setup missing - one-time setup:" -ForegroundColor Yellow
+  Write-Host "Create a project at https://console.agora.io and copy its App ID (32 characters)."
+  Write-Host "For FREE TESTING, do NOT enable the App Certificate in that project yet."
+  for ($attempt = 1; $attempt -le 3 -and $agoraAppId -notmatch "^[0-9a-fA-F]{32}$"; $attempt++) {
+    $enteredId = Read-Host "Agora App ID (right-click to paste, visible)"
+    $enteredId = Clean-AgoraValue $enteredId
+    if ($enteredId -match "[0-9a-fA-F]{32}") { $enteredId = $Matches[0] }
+    $agoraAppId = $enteredId
+    if ($agoraAppId -notmatch "^[0-9a-fA-F]{32}$") {
+      Write-Host "App ID length is $($agoraAppId.Length), must be 32 hex characters. Copy it again from Agora Console." -ForegroundColor Yellow
     }
   }
-  if ($zegoAppId -match "^\d+$" -and $zegoAppSign.Length -eq 64) {
-    Set-Content $zegoLocalFile "ZEGO_APP_ID=$zegoAppId`nZEGO_APP_SIGN=$zegoAppSign`n" -Encoding ASCII
-    $zegoSource = "tools/zego.local.env (just saved)"
-    Write-Host "Saved to tools/zego.local.env (gitignored, never committed). Next releases pick it up automatically."
+  if ($agoraAppId -match "^[0-9a-fA-F]{32}$" -and -not $agoraTokenEndpoint) {
+    $enteredEndpoint = Read-Host "Agora token server HTTPS URL (Enter = free no-token TESTING)"
+    $agoraTokenEndpoint = Clean-AgoraValue $enteredEndpoint
+    if ($agoraTokenEndpoint -and $agoraTokenEndpoint -notmatch "^https://") {
+      Write-Host "Token endpoint must start with https:// - using free no-token TESTING instead." -ForegroundColor Yellow
+      $agoraTokenEndpoint = ""
+    }
+    if (-not $agoraTokenEndpoint) { $agoraNoToken = "true" }
+  }
+  if ($agoraAppId -match "^[0-9a-fA-F]{32}$") {
+    Set-Content $agoraLocalFile "AGORA_APP_ID=$agoraAppId`nAGORA_TOKEN_ENDPOINT=$agoraTokenEndpoint`nAGORA_ALLOW_NO_TOKEN_TESTING=$agoraNoToken`n" -Encoding ASCII
+    $agoraSource = "tools/agora.local.env (just saved)"
+    Write-Host "Saved to tools/agora.local.env (gitignored, never committed). Next releases pick it up automatically."
   }
 }
-$zegoOk = ($zegoAppId -match "^\d+$") -and ($zegoAppSign.Length -eq 64)
+$agoraSecure = $agoraTokenEndpoint -match "^https://"
+$agoraOk = ($agoraAppId -match "^[0-9a-fA-F]{32}$") -and ($agoraSecure -or $agoraNoToken -eq "true")
 Write-Host ""
-if ($zegoOk) {
+if ($agoraOk) {
+  $agoraMode = if ($agoraSecure) { "secure token server" } else { "NO-TOKEN TESTING (App Certificate must stay disabled)" }
   Write-Host "==================================================" -ForegroundColor Green
-  Write-Host " ZEGO VOICE: ON  (AppID $zegoAppId, AppSign 64 chars)" -ForegroundColor Green
-  Write-Host " Credentials source: $zegoSource" -ForegroundColor Green
+  Write-Host " AGORA VOICE: ON  (App ID $($agoraAppId.Substring(0,4))...$($agoraAppId.Substring(28)), $agoraMode)" -ForegroundColor Green
+  Write-Host " Config source: $agoraSource" -ForegroundColor Green
   Write-Host "==================================================" -ForegroundColor Green
 } elseif ($AllowWebRtc) {
   Write-Host "==================================================" -ForegroundColor Yellow
-  Write-Host " ZEGO VOICE: OFF (-AllowWebRtc) - WebRTC build" -ForegroundColor Yellow
+  Write-Host " AGORA VOICE: OFF (-AllowWebRtc) - WebRTC build" -ForegroundColor Yellow
   Write-Host "==================================================" -ForegroundColor Yellow
 } else {
   Write-Host "==================================================" -ForegroundColor Red
-  Write-Host " ZEGO VOICE: OFF - credentials invalid" -ForegroundColor Red
-  Write-Host " AppID: '$zegoAppId'  AppSign length: $($zegoAppSign.Length) (must be 64)" -ForegroundColor Red
+  Write-Host " AGORA VOICE: OFF - setup invalid" -ForegroundColor Red
+  Write-Host " App ID length: $($agoraAppId.Length) (must be 32). Token endpoint: '$agoraTokenEndpoint'" -ForegroundColor Red
   Write-Host "==================================================" -ForegroundColor Red
-  throw "Zego credentials missing/invalid. Build stopped before version bump so a silent WebRTC build cannot ship. Set ZEGO_APP_ID/ZEGO_APP_SIGN or delete tools/zego.local.env and run again to re-enter them."
+  throw "Agora setup missing/invalid. Build stopped before version bump so a silent WebRTC build cannot ship. Delete tools/agora.local.env and run again to re-enter the Agora App ID."
 }
 Write-Host ""
 
@@ -261,8 +257,9 @@ if ($SkipBump -or $NoBump) {
 
 flutter pub get
 Assert-LastExit "flutter pub get"
-# Zego credentials were resolved and printed at the top of this
-# script (env or tools/zego.local.env); pass them into the build.
+# Agora config was resolved and printed at the top of this script
+# (env or tools/agora.local.env); pass it into the build. The App
+# Certificate is never part of the build.
 # Split arm64 by default (see header): one APK with only the arm64
 # native libraries instead of every CPU type, so testers download a
 # much smaller file. -Universal restores the old all-CPU APK.
@@ -276,12 +273,16 @@ if ($Universal) {
   $apk = "build/app/outputs/flutter-apk/app-arm64-v8a-release.apk"
   Write-Host "Building split arm64 APK (smaller download; use -Universal only for a very old 32-bit phone)."
 }
-if ($zegoOk) {
-  $buildArgs += "--dart-define=ZEGO_APP_ID=$zegoAppId"
-  $buildArgs += "--dart-define=ZEGO_APP_SIGN=$zegoAppSign"
-  Write-Host "Zego voice enabled in this build (AppID $zegoAppId)."
+if ($agoraOk) {
+  $buildArgs += "--dart-define=AGORA_APP_ID=$agoraAppId"
+  if ($agoraSecure) {
+    $buildArgs += "--dart-define=AGORA_TOKEN_ENDPOINT=$agoraTokenEndpoint"
+  } else {
+    $buildArgs += "--dart-define=AGORA_ALLOW_NO_TOKEN_TESTING=true"
+  }
+  Write-Host "Agora voice enabled in this build."
 } else {
-  Write-Host "Zego OFF for this build (-AllowWebRtc); WebRTC voice."
+  Write-Host "Agora OFF for this build (-AllowWebRtc); WebRTC voice."
 }
 flutter @buildArgs
 Assert-LastExit "flutter build apk --release"
