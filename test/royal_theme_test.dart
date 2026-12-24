@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:zomeo/data/app_catalog.dart';
 import 'package:zomeo/models/room_model.dart';
 import 'package:zomeo/models/user_profile.dart';
 import 'package:zomeo/providers/app_state.dart';
@@ -163,6 +164,42 @@ void main() {
     expect(gradient.colors.first, const Color(0xFF3D1016));
     expect(find.text('Home'), findsOneWidget);
     expect(find.text('Me'), findsOneWidget);
+  });
+
+  testWidgets('room background: Home royal default, admin picture cover fit', (
+    tester,
+  ) async {
+    // Default (no picture) = exact Home/Me royal background asset.
+    await tester.pumpWidget(
+      const MaterialApp(home: ProBackground(child: SizedBox())),
+    );
+    var image = tester.widget<Image>(find.byType(Image).first);
+    expect(
+      ((image.image as ResizeImage).imageProvider as AssetImage).assetName,
+      AppTheme.royalBgAsset,
+    );
+    expect(image.fit, BoxFit.cover);
+    expect(image.alignment, Alignment.center);
+
+    // Admin picture fills the whole screen, centred, never stretched.
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: ProBackground(
+          imageUrl: 'https://example.com/room-bg.jpg',
+          child: SizedBox(),
+        ),
+      ),
+    );
+    image = tester.widget<Image>(find.byType(Image).first);
+    expect(image.image, isA<ResizeImage>());
+    expect(image.fit, BoxFit.cover);
+    expect(image.alignment, Alignment.center);
+
+    // Room screen must use the shared background, not its own gradient.
+    final room = File('lib/views/room/room_screen.dart').readAsStringSync();
+    expect(room.contains('ProBackground('), isTrue);
+    expect(room.contains('themeIndex == 6'), isTrue);
+    expect(AppCatalog.roomThemes[6].name, 'Mini Voice Party');
   });
 
   test('all screens audit: no white surfaces, royal background present', () {

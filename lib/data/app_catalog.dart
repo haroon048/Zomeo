@@ -119,9 +119,10 @@ class AppCatalog {
       name: 'Lavender Dream',
       colors: [Color(0xFF3D2A5C), Color(0xFF7B5CFF)],
     ),
+    // Default: the same royal background as Home/Me.
     RoomThemeOption(
-      name: 'Diamond Stage',
-      colors: [Color(0xFF160B4D), Color(0xFF5B21B6)],
+      name: 'Mini Voice Party',
+      colors: [Color(0xFF4A060D), Color(0xFF7A0E18)],
     ),
   ];
 

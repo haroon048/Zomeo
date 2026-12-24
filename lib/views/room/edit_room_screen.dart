@@ -311,7 +311,8 @@ class _EditRoomScreenState extends State<EditRoomScreen> {
                   _sectionTitle('Room background'),
                   Text(
                     'The background appears behind the mic seats for all '
-                    'members. Choose a theme or add your own photo.',
+                    'members. Mini Voice Party is the same background as '
+                    'Home. Your own photo is fitted to the full screen.',
                     style: AppTheme.body(12.5, color: AppTheme.muted),
                   ),
                   const SizedBox(height: 10),
@@ -333,10 +334,18 @@ class _EditRoomScreenState extends State<EditRoomScreen> {
                               image: NetworkImage(room.themeImageUrl),
                               onError: (_, _) {},
                               fit: BoxFit.cover,
+                              alignment: Alignment.center,
                               colorFilter: ColorFilter.mode(
                                 Colors.black.withValues(alpha: 0.35),
                                 BlendMode.darken,
                               ),
+                            )
+                          : room.themeIndex % AppCatalog.roomThemes.length ==
+                                AppCatalog.defaultRoomThemeIndex
+                          ? const DecorationImage(
+                              image: AssetImage(AppTheme.royalBgAsset),
+                              fit: BoxFit.cover,
+                              alignment: Alignment.center,
                             )
                           : null,
                     ),
@@ -394,6 +403,13 @@ class _EditRoomScreenState extends State<EditRoomScreen> {
                               end: Alignment.bottomRight,
                               colors: theme.colors,
                             ),
+                            image: i == AppCatalog.defaultRoomThemeIndex
+                                ? const DecorationImage(
+                                    image: AssetImage(AppTheme.royalBgAsset),
+                                    fit: BoxFit.cover,
+                                    alignment: Alignment.center,
+                                  )
+                                : null,
                             border: Border.all(
                               color: selected
                                   ? AppTheme.gold

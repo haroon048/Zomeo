@@ -1753,7 +1753,7 @@ void main() {
     );
     expect(VoiceService.audioLevelFromReports(speaking, {'inbound-rtp'}), 0);
     expect(AppCatalog.defaultRoomThemeIndex, 6);
-    expect(AppCatalog.roomThemes[6].name, 'Diamond Stage');
+    expect(AppCatalog.roomThemes[6].name, 'Mini Voice Party');
     expect(AppCatalog.roomThemes[4].name, isNot('Golden Palace'));
     expect(
       RoomModel(

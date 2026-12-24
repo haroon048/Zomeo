@@ -29,6 +29,7 @@ import '../../widgets/entry_effect.dart';
 import '../../widgets/gift_art.dart';
 import '../../widgets/golden_id_badge.dart';
 import '../../widgets/gold_button.dart';
+import '../../widgets/pro_widgets.dart';
 import '../../widgets/profile_badges.dart';
 import '../../widgets/vip_decor.dart';
 import '../games/game_center_screen.dart';
@@ -538,9 +539,16 @@ class _RoomScreenState extends State<RoomScreen> {
             bio: '',
           )
         : state.userById(room.hostId);
-    final bg =
-        _bgGradients[(room.isReal ? room.themeIndex : state.roomBg) %
-            _bgGradients.length];
+    final themeIndex =
+        (room.isReal ? room.themeIndex : state.roomBg) % _bgGradients.length;
+    final bg = _bgGradients[themeIndex];
+    // Default room background is the same royal picture as Home/Me
+    // (theme 6). A host/admin picture replaces it and is fitted to
+    // the full screen; other themes stay available if admin picks one.
+    final customBg = CloudinaryService.isValidAvatarUrl(room.themeImageUrl)
+        ? room.themeImageUrl
+        : '';
+    final useHomeBg = customBg.isNotEmpty || themeIndex == 6;
     final isHost = room.isReal
         ? room.hostUid == state.authUid
         : room.hostId == 0;
@@ -586,27 +594,9 @@ class _RoomScreenState extends State<RoomScreen> {
           onTap: () {
             if (_showInput || keyboardOpen) _closeInput();
           },
-          child: Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: bg,
-              ),
-              image: CloudinaryService.isValidAvatarUrl(room.themeImageUrl)
-                  ? DecorationImage(
-                      image: ResizeImage(
-                        NetworkImage(room.themeImageUrl),
-                        width: 720,
-                      ),
-                      fit: BoxFit.cover,
-                      colorFilter: ColorFilter.mode(
-                        Colors.black.withValues(alpha: 0.45),
-                        BlendMode.darken,
-                      ),
-                    )
-                  : null,
-            ),
+          child: ProBackground(
+            imageUrl: customBg,
+            gradientColors: useHomeBg ? null : bg,
             child: SafeArea(
               child: Stack(
                 key: _stackKey,
@@ -6863,7 +6853,7 @@ class _RoomScreenState extends State<RoomScreen> {
       'Emerald Night',
       'Golden Palace',
       'Lavender Dream',
-      'Diamond Stage',
+      'Mini Voice Party',
     ];
     showModalBottomSheet(
       context: context,

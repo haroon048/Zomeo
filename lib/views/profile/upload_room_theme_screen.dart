@@ -37,7 +37,9 @@ class _UploadRoomThemeScreenState extends State<UploadRoomThemeScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
               child: Text(
-                'Pick a theme for your room. It shows behind the mic seats when people join.',
+                'Pick a theme for your room. Mini Voice Party is the same '
+                'background as Home. A custom photo is fitted to the '
+                'full screen behind the mic seats.',
                 style: AppTheme.body(13, color: AppTheme.muted),
               ),
             ),
@@ -61,6 +63,13 @@ class _UploadRoomThemeScreenState extends State<UploadRoomThemeScreen> {
                           end: Alignment.bottomRight,
                           colors: colors,
                         ),
+                        image: i == AppCatalog.defaultRoomThemeIndex
+                            ? const DecorationImage(
+                                image: AssetImage(AppTheme.royalBgAsset),
+                                fit: BoxFit.cover,
+                                alignment: Alignment.center,
+                              )
+                            : null,
                         border: Border.all(
                           color: selected ? AppTheme.gold : Colors.transparent,
                           width: 2.5,

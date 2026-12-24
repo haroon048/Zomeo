@@ -11,19 +11,57 @@ class ProBackground extends StatelessWidget {
   final Widget child;
   final bool festive;
 
-  const ProBackground({super.key, required this.child, this.festive = false});
+  /// Admin/host room picture. Empty means the same royal background
+  /// Home and Me use. A picture always fills the whole screen with
+  /// BoxFit.cover (centred, never stretched), whatever its size.
+  final String imageUrl;
+
+  /// Optional room theme gradient, used only when there is no picture
+  /// and the room is not on the default Mini Voice Party background.
+  final List<Color>? gradientColors;
+
+  const ProBackground({
+    super.key,
+    required this.child,
+    this.festive = false,
+    this.imageUrl = '',
+    this.gradientColors,
+  });
+
+  Widget _royal() => Image.asset(
+    AppTheme.royalBgAsset,
+    fit: BoxFit.cover,
+    alignment: Alignment.center,
+    cacheWidth: 720,
+    errorBuilder: (_, _, _) => const ColoredBox(color: AppTheme.bg),
+  );
 
   @override
   Widget build(BuildContext context) {
+    final picture = imageUrl.trim();
     return Stack(
       fit: StackFit.expand,
       children: [
-        Image.asset(
-          AppTheme.royalBgAsset,
-          fit: BoxFit.cover,
-          cacheWidth: 720,
-          errorBuilder: (_, _, _) => const ColoredBox(color: AppTheme.bg),
-        ),
+        if (picture.startsWith('https://'))
+          Image.network(
+            picture,
+            fit: BoxFit.cover,
+            alignment: Alignment.center,
+            cacheWidth: 1080,
+            errorBuilder: (_, _, _) => _royal(),
+          )
+        else if (gradientColors != null)
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: gradientColors!,
+              ),
+            ),
+          )
+        else
+          _royal(),
         DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(

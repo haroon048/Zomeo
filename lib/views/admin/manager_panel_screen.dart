@@ -1657,9 +1657,9 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (var i = 0; i < 8; i++)
+            for (var i = 0; i < 7; i++)
               ActionChip(
-                label: Text('BG ${i + 1}'),
+                label: Text(i == 6 ? 'Home background' : 'BG ${i + 1}'),
                 onPressed: _busy
                     ? null
                     : () => _run(
