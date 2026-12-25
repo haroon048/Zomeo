@@ -111,4 +111,44 @@ void main() {
       );
     }
   });
+
+  test('transfer screen matches design and transfer is guarded', () {
+    expect(CoinSellerService.transferQuickAmounts, [1000, 5000, 10000]);
+    expect(CoinSellerService.maxNoteLength, 100);
+    expect(CoinSellerService.transferError(0, 5000), isNotNull);
+    expect(CoinSellerService.transferError(6000, 5000), contains('6000'));
+    expect(CoinSellerService.transferError(5000, 5000), isNull);
+
+    final screen = File(
+      'lib/views/coin_seller/transfer_coins_screen.dart',
+    ).readAsStringSync();
+    for (final label in [
+      'Transfer Coins',
+      'My Coins Balance',
+      'Available to Transfer',
+      'Recipient',
+      'Enter User ID',
+      'Search',
+      'Enter Coins Amount',
+      'You will send',
+      'Transfer Fee',
+      'FREE',
+      'Add a Note (Optional)',
+      'Write a message...',
+      'Total Deduction',
+      'Confirm Transfer',
+      'Secure & Instant Transfer',
+    ]) {
+      expect(screen, contains(label), reason: label);
+    }
+    final panel = File(
+      'lib/views/coin_seller/coin_seller_panel_screen.dart',
+    ).readAsStringSync();
+    expect(panel, contains('TransferCoinsScreen'));
+
+    final rules = File('firestore.rules').readAsStringSync();
+    expect(rules, contains("'kind', 'note', 'createdAt'"));
+    expect(rules, contains("in ['recharge', 'transfer', 'vip_grant']"));
+    expect(rules, contains(".get('note', '').size() <= 100"));
+  });
 }

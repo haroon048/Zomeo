@@ -11,6 +11,7 @@ import '../../services/manager_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/gold_button.dart';
 import '../../widgets/pro_widgets.dart';
+import 'transfer_coins_screen.dart';
 
 /// Coin Seller panel. Only an ID with the Coin Seller tag/frame
 /// (or the Global Manager) sees it. The seller recharges a buyer
@@ -246,6 +247,38 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
           children: [
             _sellerHeader(state, profile),
+            const SizedBox(height: 14),
+            InkWell(
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const TransferCoinsScreen(),
+                ),
+              ),
+              borderRadius: BorderRadius.circular(16),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  gradient: AppTheme.goldGradient,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(
+                      Icons.swap_horiz_rounded,
+                      size: 24,
+                      color: AppTheme.darkText,
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      'Transfer Coins',
+                      style: AppTheme.display(18, color: AppTheme.darkText),
+                    ),
+                  ],
+                ),
+              ),
+            ),
             if (_message.isNotEmpty) ...[
               const SizedBox(height: 12),
               ProCard(
@@ -753,7 +786,8 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
                         children: [
                           Text(
                             sale.totalCoins > 0
-                                ? '${_num(sale.totalCoins)} coins to '
+                                ? '${_num(sale.totalCoins)} coins '
+                                      '${sale.kind == 'transfer' ? 'transferred to' : 'to'} '
                                       '${sale.buyerName}'
                                 : 'VIP ${sale.vipTier} to ${sale.buyerName}',
                             maxLines: 1,
@@ -774,6 +808,7 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
                               if (sale.vipTier > 0)
                                 'VIP ${sale.vipTier}'
                                     '${sale.vipDays > 0 ? ' • ${sale.vipDays} days' : ' • Permanent'}',
+                              if (sale.note.isNotEmpty) sale.note,
                             ].join(' • '),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,

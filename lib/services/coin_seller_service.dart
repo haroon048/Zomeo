@@ -26,6 +26,12 @@ class CoinSellerSale {
   final int totalCoins;
   final int vipTier;
   final int vipDays;
+
+  /// 'recharge', 'transfer' or 'vip_grant'.
+  final String kind;
+
+  /// Optional transfer note (max 100 characters).
+  final String note;
   final DateTime? createdAt;
 
   const CoinSellerSale({
@@ -40,6 +46,8 @@ class CoinSellerSale {
     required this.totalCoins,
     required this.vipTier,
     required this.vipDays,
+    this.kind = 'recharge',
+    this.note = '',
     this.createdAt,
   });
 
@@ -62,6 +70,8 @@ class CoinSellerSale {
       totalCoins: num_('totalCoins'),
       vipTier: num_('vipTier'),
       vipDays: num_('vipDays'),
+      kind: '${data['kind'] ?? 'recharge'}',
+      note: '${data['note'] ?? ''}',
       createdAt: created is Timestamp ? created.toDate() : null,
     );
   }
@@ -95,6 +105,26 @@ class CoinSellerService {
   /// checked against the exact reward sheet instead).
   static const int maxCustomCoins = 10000000;
   static const int maxCustomDollars = 1500;
+
+  /// Transfer screen quick amounts, exact as the design.
+  static const List<int> transferQuickAmounts = [1000, 5000, 10000];
+
+  /// Transfer note limit, exact as the design counter (0/100).
+  static const int maxNoteLength = 100;
+
+  /// Null when a transfer of [coins] from a wallet holding
+  /// [balance] coins may go ahead; otherwise the exact reason.
+  static String? transferError(int coins, int balance) {
+    if (coins < 1) return 'Enter the coins amount to transfer.';
+    if (coins > maxCustomCoins) {
+      return 'Enter coins between 1 and 10,000,000.';
+    }
+    if (coins > balance) {
+      return 'You have $balance coins in your wallet. '
+          'This transfer needs $coins coins.';
+    }
+    return null;
+  }
 
   static bool hasCoinSellerTag(List<String> tags) => tags.any((t) {
     final tag = t.trim().toLowerCase();
@@ -194,6 +224,36 @@ class CoinSellerService {
     );
   }
 
+  /// Transfer coins to a recipient ID from the seller wallet,
+  /// with an optional note. Transfer fee is FREE: the recipient
+  /// receives exactly the amount deducted.
+  Future<CoinSellerSale> transferCoins({
+    required UserProfile seller,
+    required UserProfile recipient,
+    required int coins,
+    String note = '',
+  }) {
+    if (coins < 1 || coins > maxCustomCoins) {
+      throw const CoinSellerException('Enter coins between 1 and 10,000,000.');
+    }
+    if (note.trim().length > maxNoteLength) {
+      throw const CoinSellerException(
+        'The note can be at most 100 characters.',
+      );
+    }
+    return _recharge(
+      seller: seller,
+      buyer: recipient,
+      depositUsd: 0,
+      baseCoins: coins,
+      commissionCoins: 0,
+      vipTier: 0,
+      vipDays: 0,
+      kind: 'transfer',
+      note: note.trim(),
+    );
+  }
+
   /// Grant VIP 1 to VIP 4 for 30 days, with no coin transfer.
   Future<CoinSellerSale> grantVip({
     required UserProfile seller,
@@ -213,6 +273,7 @@ class CoinSellerService {
       commissionCoins: 0,
       vipTier: tier,
       vipDays: manualVipDays,
+      kind: 'vip_grant',
     );
   }
 
@@ -224,13 +285,17 @@ class CoinSellerService {
     required int commissionCoins,
     required int vipTier,
     required int vipDays,
+    String kind = 'recharge',
+    String note = '',
   }) async {
     if (seller.uid.isEmpty || buyer.uid.isEmpty) {
       throw const CoinSellerException('Please log in again and try again.');
     }
     if (seller.uid == buyer.uid) {
-      throw const CoinSellerException(
-        'You cannot recharge your own ID from the Coin Seller panel.',
+      throw CoinSellerException(
+        kind == 'transfer'
+            ? 'You cannot transfer coins to your own ID.'
+            : 'You cannot recharge your own ID from the Coin Seller panel.',
       );
     }
     final totalCoins = baseCoins + commissionCoins;
@@ -266,7 +331,7 @@ class CoinSellerService {
         if (buyerWallet == null || !buyerWallet.exists) {
           throw CoinSellerException(
             '${buyer.nickname} has not opened a wallet yet. '
-            'Ask the buyer to open Wallet once, then recharge again.',
+            '${kind == 'transfer' ? 'Ask the recipient to open Wallet once, then transfer again.' : 'Ask the buyer to open Wallet once, then recharge again.'}',
           );
         }
         final sellerCoins =
@@ -274,7 +339,8 @@ class CoinSellerService {
         if (totalCoins > sellerCoins) {
           throw CoinSellerException(
             'You have $sellerCoins coins in your seller wallet. '
-            'This recharge needs $totalCoins coins.',
+            'This ${kind == 'transfer' ? 'transfer' : 'recharge'} '
+            'needs $totalCoins coins.',
           );
         }
         final buyerCoins = (buyerWallet.data()?['coins'] as num?)?.toInt() ?? 0;
@@ -292,7 +358,9 @@ class CoinSellerService {
             .set(firestore.collection('walletLedger').doc('${saleId}_seller'), {
               'uid': seller.uid,
               'type': 'coin_seller_sale',
-              'label': 'Coins sold to ${buyer.nickname}',
+              'label': kind == 'transfer'
+                  ? 'Coins transferred to ${buyer.nickname}'
+                  : 'Coins sold to ${buyer.nickname}',
               'amountCoins': -totalCoins,
               'amountBeans': 0,
               'relatedId': saleId,
@@ -302,7 +370,9 @@ class CoinSellerService {
             .set(firestore.collection('walletLedger').doc('${saleId}_buyer'), {
               'uid': buyer.uid,
               'type': 'coin_recharge',
-              'label': 'Coin recharge from ${seller.nickname}',
+              'label': kind == 'transfer'
+                  ? 'Coin transfer from ${seller.nickname}'
+                  : 'Coin recharge from ${seller.nickname}',
               'amountCoins': totalCoins,
               'amountBeans': 0,
               'relatedId': saleId,
@@ -360,6 +430,8 @@ class CoinSellerService {
         'totalCoins': totalCoins,
         'vipTier': vipTier,
         'vipDays': vipDays,
+        'kind': kind,
+        'note': note,
         'createdAt': FieldValue.serverTimestamp(),
       });
 
@@ -371,10 +443,13 @@ class CoinSellerService {
         'actorUid': seller.uid,
         'actorName': seller.nickname,
         'type': 'coin_recharge',
-        'title': totalCoins > 0 ? 'Coin recharge' : 'VIP $vipTier received',
+        'title': totalCoins > 0
+            ? (kind == 'transfer' ? 'Coin transfer' : 'Coin recharge')
+            : 'VIP $vipTier received',
         'body': totalCoins > 0
             ? 'You received $totalCoins coins from Coin Seller '
                   '${seller.nickname}.$vipText'
+                  '${note.isEmpty ? '' : ' Note: $note'}'
             : 'Coin Seller ${seller.nickname} gave you VIP $vipTier '
                   'for $vipDays days.',
         'relatedId': saleId,
@@ -395,6 +470,8 @@ class CoinSellerService {
       totalCoins: totalCoins,
       vipTier: vipTier,
       vipDays: vipDays,
+      kind: kind,
+      note: note,
       createdAt: DateTime.now(),
     );
   }

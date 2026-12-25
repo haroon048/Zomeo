@@ -2895,8 +2895,17 @@ service cloud.firestore {
           'sellerUid', 'sellerName', 'sellerZomeoId',
           'buyerUid', 'buyerName', 'buyerZomeoId',
           'depositUsd', 'baseCoins', 'commissionCoins', 'totalCoins',
-          'vipTier', 'vipDays', 'createdAt'
+          'vipTier', 'vipDays', 'kind', 'note', 'createdAt'
         ])
+        && request.resource.data.get('kind', 'recharge')
+          in ['recharge', 'transfer', 'vip_grant']
+        && request.resource.data.get('note', '') is string
+        && request.resource.data.get('note', '').size() <= 100
+        && (request.resource.data.get('kind', 'recharge') != 'transfer'
+          || (request.resource.data.depositUsd == 0
+            && request.resource.data.commissionCoins == 0
+            && request.resource.data.vipTier == 0
+            && request.resource.data.totalCoins >= 1))
         && request.resource.data.sellerUid == request.auth.uid
         && request.resource.data.buyerUid is string
         && request.resource.data.buyerUid != request.auth.uid
