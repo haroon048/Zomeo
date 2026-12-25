@@ -234,7 +234,7 @@ service cloud.firestore {
       let total = exists(walletPath(hostUid))
         ? get(walletPath(hostUid)).data.get('totalGiftReceived', 0)
         : 0;
-      return math.floor(math.floor(total * 70 / 100) * 10 / 100);
+      return math.floor(total * 15 / 100);
     }
     function agencyWeeklyReward(taskId) {
       return taskId == 'weekly_host_income' ? 500
@@ -2486,7 +2486,7 @@ service cloud.firestore {
         && request.resource.data.quantity >= 1
         && request.resource.data.quantity <= 1314
         && request.resource.data.totalCoins == request.resource.data.unitPrice * request.resource.data.quantity
-        && request.resource.data.beansEarned == math.floor(request.resource.data.totalCoins * 70 / 100)
+        && request.resource.data.beansEarned == math.floor(request.resource.data.totalCoins * 50 / 100)
         && request.resource.data.rebateCoins == (request.resource.data.giftId in ['lucky-clover','starry-glimmer','lucky-coin','lucky-star','lucky-bolt','lucky-box','emoji-kiss','emoji-heart','emoji-clown','emoji-laugh','emoji-muscle','emoji-fire','emoji-rose','emoji-thumbs-up','emoji-clap','emoji-party','emoji-cool','emoji-love-eyes'] ? math.floor(request.resource.data.totalCoins * 80 / 100) : 0)
         && request.resource.data.status == 'completed'
         && getAfter(walletPath(request.auth.uid)).data.lastTransactionId == giftId

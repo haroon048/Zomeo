@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/economy_catalog.dart';
+import '../../models/salary_plan.dart';
 import '../../providers/app_state.dart';
 import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
@@ -22,15 +23,13 @@ class WalletScreen extends StatefulWidget {
 
 class _WalletScreenState extends State<WalletScreen> {
   late int _tab = widget.initialTab;
-  int _selectedPack = 2;
+  int _selectedPack = 0;
 
-  static const _packs = <(int, String)>[
-    (700, '\$0.99'),
-    (3500, '\$4.99'),
-    (7000, '\$9.99'),
-    (10500, '\$14.99'),
-    (21000, '\$29.99'),
-    (35000, '\$49.99'),
+  // Dollar Coin Reward Sheet: deposit + commission coins,
+  // 1 Dollar = 40,000 Coins. Recharge itself is not live.
+  static final _packs = <(int, String)>[
+    for (final r in DepositReward.sheet)
+      (r.totalCoins, '\$${r.depositUsd} • ${r.vipReward}'),
   ];
   static const _exchanges = <int>[50, 100, 500, 1000, 10000, 50000];
 
@@ -188,7 +187,8 @@ class _WalletScreenState extends State<WalletScreen> {
                         ),
                         if (!gold)
                           Text(
-                            'Diamonds are your gift earnings (beans).',
+                            'Diamonds are your gift earnings (beans) • '
+                            '${DollarMath.usdFromBeans(state.beans)} salary value.',
                             style: AppTheme.body(
                               11.5,
                               weight: FontWeight.w600,
@@ -322,7 +322,7 @@ class _WalletScreenState extends State<WalletScreen> {
       ),
       const SizedBox(height: 16),
       Text(
-        'Please select the recharge amount',
+        'Dollar Coin Reward Sheet • 1 Dollar = 40,000 Coins',
         textAlign: TextAlign.center,
         style: AppTheme.body(12.5, color: AppTheme.muted),
       ),

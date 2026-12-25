@@ -142,13 +142,15 @@ class AgencyWeeklyClaim {
 }
 
 class AgencyMath {
-  static const int commissionPercent = 10;
+  static const int commissionPercent = 15;
 
+  /// Final policy: host share is 50% of sending (diamonds),
+  /// agency salary is 15% of sending.
   static int hostBeansIncome(int totalGiftReceivedCoins) =>
-      (totalGiftReceivedCoins * 70) ~/ 100;
+      (totalGiftReceivedCoins * 50) ~/ 100;
 
   static int commissionEarnedBeans(int totalGiftReceivedCoins) =>
-      (hostBeansIncome(totalGiftReceivedCoins) * commissionPercent) ~/ 100;
+      (totalGiftReceivedCoins * commissionPercent) ~/ 100;
 
   static DateTime weekStartPkt(DateTime nowUtc) {
     final pkt = nowUtc.toUtc().add(const Duration(hours: 5));

@@ -91,7 +91,7 @@ class HostStatsCalc {
     return today.subtract(Duration(days: today.weekday - DateTime.monday));
   }
 
-  static int diamondsForCoins(int coins) => (coins * 70) ~/ 100;
+  static int diamondsForCoins(int coins) => (coins * 50) ~/ 100;
 
   static String formatHms(int totalSeconds) {
     final seconds = totalSeconds < 0 ? 0 : totalSeconds;

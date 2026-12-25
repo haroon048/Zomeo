@@ -358,8 +358,8 @@ void main() {
       ),
     );
     expect(EconomyCatalog.dailyRewardCoins, 50);
-    expect(EconomyCatalog.beansForGift(10), 7);
-    expect(EconomyCatalog.beansForGift(99), 69);
+    expect(EconomyCatalog.beansForGift(10), 5);
+    expect(EconomyCatalog.beansForGift(99), 49);
     expect(EconomyCatalog.giftById('rose')?.price, 277);
     expect(EconomyCatalog.storeItemById('pagoda-girl-frame')?.price, 4999);
     expect(

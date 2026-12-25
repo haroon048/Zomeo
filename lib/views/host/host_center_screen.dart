@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../models/host_stats.dart';
+import '../../models/salary_plan.dart';
+import '../../services/agency_service.dart';
+import '../../widgets/salary_targets_card.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/gold_button.dart';
@@ -29,6 +32,7 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
   String? _termsError;
   bool _autoMsg = false;
   Timer? _ticker;
+  final AgencyService _salary = AgencyService();
   @override
   void initState() {
     super.initState();
@@ -107,7 +111,8 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Gift coins convert to diamonds (beans) at 70%',
+                        'Host share 50% of sending, in diamonds • '
+                        '${DollarMath.usdFromBeans(state.beans)} salary value',
                         textAlign: TextAlign.center,
                         style: AppTheme.body(
                           12.5,
@@ -118,6 +123,8 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
                     ],
                   ),
                 ),
+                const SizedBox(height: 14),
+                _salaryTargets(state),
                 const SizedBox(height: 14),
                 _liveCard(state),
                 const SizedBox(height: 14),
@@ -777,6 +784,30 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _salaryTargets(AppState state) {
+    final profile = state.myProfile;
+    if (profile == null) return const SizedBox.shrink();
+    return FutureBuilder<int>(
+      key: ValueKey('salary_${profile.uid}'),
+      future: () async {
+        try {
+          return await _salary.hostMonthGiftBeans(profile.uid);
+        } catch (_) {
+          return 0;
+        }
+      }(),
+      builder: (context, snapshot) {
+        final diamonds = snapshot.data ?? 0;
+        return SalaryTargetsCard(
+          scope: SalaryTargets.hostScope,
+          progressDiamonds: diamonds,
+          salaryDiamonds: diamonds,
+          formatNumber: state.formatNumber,
+        );
+      },
     );
   }
 

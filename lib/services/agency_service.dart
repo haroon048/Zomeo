@@ -605,4 +605,24 @@ class AgencyService {
       );
     });
   }
+
+  /// Host's real gift beans this month, from gift transactions.
+  Future<int> hostMonthGiftBeans(String uid) async {
+    if (!isReady || uid.isEmpty) return 0;
+    final start = AgencyMath.monthStartPkt(DateTime.now().toUtc());
+    final snap = await firestore
+        .collection('giftTransactions')
+        .where('recipientUid', isEqualTo: uid)
+        .limit(1000)
+        .get();
+    var total = 0;
+    for (final doc in snap.docs) {
+      final data = _withDates(doc.data());
+      final created = data['createdAt'];
+      if (created is DateTime && !created.isBefore(start)) {
+        total += (data['beansEarned'] as num?)?.toInt() ?? 0;
+      }
+    }
+    return total;
+  }
 }

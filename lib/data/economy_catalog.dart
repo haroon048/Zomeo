@@ -7,7 +7,7 @@ class EconomyCatalog {
   static const welcomeCoins = 100000;
   static const testTopUpCoins = 100000;
   static const dailyRewardCoins = 50;
-  static const hostBeansPercent = 70;
+  static const hostBeansPercent = 50;
   static const luckyRebatePercent = 80;
 
   static bool isLuckyRebateGift(GiftModel gift) =>

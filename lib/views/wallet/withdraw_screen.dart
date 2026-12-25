@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../models/salary_plan.dart';
 import '../../models/withdrawal_request.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
@@ -54,7 +55,8 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${state.formatNumber(state.beans)} beans',
+                    '${state.formatNumber(state.beans)} beans • '
+                    '${DollarMath.usdFromBeans(state.beans)}',
                     style: AppTheme.display(26).copyWith(color: Colors.white),
                   ),
                   Text(

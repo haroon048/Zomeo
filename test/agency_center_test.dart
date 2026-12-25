@@ -13,7 +13,7 @@ void main() {
   testWidgets('agency center shows badge, code and quick actions', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(390, 1400);
+    tester.view.physicalSize = const Size(390, 2800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -69,8 +69,8 @@ void main() {
   });
 
   test('agency salary math is real commission of host gift income', () {
-    expect(AgencyMath.hostBeansIncome(10000), 7000);
-    expect(AgencyMath.commissionEarnedBeans(10000), 700);
+    expect(AgencyMath.hostBeansIncome(10000), 5000);
+    expect(AgencyMath.commissionEarnedBeans(10000), 1500);
     expect(AgencyMath.commissionEarnedBeans(0), 0);
     final monday = AgencyMath.weekStartPkt(DateTime.utc(2026, 12, 24, 10));
     expect(monday, DateTime.utc(2026, 12, 20, 19));
