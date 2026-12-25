@@ -25,8 +25,8 @@ android/key.properties
 .env.*
 !.env.example
 
-# Agora local build config (never commit)
-tools/agora.local.env
+# LiveKit local build config (never commit)
+tools/livekit.local.env
 # Token-server secrets / local env (never commit)
 functions/.env
 functions/.env.*

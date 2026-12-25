@@ -8,11 +8,12 @@ const {
   verifyFirebaseIdToken,
   parseFirestoreFields,
 } = require('./server');
-const {channelFor, agoraUidFor} = require('./agora_identity');
+const {roomNameFor, identityFor} = require('./livekit_identity');
 
 const config = {
-  appId: 'a'.repeat(32),
-  appCertificate: 'b'.repeat(32),
+  livekitUrl: 'wss://mini-voice-party-testing.livekit.cloud',
+  livekitApiKey: 'APItestkey123',
+  livekitApiSecret: 'test-secret-that-is-long-enough',
   firebaseProjectId: 'zomeo-523c2',
   port: 0,
 };
@@ -124,8 +125,8 @@ function docs({seatIndex = -1, memberStatus = 200, suspended = false} = {}) {
   };
 }
 
-async function postToken(base, {role = 'subscriber', uid, channelName} = {}) {
-  return fetch(`${base}/agoraToken`, {
+async function postToken(base, {role = 'subscriber', identity, roomName} = {}) {
+  return fetch(`${base}/livekitToken`, {
     method: 'POST',
     headers: {
       Authorization: 'Bearer test-id-token',
@@ -133,8 +134,8 @@ async function postToken(base, {role = 'subscriber', uid, channelName} = {}) {
     },
     body: JSON.stringify({
       roomId: 'room1',
-      channelName: channelName ?? channelFor('room1'),
-      uid: uid ?? agoraUidFor('user-123'),
+      roomName: roomName ?? roomNameFor('room1'),
+      identity: identity ?? identityFor('user-123'),
       role,
     }),
   });
@@ -148,21 +149,60 @@ test('healthz reports configured without leaking values', async () => {
     assert.equal(response.status, 200);
     const body = await response.json();
     assert.equal(body.ok, true);
-    assert.equal(JSON.stringify(body).includes(config.appCertificate), false);
+    assert.equal(JSON.stringify(body).includes(config.livekitApiSecret), false);
   });
 });
 
-test('issues a real Agora token to a live seated publisher', async () => {
+test('issues a real LiveKit JWT to a live seated publisher', async () => {
   await withServer(
     {verifyIdToken: verifyOk, fetchFirestoreDoc: docs({seatIndex: 0})},
     async (base) => {
       const response = await postToken(base, {role: 'publisher'});
       assert.equal(response.status, 200);
       const body = await response.json();
-      assert.ok(body.token.startsWith('007'));
-      assert.equal(body.uid, agoraUidFor('user-123'));
-      assert.equal(body.channelName, channelFor('room1'));
+      assert.equal(body.url, config.livekitUrl);
+      assert.equal(body.identity, 'user-123');
+      assert.equal(body.roomName, roomNameFor('room1'));
       assert.equal(body.role, 'publisher');
+      const [header, payload, signature] = body.token.split('.');
+      const claims = JSON.parse(
+        Buffer.from(payload, 'base64url').toString('utf8'),
+      );
+      assert.equal(
+        JSON.parse(Buffer.from(header, 'base64url').toString('utf8')).alg,
+        'HS256',
+      );
+      assert.equal(claims.iss, config.livekitApiKey);
+      assert.equal(claims.sub, 'user-123');
+      assert.equal(claims.video.roomJoin, true);
+      assert.equal(claims.video.room, roomNameFor('room1'));
+      assert.equal(claims.video.canPublish, true);
+      assert.deepEqual(claims.video.canPublishSources, ['microphone']);
+      assert.equal(claims.video.canPublishData, false);
+      assert.equal(claims.video.canSubscribe, true);
+      assert.ok(claims.exp > claims.nbf);
+      const expected = crypto
+        .createHmac('sha256', config.livekitApiSecret)
+        .update(`${header}.${payload}`)
+        .digest('base64url');
+      assert.equal(signature, expected);
+    },
+  );
+});
+
+test('subscriber token cannot publish', async () => {
+  await withServer(
+    {verifyIdToken: verifyOk, fetchFirestoreDoc: docs({seatIndex: -1})},
+    async (base) => {
+      const response = await postToken(base);
+      assert.equal(response.status, 200);
+      const body = await response.json();
+      const claims = JSON.parse(
+        Buffer.from(body.token.split('.')[1], 'base64url').toString('utf8'),
+      );
+      assert.equal(claims.video.canPublish, false);
+      assert.equal(claims.video.canPublishData, false);
+      assert.equal(claims.video.canPublishSources, undefined);
     },
   );
 });
@@ -173,9 +213,9 @@ test('rejects publisher without a seat, non-member, suspended, bad identity', as
     async (base) => {
       assert.equal((await postToken(base, {role: 'publisher'})).status, 403);
       assert.equal((await postToken(base)).status, 200);
-      assert.equal((await postToken(base, {uid: 999})).status, 403);
+      assert.equal((await postToken(base, {identity: 'someone-else'})).status, 403);
       assert.equal(
-        (await postToken(base, {channelName: 'mvp_other'})).status,
+        (await postToken(base, {roomName: 'mvp_other'})).status,
         403,
       );
     },
@@ -207,7 +247,7 @@ test('rejects missing/invalid auth and fails closed on Firestore errors', async 
     },
     async (base) => {
       assert.equal((await postToken(base)).status, 401);
-      const noAuth = await fetch(`${base}/agoraToken`, {method: 'POST'});
+      const noAuth = await fetch(`${base}/livekitToken`, {method: 'POST'});
       assert.equal(noAuth.status, 401);
     },
   );
@@ -224,7 +264,7 @@ test('rejects missing/invalid auth and fails closed on Firestore errors', async 
 
 test('unconfigured server fails closed', async () => {
   const server = createTokenServer({
-    config: {...config, appCertificate: ''},
+    config: {...config, livekitApiSecret: ''},
     verifyIdToken: verifyOk,
     fetchFirestoreDoc: docs({seatIndex: 0}),
   });

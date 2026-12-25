@@ -41,7 +41,7 @@ param(
   [switch]$CheckGroup,
   [switch]$AllowWebRtc,
   [switch]$Universal,
-  [switch]$ResetAgora
+  [switch]$ResetLiveKit
 )
 # Native commands (firebase/flutter/python) write progress/spinners to
 # stderr. With "Stop", Windows PowerShell 5.1 turns that stderr into a
@@ -62,96 +62,69 @@ function Assert-LastExit([string]$Step) {
   }
 }
 
-# --- Agora voice check (runs BEFORE version bump/build) ---
-# Agora App ID + token mode live in env or tools/agora.local.env
-# (gitignored, never committed). The Agora App Certificate is NEVER
-# asked for here and must never be put in the app. Agora projects
-# are created in App ID + Token mode (certificate enabled, Default
-# Project included) and REJECT empty-token joins with
-# errInvalidToken - that is why voice kept failing. Secure mode
-# uses the free Render token server (token-server/ + render.yaml;
-# certificate only in Render's environment). Empty-token testing
-# only works for a legacy App ID-only project. Pass -ResetAgora to
-# forget a saved no-token setup and enter the Render endpoint.
-# A build without a valid Agora setup stops here instead of silently
+# --- LiveKit voice check (runs BEFORE version bump/build) ---
+# The app needs only the token endpoint; the server returns the
+# LiveKit WebSocket URL with each short-lived token. The endpoint
+# lives in env or tools/livekit.local.env (gitignored, never
+# committed). The LiveKit API secret is NEVER asked for here and
+# must never be put in the app - it lives only in the token
+# server's environment (Render, token-server/ + render.yaml).
+# A build without a valid endpoint stops here instead of silently
 # shipping WebRTC. Pass -AllowWebRtc to intentionally build WebRTC.
-$agoraLocalFile = Join-Path $PSScriptRoot "agora.local.env"
-if ($ResetAgora -and (Test-Path $agoraLocalFile)) {
-  Remove-Item $agoraLocalFile -Force
-  Write-Host "Saved Agora config removed (-ResetAgora); setup will ask again."
+# Pass -ResetLiveKit to forget a saved endpoint and enter it again.
+$livekitLocalFile = Join-Path $PSScriptRoot "livekit.local.env"
+if ($ResetLiveKit -and (Test-Path $livekitLocalFile)) {
+  Remove-Item $livekitLocalFile -Force
+  Write-Host "Saved LiveKit config removed (-ResetLiveKit); setup will ask again."
 }
-function Clean-AgoraValue([string]$Value) {
+function Clean-LiveKitValue([string]$Value) {
   if (-not $Value) { return "" }
   return $Value.Trim().Trim('"').Trim("'").Trim()
 }
-$agoraAppId = Clean-AgoraValue $env:AGORA_APP_ID
-$agoraTokenEndpoint = Clean-AgoraValue $env:AGORA_TOKEN_ENDPOINT
-$agoraNoToken = Clean-AgoraValue $env:AGORA_ALLOW_NO_TOKEN_TESTING
-$agoraSource = "environment variables"
-if ((-not $agoraAppId) -and (Test-Path $agoraLocalFile)) {
-  foreach ($line in (Get-Content $agoraLocalFile)) {
-    if ($line -match "^\s*AGORA_APP_ID\s*=\s*(.+)$") { $agoraAppId = Clean-AgoraValue $Matches[1] }
-    if ($line -match "^\s*AGORA_TOKEN_ENDPOINT\s*=\s*(.+)$") { $agoraTokenEndpoint = Clean-AgoraValue $Matches[1] }
-    if ($line -match "^\s*AGORA_ALLOW_NO_TOKEN_TESTING\s*=\s*(.+)$") { $agoraNoToken = Clean-AgoraValue $Matches[1] }
+$livekitTokenEndpoint = Clean-LiveKitValue $env:LIVEKIT_TOKEN_ENDPOINT
+$livekitSource = "environment variables"
+if ((-not $livekitTokenEndpoint) -and (Test-Path $livekitLocalFile)) {
+  foreach ($line in (Get-Content $livekitLocalFile)) {
+    if ($line -match "^\s*LIVEKIT_TOKEN_ENDPOINT\s*=\s*(.+)$") { $livekitTokenEndpoint = Clean-LiveKitValue $Matches[1] }
   }
-  $agoraSource = "tools/agora.local.env"
+  $livekitSource = "tools/livekit.local.env"
 }
-if (($agoraAppId -notmatch "^[0-9a-fA-F]{32}$") -and -not $AllowWebRtc) {
+if (($livekitTokenEndpoint -notmatch "^https://[^\s]+/livekitToken$") -and -not $AllowWebRtc) {
   Write-Host ""
-  Write-Host "Agora voice setup missing - one-time setup:" -ForegroundColor Yellow
+  Write-Host "LiveKit voice setup missing - one-time setup:" -ForegroundColor Yellow
   Write-Host "1. Deploy the free Render token server first (token-server/README.md):"
-  Write-Host "   Render -> New -> Blueprint -> haroon048/Zomeo, enter App ID + App Certificate in Render only."
-  Write-Host "2. Copy the Agora project's App ID (32 characters) from https://console.agora.io"
-  Write-Host "   The Default Project is fine now - token mode is what the Render server is for."
-  Write-Host "3. Paste the Render endpoint, e.g. https://mini-voice-party-agora-token.onrender.com/agoraToken"
-  for ($attempt = 1; $attempt -le 3 -and $agoraAppId -notmatch "^[0-9a-fA-F]{32}$"; $attempt++) {
-    $enteredId = Read-Host "Agora App ID (right-click to paste, visible)"
-    $enteredId = Clean-AgoraValue $enteredId
-    if ($enteredId -match "[0-9a-fA-F]{32}") { $enteredId = $Matches[0] }
-    $agoraAppId = $enteredId
-    if ($agoraAppId -notmatch "^[0-9a-fA-F]{32}$") {
-      Write-Host "App ID length is $($agoraAppId.Length), must be 32 hex characters. Copy it again from Agora Console." -ForegroundColor Yellow
+  Write-Host "   Render -> New -> Blueprint -> haroon048/Zomeo, enter LIVEKIT_URL + API key + API secret in Render only."
+  Write-Host "2. Paste the Render endpoint, e.g. https://mini-voice-party-livekit-token.onrender.com/livekitToken"
+  for ($attempt = 1; $attempt -le 3 -and $livekitTokenEndpoint -notmatch "^https://[^\s]+/livekitToken$"; $attempt++) {
+    $enteredEndpoint = Read-Host "LiveKit token server HTTPS URL (Render /livekitToken, right-click to paste)"
+    $livekitTokenEndpoint = Clean-LiveKitValue $enteredEndpoint
+    if ($livekitTokenEndpoint -notmatch "^https://[^\s]+/livekitToken$") {
+      Write-Host "Endpoint must look like https://<host>/livekitToken - copy it again from Render." -ForegroundColor Yellow
     }
   }
-  if ($agoraAppId -match "^[0-9a-fA-F]{32}$" -and -not $agoraTokenEndpoint) {
-    $enteredEndpoint = Read-Host "Agora token server HTTPS URL (Render /agoraToken; Enter = legacy no-token TESTING only)"
-    $agoraTokenEndpoint = Clean-AgoraValue $enteredEndpoint
-    if ($agoraTokenEndpoint -and $agoraTokenEndpoint -notmatch "^https://") {
-      Write-Host "Token endpoint must start with https:// - falling back to legacy no-token TESTING." -ForegroundColor Yellow
-      $agoraTokenEndpoint = ""
-    }
-    if (-not $agoraTokenEndpoint) {
-      $agoraNoToken = "true"
-      Write-Host "WARNING: no-token testing only works for a legacy App ID-only project." -ForegroundColor Yellow
-      Write-Host "Current Agora projects (Default Project included) are App ID + Token mode:" -ForegroundColor Yellow
-      Write-Host "voice will NOT join without the Render token endpoint. Ctrl+C and deploy token-server first." -ForegroundColor Yellow
-    }
-  }
-  if ($agoraAppId -match "^[0-9a-fA-F]{32}$") {
-    Set-Content $agoraLocalFile "AGORA_APP_ID=$agoraAppId`nAGORA_TOKEN_ENDPOINT=$agoraTokenEndpoint`nAGORA_ALLOW_NO_TOKEN_TESTING=$agoraNoToken`n" -Encoding ASCII
-    $agoraSource = "tools/agora.local.env (just saved)"
-    Write-Host "Saved to tools/agora.local.env (gitignored, never committed). Next releases pick it up automatically."
+  if ($livekitTokenEndpoint -match "^https://[^\s]+/livekitToken$") {
+    Set-Content $livekitLocalFile "LIVEKIT_TOKEN_ENDPOINT=$livekitTokenEndpoint`n" -Encoding ASCII
+    $livekitSource = "tools/livekit.local.env (just saved)"
+    Write-Host "Saved to tools/livekit.local.env (gitignored, never committed). Next releases pick it up automatically."
   }
 }
-$agoraSecure = $agoraTokenEndpoint -match "^https://"
-$agoraOk = ($agoraAppId -match "^[0-9a-fA-F]{32}$") -and ($agoraSecure -or $agoraNoToken -eq "true")
+$livekitOk = $livekitTokenEndpoint -match "^https://[^\s]+/livekitToken$"
 Write-Host ""
-if ($agoraOk) {
-  $agoraMode = if ($agoraSecure) { "secure token server" } else { "NO-TOKEN TESTING (legacy App ID-only project only; token-mode projects will reject join)" }
+if ($livekitOk) {
   Write-Host "==================================================" -ForegroundColor Green
-  Write-Host " AGORA VOICE: ON  (App ID $($agoraAppId.Substring(0,4))...$($agoraAppId.Substring(28)), $agoraMode)" -ForegroundColor Green
-  Write-Host " Config source: $agoraSource" -ForegroundColor Green
+  Write-Host " LIVEKIT VOICE: ON  (secure token server $livekitTokenEndpoint)" -ForegroundColor Green
+  Write-Host " Config source: $livekitSource" -ForegroundColor Green
   Write-Host "==================================================" -ForegroundColor Green
 } elseif ($AllowWebRtc) {
   Write-Host "==================================================" -ForegroundColor Yellow
-  Write-Host " AGORA VOICE: OFF (-AllowWebRtc) - WebRTC build" -ForegroundColor Yellow
+  Write-Host " LIVEKIT VOICE: OFF (-AllowWebRtc) - WebRTC build" -ForegroundColor Yellow
   Write-Host "==================================================" -ForegroundColor Yellow
 } else {
   Write-Host "==================================================" -ForegroundColor Red
-  Write-Host " AGORA VOICE: OFF - setup invalid" -ForegroundColor Red
-  Write-Host " App ID length: $($agoraAppId.Length) (must be 32). Token endpoint: '$agoraTokenEndpoint'" -ForegroundColor Red
+  Write-Host " LIVEKIT VOICE: OFF - setup invalid" -ForegroundColor Red
+  Write-Host " Token endpoint: '$livekitTokenEndpoint' (must be https://<host>/livekitToken)" -ForegroundColor Red
   Write-Host "==================================================" -ForegroundColor Red
-  throw "Agora setup missing/invalid. Build stopped before version bump so a silent WebRTC build cannot ship. Delete tools/agora.local.env and run again to re-enter the Agora App ID."
+  throw "LiveKit setup missing/invalid. Build stopped before version bump so a silent WebRTC build cannot ship. Delete tools/livekit.local.env and run again to re-enter the token endpoint."
 }
 Write-Host ""
 
@@ -275,9 +248,9 @@ if ($SkipBump -or $NoBump) {
 
 flutter pub get
 Assert-LastExit "flutter pub get"
-# Agora config was resolved and printed at the top of this script
-# (env or tools/agora.local.env); pass it into the build. The App
-# Certificate is never part of the build.
+# LiveKit config was resolved and printed at the top of this script
+# (env or tools/livekit.local.env); pass it into the build. The API
+# secret is never part of the build.
 # Split arm64 by default (see header): one APK with only the arm64
 # native libraries instead of every CPU type, so testers download a
 # much smaller file. -Universal restores the old all-CPU APK.
@@ -291,16 +264,11 @@ if ($Universal) {
   $apk = "build/app/outputs/flutter-apk/app-arm64-v8a-release.apk"
   Write-Host "Building split arm64 APK (smaller download; use -Universal only for a very old 32-bit phone)."
 }
-if ($agoraOk) {
-  $buildArgs += "--dart-define=AGORA_APP_ID=$agoraAppId"
-  if ($agoraSecure) {
-    $buildArgs += "--dart-define=AGORA_TOKEN_ENDPOINT=$agoraTokenEndpoint"
-  } else {
-    $buildArgs += "--dart-define=AGORA_ALLOW_NO_TOKEN_TESTING=true"
-  }
-  Write-Host "Agora voice enabled in this build."
+if ($livekitOk) {
+  $buildArgs += "--dart-define=LIVEKIT_TOKEN_ENDPOINT=$livekitTokenEndpoint"
+  Write-Host "LiveKit voice enabled in this build."
 } else {
-  Write-Host "Agora OFF for this build (-AllowWebRtc); WebRTC voice."
+  Write-Host "LiveKit OFF for this build (-AllowWebRtc); WebRTC voice."
 }
 # Keep the full build output in a log file: when Gradle fails, the
 # real error scrolls far above the final "exit code 1" line, so print

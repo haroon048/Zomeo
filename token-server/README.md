@@ -1,15 +1,14 @@
-# Mini Voice Party - Agora token server (Render free)
+# Mini Voice Party - LiveKit token server (Render free)
 
-Agora's current console creates projects in **App ID + Token** mode
-(App Certificate enabled), so the app cannot join with an empty
-token. This small Node service issues the short-lived Agora tokens
-instead. It runs on Render's **free** web-service plan; no Firebase
-Blaze plan and no Firebase service-account key are needed.
+LiveKit Cloud always requires a signed access token; there is no
+no-token mode. This small Node service issues the short-lived
+LiveKit tokens. It runs on Render's **free** web-service plan; no
+Firebase Blaze plan and no Firebase service-account key are needed.
 
 ## How it stays secure
 
-- The **App Certificate lives only in Render's environment**
-  (`AGORA_APP_CERTIFICATE`). It is never in Git, the Flutter app,
+- The **LiveKit API secret lives only in Render's environment**
+  (`LIVEKIT_API_SECRET`). It is never in Git, the Flutter app,
   Firestore, chat, or logs. Do not paste it anywhere else.
 - The app sends its **Firebase ID token**. The server verifies the
   JWT signature/claims against Google's public securetoken JWKS,
@@ -19,10 +18,12 @@ Blaze plan and no Firebase service-account key are needed.
   `firestore.rules` must be published first (signed-in read for
   rooms/members, own-document read for moderation).
 - A token is issued only to a live member of that exact room, for
-  the server-derived channel name and Agora UID. Publisher
-  privilege requires a mic seat (seatIndex 0-19). Suspended
-  accounts get no token. Tokens last one hour; the app renews on
-  seat change and before expiry.
+  the server-derived LiveKit room name (`mvp_<roomId>`) and
+  identity (the Firebase UID). The publish grant
+  (`canPublish`, microphone source only) requires a mic seat
+  (seatIndex 0-19); audience tokens are subscribe-only.
+  Suspended accounts get no token. Tokens last one hour; taking
+  or leaving a seat re-issues through this server.
 - Fail closed: missing/invalid config, bad auth, Firestore errors
   (including unpublished rules denying the read) never produce a
   token. Rate limit: 60 requests/minute per IP and per account.
@@ -35,36 +36,35 @@ stops receiving new tokens immediately.
 ## Deploy on Render (free)
 
 1. Publish the latest `firestore.rules` in Firebase Console first.
-2. In Agora Console, open the project (the Default Project is fine
-   now - token mode is exactly what this server is for) and note
-   the **App ID**. Reveal/copy the **App Certificate** only into
-   Render in step 4 - nowhere else.
+2. In LiveKit Cloud, open the **Mini Voice Party Testing** project
+   -> Settings -> Keys. Note the project URL
+   (`wss://<your-project>.livekit.cloud`) and API key. Reveal/copy
+   the **API secret** only into Render in step 4 - nowhere else.
 3. Render Dashboard -> **New -> Blueprint** -> connect the
    `haroon048/Zomeo` GitHub repository. Render reads `render.yaml`
    at the repo root and proposes one free web service,
-   `mini-voice-party-agora-token` (Singapore, root `token-server`).
+   `mini-voice-party-livekit-token` (Singapore, root
+   `token-server`).
 4. When Render prompts for the `sync: false` environment values,
-   enter `AGORA_APP_ID` and `AGORA_APP_CERTIFICATE` there. Apply /
-   create the Blueprint and wait for the deploy to go live.
-5. Open `https://mini-voice-party-agora-token.onrender.com/healthz`
+   enter `LIVEKIT_URL`, `LIVEKIT_API_KEY` and
+   `LIVEKIT_API_SECRET` there. Apply / create the Blueprint and
+   wait for the deploy to go live.
+5. Open `https://mini-voice-party-livekit-token.onrender.com/healthz`
    (use the exact URL Render shows if the name differs). It must
    return `{"ok":true,"configured":true,...}`. If it returns 503,
-   an environment value is missing or not 32 hex characters - fix
-   it in Render -> service -> Environment, then redeploy.
-6. The app endpoint is the same host plus `/agoraToken`, e.g.
-   `https://mini-voice-party-agora-token.onrender.com/agoraToken`.
+   an environment value is missing or malformed - fix it in
+   Render -> service -> Environment, then redeploy.
+6. The app endpoint is the same host plus `/livekitToken`, e.g.
+   `https://mini-voice-party-livekit-token.onrender.com/livekitToken`.
 
 ## Connect the app
 
-On Haroon's PC, delete the old no-token config and release; the
-script asks again - paste the App ID, then the Render endpoint URL
-(not Enter). It must print green
-`AGORA VOICE: ON ... secure token server` before building:
+On Haroon's PC, release; the script asks once for the Render
+endpoint and must print green `LIVEKIT VOICE: ON` before building:
 
 ```powershell
-del tools\agora.local.env
 git pull
-powershell -ExecutionPolicy Bypass -File tools\release_app_distribution.ps1 -Notes "Agora secure token server"
+powershell -ExecutionPolicy Bypass -File tools\release_app_distribution.ps1 -Notes "LiveKit voice"
 ```
 
 ## Free-plan behaviour (read before testing)
@@ -80,9 +80,9 @@ powershell -ExecutionPolicy Bypass -File tools\release_app_distribution.ps1 -Not
   below that; do not add keep-alive pingers without checking the
   workspace usage, and do not upgrade to a paid plan without
   Haroon's explicit approval.
-- Agora itself: 10,000 free RTC minutes per calendar month per
-  account (listeners count too). Watch the Agora console balance;
-  do not enable a paid Agora plan without Haroon's approval.
+- LiveKit Cloud free tier has its own monthly minute/bandwidth
+  limits; watch the LiveKit console usage and do not enable a
+  paid LiveKit plan without Haroon's approval.
 
 ## Local check
 
@@ -90,7 +90,8 @@ powershell -ExecutionPolicy Bypass -File tools\release_app_distribution.ps1 -Not
 cd token-server
 npm ci
 npm test
-AGORA_APP_ID=<32 hex> AGORA_APP_CERTIFICATE=<32 hex> npm start
+LIVEKIT_URL=wss://<your-project>.livekit.cloud \
+LIVEKIT_API_KEY=<key> LIVEKIT_API_SECRET=<secret> npm start
 # GET http://localhost:10000/healthz
 ```
 

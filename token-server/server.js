@@ -1,11 +1,11 @@
 'use strict';
 
 /**
- * Mini Voice Party - Agora RTC token server (Render free web service).
+ * Mini Voice Party - LiveKit Cloud token server (Render free web service).
  *
  * Security model
  * --------------
- * - The Agora App Certificate exists ONLY in this service's
+ * - The LiveKit API secret exists ONLY in this service's
  *   environment (Render dashboard secret). It is never in the app,
  *   Firestore, Git, or logs.
  * - No Firebase service-account key is needed. The app sends its
@@ -16,23 +16,24 @@
  *   what may be read. The latest firestore.rules must be published:
  *   signed-in users can read rooms and room members, and a user can
  *   read their own moderation document.
- * - A token is issued only for the server-derived channel + Agora
- *   UID, only to a live member of that exact room, and publisher
- *   privilege only while that member holds a mic seat.
+ * - A token is issued only for the server-derived LiveKit room +
+ *   identity (the Firebase UID), only to a live member of that
+ *   exact room, and the canPublish grant (microphone source only)
+ *   only while that member holds a mic seat. Audience tokens are
+ *   subscribe-only.
  *
  * Contract (same as functions/index.js, so the app does not care
  * which backend serves it):
- *   POST /agoraToken
+ *   POST /livekitToken
  *   Authorization: Bearer <Firebase ID token>
- *   Body: {roomId, channelName, uid, role: "publisher"|"subscriber"}
- *   200:  {token, uid, channelName, role, expiresAt}
+ *   Body: {roomId, roomName, identity, role: "publisher"|"subscriber"}
+ *   200:  {token, url, identity, roomName, role, expiresAt}
  *   GET  /healthz -> {ok, configured} (Render health check / wake-up)
  */
 
 const http = require('node:http');
 const crypto = require('node:crypto');
-const {RtcTokenBuilder, RtcRole} = require('agora-token');
-const {channelFor, agoraUidFor} = require('./agora_identity');
+const {roomNameFor, identityFor} = require('./livekit_identity');
 
 const TOKEN_TTL_SECONDS = 3600;
 const MEMBER_STALE_MS = 120000;
@@ -43,8 +44,9 @@ const JWKS_URL =
 
 function configFromEnv(env = process.env) {
   return {
-    appId: (env.AGORA_APP_ID || '').trim(),
-    appCertificate: (env.AGORA_APP_CERTIFICATE || '').trim(),
+    livekitUrl: (env.LIVEKIT_URL || '').trim().replace(/\/$/, ''),
+    livekitApiKey: (env.LIVEKIT_API_KEY || '').trim(),
+    livekitApiSecret: (env.LIVEKIT_API_SECRET || '').trim(),
     firebaseProjectId: (env.FIREBASE_PROJECT_ID || 'zomeo-523c2').trim(),
     port: Number(env.PORT) || 10000,
   };
@@ -52,8 +54,9 @@ function configFromEnv(env = process.env) {
 
 function isConfigured(config) {
   return (
-    /^[0-9a-fA-F]{32}$/.test(config.appId) &&
-    /^[0-9a-fA-F]{32}$/.test(config.appCertificate) &&
+    /^wss:\/\/[A-Za-z0-9.-]+(?::\d+)?$/.test(config.livekitUrl) &&
+    config.livekitApiKey.length >= 8 &&
+    config.livekitApiSecret.length >= 16 &&
     /^[a-z0-9-]+$/.test(config.firebaseProjectId)
   );
 }
@@ -91,7 +94,7 @@ function decodeJsonSegment(segment) {
  * revocation checking (that needs a service account; ID tokens live
  * at most one hour and the room/seat/suspension checks below run on
  * every token request, so a banned user stops getting new tokens
- * immediately even though an already-issued Agora token can live
+ * immediately even though an already-issued LiveKit token can live
  * out its hour).
  */
 async function verifyFirebaseIdToken(
@@ -242,6 +245,43 @@ function readJsonBody(req) {
   });
 }
 
+
+/**
+ * LiveKit access token: HS256 JWT signed with the API secret.
+ * iss = API key, sub = participant identity, video grant carries
+ * the room and permissions. Publisher tokens may publish the
+ * microphone source only (voice-only app: no camera/screen);
+ * subscriber tokens cannot publish anything, including data.
+ */
+function buildLiveKitToken(config, roomName, identity, role, nowMs = Date.now()) {
+  const nowSeconds = Math.floor(nowMs / 1000);
+  const header = {alg: 'HS256', typ: 'JWT'};
+  const publisher = role === 'publisher';
+  const claims = {
+    iss: config.livekitApiKey,
+    sub: identity,
+    nbf: nowSeconds - 10,
+    exp: nowSeconds + TOKEN_TTL_SECONDS,
+    jti: crypto.randomUUID(),
+    video: {
+      roomJoin: true,
+      room: roomName,
+      canPublish: publisher,
+      canPublishData: false,
+      canSubscribe: true,
+      ...(publisher ? {canPublishSources: ['microphone']} : {}),
+    },
+  };
+  const encode = (value) =>
+    Buffer.from(JSON.stringify(value)).toString('base64url');
+  const unsigned = `${encode(header)}.${encode(claims)}`;
+  const signature = crypto
+    .createHmac('sha256', config.livekitApiSecret)
+    .update(unsigned)
+    .digest('base64url');
+  return `${unsigned}.${signature}`;
+}
+
 function createTokenServer(options = {}) {
   const config = options.config || configFromEnv();
   const verifyIdToken =
@@ -252,16 +292,8 @@ function createTokenServer(options = {}) {
     options.fetchFirestoreDoc || fetchFirestoreDocDefault;
   const buildToken =
     options.buildToken ||
-    ((channelName, uid, role) =>
-      RtcTokenBuilder.buildTokenWithUid(
-        config.appId,
-        config.appCertificate,
-        channelName,
-        uid,
-        role === 'publisher' ? RtcRole.PUBLISHER : RtcRole.SUBSCRIBER,
-        TOKEN_TTL_SECONDS,
-        TOKEN_TTL_SECONDS,
-      ));
+    ((roomName, identity, role) =>
+      buildLiveKitToken(config, roomName, identity, role));
   const rateLimitPerMinute = options.rateLimitPerMinute || 60;
   const hits = new Map();
 
@@ -321,9 +353,9 @@ function createTokenServer(options = {}) {
     if (!roomId || roomId.length > 200 || roomId.includes('/')) {
       return sendJson(res, 400, {error: 'Invalid room'});
     }
-    const channelName = channelFor(roomId);
-    const uid = agoraUidFor(firebaseUid);
-    if (body.channelName !== channelName || body.uid !== uid) {
+    const roomName = roomNameFor(roomId);
+    const identity = identityFor(firebaseUid);
+    if (body.roomName !== roomName || body.identity !== identity) {
       return sendJson(res, 403, {
         error: 'Voice identity did not match this account',
       });
@@ -376,14 +408,15 @@ function createTokenServer(options = {}) {
       }
     }
 
-    const token = buildToken(channelName, uid, role);
+    const token = buildToken(roomName, identity, role);
     if (!token) {
       return sendJson(res, 500, {error: 'Voice token could not be created'});
     }
     return sendJson(res, 200, {
       token,
-      uid,
-      channelName,
+      url: config.livekitUrl,
+      identity,
+      roomName,
       role,
       expiresAt: Math.floor(nowMs / 1000) + TOKEN_TTL_SECONDS,
     });
@@ -399,10 +432,10 @@ function createTokenServer(options = {}) {
       return sendJson(res, configured ? 200 : 503, {
         ok: configured,
         configured,
-        service: 'mini-voice-party-agora-token',
+        service: 'mini-voice-party-livekit-token',
       });
     }
-    if (url.pathname === '/agoraToken') {
+    if (url.pathname === '/livekitToken') {
       if (req.method !== 'POST') {
         return sendJson(res, 405, {error: 'Method not allowed'});
       }
@@ -425,9 +458,9 @@ if (require.main === module) {
   const config = configFromEnv();
   const server = createTokenServer({config});
   server.listen(config.port, '0.0.0.0', () => {
-    // Never log the App ID in full, and never the certificate.
+    // Never log the API key in full, and never the API secret.
     console.log(
-      `agora token server listening on ${config.port} ` +
+      `livekit token server listening on ${config.port} ` +
         `(configured: ${isConfigured(config)})`,
     );
   });
@@ -438,6 +471,7 @@ if (require.main === module) {
 
 module.exports = {
   createTokenServer,
+  buildLiveKitToken,
   verifyFirebaseIdToken,
   parseFirestoreFields,
   configFromEnv,

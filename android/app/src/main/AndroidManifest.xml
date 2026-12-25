@@ -6,8 +6,9 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
-    <!-- Voice only: the Agora SDK manifest also declares CAMERA;
-         remove it so this app never asks for camera permission. -->
+    <!-- Voice only: the LiveKit/WebRTC SDK manifests also declare
+         CAMERA; remove it so this app never asks for camera
+         permission. -->
     <uses-permission android:name="android.permission.CAMERA" tools:node="remove"/>
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
     <queries>

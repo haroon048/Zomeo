@@ -5,16 +5,17 @@ const {defineSecret, defineString} = require('firebase-functions/params');
 const {initializeApp} = require('firebase-admin/app');
 const {getAuth} = require('firebase-admin/auth');
 const {getFirestore, Timestamp} = require('firebase-admin/firestore');
-const {RtcTokenBuilder, RtcRole} = require('agora-token');
-const {channelFor, agoraUidFor} = require('./agora_identity');
+const crypto = require('node:crypto');
+const {roomNameFor, identityFor} = require('./livekit_identity');
 
 initializeApp();
 
-// App ID is an identifier (functions/.env or deploy parameter).
-// App Certificate is the secret: Secret Manager only, bound to this
+// LiveKit URL + API key are identifiers (functions/.env or deploy
+// parameters). The API secret is Secret Manager only, bound to this
 // one function, never in the Flutter app or Firestore.
-const agoraAppId = defineString('AGORA_APP_ID');
-const agoraAppCertificate = defineSecret('AGORA_APP_CERTIFICATE');
+const livekitUrl = defineString('LIVEKIT_URL');
+const livekitApiKey = defineString('LIVEKIT_API_KEY');
+const livekitApiSecret = defineSecret('LIVEKIT_API_SECRET');
 
 const TOKEN_TTL_SECONDS = 3600;
 const MEMBER_STALE_MS = 120000;
@@ -41,21 +42,21 @@ function memberIsLive(data, nowMs) {
 }
 
 /**
- * POST /agoraToken
+ * POST /livekitToken
  * Authorization: Bearer <Firebase ID token>
- * Body: {roomId, channelName, uid, role: "publisher"|"subscriber"}
+ * Body: {roomId, roomName, identity, role: "publisher"|"subscriber"}
  *
- * Issues a one-hour Agora token only when:
+ * Issues a one-hour LiveKit token only when:
  * - the Firebase ID token is valid,
  * - the account is not suspended,
  * - the user is a live member of that exact Firestore room,
- * - channelName/uid match the server-derived values, and
+ * - roomName/identity match the server-derived values, and
  * - publisher privilege is requested only from a mic seat.
  */
-exports.agoraToken = onRequest(
+exports.livekitToken = onRequest(
   {
     region: 'asia-south1',
-    secrets: [agoraAppCertificate],
+    secrets: [livekitApiSecret],
     cors: false,
     maxInstances: 10,
   },
@@ -64,10 +65,11 @@ exports.agoraToken = onRequest(
     if (req.method !== 'POST') {
       return sendError(res, 405, 'Method not allowed');
     }
-    const appId = (agoraAppId.value() || '').trim();
-    const appCertificate = (agoraAppCertificate.value() || '').trim();
-    if (!/^[0-9a-fA-F]{32}$/.test(appId) ||
-        !/^[0-9a-fA-F]{32}$/.test(appCertificate)) {
+    const url = (livekitUrl.value() || '').trim().replace(/\/$/, '');
+    const apiKey = (livekitApiKey.value() || '').trim();
+    const apiSecret = (livekitApiSecret.value() || '').trim();
+    if (!/^wss:\/\/[A-Za-z0-9.-]+(?::\d+)?$/.test(url) ||
+        apiKey.length < 8 || apiSecret.length < 16) {
       return sendError(res, 500, 'Voice token server is not configured');
     }
 
@@ -91,9 +93,9 @@ exports.agoraToken = onRequest(
     if (!roomId || roomId.length > 200 || roomId.includes('/')) {
       return sendError(res, 400, 'Invalid room');
     }
-    const channelName = channelFor(roomId);
-    const uid = agoraUidFor(firebaseUid);
-    if (body.channelName !== channelName || body.uid !== uid) {
+    const roomName = roomNameFor(roomId);
+    const identity = identityFor(firebaseUid);
+    if (body.roomName !== roomName || body.identity !== identity) {
       return sendError(res, 403, 'Voice identity did not match this account');
     }
 
@@ -120,22 +122,56 @@ exports.agoraToken = onRequest(
       }
     }
 
-    const token = RtcTokenBuilder.buildTokenWithUid(
-      appId,
-      appCertificate,
-      channelName,
-      uid,
-      role === 'publisher' ? RtcRole.PUBLISHER : RtcRole.SUBSCRIBER,
-      TOKEN_TTL_SECONDS,
-      TOKEN_TTL_SECONDS,
+    const token = buildLiveKitToken(
+      {livekitApiKey: apiKey, livekitApiSecret: apiSecret},
+      roomName,
+      identity,
+      role,
+      nowMs,
     );
     if (!token) return sendError(res, 500, 'Voice token could not be created');
     return res.status(200).json({
       token,
-      uid,
-      channelName,
+      url,
+      identity,
+      roomName,
       role,
       expiresAt: Math.floor(nowMs / 1000) + TOKEN_TTL_SECONDS,
     });
   },
 );
+
+/**
+ * LiveKit access token: HS256 JWT signed with the API secret.
+ * Publisher tokens may publish the microphone source only
+ * (voice-only app); subscriber tokens cannot publish anything.
+ * Keep in sync with token-server/server.js.
+ */
+function buildLiveKitToken(config, roomName, identity, role, nowMs) {
+  const nowSeconds = Math.floor(nowMs / 1000);
+  const publisher = role === 'publisher';
+  const encode = (value) =>
+    Buffer.from(JSON.stringify(value)).toString('base64url');
+  const unsigned =
+    `${encode({alg: 'HS256', typ: 'JWT'})}.` +
+    encode({
+      iss: config.livekitApiKey,
+      sub: identity,
+      nbf: nowSeconds - 10,
+      exp: nowSeconds + TOKEN_TTL_SECONDS,
+      jti: crypto.randomUUID(),
+      video: {
+        roomJoin: true,
+        room: roomName,
+        canPublish: publisher,
+        canPublishData: false,
+        canSubscribe: true,
+        ...(publisher ? {canPublishSources: ['microphone']} : {}),
+      },
+    });
+  const signature = crypto
+    .createHmac('sha256', config.livekitApiSecret)
+    .update(unsigned)
+    .digest('base64url');
+  return `${unsigned}.${signature}`;
+}

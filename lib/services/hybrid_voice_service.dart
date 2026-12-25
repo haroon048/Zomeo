@@ -1,57 +1,57 @@
 import 'dart:async';
 
-import '../core/agora_config.dart';
+import '../core/livekit_config.dart';
 import '../models/room_member.dart';
 import 'voice_service.dart';
-import 'agora_voice_service.dart';
+import 'livekit_voice_service.dart';
 
-/// Voice engine router: Agora RTC when configured (see
-/// [AgoraConfig]), otherwise the free WebRTC mesh. If Agora join
+/// Voice engine router: LiveKit Cloud when configured (see
+/// [LiveKitConfig]), otherwise the free WebRTC mesh. If LiveKit join
 /// or connection fails mid-room, it falls back to WebRTC for that
 /// room instead of leaving the room silent.
 class HybridVoiceService {
-  HybridVoiceService({bool? preferAgora})
-    : _preferAgora = preferAgora ?? AgoraConfig.isConfigured {
+  HybridVoiceService({bool? preferLiveKit})
+    : _preferLiveKit = preferLiveKit ?? LiveKitConfig.isConfigured {
     _webrtc.onStatus = (status, error) {
-      if (!_usingAgora) onStatus?.call(status, error);
+      if (!_usingLiveKit) onStatus?.call(status, error);
     };
     _webrtc.onSpeaking = (uids) {
-      if (!_usingAgora) onSpeaking?.call(uids);
+      if (!_usingLiveKit) onSpeaking?.call(uids);
     };
     _webrtc.onSpeakingLevels = (levels) {
-      if (!_usingAgora) onSpeakingLevels?.call(levels);
+      if (!_usingLiveKit) onSpeakingLevels?.call(levels);
     };
-    _agora.onStatus = (status, error) {
-      if (!_usingAgora) return;
+    _livekit.onStatus = (status, error) {
+      if (!_usingLiveKit) return;
       if (status == VoiceStatus.error) {
-        _lastAgoraError = error;
+        _lastLiveKitError = error;
         // During the initial start() the return value already
         // drives the WebRTC fallback. Falling back here too raced
         // two WebRTC starts against each other and left peers 0.
-        if (_agoraLive) unawaited(_fallbackToWebRtc());
+        if (_livekitLive) unawaited(_fallbackToWebRtc());
         return;
       }
       onStatus?.call(status, error);
     };
-    _agora.onSpeaking = (uids) {
-      if (_usingAgora) onSpeaking?.call(uids);
+    _livekit.onSpeaking = (uids) {
+      if (_usingLiveKit) onSpeaking?.call(uids);
     };
-    _agora.onSpeakingLevels = (levels) {
-      if (_usingAgora) onSpeakingLevels?.call(levels);
+    _livekit.onSpeakingLevels = (levels) {
+      if (_usingLiveKit) onSpeakingLevels?.call(levels);
     };
   }
 
-  final bool _preferAgora;
+  final bool _preferLiveKit;
   final VoiceService _webrtc = VoiceService();
-  final AgoraVoiceService _agora = AgoraVoiceService();
+  final LiveKitVoiceService _livekit = LiveKitVoiceService();
 
   void Function(VoiceStatus status, String? error)? onStatus;
   void Function(Set<String> speakingUids)? onSpeaking;
   void Function(Map<String, double> speakingLevels)? onSpeakingLevels;
 
-  bool _usingAgora = false;
-  bool _agoraLive = false;
-  String? _lastAgoraError;
+  bool _usingLiveKit = false;
+  bool _livekitLive = false;
+  String? _lastLiveKitError;
   bool _fellBack = false;
   int _generation = 0;
   String? _roomId;
@@ -62,20 +62,20 @@ class HybridVoiceService {
   bool _lastMuted = true;
   bool _lastRequestPermission = false;
 
-  bool get usingAgora => _usingAgora;
-  VoiceStatus get status => _usingAgora ? _agora.status : _webrtc.status;
+  bool get usingLiveKit => _usingLiveKit;
+  VoiceStatus get status => _usingLiveKit ? _livekit.status : _webrtc.status;
   String? get roomId => _roomId;
-  bool get speakerOn => _usingAgora ? _agora.speakerOn : _webrtc.speakerOn;
+  bool get speakerOn => _usingLiveKit ? _livekit.speakerOn : _webrtc.speakerOn;
   String get diagnostic {
-    if (_usingAgora) {
-      return _lastAgoraError == null
-          ? _agora.diagnostic
-          : '${_agora.diagnostic}; earlier Agora error $_lastAgoraError';
+    if (_usingLiveKit) {
+      return _lastLiveKitError == null
+          ? _livekit.diagnostic
+          : '${_livekit.diagnostic}; earlier LiveKit error $_lastLiveKitError';
     }
-    final agoraNote = _lastAgoraError != null
-        ? 'Agora failed ($_lastAgoraError), WebRTC fallback'
-        : AgoraConfig.buildDiagnostic;
-    return '$agoraNote; ${_webrtc.diagnostic}';
+    final livekitNote = _lastLiveKitError != null
+        ? 'LiveKit failed ($_lastLiveKitError), WebRTC fallback'
+        : LiveKitConfig.buildDiagnostic;
+    return '$livekitNote; ${_webrtc.diagnostic}';
   }
 
   Future<void> start(String roomId, String myUid) async {
@@ -85,30 +85,30 @@ class HybridVoiceService {
     _fellBack = false;
     // Always tear down BOTH engines first. After a mid-room fallback
     // the WebRTC engine holds an open mic track and live peers in the
-    // old room; starting Agora on top of it left two engines fighting
+    // old room; starting LiveKit on top of it left two engines fighting
     // over the microphone and voice went silent on the next join.
     // The seat/member state lives here and is replayed below, so
     // stopping both loses nothing.
     await _webrtc.stop();
-    await _agora.stop();
+    await _livekit.stop();
     if (generation != _generation) return;
-    if (_preferAgora) {
-      _usingAgora = true;
-      _agoraLive = false;
-      final ok = await _agora.start(roomId, myUid);
+    if (_preferLiveKit) {
+      _usingLiveKit = true;
+      _livekitLive = false;
+      final ok = await _livekit.start(roomId, myUid);
       if (generation != _generation) return;
       if (ok) {
-        _agoraLive = true;
+        _livekitLive = true;
         await _replayMembers();
         return;
       }
-      _usingAgora = false;
+      _usingLiveKit = false;
       _fellBack = true;
     }
     if (generation != _generation) return;
     await _webrtc.start(roomId, myUid);
     if (generation != _generation) return;
-    // The initial-Agora-failure path used to skip this replay, so the
+    // The initial-LiveKit-failure path used to skip this replay, so the
     // WebRTC fallback started with no members and sat at peers 0/0
     // (voice neither way) until some later member change arrived.
     await _replayMembers();
@@ -116,14 +116,14 @@ class HybridVoiceService {
 
   /// Re-send the latest seat/member state to whichever engine is
   /// live. Updates that arrive while an engine is still starting
-  /// (Agora join, WebRTC init) only update the stored state, so the
+  /// (LiveKit join, WebRTC init) only update the stored state, so the
   /// engine must be told again once it is actually up. Replay even
   /// with an empty member list when seated: publish depends on the
   /// local seat flag, not on the list being non-empty.
   Future<void> _replayMembers() async {
     if (!_hasMemberUpdate && !_lastSeated) return;
-    if (_usingAgora) {
-      await _agora.updateMembers(
+    if (_usingLiveKit) {
+      await _livekit.updateMembers(
         _lastMembers,
         localSeated: _lastSeated,
         localMuted: _lastMuted,
@@ -140,13 +140,13 @@ class HybridVoiceService {
   }
 
   Future<void> _fallbackToWebRtc() async {
-    if (!_usingAgora || _fellBack || _roomId == null || _myUid == null) {
+    if (!_usingLiveKit || _fellBack || _roomId == null || _myUid == null) {
       return;
     }
     _fellBack = true;
-    _usingAgora = false;
-    _agoraLive = false;
-    await _agora.stop();
+    _usingLiveKit = false;
+    _livekitLive = false;
+    await _livekit.stop();
     await _webrtc.start(_roomId!, _myUid!);
     await _replayMembers();
   }
@@ -162,8 +162,8 @@ class HybridVoiceService {
     _lastSeated = localSeated;
     _lastMuted = localMuted;
     _lastRequestPermission = requestPermission;
-    if (_usingAgora) {
-      return _agora.updateMembers(
+    if (_usingLiveKit) {
+      return _livekit.updateMembers(
         members,
         localSeated: localSeated,
         localMuted: localMuted,
@@ -180,16 +180,16 @@ class HybridVoiceService {
 
   void setMuted(bool muted) {
     _lastMuted = muted;
-    if (_usingAgora) {
-      _agora.setMuted(muted);
+    if (_usingLiveKit) {
+      _livekit.setMuted(muted);
     } else {
       _webrtc.setMuted(muted);
     }
   }
 
   Future<void> setSpeakerphone(bool on) {
-    return _usingAgora
-        ? _agora.setSpeakerphone(on)
+    return _usingLiveKit
+        ? _livekit.setSpeakerphone(on)
         : _webrtc.setSpeakerphone(on);
   }
 
@@ -201,16 +201,16 @@ class HybridVoiceService {
     _hasMemberUpdate = false;
     _lastSeated = false;
     _lastMuted = true;
-    _usingAgora = false;
-    _agoraLive = false;
+    _usingLiveKit = false;
+    _livekitLive = false;
     // Stop both: a start may still be in flight on the other engine,
     // and a leaked native session/mic track silences the next join.
-    await _agora.stop();
+    await _livekit.stop();
     await _webrtc.stop();
   }
 
   void dispose() {
     _webrtc.dispose();
-    _agora.dispose();
+    _livekit.dispose();
   }
 }
