@@ -18,7 +18,7 @@ const livekitApiKey = defineString('LIVEKIT_API_KEY');
 const livekitApiSecret = defineSecret('LIVEKIT_API_SECRET');
 
 const TOKEN_TTL_SECONDS = 3600;
-const MEMBER_STALE_MS = 120000;
+const MEMBER_STALE_MS = 240000; // matches app heartbeat 90s / staleAfter 240s
 
 function sendError(res, status, message) {
   res.status(status).json({error: message});

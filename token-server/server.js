@@ -36,7 +36,7 @@ const crypto = require('node:crypto');
 const {roomNameFor, identityFor} = require('./livekit_identity');
 
 const TOKEN_TTL_SECONDS = 3600;
-const MEMBER_STALE_MS = 120000;
+const MEMBER_STALE_MS = 240000; // matches app heartbeat 90s / staleAfter 240s
 const MAX_BODY_BYTES = 16 * 1024;
 const JWKS_URL =
   'https://www.googleapis.com/service_accounts/v1/jwk/' +

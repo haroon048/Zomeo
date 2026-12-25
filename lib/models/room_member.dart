@@ -34,9 +34,10 @@ class RoomMember {
 
   /// A member whose heartbeat is older than this is treated as gone
   /// (app killed / crashed) even if their doc still says online.
-  // 120s with the 45s heartbeat: two missed beats still alive,
-  // and far fewer heartbeat reads than the old 20s/75s pair.
-  static const Duration staleAfter = Duration(seconds: 120);
+  // 240s with the 90s heartbeat: two missed beats still alive,
+  // and half the heartbeat writes/reads of the old 45s/120s pair
+  // (Spark quota). Token server + rules thresholds match this.
+  static const Duration staleAfter = Duration(seconds: 240);
 
   const RoomMember({
     required this.uid,

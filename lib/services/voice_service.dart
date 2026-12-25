@@ -1193,7 +1193,7 @@ class VoiceService {
   }
 
   /// Broadcast my speaking level on my member doc (throttled to
-  /// about once per 800ms while speaking, one clear write when I
+  /// about once per 1500ms while speaking, one clear write when I
   /// stop) so the mic glow shows on every phone in the room, not
   /// only on phones whose WebRTC stats already report my level.
   void _broadcastSpeaking(double level) {
@@ -1206,7 +1206,10 @@ class VoiceService {
     if (quantized > 0 &&
         _lastSpeakingBroadcastAt != null &&
         now.difference(_lastSpeakingBroadcastAt!) <
-            const Duration(milliseconds: 800)) {
+            // 1500ms stays inside the 2s glow hold on other
+            // phones and nearly halves these writes (each one is
+            // a read for every room listener; Spark quota).
+            const Duration(milliseconds: 1500)) {
       return;
     }
     _lastSpeakingBroadcastAt = now;

@@ -146,9 +146,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _presenceHeartbeat?.cancel();
     _sendPresenceHeartbeat();
     _presenceHeartbeat = Timer.periodic(
-      // 45s (was 20s): every heartbeat write is a read for every
-      // room listener, so this alone burned Spark quota fast.
-      const Duration(seconds: 45),
+      // 90s: every heartbeat write is a read for every room
+      // listener, so this alone burned Spark quota fast. Paired
+      // with RoomMember.staleAfter 240s (two missed beats still
+      // alive), the rules cleanup threshold and the token
+      // server MEMBER_STALE_MS - keep all four in step.
+      const Duration(seconds: 90),
       (_) => _sendPresenceHeartbeat(),
     );
   }
@@ -3403,8 +3406,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         _liveSessionStart = DateTime.now();
         _liveCheckpoint = _liveSessionStart;
         _liveHeartbeat?.cancel();
+        // 240s, not 60s: each flush is a Firestore transaction
+        // write. Clean leave/seat-off still flushes at once in
+        // _stopLiveSession; only an app kill can lose the last
+        // partial segment. 240 stays under the rules 300s chunk.
         _liveHeartbeat = Timer.periodic(
-          const Duration(seconds: 60),
+          const Duration(seconds: 240),
           (_) => _flushLiveTime(),
         );
       }

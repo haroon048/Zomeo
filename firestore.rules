@@ -1257,7 +1257,7 @@ signedIn()
 && (
 !('lastSeenAt' in od())
 || od().lastSeenAt
-< request.time - duration.value(75, 's')
+< request.time - duration.value(210, 's')
 )
 && ak().hasOnly([
 'online', 'seatIndex', 'muted', 'seatSinceAt',
