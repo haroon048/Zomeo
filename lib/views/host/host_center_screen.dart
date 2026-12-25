@@ -4,9 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../models/host_stats.dart';
-import '../../models/salary_plan.dart';
-import '../../services/agency_service.dart';
-import '../../widgets/salary_targets_card.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/gold_button.dart';
@@ -32,7 +29,6 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
   String? _termsError;
   bool _autoMsg = false;
   Timer? _ticker;
-  final AgencyService _salary = AgencyService();
   @override
   void initState() {
     super.initState();
@@ -80,14 +76,14 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           const Icon(
-                            Icons.diamond,
+                            Icons.monetization_on_outlined,
                             size: 18,
                             color: Colors.white,
                           ),
                           const SizedBox(width: 7),
                           Flexible(
                             child: Text(
-                              'Diamond Wallet Balance',
+                              'Coins Balance',
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               textAlign: TextAlign.center,
@@ -104,15 +100,14 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
                       FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          state.formatNumber(state.beans),
+                          state.formatNumber(state.coins),
                           maxLines: 1,
                           style: AppTheme.display(38, color: Colors.white),
                         ),
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Host share 50% of sending, in diamonds • '
-                        '${DollarMath.usdFromBeans(state.beans)} salary value',
+                        'Coins in your wallet',
                         textAlign: TextAlign.center,
                         style: AppTheme.body(
                           12.5,
@@ -123,8 +118,6 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 14),
-                _salaryTargets(state),
                 const SizedBox(height: 14),
                 _liveCard(state),
                 const SizedBox(height: 14),
@@ -440,10 +433,6 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
                     state.formatNumber(state.hostGiftSummary.todayCoins),
                   ],
                   [
-                    'Receive diamond',
-                    state.formatNumber(state.hostGiftSummary.todayDiamonds),
-                  ],
-                  [
                     'Valid hours',
                     HostStatsCalc.formatValidHours(state.todayLiveSeconds),
                   ],
@@ -456,24 +445,16 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
                     '${HostStatsCalc.formatHms(state.todayLiveSeconds)} / 02:00:00${state.todayIsValidDay ? ' ✓' : ''}',
                   ],
                   ['Spenders', '${state.hostGiftSummary.todaySpenders}'],
-                  [
-                    'Diamond wallet consumption',
-                    state.formatNumber(_diamondConsumption(state, true)),
-                  ],
                 ]),
                 const SizedBox(height: 12),
                 _dataCard(
                   'Working data for this week',
                   const Color(0xFFFFC107),
-                  4,
+                  3,
                   [
                     [
                       'Gift coins received',
                       state.formatNumber(state.hostGiftSummary.weekCoins),
-                    ],
-                    [
-                      'Receive diamond',
-                      state.formatNumber(state.hostGiftSummary.weekDiamonds),
                     ],
                     ['Valid day (2h/day)', '${state.validDaysThisWeek}'],
                     [
@@ -485,10 +466,6 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
                       HostStatsCalc.formatHms(state.weekLiveSeconds),
                     ],
                     ['Spenders', '${state.hostGiftSummary.weekSpenders}'],
-                    [
-                      'Diamond wallet consumption',
-                      state.formatNumber(_diamondConsumption(state, false)),
-                    ],
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -496,13 +473,6 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
                   'Gift coins received',
                   state.hostGiftSummary.lastWeekDailyCoins,
                   state.hostGiftSummary.thisWeekDailyCoins,
-                  state,
-                ),
-                const SizedBox(height: 12),
-                _chart(
-                  'Receive diamond',
-                  state.hostGiftSummary.lastWeekDailyDiamonds,
-                  state.hostGiftSummary.thisWeekDailyDiamonds,
                   state,
                 ),
                 const SizedBox(height: 12),
@@ -641,7 +611,7 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        'Hosts earn beans from gifts in their rooms. Apply to unlock the host dashboard.',
+                        'Hosts earn from gifts in their rooms. Apply to unlock the host dashboard.',
                         style: AppTheme.body(
                           14,
                           weight: FontWeight.w700,
@@ -787,30 +757,6 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
     );
   }
 
-  Widget _salaryTargets(AppState state) {
-    final profile = state.myProfile;
-    if (profile == null) return const SizedBox.shrink();
-    return FutureBuilder<int>(
-      key: ValueKey('salary_${profile.uid}'),
-      future: () async {
-        try {
-          return await _salary.hostMonthGiftBeans(profile.uid);
-        } catch (_) {
-          return 0;
-        }
-      }(),
-      builder: (context, snapshot) {
-        final diamonds = snapshot.data ?? 0;
-        return SalaryTargetsCard(
-          scope: SalaryTargets.hostScope,
-          progressDiamonds: diamonds,
-          salaryDiamonds: diamonds,
-          formatNumber: state.formatNumber,
-        );
-      },
-    );
-  }
-
   Widget _liveCard(AppState state) {
     final live = state.isLiveSeated;
     return Container(
@@ -926,22 +872,6 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
         ],
       ),
     );
-  }
-
-  int _diamondConsumption(AppState state, bool todayOnly) {
-    final now = DateTime.now().toUtc();
-    final start = todayOnly
-        ? HostStatsCalc.pktDateOnly(now)
-        : HostStatsCalc.weekStartPkt(now);
-    var total = 0;
-    for (final entry in state.ledgerEntries) {
-      if (entry.type != 'withdrawal_hold' || entry.createdAt == null) {
-        continue;
-      }
-      final day = HostStatsCalc.pktDateOnly(entry.createdAt!.toUtc());
-      if (!day.isBefore(start)) total += -entry.amountBeans;
-    }
-    return total;
   }
 
   String _billingPeriod() {

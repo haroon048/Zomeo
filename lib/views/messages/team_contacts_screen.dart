@@ -37,7 +37,7 @@ class _TeamContactsScreenState extends State<TeamContactsScreen> {
     {
       'name': 'Host Support',
       'category': 'Host',
-      'desc': 'Host center, diamonds and working data',
+      'desc': 'Host center and working data',
       'hours': '9 AM - 11 PM PKT',
       'online': true,
       'icon': Icons.headset_mic,

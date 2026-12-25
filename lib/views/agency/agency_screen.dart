@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/agency_data.dart';
-import '../../models/salary_plan.dart';
 import '../../models/app_user.dart';
 import '../../models/application_item.dart';
 import '../../models/user_profile.dart';
@@ -17,7 +16,6 @@ import '../../widgets/avatar_widget.dart';
 import '../../widgets/gold_button.dart';
 import '../../widgets/pro_widgets.dart';
 import '../../widgets/profile_badges.dart';
-import '../../widgets/salary_targets_card.dart';
 import '../profile/user_profile_screen.dart';
 import '../settings/settings_screen.dart';
 import '../wallet/wallet_screen.dart';
@@ -232,13 +230,6 @@ class _AgencyScreenState extends State<AgencyScreen> {
                       _weeklyTasks(context, state, profile, hosts, data)
                     else ...[
                       _salaryCard(context, state, profile, hosts, data),
-                      const SizedBox(height: 14),
-                      SalaryTargetsCard(
-                        scope: SalaryTargets.agencyScope,
-                        progressDiamonds: data.monthHostIncomeBeans,
-                        salaryDiamonds: data.monthSalaryBeans,
-                        formatNumber: state.formatNumber,
-                      ),
                       const SizedBox(height: 14),
                       _incomeCard(state, data),
                       const SizedBox(height: 18),
