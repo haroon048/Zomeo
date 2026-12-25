@@ -853,7 +853,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               builder: (_, snapshot) => cell(
                 snapshot.hasError
                     ? '—'
-                    : state.formatCompact(snapshot.data?.totalGiftSent ?? 0),
+                    : state.formatCompact(
+                        isOwn
+                            ? state.effectiveTotalGiftSent
+                            : snapshot.data?.totalGiftSent ?? 0,
+                      ),
                 'Sent',
               ),
             ),
@@ -865,7 +869,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                 snapshot.hasError
                     ? '—'
                     : state.formatCompact(
-                        snapshot.data?.totalGiftReceived ?? 0,
+                        isOwn
+                            ? state.effectiveTotalGiftReceived
+                            : snapshot.data?.totalGiftReceived ?? 0,
                       ),
                 'Received',
               ),

@@ -126,13 +126,14 @@ void main() {
     // Transfer to a fresh ID creates the recipient wallet in the
     // same transaction instead of failing.
     expect(service, contains('100000 + totalCoins'));
-    // Other user's profile level badges: wallet stream must not
-    // be a cached broadcast stream that dies on first error.
+    // Other user's profile level badges: one stable wallet stream
+    // object per uid (never a broadcast controller that dies on
+    // its first permission error).
     final economy = File(
       'lib/services/economy_service.dart',
     ).readAsStringSync();
     expect(economy, isNot(contains('asBroadcastStream')));
-    expect(economy, isNot(contains('_walletStreams')));
+    expect(economy, contains('_walletStreams.putIfAbsent'));
     // Pack amounts in rules match the app sheet exactly.
     for (final pack in DepositReward.sheet) {
       expect(rules, contains('data.depositUsd == ${pack.depositUsd}'));

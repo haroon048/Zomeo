@@ -896,8 +896,9 @@ class _RoomScreenState extends State<RoomScreen> {
                                                         color: Colors.white,
                                                       ),
                                                       const SizedBox(width: 2),
-                                                      Text(
-                                                        '${host.level}',
+                                                      _liveSenderLevelText(
+                                                        state,
+                                                        uid: host.uid,
                                                         style: AppTheme.body(
                                                           11,
                                                           weight:
@@ -1735,6 +1736,33 @@ class _RoomScreenState extends State<RoomScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  /// Live Sending (LV) level text for seat/host/member rows.
+  /// These rows used the static profile/member level (usually 1),
+  /// so the seat chip and members list disagreed with the LV
+  /// badge on the same user's profile after gifting. Own level
+  /// includes in-flight gift Exp, exactly like the profile.
+  Widget _liveSenderLevelText(
+    AppState state, {
+    required String uid,
+    required TextStyle style,
+    String prefix = '',
+    String suffix = '',
+  }) {
+    Widget text(int level) => Text(
+      '$prefix$level$suffix',
+      maxLines: 1,
+      textScaler: TextScaler.noScaling,
+      style: style,
+    );
+    if (uid.isEmpty || uid == state.authUid) {
+      return text(state.senderLevel);
+    }
+    return StreamBuilder<WalletModel?>(
+      stream: state.economyService.walletStream(uid),
+      builder: (_, snapshot) => text(state.senderLevelForWallet(snapshot.data)),
     );
   }
 
@@ -3474,10 +3502,9 @@ class _RoomScreenState extends State<RoomScreen> {
                           ),
                           borderRadius: BorderRadius.circular(5),
                         ),
-                        child: Text(
-                          '${user.level}',
-                          maxLines: 1,
-                          textScaler: TextScaler.noScaling,
+                        child: _liveSenderLevelText(
+                          state,
+                          uid: user.uid,
                           style: AppTheme.body(
                             8.5,
                             weight: FontWeight.w800,
@@ -6708,10 +6735,13 @@ class _RoomScreenState extends State<RoomScreen> {
                             subtitle: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  'Lv.${member.level}'
-                                  '${member.country.isEmpty ? '' : ' · ${member.country}'}'
-                                  ' · Online',
+                                _liveSenderLevelText(
+                                  liveState,
+                                  uid: member.uid,
+                                  prefix: 'Lv.',
+                                  suffix:
+                                      '${member.country.isEmpty ? '' : ' · ${member.country}'}'
+                                      ' · Online',
                                   style: AppTheme.body(
                                     12,
                                     color: AppTheme.muted,

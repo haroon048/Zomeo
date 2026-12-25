@@ -2071,9 +2071,9 @@ allow create: if signedIn()
 'lastTransactionId', 'createdAt', 'updatedAt'
 ])
 && nd().uid == uid
-&& nd().nickname == profileData(uid).get('nickname', '')
-&& nd().country == profileData(uid).get('country', '')
-&& nd().level == profileData(uid).get('level', 1)
+&& nd().nickname == (profileData(uid).get('nickname', '') is string ? profileData(uid).get('nickname', '') : '')
+&& nd().country == (profileData(uid).get('country', '') is string ? profileData(uid).get('country', '') : '')
+&& nd().level == (profileData(uid).get('level', 1) is int ? profileData(uid).get('level', 1) : 1)
 && nd().lastDailyCheckInDate == ''
 && (
 (
@@ -2448,9 +2448,9 @@ profileData(nd().recipientUid).get('hostAgencyId', '').matches('^[A-Za-z0-9]{20,
 : nd().get('agencyOwnerUid', '') == ''
 )
 && nd().senderUid == au()
-&& nd().senderName == profileData(au()).nickname
+&& nd().senderName == profileData(au()).get('nickname', '')
 && exists(/databases/$(database)/documents/users/$(nd().recipientUid))
-&& nd().recipientName == profileData(nd().recipientUid).nickname
+&& nd().recipientName == profileData(nd().recipientUid).get('nickname', '')
 && (nd().roomId == '' || isRoomMember(nd().roomId))
 && nd().giftId in giftPrices()
 && giftEnabled(nd().giftId)
@@ -3166,7 +3166,7 @@ allow create: if isAgencyOwner()
 ])
 && nd().agencyOwnerUid == au()
 && nd().actorUid == au()
-&& nd().actorName == profileData(au()).nickname
+&& nd().actorName == profileData(au()).get('nickname', '')
 && nd().type in [
 'host_join', 'host_exit', 'salary_claim', 'exchange',
 'reward', 'weekly_task_claim', 'disband', 'reactivate'
@@ -3245,7 +3245,7 @@ allow create: if notSuspended()
 'reviewedBy', 'createdAt', 'updatedAt'
 ])
 && nd().uid == au()
-&& nd().nickname == profileData(au()).nickname
+&& nd().nickname == profileData(au()).get('nickname', '')
 && nd().beansAmount is int
 && nd().beansAmount >= 1000
 && exists(/databases/$(database)/documents/wallets/$(request.auth.uid))

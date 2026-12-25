@@ -4709,7 +4709,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         equippedFrameId: myProfile!.equippedFrameId,
         vipTier: vipTier,
         svipTier: myProfile!.svipTier,
-        level: myProfile!.level,
+        level: senderLevel,
         recipientUid: recipientUid,
         recipientName: recipientName,
         giftName: gift.name,

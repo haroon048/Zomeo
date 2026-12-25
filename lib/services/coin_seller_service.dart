@@ -175,6 +175,33 @@ class CoinSellerService {
   String _newId() =>
       'coin_sale_${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
 
+  // Rules compare sale/wallet identity fields exactly with the
+  // stored users document (profileData(uid).get(field, default)).
+  // The in-memory profile is not that document: UserProfile.fromMap
+  // defaults a missing country to 'PK', upper-cases it, stringifies
+  // a numeric zomeoId and can be stale after a rename, so writing
+  // seller.nickname / buyer.zomeoId / buyer.country from memory
+  // permission-denied the whole transfer. Mirror the stored doc
+  // with the same defaults the rules use, never blind-cast legacy
+  // fields, and keep every label/notification inside its rules
+  // size limit (a 100-char note plus names overflowed the
+  // 180-char notification body and denied the transfer).
+  static String _storedString(Map<String, dynamic>? data, String key) {
+    final value = data?[key];
+    return value is String ? value : '';
+  }
+
+  static int _storedInt(Map<String, dynamic>? data, String key, int fallback) {
+    final value = data?[key];
+    if (value is num) return value.toInt();
+    return int.tryParse('$value') ?? fallback;
+  }
+
+  static String _clip(String value, int max, {String fallback = ''}) {
+    final clean = value.trim().isEmpty ? fallback : value;
+    return clean.length <= max ? clean : clean.substring(0, max);
+  }
+
   /// Live separate Coin Seller wallet balance. A seller who has
   /// never been loaded reads as 0, never as their personal coins.
   Stream<CoinSellerWallet> sellerWalletStream(String sellerUid) {
@@ -210,7 +237,7 @@ class CoinSellerService {
           'Your wallet is not ready yet. Open Wallet once, then try again.',
         );
       }
-      final personalCoins = (personal.data()?['coins'] as num?)?.toInt() ?? 0;
+      final personalCoins = _storedInt(personal.data(), 'coins', 0);
       if (coins > personalCoins) {
         throw CoinSellerException(
           'You have $personalCoins coins in your personal wallet. '
@@ -423,6 +450,7 @@ class CoinSellerService {
         .doc(seller.uid);
     final buyerWalletRef = firestore.collection('wallets').doc(buyer.uid);
     final buyerRef = firestore.collection('users').doc(buyer.uid);
+    final sellerRef = firestore.collection('users').doc(seller.uid);
     final inventoryRef = vipTier > 0
         ? buyerRef.collection('inventory').doc('vip-$vipTier')
         : null;
@@ -432,14 +460,43 @@ class CoinSellerService {
         .collection('items')
         .doc(saleId);
 
+    var saleBuyerName = buyer.nickname;
+    var saleBuyerZomeoId = buyer.zomeoId;
     await firestore.runTransaction((transaction) async {
-      final sellerWallet = await transaction.get(sellerWalletRef);
-      final buyerWallet = totalCoins > 0
-          ? await transaction.get(buyerWalletRef)
-          : null;
-      final inventory = inventoryRef == null
-          ? null
-          : await transaction.get(inventoryRef);
+      final reads = await Future.wait([
+        transaction.get(sellerWalletRef),
+        transaction.get(sellerRef),
+        transaction.get(buyerRef),
+        if (totalCoins > 0) transaction.get(buyerWalletRef),
+        if (inventoryRef != null) transaction.get(inventoryRef),
+      ]);
+      final sellerWallet = reads[0];
+      final sellerData = reads[1].data();
+      final buyerData = reads[2].data();
+      var readIndex = 3;
+      final buyerWallet = totalCoins > 0 ? reads[readIndex++] : null;
+      final inventory = inventoryRef == null ? null : reads[readIndex];
+      if (!reads[1].exists || !reads[2].exists) {
+        throw const CoinSellerException(
+          'This ID was not found. Check the ID and try again.',
+        );
+      }
+      // Exact stored identity (see _storedString): sale receipt,
+      // fresh buyer wallet, labels and notification all use these,
+      // never the possibly stale/defaulted in-memory profile.
+      final sellerName = _storedString(sellerData, 'nickname');
+      final sellerZomeoId = _storedString(sellerData, 'zomeoId');
+      final buyerName = _storedString(buyerData, 'nickname');
+      final buyerZomeoId = _storedString(buyerData, 'zomeoId');
+      final sellerDisplay = sellerName.trim().isEmpty
+          ? seller.nickname
+          : sellerName;
+      final buyerDisplay = buyerName.trim().isEmpty
+          ? buyer.nickname
+          : buyerName;
+      final storedBuyerVipTier = _storedInt(buyerData, 'vipTier', 0);
+      saleBuyerName = buyerName;
+      saleBuyerZomeoId = buyerZomeoId;
 
       if (totalCoins > 0) {
         // Separate Coin Seller wallet only. A seller who was never
@@ -463,8 +520,7 @@ class CoinSellerService {
           'updatedAt': FieldValue.serverTimestamp(),
         });
         if (buyerWallet != null && buyerWallet.exists) {
-          final buyerCoins =
-              (buyerWallet.data()?['coins'] as num?)?.toInt() ?? 0;
+          final buyerCoins = _storedInt(buyerWallet.data(), 'coins', 0);
           transaction.update(buyerWalletRef, {
             'coins': buyerCoins + totalCoins,
             'lastTransactionId': '${saleId}_buyer',
@@ -477,9 +533,11 @@ class CoinSellerService {
           // "transfer failed" case for fresh IDs.
           transaction.set(buyerWalletRef, {
             'uid': buyer.uid,
-            'nickname': buyer.nickname,
-            'country': buyer.country,
-            'level': buyer.level,
+            'nickname': buyerName,
+            'country': _storedString(buyerData, 'country'),
+            'level': buyerData?['level'] is num
+                ? (buyerData!['level'] as num).toInt()
+                : 1,
             'coins': 100000 + totalCoins,
             'beans': 0,
             'totalGiftSent': 0,
@@ -497,9 +555,13 @@ class CoinSellerService {
           {
             'uid': seller.uid,
             'type': 'coin_seller_sale',
-            'label': kind == 'transfer'
-                ? 'Coins transferred to ${buyer.nickname}'
-                : 'Coins sold to ${buyer.nickname}',
+            'label': _clip(
+              kind == 'transfer'
+                  ? 'Coins transferred to $buyerDisplay'
+                  : 'Coins sold to $buyerDisplay',
+              140,
+              fallback: 'Coin Seller transfer',
+            ),
             'amountCoins': -totalCoins,
             'relatedId': saleId,
             'createdAt': FieldValue.serverTimestamp(),
@@ -509,9 +571,13 @@ class CoinSellerService {
             .set(firestore.collection('walletLedger').doc('${saleId}_buyer'), {
               'uid': buyer.uid,
               'type': 'coin_recharge',
-              'label': kind == 'transfer'
-                  ? 'Coin transfer from ${seller.nickname}'
-                  : 'Coin recharge from ${seller.nickname}',
+              'label': _clip(
+                kind == 'transfer'
+                    ? 'Coin transfer from $sellerDisplay'
+                    : 'Coin recharge from $sellerDisplay',
+                140,
+                fallback: 'Coin recharge',
+              ),
               'amountCoins': totalCoins,
               'amountBeans': 0,
               'relatedId': saleId,
@@ -545,10 +611,12 @@ class CoinSellerService {
           'expiresAt': expiresAt == null ? null : Timestamp.fromDate(expiresAt),
           'grantedBy': seller.uid,
           'grantSource': 'coin_seller_recharge',
-        }, SetOptions(merge: true));
+        });
         // Only raise the shown tier, never lower a higher VIP
-        // the buyer already has.
-        if (vipTier >= buyer.vipTier) {
+        // the buyer already has. Compare with the stored tier:
+        // a stale search snapshot lower than the stored tier made
+        // rules (new tier >= stored tier) deny the whole sale.
+        if (vipTier >= storedBuyerVipTier) {
           transaction.update(buyerRef, {
             'vipTier': vipTier,
             'updatedAt': FieldValue.serverTimestamp(),
@@ -558,11 +626,11 @@ class CoinSellerService {
 
       transaction.set(saleRef, {
         'sellerUid': seller.uid,
-        'sellerName': seller.nickname,
-        'sellerZomeoId': seller.zomeoId,
+        'sellerName': sellerName,
+        'sellerZomeoId': sellerZomeoId,
         'buyerUid': buyer.uid,
-        'buyerName': buyer.nickname,
-        'buyerZomeoId': buyer.zomeoId,
+        'buyerName': buyerName,
+        'buyerZomeoId': buyerZomeoId,
         'depositUsd': depositUsd,
         'baseCoins': baseCoins,
         'commissionCoins': commissionCoins,
@@ -580,17 +648,21 @@ class CoinSellerService {
       transaction.set(notificationRef, {
         'recipientUid': buyer.uid,
         'actorUid': seller.uid,
-        'actorName': seller.nickname,
+        'actorName': _clip(sellerDisplay, 40, fallback: 'Coin Seller'),
         'type': 'coin_recharge',
         'title': totalCoins > 0
             ? (kind == 'transfer' ? 'Coin transfer' : 'Coin recharge')
             : 'VIP $vipTier received',
-        'body': totalCoins > 0
-            ? 'You received $totalCoins coins from Coin Seller '
-                  '${seller.nickname}.$vipText'
-                  '${note.isEmpty ? '' : ' Note: $note'}'
-            : 'Coin Seller ${seller.nickname} gave you VIP $vipTier '
-                  'for $vipDays days.',
+        'body': _clip(
+          totalCoins > 0
+              ? 'You received $totalCoins coins from Coin Seller '
+                    '$sellerDisplay.$vipText'
+                    '${note.isEmpty ? '' : ' Note: $note'}'
+              : 'Coin Seller $sellerDisplay gave you VIP $vipTier '
+                    'for $vipDays days.',
+          180,
+          fallback: 'You received coins from a Coin Seller.',
+        ),
         'relatedId': saleId,
         'read': false,
         'createdAt': FieldValue.serverTimestamp(),
@@ -601,8 +673,8 @@ class CoinSellerService {
       id: saleId,
       sellerUid: seller.uid,
       buyerUid: buyer.uid,
-      buyerName: buyer.nickname,
-      buyerZomeoId: buyer.zomeoId,
+      buyerName: saleBuyerName,
+      buyerZomeoId: saleBuyerZomeoId,
       depositUsd: depositUsd,
       baseCoins: baseCoins,
       commissionCoins: commissionCoins,
