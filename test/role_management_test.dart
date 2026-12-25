@@ -30,7 +30,7 @@ void main() {
     final rules = File('firestore.rules').readAsStringSync();
     expect(rules, contains('match /adminUsers/{uid}'));
     expect(rules, contains('allow create, update: if isGlobalManager()'));
-    expect(rules, contains('uid != request.auth.uid'));
+    expect(rules, contains('uid != au()'));
     expect(rules, contains('allow delete: if isGlobalManager()'));
     expect(
       rules,

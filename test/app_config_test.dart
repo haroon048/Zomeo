@@ -114,19 +114,20 @@ void main() {
     expect(rules, contains('function effectiveStorePrice(itemId)'));
     expect(
       rules,
-      contains('request.resource.data.price == effectiveStorePrice(itemId)'),
+      contains('nd().price == effectiveStorePrice(itemId)'),
     );
     expect(
       rules,
       contains(
-        'request.resource.data.amountCoins == '
-        '-effectiveStorePrice(request.resource.data.relatedId)',
+        'nd().amountCoins == '
+        '-effectiveStorePrice(nd().relatedId)',
       ),
     );
     expect(rules, contains("'vipEntryEnabled','svipEntryEnabled'"));
     expect(rules, contains('allow create, update: if isGlobalManager()'));
     expect(rules, contains('function validLevelThresholdMap(value)'));
-    expect(rules, contains("value['70'] <= 200000000000"));
+    expect(rules, contains("thresholdEntry(value, '70', 1)"));
+    expect(rules, contains('value[key] <= 200000000000'));
     expect(
       rules,
       contains("'senderLevelThresholds','receiverLevelThresholds'"),

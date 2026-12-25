@@ -91,16 +91,16 @@ void main() {
     expect(
       rules,
       contains(
-        'request.resource.data.unitPrice == '
-        'effectiveGiftPrice(request.resource.data.giftId)',
+        'nd().unitPrice == '
+        'effectiveGiftPrice(nd().giftId)',
       ),
     );
-    expect(rules, contains('giftEnabled(request.resource.data.giftId)'));
+    expect(rules, contains('giftEnabled(nd().giftId)'));
     expect(rules, contains('function isGloballyMuted()'));
     expect(rules, contains('senderChatMuted(roomId) || isGloballyMuted()'));
     expect(rules, contains('allow read: if isAdmin();'));
-    expect(rules, contains("request.resource.data.giftOverrides is map"));
-    expect(rules, contains('request.resource.data.badWords is list'));
+    expect(rules, contains("nd().giftOverrides is map"));
+    expect(rules, contains('nd().badWords is list'));
   });
   test('gift shows in room chat, personal gift from room too', () {
     final state = File('lib/providers/app_state.dart').readAsStringSync();
@@ -114,7 +114,7 @@ void main() {
     final rules = File('firestore.rules').readAsStringSync();
     expect(
       rules,
-      contains("validAvatarField(request.resource.data, 'avatarUrl')"),
+      contains("validAvatarField(nd(), 'avatarUrl')"),
     );
   });
 

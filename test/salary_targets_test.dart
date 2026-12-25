@@ -93,7 +93,7 @@ void main() {
     final rules = File('firestore.rules').readAsStringSync();
     expect(
       rules.contains(
-        'beansEarned == math.floor(request.resource.data.totalCoins * 50 / 100)',
+        'beansEarned == math.floor(nd().totalCoins * 50 / 100)',
       ),
       isTrue,
     );

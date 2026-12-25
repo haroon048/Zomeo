@@ -23,7 +23,7 @@ void main() {
       rules,
       contains("field in data && data[field] is string ? data[field] : ''"),
     );
-    expect(rules, contains("resource.data.get('lastTransactionId', '')"));
+    expect(rules, contains("od().get('lastTransactionId', '')"));
     expect(rules, contains("duration.value(1, 'd')"));
     final service = File(
       'lib/services/economy_service.dart',
@@ -32,10 +32,10 @@ void main() {
     expect(service, contains('_invalidEquippedClears'));
     expect(service, contains('_requirePurchaseSession'));
     expect(service, contains("error.code != 'permission-denied'"));
-    expect(rules, contains("resource.data.get('lastTransactionId', '')"));
+    expect(rules, contains("od().get('lastTransactionId', '')"));
     expect(
       rules,
-      contains("!(resource.data.get('expiresAt', null) is timestamp)"),
+      contains("!(od().get('expiresAt', null) is timestamp)"),
     );
     expect(service, contains("FieldValue.delete()"));
   });

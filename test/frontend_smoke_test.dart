@@ -347,10 +347,10 @@ void main() {
     expect(rules, contains('match /walletLedger/{ledgerId}'));
     expect(
       rules,
-      contains('resource == null || resource.data.uid == request.auth.uid'),
+      contains('resource == null || od().uid == au()'),
     );
     expect(rules, contains('match /chats/{chatId}'));
-    expect(rules, contains("chatId.split('_')[0] == request.auth.uid"));
+    expect(rules, contains("chatId.split('_')[0] == au()"));
     expect(
       rules,
       contains(
@@ -935,7 +935,7 @@ void main() {
     expect(rules, contains("'coverUrl'"));
     expect(
       rules,
-      contains("validAvatarField(request.resource.data, 'coverUrl')"),
+      contains("validAvatarField(nd(), 'coverUrl')"),
     );
     final room = RoomModel.fromMap('r1', {
       'title': 'Chai Room',

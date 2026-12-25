@@ -313,8 +313,8 @@ void main() {
     expect(
       rules,
       contains(
-        "request.resource.data.roomId == '' || "
-        'isRoomMember(request.resource.data.roomId)',
+        "nd().roomId == '' || "
+        'isRoomMember(nd().roomId)',
       ),
     );
   });
