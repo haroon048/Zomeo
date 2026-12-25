@@ -149,6 +149,13 @@ void main() {
     });
     await tester.pumpAndSettle();
     expect(find.text('62'), findsOneWidget);
+    final assets = tester
+        .widgetList<Image>(find.byType(Image))
+        .map((image) => (image.image as AssetImage).assetName)
+        .toList();
+    expect(assets, contains('assets/relationship/cp_panel.png'));
+    expect(assets, contains('assets/relationship/brother_panel.png'));
+    expect(assets, contains('assets/relationship/sister_panel.png'));
     expect(find.text('Days'), findsNWidgets(3));
     expect(find.text('Prince'), findsOneWidget);
     await tester.runAsync(() async {

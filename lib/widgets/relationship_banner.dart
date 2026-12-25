@@ -20,9 +20,10 @@ AppUser relationshipAppUser(UserProfile profile) => AppUser(
   svipTier: profile.svipTier,
 );
 
-/// Native relationship card. The supplied artwork is used only as a
-/// decorative banner strip at the top; both users, names and the days
-/// counter are real widgets laid out professionally below it.
+/// Exact supplied relationship card artwork (CP / Brother / Sister).
+/// The artwork is shown whole, never cropped into a strip: both DPs sit
+/// inside the artwork's own transparent circles, names under the DPs and
+/// the days counter on the centre ribbon / plaque of the design.
 class RelationshipBanner extends StatelessWidget {
   final RelationshipType type;
   final UserProfile owner;
@@ -43,155 +44,215 @@ class RelationshipBanner extends StatelessWidget {
     this.onPartnerTap,
   });
 
-  @override
-  Widget build(BuildContext context) {
-    final asset = switch (type) {
+  ({
+    String asset,
+    double aspect,
+    double leftCx,
+    double rightCx,
+    double cy,
+    double hole,
+  })
+  get _design {
+    return switch (type) {
       RelationshipType.cp =>
         profileBanner
-            ? 'assets/relationship/cp_profile.png'
-            : 'assets/relationship/cp_panel.png',
-      RelationshipType.brother => 'assets/relationship/brother_panel.png',
-      RelationshipType.sister => 'assets/relationship/sister_panel.png',
-    };
-    final colors = switch (type) {
-      RelationshipType.cp => const [Color(0xFF3A1408), Color(0xFF211503)],
-      RelationshipType.brother => const [Color(0xFF0A1E42), Color(0xFF020A1E)],
-      RelationshipType.sister => const [Color(0xFF420A1E), Color(0xFF2B020C)],
-    };
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: colors,
-        ),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFC99A2E), width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.35),
-            blurRadius: 12,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            height: profileBanner ? 44 : 56,
-            width: double.infinity,
-            child: Image.asset(asset, fit: BoxFit.cover),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-            child: Row(
-              children: [
-                Expanded(child: _person(owner, null)),
-                _center(),
-                Expanded(child: _person(partner, onPartnerTap)),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _center() {
-    return SizedBox(
-      width: 74,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            type == RelationshipType.cp
-                ? Icons.favorite
-                : Icons.handshake_outlined,
-            color: const Color(0xFFFFD66B),
-            size: 24,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            pending ? 'Pending' : '$days',
-            style: AppTheme.display(
-              pending ? 13 : 20,
-              color: const Color(0xFFFFE6A3),
-            ),
-          ),
-          if (!pending)
-            Text(
-              'Days',
-              style: AppTheme.body(
-                11,
-                weight: FontWeight.w800,
-                color: const Color(0xFFFFE6A3),
+            ? (
+                asset: 'assets/relationship/cp_profile.png',
+                aspect: 720 / 208,
+                leftCx: 0.225,
+                rightCx: 0.775,
+                cy: 0.500,
+                hole: 0.1819,
+              )
+            : (
+                asset: 'assets/relationship/cp_panel.png',
+                aspect: 560 / 140,
+                leftCx: 0.2214,
+                rightCx: 0.7786,
+                cy: 0.5429,
+                hole: 0.1625,
               ),
-            ),
-        ],
+      RelationshipType.brother => (
+        asset: 'assets/relationship/brother_panel.png',
+        aspect: 560 / 264,
+        leftCx: 0.2446,
+        rightCx: 0.7554,
+        cy: 0.4697,
+        hole: 0.1946,
+      ),
+      RelationshipType.sister => (
+        asset: 'assets/relationship/sister_panel.png',
+        aspect: 560 / 264,
+        leftCx: 0.2446,
+        rightCx: 0.7554,
+        cy: 0.5152,
+        hole: 0.1946,
+      ),
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = _design;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : 360.0;
+        final height = width / d.aspect;
+        final hole = width * d.hole;
+        return SizedBox(
+          width: width,
+          height: height,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              _dp(owner, null, d.leftCx * width, d.cy * height, hole),
+              _dp(
+                partner,
+                onPartnerTap,
+                d.rightCx * width,
+                d.cy * height,
+                hole,
+              ),
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: Image.asset(d.asset, fit: BoxFit.fill),
+                ),
+              ),
+              _name(owner, d.leftCx * width, d.cy * height + hole / 2, width),
+              _name(
+                partner,
+                d.rightCx * width,
+                d.cy * height + hole / 2,
+                width,
+              ),
+              _days(width, height),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _dp(
+    UserProfile? profile,
+    VoidCallback? onTap,
+    double cx,
+    double cy,
+    double hole,
+  ) {
+    final size = hole * 1.04;
+    return Positioned(
+      left: cx - size / 2,
+      top: cy - size / 2,
+      width: size,
+      height: size,
+      child: InkWell(
+        onTap: profile == null ? null : onTap,
+        customBorder: const CircleBorder(),
+        child: profile == null
+            ? Container(
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Color(0xFF2A1A05),
+                ),
+                child: Icon(
+                  Icons.person_add_alt_1_outlined,
+                  color: const Color(0xFFFFD66B),
+                  size: size * 0.42,
+                ),
+              )
+            : AvatarWidget(user: relationshipAppUser(profile), size: size),
       ),
     );
   }
 
-  Widget _person(UserProfile? profile, VoidCallback? onTap) {
+  Widget _name(
+    UserProfile? profile,
+    double cx,
+    double holeBottom,
+    double width,
+  ) {
     final name = profile == null || profile.nickname.trim().isEmpty
         ? 'Waiting'
         : profile.nickname.trim();
-    return InkWell(
-      onTap: profile == null ? null : onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (profile == null)
-            Container(
-              width: 58,
-              height: 58,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: 0.08),
-                border: Border.all(color: const Color(0xFFC99A2E), width: 1.4),
-              ),
-              child: const Icon(
-                Icons.person_add_alt_1_outlined,
-                color: Color(0xFFFFD66B),
-                size: 26,
-              ),
-            )
-          else
-            AvatarWidget(
-              user: relationshipAppUser(profile),
-              size: 58,
-              framed: true,
+    final pillWidth = width * 0.30;
+    return Positioned(
+      left: cx - pillWidth / 2,
+      top: holeBottom - 16,
+      width: pillWidth,
+      child: IgnorePointer(
+        child: Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.55),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: const Color(0xFFC99A2E), width: 0.8),
             ),
-          const SizedBox(height: 7),
-          Text(
-            name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: AppTheme.body(
-              13.5,
-              weight: FontWeight.w900,
-              color: profile == null
-                  ? const Color(0xFFB8A77A)
-                  : const Color(0xFFFFE6A3),
-            ),
-          ),
-          if (profile != null && profile.zomeoId.isNotEmpty)
-            Text(
-              'ID ${profile.zomeoId}',
+            child: Text(
+              name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
               style: AppTheme.body(
-                11,
-                weight: FontWeight.w700,
-                color: const Color(0xFFD8C58F),
+                11.5,
+                weight: FontWeight.w900,
+                color: profile == null
+                    ? const Color(0xFFB8A77A)
+                    : const Color(0xFFFFE6A3),
               ),
             ),
-        ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _days(double width, double height) {
+    final top = switch (type) {
+      RelationshipType.cp => height * (profileBanner ? 0.68 : 0.60),
+      RelationshipType.brother => height * 0.74,
+      RelationshipType.sister => height * 0.80,
+    };
+    return Positioned(
+      left: width * 0.36,
+      width: width * 0.28,
+      top: top,
+      child: IgnorePointer(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              pending ? 'Pending' : '$days',
+              maxLines: 1,
+              style:
+                  AppTheme.display(
+                    pending ? 12 : (height * 0.15).clamp(11.0, 15.0),
+                    color: const Color(0xFFFFE6A3),
+                  ).copyWith(
+                    shadows: const [Shadow(color: Colors.black, blurRadius: 4)],
+                  ),
+            ),
+            if (!pending)
+              Text(
+                'Days',
+                maxLines: 1,
+                style:
+                    AppTheme.body(
+                      9.5,
+                      weight: FontWeight.w800,
+                      color: const Color(0xFFFFE6A3),
+                    ).copyWith(
+                      shadows: const [
+                        Shadow(color: Colors.black, blurRadius: 4),
+                      ],
+                    ),
+              ),
+          ],
+        ),
       ),
     );
   }
