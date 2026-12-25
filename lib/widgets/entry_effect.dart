@@ -358,7 +358,8 @@ class _VipEntryEffectState extends State<VipEntryEffect>
     // glow/size while showing the supplied SVIP frame art as-is.
     final level = _isSvip ? widget.svipLevel + 3 : widget.level;
     final asset = _isSvip
-        ? SvipDecor.frameAsset(widget.svipLevel)
+        ? SvipDecor.entryAsset(widget.svipLevel) ??
+              SvipDecor.frameAsset(widget.svipLevel)
         : VipEntryEffect.assetFor(level);
     final size = MediaQuery.sizeOf(context);
     return GestureDetector(

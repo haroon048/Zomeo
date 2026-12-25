@@ -508,32 +508,39 @@ class _VipScreenState extends State<VipScreen>
       ('Frame', _tierFrame(state, 34)),
       (
         'Entry effect',
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _tierFrame(state, 24),
-              const SizedBox(width: 4),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(colors: [theme.accent, theme.panel]),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  state.me.name,
-                  maxLines: 1,
-                  style: AppTheme.body(
-                    11,
-                    weight: FontWeight.w800,
-                    color: Colors.white,
-                  ),
+        _svip && SvipDecor.entryAsset(_tier) != null
+            ? Image.asset(SvipDecor.entryAsset(_tier)!, fit: BoxFit.contain)
+            : FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _tierFrame(state, 24),
+                    const SizedBox(width: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [theme.accent, theme.panel],
+                        ),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        state.me.name,
+                        maxLines: 1,
+                        style: AppTheme.body(
+                          11,
+                          weight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
-        ),
       ),
       (
         'Exclusive page',
@@ -613,6 +620,22 @@ class _VipScreenState extends State<VipScreen>
                 errorBuilder: (_, _, _) => const SizedBox.shrink(),
               ),
       ),
+      if (_svip) ('Tag', _tierTag(1.6)),
+      if (_svip && SvipDecor.badgeAsset(_tier) != null)
+        (
+          'Badge',
+          Image.asset(SvipDecor.badgeAsset(_tier)!, fit: BoxFit.contain),
+        ),
+      if (_svip && SvipDecor.vehicleAsset(_tier) != null)
+        (
+          'Vehicle',
+          Image.asset(SvipDecor.vehicleAsset(_tier)!, fit: BoxFit.contain),
+        ),
+      if (_svip && SvipDecor.nameplateAsset(_tier) != null)
+        (
+          'Nameplate',
+          Image.asset(SvipDecor.nameplateAsset(_tier)!, fit: BoxFit.contain),
+        ),
       (
         'Mic Wave',
         _svip

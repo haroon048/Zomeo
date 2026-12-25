@@ -716,15 +716,29 @@ class SvipDecor {
       isValid(tier) ? _styles[tier - 1] : null;
   static List<Color>? nameColors(int tier) =>
       isValid(tier) ? _nameColors[tier - 1] : null;
-  static String frameAsset(int tier) => 'assets/svip/svip-$tier-frame.png';
-  static String tagAsset(int tier) => 'assets/svip/svip-$tier-tag.png';
+  static String frameAsset(int tier) => tier == 2
+      ? 'assets/svip/svip-2-frame.webp'
+      : 'assets/svip/svip-$tier-frame.png';
+  static String tagAsset(int tier) => tier == 2
+      ? 'assets/svip/svip-2-tag.webp'
+      : 'assets/svip/svip-$tier-tag.png';
+  static String? waveAsset(int tier) =>
+      tier == 2 ? 'assets/svip/svip-2-wave.webp' : null;
+  static String? entryAsset(int tier) =>
+      tier == 2 ? 'assets/svip/svip-2-entry.webp' : null;
+  static String? vehicleAsset(int tier) =>
+      tier == 2 ? 'assets/svip/svip-2-vehicle.webp' : null;
+  static String? badgeAsset(int tier) =>
+      tier == 2 ? 'assets/svip/svip-2-badge.webp' : null;
+  static String? nameplateAsset(int tier) =>
+      tier == 2 ? 'assets/svip/svip-2-nameplate.webp' : null;
   static String label(int tier) => 'SVIP $tier';
 
   /// Measured hole geometry per tier, same meaning as
   /// [VipStyle.frameGeometry].
   static const _geometry = <(double, double, double)>[
     (0.501, 0.485, 0.719),
-    (0.499, 0.498, 0.568),
+    (0.500, 0.490, 0.660),
     (0.499, 0.500, 0.507),
     (0.501, 0.481, 0.517),
     (0.497, 0.478, 0.508),
@@ -1134,7 +1148,8 @@ class _SvipMicEffectState extends State<SvipMicEffect>
                     child: Transform.scale(
                       scale: 0.90 + 0.12 * amp * pulse,
                       child: Image.asset(
-                        SvipDecor.frameAsset(widget.tier),
+                        SvipDecor.waveAsset(widget.tier) ??
+                            SvipDecor.frameAsset(widget.tier),
                         filterQuality: FilterQuality.high,
                         width: box,
                         height: box,
