@@ -257,7 +257,8 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
   Future<void> _find(AppState state) => _run(() async {
     final user = await _service.findUser(_idCtrl.text);
     if (user == null) throw Exception('User ID not found.');
-    if (!state.adminUser!.canManageCountry(user.country)) {
+    final actor = state.effectiveAdminUser;
+    if (actor == null || !actor.canManageCountry(user.country)) {
       throw Exception('This ID is outside your country scope.');
     }
     setState(() {

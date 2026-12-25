@@ -224,8 +224,20 @@ void main() {
     expect(variant.hasGlobalManagerTag, isFalse);
     expect(variant.canSeeManagerPanel, isFalse);
 
-    // Rules allow the self role-repair only with the exact tag.
+    // Rules allow the self role-repair only with the exact tag,
+    // and the exact tag alone counts as Global Manager in rules
+    // too: with the role doc overwritten by a lower center role,
+    // Apply Tags (e.g. Coin Seller) was permission-denied even
+    // though the app opened the Global Manager Panel from the tag.
     final rules = File('firestore.rules').readAsStringSync();
+    expect(
+      rules,
+      contains(
+        "function isGlobalManager() { return (isManager() && "
+        "managerData().get('role','') == 'globalmanager') || "
+        "hasProfileTag('Global Manager'); }",
+      ),
+    );
     expect(
       rules,
       contains(
