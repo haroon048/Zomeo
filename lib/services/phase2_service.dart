@@ -551,9 +551,18 @@ class Phase2Service {
   }
 
   Stream<int> unreadNotificationsStream(String uid) {
-    return notificationsStream(
-      uid,
-    ).map((items) => items.where((item) => !item.read).length);
+    if (!isReady || uid.isEmpty) return Stream.value(0);
+    // Badge count only: query unread docs directly (capped) instead
+    // of streaming the latest 100 notifications on every app start.
+    // That stream alone cost up to 100 reads per login on Spark.
+    return firestore
+        .collection('notifications')
+        .doc(uid)
+        .collection('items')
+        .where('read', isEqualTo: false)
+        .limit(50)
+        .snapshots()
+        .map((snapshot) => snapshot.docs.length);
   }
 
   Future<void> markNotificationRead(String uid, String notificationId) {

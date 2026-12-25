@@ -175,7 +175,7 @@ class RoomMusicService {
     if (!isReady || uid.isEmpty) return const Stream.empty();
     return _library(uid)
         .orderBy('createdAt', descending: true)
-        .limit(100)
+        .limit(50)
         .snapshots()
         .map(
           (snapshot) => snapshot.docs

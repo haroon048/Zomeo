@@ -222,7 +222,7 @@ class EconomyService {
     return firestore
         .collection('walletLedger')
         .where('uid', isEqualTo: uid)
-        .limit(100)
+        .limit(50)
         .snapshots()
         .map((snapshot) {
           final entries = snapshot.docs.map((doc) {
@@ -236,7 +236,7 @@ class EconomyService {
             final bTime = b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
             return bTime.compareTo(aTime);
           });
-          return entries.take(100).toList();
+          return entries.take(50).toList();
         });
   }
 

@@ -758,6 +758,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     return null;
   }
 
+  // After a resource-exhausted gift failure the Spark daily quota
+  // is gone; retrying (combo taps) only burns more reads and can
+  // never succeed until the quota resets. Block gift sends locally
+  // for a while instead of hammering Firestore.
+  DateTime? _giftQuotaBlockedUntil;
   DateTime? _giftPresenceAt;
   String _giftPresenceRoomId = '';
   int _giftPresenceSeat = -2;
@@ -1086,6 +1091,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     return pkScoreA > pkScoreB ? pkAName : pkBName;
   }
 
+  String? _backendSyncUid;
   StreamSubscription<List<RoomModel>>? _roomsSub;
   StreamSubscription<Set<String>>? _followingSub;
   StreamSubscription<Set<String>>? _followersSub;
@@ -1829,6 +1835,14 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   void startBackendSync() {
     if (authUid == null || myProfile == null || Firebase.apps.isEmpty) return;
+    // Already syncing this account: every stream below is live, so
+    // restarting them (pull-to-refresh, re-login callback) only
+    // re-reads hundreds of documents and burns the Spark daily
+    // quota. That quota running out is what made gifts fail with
+    // resource-exhausted ("service is busy"). Restart only for a
+    // different account or after a rooms load error.
+    if (_backendSyncUid == authUid && roomsError == null) return;
+    _backendSyncUid = authUid;
     _roomsSub?.cancel();
     _followingSub?.cancel();
     _followersSub?.cancel();
@@ -2194,6 +2208,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void stopBackendSync() {
+    _backendSyncUid = null;
     _roomsSub?.cancel();
     _followingSub?.cancel();
     _followersSub?.cancel();
@@ -4653,6 +4668,14 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (myProfile == null) {
       throw const EconomyException('Sign in to send a gift.');
     }
+    final quotaBlockedUntil = _giftQuotaBlockedUntil;
+    if (quotaBlockedUntil != null &&
+        DateTime.now().isBefore(quotaBlockedUntil)) {
+      throw const EconomyException(
+        'Daily free limit is finished for today. '
+        'Gifts will work again after the limit resets.',
+      );
+    }
     // Personal gift from a profile: the recipient does not need to
     // be seated or in a room, and neither does the sender. When the
     // sender is in a room, the gift still shows in that room's chat.
@@ -4778,6 +4801,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         knownConfig: appConfig,
       );
     } on FirebaseException catch (error) {
+      if (error.code == 'resource-exhausted') {
+        _giftQuotaBlockedUntil = DateTime.now().add(
+          const Duration(minutes: 30),
+        );
+        endGiftCombo();
+      }
       if (error.code != 'permission-denied') {
         rollback();
         throw EconomyException(

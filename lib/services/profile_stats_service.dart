@@ -107,7 +107,7 @@ class ProfileStatsService {
         .collection('users')
         .doc(uid)
         .collection('visitors')
-        .limit(100)
+        .limit(50)
         .snapshots()
         .map((snapshot) {
           final list = snapshot.docs.map((doc) {

@@ -14,10 +14,12 @@ String friendlyErrorText(String action, Object error) {
         '$action. Check your internet connection and try again.',
       'unauthenticated' => '$action. Please log in again and try again.',
       // Spark daily quota: never show the raw RESOURCE_EXHAUSTED
-      // text; the service simply needs a little time.
+      // text, but say plainly what happened. "Service is busy, try
+      // in a little while" sent the user retrying for hours when
+      // the free daily limit was simply finished until reset.
       'resource-exhausted' =>
-        '$action. The service is busy right now, '
-            'please try again in a little while.',
+        '$action. Daily free limit is finished for today. '
+            'Please try again after the limit resets.',
       _ => '$action. Please try again in a little while.',
     };
   }
@@ -44,8 +46,8 @@ String friendlyErrorText(String action, Object error) {
   if (text.contains('resource-exhausted') ||
       text.contains('RESOURCE_EXHAUSTED') ||
       text.contains('Quota exceeded')) {
-    return '$action. The service is busy right now, '
-        'please try again in a little while.';
+    return '$action. Daily free limit is finished for today. '
+        'Please try again after the limit resets.';
   }
   if (text.contains('RangeError') ||
       text.contains('Invalid value') ||

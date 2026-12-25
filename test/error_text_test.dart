@@ -10,7 +10,7 @@ void main() {
         'RESOURCE_EXHAUSTED: Quota exceeded.',
       ),
     );
-    expect(text, contains('service is busy'));
+    expect(text, contains('Daily free limit is finished'));
     expect(text, isNot(contains('RESOURCE_EXHAUSTED')));
     expect(text, isNot(contains('cloud_firestore')));
     expect(text, isNot(contains('Quota')));

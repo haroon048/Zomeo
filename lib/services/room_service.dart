@@ -1057,12 +1057,15 @@ class RoomService {
   /// covers the app being killed without a clean leave.
   Future<void> heartbeat(String roomId, String uid) async {
     final ref = _rooms.doc(roomId).collection('members').doc(uid);
-    // Published self-update only allows core fields; updatedAt is the
-    // heartbeat (RoomMember falls back to it for staleness).
-    await ref.update({'updatedAt': FieldValue.serverTimestamp()});
-    try {
-      await ref.update({'lastSeenAt': FieldValue.serverTimestamp()});
-    } catch (_) {}
+    // ONE write for both fields (rules allow both in the self-update
+    // list). Two separate updates every 45s doubled heartbeat writes
+    // and the listener reads they trigger on every room member,
+    // burning the Spark daily quota that gifts then fail on with
+    // resource-exhausted ("service is busy").
+    await ref.update({
+      'updatedAt': FieldValue.serverTimestamp(),
+      'lastSeenAt': FieldValue.serverTimestamp(),
+    });
   }
 
   /// Best-effort cleanup of a stale member (app killed while seated):

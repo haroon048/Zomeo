@@ -32,7 +32,7 @@ class HostStatsService {
     return firestore
         .collection('giftTransactions')
         .where('recipientUid', isEqualTo: uid)
-        .limit(200)
+        .limit(100)
         .snapshots()
         .map(
           (snapshot) => snapshot.docs.map((doc) {
