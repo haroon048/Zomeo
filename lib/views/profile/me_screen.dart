@@ -20,6 +20,7 @@ import '../admin/bd_center_screen.dart';
 import '../admin/manager_panel_screen.dart';
 import '../admin/manager_role_panel_screen.dart';
 import '../admin/super_admin_panel_screen.dart';
+import '../coin_seller/coin_seller_panel_screen.dart';
 import '../community/community_screen.dart';
 import '../family/family_screen.dart';
 import '../host/host_center_screen.dart';
@@ -357,6 +358,35 @@ class MeScreen extends StatelessWidget {
                             MaterialPageRoute(
                               builder: (_) => const BdCenterScreen(),
                             ),
+                          ),
+                        ),
+                      if (state.canSeeCoinSellerPanel)
+                        _menuRow(
+                          context,
+                          Icons.monetization_on_outlined,
+                          'Coin Seller Panel',
+                          () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const CoinSellerPanelScreen(),
+                            ),
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Image.asset(
+                                'assets/tags/coin-seller-tag.png',
+                                height: 26,
+                                fit: BoxFit.contain,
+                                errorBuilder: (_, _, _) =>
+                                    const SizedBox.shrink(),
+                              ),
+                              const SizedBox(width: 4),
+                              const Icon(
+                                Icons.chevron_right,
+                                size: 20,
+                                color: Color(0xFFB9B9C4),
+                              ),
+                            ],
                           ),
                         ),
                     ]),

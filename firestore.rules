@@ -249,6 +249,65 @@ service cloud.firestore {
       return /databases/$(database)/documents/agencyEvents/$(eventId);
     }
 
+    // Coin Seller panel: the ID with the Coin Seller tag (or the
+    // COIN SELLER frame equipped) sells coins from its own wallet
+    // and may grant VIP 1 to VIP 4. The Global Manager can also
+    // open the panel. Coins are never minted by a sale: the
+    // seller wallet decreases by exactly the buyer increase.
+    function isCoinSeller() {
+      return isGlobalManager()
+        || hasProfileTag('Coin Seller')
+        || hasProfileTag('Coin Seller VIP')
+        || (signedIn()
+          && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          && profileData(request.auth.uid).get('equippedFrameId', '')
+            == 'coin-seller-frame');
+    }
+    function coinSellerSalePath(saleId) {
+      return /databases/$(database)/documents/coinSellerSales/$(saleId);
+    }
+    // Exact Dollar Coin Reward Sheet packs, custom dollar recharge
+    // at 1 Dollar = 40,000 Coins, custom coin recharge, or a
+    // manual VIP 1-4 grant (30 days, no coins). Nothing else.
+    function validCoinSellerAmounts(data) {
+      return data.depositUsd is int
+        && data.baseCoins is int
+        && data.commissionCoins is int
+        && data.totalCoins is int
+        && data.vipTier is int
+        && data.vipDays is int
+        && data.totalCoins == data.baseCoins + data.commissionCoins
+        && (
+          (data.depositUsd == 150 && data.baseCoins == 6000000
+            && data.commissionCoins == 300000
+            && data.vipTier == 6 && data.vipDays == 30)
+          || (data.depositUsd == 300 && data.baseCoins == 12000000
+            && data.commissionCoins == 600000
+            && data.vipTier == 6 && data.vipDays == 90)
+          || (data.depositUsd == 500 && data.baseCoins == 20000000
+            && data.commissionCoins == 1000000
+            && data.vipTier == 7 && data.vipDays == 7)
+          || (data.depositUsd == 1000 && data.baseCoins == 40000000
+            && data.commissionCoins == 2000000
+            && data.vipTier == 7 && data.vipDays == 30)
+          || (data.depositUsd == 1500 && data.baseCoins == 60000000
+            && data.commissionCoins == 3000000
+            && data.vipTier == 7 && data.vipDays == 0)
+          || (data.depositUsd >= 1 && data.depositUsd <= 1500
+            && data.baseCoins == data.depositUsd * 40000
+            && data.commissionCoins == 0
+            && data.vipTier == 0 && data.vipDays == 0)
+          || (data.depositUsd == 0
+            && data.baseCoins >= 1 && data.baseCoins <= 10000000
+            && data.commissionCoins == 0
+            && data.vipTier == 0 && data.vipDays == 0)
+          || (data.depositUsd == 0 && data.baseCoins == 0
+            && data.commissionCoins == 0
+            && data.vipTier >= 1 && data.vipTier <= 4
+            && data.vipDays == 30)
+        );
+    }
+
     // Room moderation hierarchy (mirrors RoomModeration in the app):
     // supervisor/global 100, admin 80, moderator 60, host 50,
     // co-host 45, agency/BD/CS 40, member 0. An actor may kick or
@@ -864,6 +923,31 @@ service cloud.firestore {
         && (request.resource.data.get('equippedFrameId','') == ''
           || request.resource.data.get('equippedFrameId','')
             in managerFrameIds());
+      // Coin Seller panel: raise the buyer VIP tier only when the
+      // matching VIP inventory from that exact sale lands with it
+      // (pack VIP 6/7 reward or manual VIP 1-4). Never lowers a
+      // higher VIP the buyer already shows.
+      allow update: if isCoinSeller()
+        && uid != request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['vipTier','updatedAt'])
+        && request.resource.data.get('vipTier',0) is int
+        && request.resource.data.get('vipTier',0) >= 1
+        && request.resource.data.get('vipTier',0) <= 7
+        && request.resource.data.get('vipTier',0)
+          >= resource.data.get('vipTier',0)
+        && existsAfter(/databases/$(database)/documents/users/$(uid)/inventory/$('vip-' + string(request.resource.data.vipTier)))
+        && getAfter(/databases/$(database)/documents/users/$(uid)/inventory/$('vip-' + string(request.resource.data.vipTier))).data.get('grantedBy','')
+          == request.auth.uid
+        && getAfter(/databases/$(database)/documents/users/$(uid)/inventory/$('vip-' + string(request.resource.data.vipTier))).data.get('grantSource','')
+          == 'coin_seller_recharge'
+        && existsAfter(coinSellerSalePath(getAfter(/databases/$(database)/documents/users/$(uid)/inventory/$('vip-' + string(request.resource.data.vipTier))).data.get('lastTransactionId','')))
+        && getAfter(coinSellerSalePath(getAfter(/databases/$(database)/documents/users/$(uid)/inventory/$('vip-' + string(request.resource.data.vipTier))).data.get('lastTransactionId',''))).data.sellerUid
+          == request.auth.uid
+        && getAfter(coinSellerSalePath(getAfter(/databases/$(database)/documents/users/$(uid)/inventory/$('vip-' + string(request.resource.data.vipTier))).data.get('lastTransactionId',''))).data.buyerUid
+          == uid
+        && getAfter(coinSellerSalePath(getAfter(/databases/$(database)/documents/users/$(uid)/inventory/$('vip-' + string(request.resource.data.vipTier))).data.get('lastTransactionId',''))).data.vipTier
+          == request.resource.data.vipTier;
       // Admin Center equips only BD/Agency frames; BD Center
       // equips only the Agency frame (tag+frame+center bundle).
       allow update: if isHierarchyAdmin()
@@ -1024,6 +1108,42 @@ service cloud.firestore {
             || itemId == 'agency-frame')
           && (isGlobalManager() || isPanelManager() || isSuperAdmin()
             || !(request.resource.data.category in ['VIP','SVIP']));
+        // Coin Seller VIP: pack reward VIP 6/7 or manual VIP 1-4,
+        // only with the matching sale receipt in the same write.
+        // Expiry is the policy duration; a longer or permanent VIP
+        // the buyer already holds is never shortened.
+        allow create, update: if isCoinSeller()
+          && uid != request.auth.uid
+          && itemId in ['vip-1','vip-2','vip-3','vip-4','vip-6','vip-7']
+          && request.resource.data.keys().hasOnly(['itemId','name','category','price','perDay','lastTransactionId','acquiredAt','expiresAt','grantedBy','grantSource'])
+          && request.resource.data.itemId == itemId
+          && request.resource.data.name == storeNames()[itemId]
+          && request.resource.data.category == 'VIP'
+          && request.resource.data.price == storePrices()[itemId]
+          && request.resource.data.perDay == storePerDay()[itemId]
+          && request.resource.data.grantedBy == request.auth.uid
+          && request.resource.data.grantSource == 'coin_seller_recharge'
+          && existsAfter(coinSellerSalePath(request.resource.data.lastTransactionId))
+          && getAfter(coinSellerSalePath(request.resource.data.lastTransactionId)).data.sellerUid
+            == request.auth.uid
+          && getAfter(coinSellerSalePath(request.resource.data.lastTransactionId)).data.buyerUid
+            == uid
+          && itemId == 'vip-' + string(getAfter(coinSellerSalePath(request.resource.data.lastTransactionId)).data.vipTier)
+          && (
+            (getAfter(coinSellerSalePath(request.resource.data.lastTransactionId)).data.vipDays == 0
+              && request.resource.data.expiresAt == null)
+            || (resource != null
+              && resource.data.get('expiresAt', null) == null
+              && request.resource.data.expiresAt == null)
+            || (request.resource.data.expiresAt is timestamp
+              && request.resource.data.expiresAt > request.time
+              && (request.resource.data.expiresAt
+                    < request.time + duration.value(
+                        getAfter(coinSellerSalePath(request.resource.data.lastTransactionId)).data.vipDays + 1, 'd')
+                || (resource != null
+                  && request.resource.data.expiresAt
+                    == resource.data.get('expiresAt', null))))
+          );
         allow delete: if false;
       }
 
@@ -1720,8 +1840,17 @@ service cloud.firestore {
         && request.resource.data.type in [
           'follow', 'moment_like', 'moment_comment', 'private_message',
           'family_join', 'family_summon', 'gift_received', 'support_reply',
-          'relationship_request', 'relationship_accepted', 'agency_reward'
+          'relationship_request', 'relationship_accepted', 'agency_reward',
+          'coin_recharge'
         ]
+        && (
+          request.resource.data.type != 'coin_recharge'
+          || (existsAfter(coinSellerSalePath(request.resource.data.relatedId))
+            && getAfter(coinSellerSalePath(request.resource.data.relatedId)).data.sellerUid
+              == request.auth.uid
+            && getAfter(coinSellerSalePath(request.resource.data.relatedId)).data.buyerUid
+              == recipientUid)
+        )
         && request.resource.data.title is string
         && request.resource.data.title.size() >= 1
         && request.resource.data.title.size() <= 80
@@ -2386,6 +2515,43 @@ service cloud.firestore {
               + getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.amountCoins
           )
           || (
+            // Coin Seller sale: seller wallet pays the recharge.
+            isSelf(uid)
+            && isCoinSeller()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'coins', 'lastTransactionId', 'updatedAt'
+            ])
+            && newLedger(request.resource.data.lastTransactionId)
+            && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.uid == uid
+            && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.type == 'coin_seller_sale'
+            && request.resource.data.coins == resource.data.get('coins', 0)
+              + getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.amountCoins
+            && request.resource.data.coins >= 0
+            && existsAfter(coinSellerSalePath(getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.relatedId))
+            && getAfter(coinSellerSalePath(getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.relatedId)).data.sellerUid == uid
+            && getAfter(coinSellerSalePath(getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.relatedId)).data.totalCoins
+              == -getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.amountCoins
+          )
+          || (
+            // Coin Seller recharge received by the buyer.
+            uid != request.auth.uid
+            && isCoinSeller()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'coins', 'lastTransactionId', 'updatedAt'
+            ])
+            && newLedger(request.resource.data.lastTransactionId)
+            && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.uid == uid
+            && getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.type == 'coin_recharge'
+            && request.resource.data.coins == resource.data.get('coins', 0)
+              + getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.amountCoins
+            && existsAfter(coinSellerSalePath(getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.relatedId))
+            && getAfter(coinSellerSalePath(getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.relatedId)).data.sellerUid
+              == request.auth.uid
+            && getAfter(coinSellerSalePath(getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.relatedId)).data.buyerUid == uid
+            && getAfter(coinSellerSalePath(getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.relatedId)).data.totalCoins
+              == getAfter(ledgerPath(request.resource.data.lastTransactionId)).data.amountCoins
+          )
+          || (
             isAdmin()
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
               'beans', 'lastTransactionId', 'updatedAt'
@@ -2597,6 +2763,38 @@ service cloud.firestore {
             && getAfter(/databases/$(database)/documents/withdrawalRequests/$(request.resource.data.relatedId)).data.beansAmount == request.resource.data.amountBeans
           )
           || (
+            request.resource.data.type == 'coin_seller_sale'
+            && isSelf(request.resource.data.uid)
+            && isCoinSeller()
+            && ledgerId == request.resource.data.relatedId + '_seller'
+            && request.resource.data.amountCoins <= -1
+            && request.resource.data.amountCoins >= -63000000
+            && request.resource.data.amountBeans == 0
+            && existsAfter(coinSellerSalePath(request.resource.data.relatedId))
+            && getAfter(coinSellerSalePath(request.resource.data.relatedId)).data.sellerUid
+              == request.auth.uid
+            && getAfter(coinSellerSalePath(request.resource.data.relatedId)).data.totalCoins
+              == -request.resource.data.amountCoins
+            && getAfter(walletPath(request.auth.uid)).data.get('lastTransactionId', '') == ledgerId
+          )
+          || (
+            request.resource.data.type == 'coin_recharge'
+            && request.resource.data.uid != request.auth.uid
+            && isCoinSeller()
+            && ledgerId == request.resource.data.relatedId + '_buyer'
+            && request.resource.data.amountCoins >= 1
+            && request.resource.data.amountCoins <= 63000000
+            && request.resource.data.amountBeans == 0
+            && existsAfter(coinSellerSalePath(request.resource.data.relatedId))
+            && getAfter(coinSellerSalePath(request.resource.data.relatedId)).data.sellerUid
+              == request.auth.uid
+            && getAfter(coinSellerSalePath(request.resource.data.relatedId)).data.buyerUid
+              == request.resource.data.uid
+            && getAfter(coinSellerSalePath(request.resource.data.relatedId)).data.totalCoins
+              == request.resource.data.amountCoins
+            && getAfter(walletPath(request.resource.data.uid)).data.get('lastTransactionId', '') == ledgerId
+          )
+          || (
             request.resource.data.type == 'agency_salary'
             && isSelf(request.resource.data.uid)
             && isAgencyOwner()
@@ -2680,6 +2878,71 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+
+    // Coin Seller sale receipts: one create-only record per
+    // recharge / VIP grant. Amounts must match the policy sheet
+    // exactly, and a coin sale only lands with both wallet
+    // updates and both ledger entries in the same transaction.
+    match /coinSellerSales/{saleId} {
+      allow get, list: if isGlobalManager()
+        || (signedIn()
+          && (resource.data.sellerUid == request.auth.uid
+            || resource.data.buyerUid == request.auth.uid));
+      allow create: if notSuspended()
+        && isCoinSeller()
+        && request.resource.data.keys().hasOnly([
+          'sellerUid', 'sellerName', 'sellerZomeoId',
+          'buyerUid', 'buyerName', 'buyerZomeoId',
+          'depositUsd', 'baseCoins', 'commissionCoins', 'totalCoins',
+          'vipTier', 'vipDays', 'createdAt'
+        ])
+        && request.resource.data.sellerUid == request.auth.uid
+        && request.resource.data.buyerUid is string
+        && request.resource.data.buyerUid != request.auth.uid
+        && exists(/databases/$(database)/documents/users/$(request.resource.data.buyerUid))
+        && request.resource.data.sellerName
+          == profileData(request.auth.uid).get('nickname', '')
+        && request.resource.data.sellerZomeoId
+          == profileData(request.auth.uid).get('zomeoId', '')
+        && request.resource.data.buyerName
+          == profileData(request.resource.data.buyerUid).get('nickname', '')
+        && request.resource.data.buyerZomeoId
+          == profileData(request.resource.data.buyerUid).get('zomeoId', '')
+        && validCoinSellerAmounts(request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && (
+          request.resource.data.totalCoins == 0
+          || (
+            getAfter(walletPath(request.auth.uid)).data.get('lastTransactionId', '')
+              == saleId + '_seller'
+            && getAfter(walletPath(request.resource.data.buyerUid)).data.get('lastTransactionId', '')
+              == saleId + '_buyer'
+            && existsAfter(ledgerPath(saleId + '_seller'))
+            && getAfter(ledgerPath(saleId + '_seller')).data.type
+              == 'coin_seller_sale'
+            && getAfter(ledgerPath(saleId + '_seller')).data.amountCoins
+              == -request.resource.data.totalCoins
+            && existsAfter(ledgerPath(saleId + '_buyer'))
+            && getAfter(ledgerPath(saleId + '_buyer')).data.type
+              == 'coin_recharge'
+            && getAfter(ledgerPath(saleId + '_buyer')).data.amountCoins
+              == request.resource.data.totalCoins
+          )
+        )
+        && (
+          request.resource.data.vipTier == 0
+          || (
+            existsAfter(/databases/$(database)/documents/users/$(request.resource.data.buyerUid)/inventory/$('vip-' + string(request.resource.data.vipTier)))
+            && getAfter(/databases/$(database)/documents/users/$(request.resource.data.buyerUid)/inventory/$('vip-' + string(request.resource.data.vipTier))).data.get('lastTransactionId', '')
+              == saleId
+            && getAfter(/databases/$(database)/documents/users/$(request.resource.data.buyerUid)/inventory/$('vip-' + string(request.resource.data.vipTier))).data.get('grantedBy', '')
+              == request.auth.uid
+            && getAfter(/databases/$(database)/documents/users/$(request.resource.data.buyerUid)/inventory/$('vip-' + string(request.resource.data.vipTier))).data.get('grantSource', '')
+              == 'coin_seller_recharge'
+          )
+        );
+      allow update, delete: if false;
+    }
 
     match /adminUsers/{uid} {
       allow read: if isSelf(uid) || isGlobalManager()

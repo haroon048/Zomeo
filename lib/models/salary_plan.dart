@@ -201,11 +201,19 @@ class DepositReward {
   final int commissionCoins;
   final String vipReward;
 
+  /// VIP tier granted automatically with this deposit pack.
+  final int vipTier;
+
+  /// VIP duration in days. 0 means permanent.
+  final int vipDays;
+
   const DepositReward({
     required this.depositUsd,
     required this.baseCoins,
     required this.commissionCoins,
     required this.vipReward,
+    this.vipTier = 0,
+    this.vipDays = 0,
   });
 
   int get totalCoins => baseCoins + commissionCoins;
@@ -216,30 +224,40 @@ class DepositReward {
       baseCoins: 6000000,
       commissionCoins: 300000,
       vipReward: 'VIP6 • 30 days',
+      vipTier: 6,
+      vipDays: 30,
     ),
     DepositReward(
       depositUsd: 300,
       baseCoins: 12000000,
       commissionCoins: 600000,
       vipReward: 'VIP6 • 90 days',
+      vipTier: 6,
+      vipDays: 90,
     ),
     DepositReward(
       depositUsd: 500,
       baseCoins: 20000000,
       commissionCoins: 1000000,
       vipReward: 'VIP7 • 7 days',
+      vipTier: 7,
+      vipDays: 7,
     ),
     DepositReward(
       depositUsd: 1000,
       baseCoins: 40000000,
       commissionCoins: 2000000,
       vipReward: 'VIP7 • 30 days',
+      vipTier: 7,
+      vipDays: 30,
     ),
     DepositReward(
       depositUsd: 1500,
       baseCoins: 60000000,
       commissionCoins: 3000000,
       vipReward: 'VIP7 • Permanent',
+      vipTier: 7,
+      vipDays: 0,
     ),
   ];
 }
