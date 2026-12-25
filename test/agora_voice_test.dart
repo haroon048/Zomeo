@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:zomeo/core/agora_config.dart';
 import 'package:zomeo/models/room_member.dart';
 import 'package:zomeo/services/agora_voice_service.dart';
@@ -78,8 +81,8 @@ void main() {
         noToken: true,
       );
       expect(text, contains('App Certificate enabled'));
-      expect(text, contains('App ID only'));
-      expect(text, contains('Default Project'));
+      expect(text, contains('Render token server'));
+      expect(text, contains('/agoraToken'));
     });
 
     test('other errors stay plain error names', () {
@@ -96,6 +99,66 @@ void main() {
           noToken: false,
         ),
         'Agora error errInvalidToken',
+      );
+    });
+  });
+
+  group('AgoraVoiceService.postTokenWithColdStartRetry', () {
+    const timeouts = [Duration(milliseconds: 20), Duration(seconds: 5)];
+
+    test('retries after a cold-start timeout and then succeeds', () async {
+      var calls = 0;
+      final response = await AgoraVoiceService.postTokenWithColdStartRetry(
+        () {
+          calls++;
+          if (calls == 1) {
+            return Future.delayed(
+              const Duration(milliseconds: 200),
+              () => http.Response('{}', 200),
+            );
+          }
+          return Future.value(http.Response('{"token":"x"}', 200));
+        },
+        attemptTimeouts: timeouts,
+      );
+      expect(calls, 2);
+      expect(response.statusCode, 200);
+    });
+
+    test('retries a waking 503 but never a 403', () async {
+      var calls = 0;
+      final waking = await AgoraVoiceService.postTokenWithColdStartRetry(
+        () async => http.Response('{}', ++calls == 1 ? 503 : 200),
+        attemptTimeouts: timeouts,
+      );
+      expect(waking.statusCode, 200);
+      expect(calls, 2);
+
+      calls = 0;
+      final denied = await AgoraVoiceService.postTokenWithColdStartRetry(
+        () async {
+          calls++;
+          return http.Response('{}', 403);
+        },
+        attemptTimeouts: timeouts,
+      );
+      expect(denied.statusCode, 403);
+      expect(calls, 1);
+    });
+
+    test('gives up after the last attempt', () async {
+      await expectLater(
+        AgoraVoiceService.postTokenWithColdStartRetry(
+          () => Future.delayed(
+            const Duration(milliseconds: 200),
+            () => http.Response('{}', 200),
+          ),
+          attemptTimeouts: const [
+            Duration(milliseconds: 10),
+            Duration(milliseconds: 10),
+          ],
+        ),
+        throwsA(isA<TimeoutException>()),
       );
     });
   });

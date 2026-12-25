@@ -40,7 +40,8 @@ param(
   [switch]$SkipPreflight,
   [switch]$CheckGroup,
   [switch]$AllowWebRtc,
-  [switch]$Universal
+  [switch]$Universal,
+  [switch]$ResetAgora
 )
 # Native commands (firebase/flutter/python) write progress/spinners to
 # stderr. With "Stop", Windows PowerShell 5.1 turns that stderr into a
@@ -64,16 +65,21 @@ function Assert-LastExit([string]$Step) {
 # --- Agora voice check (runs BEFORE version bump/build) ---
 # Agora App ID + token mode live in env or tools/agora.local.env
 # (gitignored, never committed). The Agora App Certificate is NEVER
-# asked for here and must never be put in the app: secure mode uses
-# the token server in functions/, free testing mode joins with an
-# empty token ONLY while the Agora project's authentication mode is
-# App ID only. Agora's auto-created Default Project has App ID +
-# Token (App Certificate enabled) and REJECTS empty-token joins with
-# errInvalidToken - that is why voice kept failing. Free testing
-# needs a NEW project created with authentication = App ID only.
+# asked for here and must never be put in the app. Agora projects
+# are created in App ID + Token mode (certificate enabled, Default
+# Project included) and REJECT empty-token joins with
+# errInvalidToken - that is why voice kept failing. Secure mode
+# uses the free Render token server (token-server/ + render.yaml;
+# certificate only in Render's environment). Empty-token testing
+# only works for a legacy App ID-only project. Pass -ResetAgora to
+# forget a saved no-token setup and enter the Render endpoint.
 # A build without a valid Agora setup stops here instead of silently
 # shipping WebRTC. Pass -AllowWebRtc to intentionally build WebRTC.
 $agoraLocalFile = Join-Path $PSScriptRoot "agora.local.env"
+if ($ResetAgora -and (Test-Path $agoraLocalFile)) {
+  Remove-Item $agoraLocalFile -Force
+  Write-Host "Saved Agora config removed (-ResetAgora); setup will ask again."
+}
 function Clean-AgoraValue([string]$Value) {
   if (-not $Value) { return "" }
   return $Value.Trim().Trim('"').Trim("'").Trim()
@@ -93,10 +99,11 @@ if ((-not $agoraAppId) -and (Test-Path $agoraLocalFile)) {
 if (($agoraAppId -notmatch "^[0-9a-fA-F]{32}$") -and -not $AllowWebRtc) {
   Write-Host ""
   Write-Host "Agora voice setup missing - one-time setup:" -ForegroundColor Yellow
-  Write-Host "At https://console.agora.io open Projects -> Create New."
-  Write-Host "IMPORTANT: choose authentication = App ID only. Do NOT tick Secured mode (APP ID + Token),"
-  Write-Host "and do NOT use the Default Project - it has the App Certificate enabled and rejects no-token joins."
-  Write-Host "Then copy the NEW project's App ID (32 characters)."
+  Write-Host "1. Deploy the free Render token server first (token-server/README.md):"
+  Write-Host "   Render -> New -> Blueprint -> haroon048/Zomeo, enter App ID + App Certificate in Render only."
+  Write-Host "2. Copy the Agora project's App ID (32 characters) from https://console.agora.io"
+  Write-Host "   The Default Project is fine now - token mode is what the Render server is for."
+  Write-Host "3. Paste the Render endpoint, e.g. https://mini-voice-party-agora-token.onrender.com/agoraToken"
   for ($attempt = 1; $attempt -le 3 -and $agoraAppId -notmatch "^[0-9a-fA-F]{32}$"; $attempt++) {
     $enteredId = Read-Host "Agora App ID (right-click to paste, visible)"
     $enteredId = Clean-AgoraValue $enteredId
@@ -107,16 +114,17 @@ if (($agoraAppId -notmatch "^[0-9a-fA-F]{32}$") -and -not $AllowWebRtc) {
     }
   }
   if ($agoraAppId -match "^[0-9a-fA-F]{32}$" -and -not $agoraTokenEndpoint) {
-    $enteredEndpoint = Read-Host "Agora token server HTTPS URL (Enter = free no-token TESTING)"
+    $enteredEndpoint = Read-Host "Agora token server HTTPS URL (Render /agoraToken; Enter = legacy no-token TESTING only)"
     $agoraTokenEndpoint = Clean-AgoraValue $enteredEndpoint
     if ($agoraTokenEndpoint -and $agoraTokenEndpoint -notmatch "^https://") {
-      Write-Host "Token endpoint must start with https:// - using free no-token TESTING instead." -ForegroundColor Yellow
+      Write-Host "Token endpoint must start with https:// - falling back to legacy no-token TESTING." -ForegroundColor Yellow
       $agoraTokenEndpoint = ""
     }
     if (-not $agoraTokenEndpoint) {
       $agoraNoToken = "true"
-      Write-Host "No-token testing only works if that project's authentication is App ID only." -ForegroundColor Yellow
-      Write-Host "If its page shows a Certificate, it is App ID + Token mode and voice will NOT join." -ForegroundColor Yellow
+      Write-Host "WARNING: no-token testing only works for a legacy App ID-only project." -ForegroundColor Yellow
+      Write-Host "Current Agora projects (Default Project included) are App ID + Token mode:" -ForegroundColor Yellow
+      Write-Host "voice will NOT join without the Render token endpoint. Ctrl+C and deploy token-server first." -ForegroundColor Yellow
     }
   }
   if ($agoraAppId -match "^[0-9a-fA-F]{32}$") {
@@ -129,7 +137,7 @@ $agoraSecure = $agoraTokenEndpoint -match "^https://"
 $agoraOk = ($agoraAppId -match "^[0-9a-fA-F]{32}$") -and ($agoraSecure -or $agoraNoToken -eq "true")
 Write-Host ""
 if ($agoraOk) {
-  $agoraMode = if ($agoraSecure) { "secure token server" } else { "NO-TOKEN TESTING (project must be App ID only, NOT Default Project)" }
+  $agoraMode = if ($agoraSecure) { "secure token server" } else { "NO-TOKEN TESTING (legacy App ID-only project only; token-mode projects will reject join)" }
   Write-Host "==================================================" -ForegroundColor Green
   Write-Host " AGORA VOICE: ON  (App ID $($agoraAppId.Substring(0,4))...$($agoraAppId.Substring(28)), $agoraMode)" -ForegroundColor Green
   Write-Host " Config source: $agoraSource" -ForegroundColor Green

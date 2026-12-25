@@ -32,3 +32,7 @@ functions/.env
 functions/.env.*
 !functions/.env.example
 functions/node_modules/
+token-server/.env
+token-server/.env.*
+!token-server/.env.example
+token-server/node_modules/

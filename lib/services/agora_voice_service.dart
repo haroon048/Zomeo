@@ -403,10 +403,9 @@ class AgoraVoiceService {
             err == ErrorCodeType.errTokenExpired)) {
       return 'Agora join rejected: this Agora project has the App '
           'Certificate enabled (App ID + Token mode), so it needs a '
-          'token. For free testing create a NEW Agora project with '
-          'authentication = App ID only (not Secured mode, not the '
-          'Default Project), copy its App ID, delete '
-          'tools/agora.local.env and release again';
+          'token. Deploy the free Render token server (token-server/ '
+          'plus render.yaml), delete tools/agora.local.env, and '
+          'release again with the Render /agoraToken endpoint';
     }
     return 'Agora error ${err.name}';
   }
@@ -435,6 +434,39 @@ class AgoraVoiceService {
     onSpeakingLevels?.call(Map<String, double>.from(_levels));
   }
 
+  /// Token POST that survives a free-host cold start. The token
+  /// server runs on Render's free plan, which spins down after
+  /// ~15 idle minutes and can take about a minute to wake; a single
+  /// 10-second timeout made the first join after idle fail and fall
+  /// back to WebRTC. First attempt is short (warm server answers
+  /// fast); on timeout / connection error / 502-504 it retries once
+  /// with a long wait while the service wakes. Auth/permission
+  /// answers (401/403) are never retried.
+  static Future<http.Response> postTokenWithColdStartRetry(
+    Future<http.Response> Function() send, {
+    List<Duration> attemptTimeouts = const [
+      Duration(seconds: 15),
+      Duration(seconds: 65),
+    ],
+  }) async {
+    for (var attempt = 0; attempt < attemptTimeouts.length; attempt++) {
+      final lastAttempt = attempt == attemptTimeouts.length - 1;
+      try {
+        final response = await send().timeout(attemptTimeouts[attempt]);
+        final waking =
+            response.statusCode == 502 ||
+            response.statusCode == 503 ||
+            response.statusCode == 504;
+        if (!waking || lastAttempt) return response;
+      } on TimeoutException {
+        if (lastAttempt) rethrow;
+      } on http.ClientException {
+        if (lastAttempt) rethrow;
+      }
+    }
+    throw StateError('Voice token request failed');
+  }
+
   /// Short-lived token from the secure endpoint, or '' in explicit
   /// no-token testing mode. Throws with a readable message on any
   /// failure so start() can fall back instead of joining silently.
@@ -452,23 +484,23 @@ class AgoraVoiceService {
     if (idToken == null || idToken.isEmpty) {
       throw StateError('Sign in again to join voice');
     }
-    final response = await _http
-        .post(
-          endpoint,
-          headers: {
-            'Authorization': 'Bearer $idToken',
-            'Content-Type': 'application/json',
-          },
-          body: jsonEncode({
-            'roomId': _roomId,
-            'channelName': _channel,
-            'uid': _agoraUid,
-            // Publisher privilege only while seated; the server
-            // re-checks the Firestore seat before issuing it.
-            'role': _localSeated ? 'publisher' : 'subscriber',
-          }),
-        )
-        .timeout(const Duration(seconds: 10));
+    final response = await postTokenWithColdStartRetry(
+      () => _http.post(
+        endpoint,
+        headers: {
+          'Authorization': 'Bearer $idToken',
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode({
+          'roomId': _roomId,
+          'channelName': _channel,
+          'uid': _agoraUid,
+          // Publisher privilege only while seated; the server
+          // re-checks the Firestore seat before issuing it.
+          'role': _localSeated ? 'publisher' : 'subscriber',
+        }),
+      ),
+    );
     if (response.statusCode != 200) {
       throw StateError('Voice token request failed (${response.statusCode})');
     }

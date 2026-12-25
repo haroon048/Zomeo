@@ -1,0 +1,39 @@
+# Mini Voice Party - Agora RTC token server on Render (free plan).
+#
+# Deploy: Render Dashboard -> New -> Blueprint -> connect the
+# haroon048/Zomeo repository. Render reads this file, creates the
+# one free web service below, and prompts for the two sync:false
+# values. Enter them ONLY in Render:
+#   AGORA_APP_ID           (32 hex chars, Agora Console project)
+#   AGORA_APP_CERTIFICATE  (32 hex chars, SECRET - Render env only)
+# Never put either value in this file or anywhere else in Git.
+#
+# Free-plan reality: the service spins down after ~15 minutes
+# without traffic and takes up to about a minute to wake. The app
+# waits/retries on the token request so a cold start delays voice
+# join instead of silently falling back. 750 free instance hours
+# per month are shared across the whole Render workspace.
+services:
+  - type: web
+    name: mini-voice-party-agora-token
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: token-server
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeploy: true
+    buildFilter:
+      paths:
+        - token-server/**
+        - render.yaml
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: FIREBASE_PROJECT_ID
+        value: zomeo-523c2
+      - key: AGORA_APP_ID
+        sync: false
+      - key: AGORA_APP_CERTIFICATE
+        sync: false
