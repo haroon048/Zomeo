@@ -127,11 +127,6 @@ service cloud.firestore {
         );
     }
 
-    function validEquippedIdOrUnchanged(data, old, field) {
-      return validEquippedId(data, field)
-        || equippedValue(data, field) == equippedValue(old, field);
-    }
-
     function validAvatarOrUnchanged(data, old, field) {
       return validAvatarField(data, field)
         || equippedValue(data, field) == equippedValue(old, field);
@@ -466,6 +461,12 @@ service cloud.firestore {
 
     function giftEnabled(giftId) {
       return giftOverride(giftId).get('enabled', true) != false;
+    }
+
+    function validRebateCoins(data) {
+      return data.giftId in ['lucky-clover','starry-glimmer','lucky-coin','lucky-star','lucky-bolt','lucky-box','emoji-kiss','emoji-heart','emoji-clown','emoji-laugh','emoji-muscle','emoji-fire','emoji-rose','emoji-thumbs-up','emoji-clap','emoji-party','emoji-cool','emoji-love-eyes']
+        ? data.rebateCoins == math.floor(data.totalCoins * 80 / 100)
+        : data.rebateCoins == 0;
     }
 
     // Muted by the manager panel (moderation doc mutedUntil, for
@@ -2653,7 +2654,7 @@ service cloud.firestore {
         && request.resource.data.quantity <= 1314
         && request.resource.data.totalCoins == request.resource.data.unitPrice * request.resource.data.quantity
         && request.resource.data.beansEarned == math.floor(request.resource.data.totalCoins * 50 / 100)
-        && request.resource.data.rebateCoins == (request.resource.data.giftId in ['lucky-clover','starry-glimmer','lucky-coin','lucky-star','lucky-bolt','lucky-box','emoji-kiss','emoji-heart','emoji-clown','emoji-laugh','emoji-muscle','emoji-fire','emoji-rose','emoji-thumbs-up','emoji-clap','emoji-party','emoji-cool','emoji-love-eyes'] ? math.floor(request.resource.data.totalCoins * 80 / 100) : 0)
+        && validRebateCoins(request.resource.data)
         && request.resource.data.status == 'completed'
         && getAfter(walletPath(request.auth.uid)).data.lastTransactionId == giftId
         && getAfter(walletPath(request.resource.data.recipientUid)).data.lastTransactionId == giftId;
