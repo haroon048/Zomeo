@@ -226,13 +226,12 @@ class MeScreen extends StatelessWidget {
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            if (state.senderLevel > 0)
-                              LevelPill(level: state.senderLevel),
-                            if (state.senderLevel > 0 &&
-                                state.receiverLevel > 0)
-                              const SizedBox(width: 4),
-                            if (state.receiverLevel > 0)
-                              CharmPill(value: state.receiverLevel),
+                            // Always show both badges, even LV 0 /
+                            // heart 0, so sending/receiving
+                            // progress is visible from the start.
+                            LevelPill(level: state.senderLevel),
+                            const SizedBox(width: 4),
+                            CharmPill(value: state.receiverLevel),
                             const SizedBox(width: 6),
                             const Icon(
                               Icons.chevron_right,
@@ -650,19 +649,14 @@ class MeScreen extends StatelessWidget {
                         ),
                       ),
                     ],
-                    if (state.senderLevel > 0 || state.receiverLevel > 0) ...[
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          if (state.senderLevel > 0)
-                            LevelPill(level: state.senderLevel),
-                          if (state.senderLevel > 0 && state.receiverLevel > 0)
-                            const SizedBox(width: 8),
-                          if (state.receiverLevel > 0)
-                            CharmPill(value: state.receiverLevel),
-                        ],
-                      ),
-                    ],
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        LevelPill(level: state.senderLevel),
+                        const SizedBox(width: 8),
+                        CharmPill(value: state.receiverLevel),
+                      ],
+                    ),
                   ],
                 ),
               ),

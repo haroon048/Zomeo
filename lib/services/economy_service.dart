@@ -29,6 +29,17 @@ class EconomyService {
   // to run again in this session.
   final Set<String> _walletReadyUids = {};
 
+  // One stable stream object per uid. Screens build their
+  // StreamBuilder inside build(), so returning a brand-new stream
+  // on every call made the builder unsubscribe/resubscribe on
+  // every rebuild (room speaking updates rebuild constantly) and
+  // another user's wallet could stay unloaded, hiding their
+  // Sending/Receiving level badges. The cached object is the
+  // plain snapshots stream, not a broadcast controller: each new
+  // listener still gets a fresh Firestore listener and the current
+  // document, so an old permission error cannot kill it forever.
+  final Map<String, Stream<WalletModel?>> _walletStreams = {};
+
   FirebaseFirestore get firestore => _firestore ?? FirebaseFirestore.instance;
 
   bool get isReady => Firebase.apps.isNotEmpty;
@@ -192,18 +203,18 @@ class EconomyService {
 
   Stream<WalletModel?> walletStream(String uid) {
     if (!isReady || uid.isEmpty) return Stream.value(null);
-    // A fresh snapshots stream on every call. The old cached
-    // broadcast stream could die on a permission error (for
-    // example before the latest rules were published) and then
-    // every later listener — other user's profile, seat card,
-    // Fans list — got no wallet at all, so their Sending/
-    // Receiving level tags and milestone badges never showed.
-    // Firestore itself caches the document, so this stays cheap
-    // and a gift still updates every screen live.
-    return _walletRef(uid).snapshots().map((snapshot) {
-      final data = snapshot.data();
-      return data == null ? null : WalletModel.fromMap(uid, data);
-    });
+    // Stable identity per uid (see _walletStreams): the same
+    // stream object on every rebuild, so StreamBuilder keeps its
+    // subscription and a gift updates the other user's profile,
+    // seat card, chat card and Fans row live. Listening again
+    // after an error still opens a fresh Firestore listener.
+    return _walletStreams.putIfAbsent(
+      uid,
+      () => _walletRef(uid).snapshots().map((snapshot) {
+        final data = snapshot.data();
+        return data == null ? null : WalletModel.fromMap(uid, data);
+      }),
+    );
   }
 
   Stream<List<LedgerEntry>> ledgerStream(String uid) {

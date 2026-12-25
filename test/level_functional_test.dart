@@ -1,9 +1,11 @@
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zomeo/models/app_config.dart';
 import 'package:zomeo/models/wallet_model.dart';
 import 'package:zomeo/providers/app_state.dart';
+import 'package:zomeo/widgets/profile_badges.dart';
 
 void main() {
   test('gift totals cross Sending and Receiving level thresholds', () {
@@ -92,5 +94,33 @@ void main() {
     expect(follows, contains('state.senderLevelForWallet'));
     expect(follows, isNot(contains('LevelPill(level: profile?.level')));
     expect(state, contains('_optimisticGiftTotals'));
+  });
+
+  testWidgets('LV and heart badges show on every ID even at level 0', (
+    tester,
+  ) async {
+    // Another user's ID below the Lv 1 milestone used to show no
+    // level badge at all, so sending/receiving looked broken.
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: ProfileTags(level: 0, charm: 0)),
+      ),
+    );
+    expect(find.bySemanticsLabel('Sender level 0'), findsOneWidget);
+    expect(find.bySemanticsLabel('Receiver level 0'), findsOneWidget);
+    expect(find.text('LV 0'), findsOneWidget);
+  });
+
+  test('wallet stream identity is stable per uid', () {
+    final economy = File(
+      'lib/services/economy_service.dart',
+    ).readAsStringSync();
+    expect(economy, contains('_walletStreams.putIfAbsent'));
+    final badges = File('lib/widgets/profile_badges.dart').readAsStringSync();
+    expect(badges, isNot(contains('showLevelCharm && level > 0')));
+    expect(badges, isNot(contains('showLevelCharm && charm > 0')));
+    final me = File('lib/views/profile/me_screen.dart').readAsStringSync();
+    expect(me, isNot(contains('state.senderLevel > 0')));
+    expect(me, isNot(contains('state.receiverLevel > 0')));
   });
 }

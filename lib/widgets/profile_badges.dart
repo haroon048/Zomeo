@@ -1284,10 +1284,14 @@ class ProfileTags extends StatelessWidget {
         if (showTierTag && SvipDecor.isValid(svipTier)) SvipTag(tier: svipTier),
         if (showTierTag && vipTier >= 1 && vipTier <= 8)
           vipTag ?? VipTag(tier: vipTier),
-        if (showLevelCharm && level > 0)
-          LevelPill(level: level, compact: compact),
-        if (showLevelCharm && charm > 0)
-          CharmPill(value: charm, compact: compact),
+        // Sending LV and Receiving heart badges always show, on
+        // every ID including another user's, even at level 0
+        // (drawn LV 0 / heart 0 pill, never a wrong artwork
+        // number). Hiding them below the Lv 1 milestone made it
+        // look like the other ID had no level system at all and
+        // small sending/receiving never increased anything.
+        if (showLevelCharm) LevelPill(level: level, compact: compact),
+        if (showLevelCharm) CharmPill(value: charm, compact: compact),
         // Exact milestone badges are cumulative on both sides:
         // Sending LV30 shows LV10 + LV20 + LV30, Receiving LV30
         // shows its own LV10 + LV20 + LV30. Earlier badges stay
