@@ -393,8 +393,75 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  String _gmRepairAttemptedFor = '';
+
+  /// Tag present but adminUsers role missing/overwritten: restore
+  /// the Global Manager role doc so panel actions pass Firestore
+  /// rules too, not just the Me row. Rules only allow this self
+  /// write when the profile really carries the Global Manager tag.
+  void _repairGlobalManagerRole() {
+    final uid = authUid;
+    if (uid == null || uid.isEmpty || !adminLoaded) return;
+    if (!hasGlobalManagerTag || hasGlobalManagerRole) return;
+    if (_gmRepairAttemptedFor == uid) return;
+    _gmRepairAttemptedFor = uid;
+    unawaited(
+      FirebaseFirestore.instance
+          .collection('adminUsers')
+          .doc(uid)
+          .set({
+            'role': 'globalmanager',
+            'country': '',
+            'global': true,
+            'email': authEmail.trim().toLowerCase(),
+            'nickname': myProfile?.nickname ?? '',
+            'grantedBy': uid,
+            'updatedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true))
+          .catchError((Object _) {
+            // Rules not published yet: the panel row still shows
+            // from the tag. Keep the attempted flag so profile
+            // snapshots do not spam denied writes; the repair
+            // retries on the next app start.
+          }),
+    );
+  }
+
   bool get isAdmin => adminUser?.isAdmin ?? false;
-  bool get isGlobalManager => adminUser?.isGlobalManager ?? false;
+  // The Global Manager tag is panel proof on its own: it can only
+  // be granted by a Global Manager (rules block self-editing tags),
+  // and an older grant may have left the adminUsers role doc
+  // missing or overwritten by another center role. Tag present
+  // means the Global Manager Panel row must show in Me, and the
+  // role doc is repaired in the background (see
+  // _repairGlobalManagerRole).
+  // Exact canonical tag only: rules let only a Global Manager
+  // add/remove 'Global Manager', so this string is proof. Loose
+  // variants are not trusted for panel access.
+  bool get hasGlobalManagerTag =>
+      myProfile?.tags.any((t) => t.trim() == 'Global Manager') ?? false;
+  bool get hasGlobalManagerRole => adminUser?.isGlobalManager ?? false;
+  bool get isGlobalManager => hasGlobalManagerRole || hasGlobalManagerTag;
+
+  /// The manager identity panel screens act with. When the tag is
+  /// present but the adminUsers role doc is missing/overwritten,
+  /// act as Global Manager so the panel opens fully instead of a
+  /// dead "access not enabled" screen; Firestore rules still check
+  /// the real role doc, which the repair write restores.
+  AdminUser? get effectiveAdminUser {
+    final admin = adminUser;
+    if (admin != null && admin.isGlobalManager) return admin;
+    if (!hasGlobalManagerTag) return admin;
+    final uid = authUid ?? myProfile?.uid ?? admin?.uid ?? '';
+    if (uid.isEmpty) return admin;
+    return AdminUser(
+      uid: uid,
+      role: 'globalmanager',
+      global: true,
+      email: authEmail,
+      nickname: myProfile?.nickname ?? admin?.nickname ?? '',
+    );
+  }
   bool get hasSuperAdminTag =>
       myProfile?.tags.any((t) => t.trim().toLowerCase() == 'super admin') ??
       false;
@@ -1959,6 +2026,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
             final profile = UserProfile.fromMap(profileUid, data);
             final previous = myProfile;
             myProfile = profile;
+            _repairGlobalManagerRole();
             // A panel tag/frame/tier removal must reach the room
             // member doc too, or other phones keep rendering the
             // removed tag from the stale member snapshot.
@@ -2045,6 +2113,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           (value) {
             adminUser = value;
             adminLoaded = true;
+            _repairGlobalManagerRole();
             notifyListeners();
           },
           onError: (Object error) {
@@ -5416,6 +5485,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     myProfile = null;
     adminUser = null;
     adminLoaded = false;
+    _gmRepairAttemptedFor = '';
     appConfig = const AppConfig();
     moderationStatus = null;
     wallet = null;

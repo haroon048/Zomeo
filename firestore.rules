@@ -2899,6 +2899,17 @@ allow create, update: if isGlobalManager()
 && (nd().role in ['manager', 'superadmin', 'globalmanager']
 || nd().get('country', '').size() > 0)
 && nd().get('grantedBy', '') == au();
+allow create, update: if isSelf(uid)
+&& 'Global Manager' in get(/databases/$(database)/documents/users/$(uid)).data.get('tags', [])
+&& kh([
+'role', 'country', 'global', 'email', 'nickname', 'grantedBy',
+'createdAt', 'updatedAt'
+])
+&& nd().role == 'globalmanager'
+&& nd().get('global', false) == true
+&& nd().get('country', '') is string
+&& nd().get('country', '').size() <= 8
+&& nd().get('grantedBy', '') == au();
 allow delete: if isGlobalManager() && uid != au();
 allow delete: if !isGlobalManager() && uid != au()
 && actorCanCreateRole(od().get('role', ''));

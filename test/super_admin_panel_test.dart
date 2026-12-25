@@ -203,6 +203,37 @@ void main() {
     expect(admin.canSeeAdminPanel, isTrue);
     expect(admin.canSeeAdminCenter, isTrue);
 
+    // Haroon's case: Global Manager tag on the profile but the
+    // adminUsers role doc missing/overwritten. The Global Manager
+    // Panel must still show and open as Global Manager.
+    final tagOnly = stateFor('', tags: ['Global Manager']);
+    tagOnly.adminUser = null;
+    expect(tagOnly.hasGlobalManagerTag, isTrue);
+    expect(tagOnly.isGlobalManager, isTrue);
+    expect(tagOnly.canSeeManagerPanel, isTrue);
+    expect(tagOnly.effectiveAdminUser?.isGlobalManager, isTrue);
+
+    final overwritten = stateFor('superadmin', tags: ['Global Manager']);
+    expect(overwritten.canSeeManagerPanel, isTrue);
+    expect(overwritten.effectiveAdminUser?.role, 'globalmanager');
+
+    // Only the exact canonical tag is proof; a loose variant a
+    // lower panel could add must not open the Global Manager Panel.
+    final variant = stateFor('', tags: ['globalmanager']);
+    variant.adminUser = null;
+    expect(variant.hasGlobalManagerTag, isFalse);
+    expect(variant.canSeeManagerPanel, isFalse);
+
+    // Rules allow the self role-repair only with the exact tag.
+    final rules = File('firestore.rules').readAsStringSync();
+    expect(
+      rules,
+      contains(
+        "allow create, update: if isSelf(uid)\n"
+        "&& 'Global Manager' in get(/databases/\$(database)/documents/users/\$(uid)).data.get('tags', [])",
+      ),
+    );
+
     // Normal user: no panels.
     final normal = AppState();
     addTearDown(normal.dispose);
