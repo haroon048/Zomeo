@@ -131,6 +131,54 @@ void main() {
     });
   });
 
+  group('LiveKitVoiceService.retryOnSeatNotVisible', () {
+    const delays = [Duration(milliseconds: 1), Duration(milliseconds: 1)];
+
+    test('403 seat-not-visible retries until the seat lands', () async {
+      var calls = 0;
+      final result = await LiveKitVoiceService.retryOnSeatNotVisible(
+        () async {
+          calls++;
+          if (calls < 3) throw const LiveKitTokenRequestException(403);
+          return 'publisher-token';
+        },
+        delays: delays,
+      );
+      expect(result, 'publisher-token');
+      expect(calls, 3);
+    });
+
+    test('non-403 failures are final, no retry', () async {
+      var calls = 0;
+      await expectLater(
+        LiveKitVoiceService.retryOnSeatNotVisible(
+          () async {
+            calls++;
+            throw const LiveKitTokenRequestException(401);
+          },
+          delays: delays,
+        ),
+        throwsA(isA<LiveKitTokenRequestException>()),
+      );
+      expect(calls, 1);
+    });
+
+    test('gives up after the last 403 retry', () async {
+      var calls = 0;
+      await expectLater(
+        LiveKitVoiceService.retryOnSeatNotVisible(
+          () async {
+            calls++;
+            throw const LiveKitTokenRequestException(403);
+          },
+          delays: delays,
+        ),
+        throwsA(isA<LiveKitTokenRequestException>()),
+      );
+      expect(calls, 3);
+    });
+  });
+
   group('HybridVoiceService', () {
     test('defaults to WebRTC when LiveKit is not configured', () {
       final hybrid = HybridVoiceService();

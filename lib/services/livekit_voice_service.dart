@@ -64,6 +64,10 @@ class LiveKitVoiceService {
   int _generation = 0;
   Future<void> _syncChain = Future.value();
   Timer? _levelTimer;
+  Timer? _publishRetryTimer;
+  int _publishRetryCount = 0;
+  DateTime? _lastGrantAttemptAt;
+  bool? _lastGrantAttemptSeated;
   final Map<String, double> _levels = {};
 
   VoiceStatus get status => _status;
@@ -159,8 +163,11 @@ class LiveKitVoiceService {
     }
   }
 
-  Future<void> _connectWithFreshToken(int generation) async {
-    final grant = await _fetchToken();
+  Future<void> _connectWithFreshToken(
+    int generation, {
+    _LiveKitGrant? prefetchedGrant,
+  }) async {
+    final grant = prefetchedGrant ?? await _fetchTokenWithSeatRetry(generation);
     if (generation != _generation) {
       throw StateError('Voice join superseded');
     }
@@ -290,6 +297,49 @@ class LiveKitVoiceService {
     throw StateError('Voice token request failed');
   }
 
+  /// Retries a token fetch while the token server answers 403.
+  ///
+  /// Genuine race this fixes: taking a seat writes Firestore
+  /// (unawaited, so the other phone sees the seat fast) and
+  /// immediately asks voice to publish. The token server re-checks
+  /// the Firestore member doc, which may not show the seat yet, so
+  /// it answered 403 "Take a mic seat before publishing voice".
+  /// That single 403 used to surface as a voice error and the
+  /// hybrid router fell back to the WebRTC mesh for the whole room
+  /// session - voice neither way, even though LiveKit and the
+  /// token server were both healthy. The same race hit the first
+  /// join when the member doc was still landing. A 403 here is
+  /// usually "seat/member write not visible yet", so retry with
+  /// backoff; every other failure is final.
+  static Future<T> retryOnSeatNotVisible<T>(
+    Future<T> Function() attempt, {
+    List<Duration> delays = const [
+      Duration(milliseconds: 700),
+      Duration(milliseconds: 1400),
+      Duration(milliseconds: 2800),
+      Duration(milliseconds: 4000),
+    ],
+  }) async {
+    for (var i = 0; ; i++) {
+      try {
+        return await attempt();
+      } on LiveKitTokenRequestException catch (error) {
+        if (error.statusCode != 403 || i >= delays.length) rethrow;
+        await Future<void>.delayed(delays[i]);
+      }
+    }
+  }
+
+  Future<_LiveKitGrant> _fetchTokenWithSeatRetry(int generation) {
+    final seatedAtStart = _localSeated;
+    return retryOnSeatNotVisible(() async {
+      if (generation != _generation || _localSeated != seatedAtStart) {
+        throw StateError('Voice join superseded');
+      }
+      return _fetchToken();
+    });
+  }
+
   /// Short-lived LiveKit token + server URL from the secure
   /// endpoint. Throws with a readable message on any failure so
   /// start() can fall back instead of joining silently.
@@ -326,7 +376,7 @@ class LiveKitVoiceService {
       ),
     );
     if (response.statusCode != 200) {
-      throw StateError('Voice token request failed (${response.statusCode})');
+      throw LiveKitTokenRequestException(response.statusCode);
     }
     final decoded = jsonDecode(response.body);
     if (decoded is! Map<String, dynamic>) {
@@ -354,6 +404,11 @@ class LiveKitVoiceService {
     required bool localMuted,
     bool requestPermission = false,
   }) async {
+    if (localSeated != _localSeated) {
+      // Fresh seat state gets a fresh publish-retry budget.
+      _publishRetryCount = 0;
+      _publishRetryTimer?.cancel();
+    }
     _localSeated = localSeated;
     _localMuted = localMuted;
     if (requestPermission && localSeated && !localMuted) {
@@ -383,13 +438,35 @@ class LiveKitVoiceService {
   /// Serialized: heartbeat member updates, seat changes and mute
   /// toggles all call this; concurrent runs could race the
   /// seat-change reconnect against itself.
-  Future<void> _syncPublish() {
-    final run = _syncChain.then((_) => _syncPublishNow());
+  Future<void> _syncPublish({bool forceGrantAttempt = false}) {
+    final run = _syncChain.then(
+      (_) => _syncPublishNow(forceGrantAttempt: forceGrantAttempt),
+    );
     _syncChain = run.then((_) {}, onError: (Object _) {});
     return run;
   }
 
-  Future<void> _syncPublishNow() async {
+  /// A transient publish-sync failure (seat write not visible to
+  /// the token server yet, brief network drop during the grant
+  /// reconnect) must not kill LiveKit for the room: the old code
+  /// emitted VoiceStatus.error here and the hybrid router fell
+  /// back to WebRTC permanently. Retry a few times first; only a
+  /// failure that survives every retry is a real error.
+  void _schedulePublishRetry(Object error, {bool countFailure = true}) {
+    _lastError = 'LiveKit publish update failed: $error';
+    if (!_joined) return;
+    if (countFailure && _publishRetryCount >= 6) {
+      _setStatus(VoiceStatus.error, 'LiveKit publish update failed');
+      return;
+    }
+    if (countFailure) _publishRetryCount++;
+    _publishRetryTimer?.cancel();
+    _publishRetryTimer = Timer(const Duration(seconds: 3), () {
+      if (_joined) unawaited(_syncPublish(forceGrantAttempt: true));
+    });
+  }
+
+  Future<void> _syncPublishNow({bool forceGrantAttempt = false}) async {
     if (!_joined || _room == null) return;
     if (_localSeated && !_localMuted && !_permissionGranted) {
       final permission = await Permission.microphone.status;
@@ -399,34 +476,84 @@ class LiveKitVoiceService {
       if (_tokenCanPublish != null && _tokenCanPublish != _localSeated) {
         // Seat taken/left: the publish grant lives in the token,
         // so re-issue through the server (which re-checks the
-        // Firestore seat) and reconnect with the new grant. Mic
-        // goes off first so leaving a seat stops audio at once.
-        await _setMicEnabled(false);
-        final generation = _generation;
-        _intentionalDisconnect = true;
-        try {
-          await _room?.disconnect();
-          await _listener?.dispose();
-          _room = null;
-          _listener = null;
-          await _connectWithFreshToken(generation);
-        } finally {
-          _intentionalDisconnect = false;
+        // Firestore seat) and reconnect with the new grant.
+        //
+        // Fetch the new token BEFORE disconnecting: the seat write
+        // may not be visible to the server yet (403, retried in
+        // _fetchTokenWithSeatRetry), and disconnecting first left
+        // the user out of the LiveKit room - hearing nobody - for
+        // the whole retry, or for good when the fetch failed.
+        // Leaving a seat still stops audio at once via mic-off.
+        if (!_localSeated) await _setMicEnabled(false);
+        final lastAttempt = _lastGrantAttemptAt;
+        final coolingDown =
+            !forceGrantAttempt &&
+            lastAttempt != null &&
+            _lastGrantAttemptSeated == _localSeated &&
+            DateTime.now().difference(lastAttempt) <
+                const Duration(seconds: 8);
+        if (coolingDown) {
+          // Heartbeat/member snapshots call this constantly; do
+          // not hammer the token server (or disconnect-loop) while
+          // a grant attempt for this same seat state is fresh.
+          // The scheduled retry makes the next attempt.
+          _schedulePublishRetry(
+            'publish grant not ready yet',
+            countFailure: false,
+          );
+          return;
         }
+        _lastGrantAttemptAt = DateTime.now();
+        _lastGrantAttemptSeated = _localSeated;
+        final generation = _generation;
+        final grant = await _fetchTokenWithSeatRetry(generation);
         if (generation != _generation) return;
-        await _applySpeakerRoute();
+        if (_tokenCanPublish == _localSeated) {
+          // Seat flipped back while fetching; current grant is
+          // already right, keep the existing connection.
+        } else if (grant.canPublish != _localSeated) {
+          // Seat changed again while fetching, so this grant is
+          // already stale; the next sync fetches the right one.
+          _schedulePublishRetry('seat changed during grant fetch');
+          return;
+        } else {
+          await _setMicEnabled(false);
+          _intentionalDisconnect = true;
+          try {
+            await _room?.disconnect();
+            await _listener?.dispose();
+            _room = null;
+            _listener = null;
+            await _connectWithFreshToken(
+              generation,
+              prefetchedGrant: grant,
+            );
+          } finally {
+            _intentionalDisconnect = false;
+          }
+          if (generation != _generation) return;
+          await _applySpeakerRoute();
+        }
       }
+      // Never enable the mic without the publish grant: on a
+      // subscribe-only token setMicrophoneEnabled throws, which
+      // used to be reported as a fatal voice error.
       final shouldPublish =
-          _localSeated && !_localMuted && _permissionGranted;
+          _localSeated &&
+          !_localMuted &&
+          _permissionGranted &&
+          _tokenCanPublish == true;
       await _setMicEnabled(shouldPublish);
       _publishing = shouldPublish;
+      _publishRetryCount = 0;
+      _publishRetryTimer?.cancel();
       if (!shouldPublish && _myUid != null) {
         _levels[_myUid!] = 0;
         _emitSpeaking();
       }
     } catch (error) {
       _publishing = false;
-      _setStatus(VoiceStatus.error, 'LiveKit publish update failed');
+      _schedulePublishRetry(error);
     }
   }
 
@@ -463,6 +590,11 @@ class LiveKitVoiceService {
     _generation++;
     _levelTimer?.cancel();
     _levelTimer = null;
+    _publishRetryTimer?.cancel();
+    _publishRetryTimer = null;
+    _publishRetryCount = 0;
+    _lastGrantAttemptAt = null;
+    _lastGrantAttemptSeated = null;
     _joined = false;
     _joining = false;
     _publishing = false;
@@ -494,6 +626,18 @@ class LiveKitVoiceService {
   void dispose() {
     unawaited(stop());
   }
+}
+
+/// Token endpoint answered non-200. 403 usually means the
+/// Firestore seat/member write is not visible to the token server
+/// yet and is retried; other codes are final.
+class LiveKitTokenRequestException implements Exception {
+  const LiveKitTokenRequestException(this.statusCode);
+
+  final int statusCode;
+
+  @override
+  String toString() => 'Voice token request failed ($statusCode)';
 }
 
 class _LiveKitGrant {
