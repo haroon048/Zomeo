@@ -101,6 +101,38 @@ void main() {
     expect(rules, contains('data.baseCoins == data.depositUsd * 40000'));
     expect(rules, contains('data.vipTier >= 1 && data.vipTier <= 4'));
     expect(rules, contains("'coin_seller_recharge'"));
+    // Separate Coin Seller wallet: sale deducts there, never the
+    // personal wallet; manager load + own move-in are the only
+    // ways the balance grows.
+    expect(service, contains("collection('coinSellerWallets')"));
+    expect(service, contains('sellerWalletStream'));
+    expect(service, contains('moveOwnCoins'));
+    expect(service, contains("collection('coinSellerWalletLedger')"));
+    expect(rules, contains('match /coinSellerWallets/{uid}'));
+    expect(rules, contains('match /coinSellerWalletLedger/{ledgerId}'));
+    expect(rules, contains("'manager_load'"));
+    expect(rules, contains("'own_move_in'"));
+    final manager = File(
+      'lib/services/manager_service.dart',
+    ).readAsStringSync();
+    expect(manager, contains('loadCoinSellerWallet'));
+    final panel = File(
+      'lib/views/coin_seller/coin_seller_panel_screen.dart',
+    ).readAsStringSync();
+    expect(panel, contains('Coin Seller wallet'));
+    expect(panel, contains('Personal wallet'));
+    expect(panel, contains('Load Coin Seller Wallet'));
+    expect(panel, contains('CoinIcon'));
+    // Transfer to a fresh ID creates the recipient wallet in the
+    // same transaction instead of failing.
+    expect(service, contains('100000 + totalCoins'));
+    // Other user's profile level badges: wallet stream must not
+    // be a cached broadcast stream that dies on first error.
+    final economy = File(
+      'lib/services/economy_service.dart',
+    ).readAsStringSync();
+    expect(economy, isNot(contains('asBroadcastStream')));
+    expect(economy, isNot(contains('_walletStreams')));
     // Pack amounts in rules match the app sheet exactly.
     for (final pack in DepositReward.sheet) {
       expect(rules, contains('data.depositUsd == ${pack.depositUsd}'));
@@ -124,7 +156,7 @@ void main() {
     ).readAsStringSync();
     for (final label in [
       'Transfer Coins',
-      'My Coins Balance',
+      'Coin Seller Wallet Balance',
       'Available to Transfer',
       'Recipient',
       'Enter User ID',

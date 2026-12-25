@@ -641,6 +641,20 @@ class ManagerService {
       'updatedAt': FieldValue.serverTimestamp(),
     });
     if (!syncRoles || !syncSuperAdmin) return;
+    if (hasGm && manager.isGlobalManager) {
+      // Same repair as Super Admin below: ticking the Global
+      // Manager tag in Tag & Frame Powers must also create the
+      // adminUsers role, or the panel row never shows for that ID.
+      if (await _adminRoleOf(target.uid) != 'globalmanager') {
+        final refreshed = await findUser(target.uid) ?? target;
+        await grantRole(
+          manager: manager,
+          target: refreshed,
+          role: 'globalmanager',
+          country: '',
+        );
+      }
+    }
     if (hasSuperAdmin && (manager.isGlobalManager || manager.isPanelManager)) {
       // Repair older grants too: tag already present but the
       // adminUsers panel role missing must still be created.
@@ -873,6 +887,53 @@ class ManagerService {
         'label': 'Free coins from manager panel',
         'amountCoins': amount,
         'amountBeans': 0,
+        'relatedId': txId,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    });
+  }
+
+  /// Load a Coin Seller's separate selling wallet. This is the
+  /// stock a Coin Seller sells/transfers from; it never touches
+  /// the seller's personal wallet balance.
+  Future<void> loadCoinSellerWallet({
+    required AdminUser manager,
+    required UserProfile target,
+    required int amount,
+  }) async {
+    _requireGlobal(manager, 'load a Coin Seller wallet');
+    _scope(manager, target);
+    if (amount < 1 || amount > 100000000) {
+      throw Exception('Coins must be between 1 and 100,000,000.');
+    }
+    final txId =
+        'coin_seller_load_${manager.uid}_${DateTime.now().millisecondsSinceEpoch}';
+    final walletRef = _db.collection('coinSellerWallets').doc(target.uid);
+    final ledgerRef = _db.collection('coinSellerWalletLedger').doc(txId);
+    await _db.runTransaction((transaction) async {
+      final wallet = await transaction.get(walletRef);
+      int num_(String key) => (wallet.data()?[key] as num?)?.toInt() ?? 0;
+      final data = {
+        'uid': target.uid,
+        'coins': num_('coins') + amount,
+        'totalLoaded': num_('totalLoaded') + amount,
+        'totalSold': num_('totalSold'),
+        'lastTransactionId': txId,
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+      if (wallet.exists) {
+        transaction.update(walletRef, data);
+      } else {
+        transaction.set(walletRef, {
+          ...data,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
+      transaction.set(ledgerRef, {
+        'uid': target.uid,
+        'type': 'manager_load',
+        'label': 'Coin Seller wallet loaded by Global Manager',
+        'amountCoins': amount,
         'relatedId': txId,
         'createdAt': FieldValue.serverTimestamp(),
       });

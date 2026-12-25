@@ -18,7 +18,8 @@ import '../../widgets/pro_widgets.dart';
 /// FREE, Add a Note (Optional) 0/100, Total Deduction, Confirm
 /// Transfer and Secure & Instant Transfer. App red/gold theme.
 ///
-/// The transfer is real: coins leave the seller wallet and reach
+/// The transfer is real: coins leave the separate Coin Seller
+/// wallet (never personal coins) and reach
 /// the recipient wallet in one transaction, with the note saved
 /// on the sale receipt and shown in the recipient notification.
 class TransferCoinsScreen extends StatefulWidget {
@@ -40,6 +41,7 @@ class _TransferCoinsScreenState extends State<TransferCoinsScreen> {
   bool _busy = false;
   String _message = '';
   bool _messageOk = false;
+  int _sellerCoins = 0;
 
   @override
   void dispose() {
@@ -115,7 +117,7 @@ class _TransferCoinsScreenState extends State<TransferCoinsScreen> {
       });
       return;
     }
-    final error = CoinSellerService.transferError(_amount, state.coins);
+    final error = CoinSellerService.transferError(_amount, _sellerCoins);
     if (error != null) {
       setState(() {
         _message = error;
@@ -130,7 +132,7 @@ class _TransferCoinsScreenState extends State<TransferCoinsScreen> {
         backgroundColor: AppTheme.card2,
         title: Text('Confirm Transfer', style: AppTheme.display(18)),
         content: Text(
-          '${_num(_amount)} coins will be deducted from your wallet '
+          '${_num(_amount)} coins will be deducted from your Coin Seller wallet '
           'and sent to ${recipient.nickname} '
           '(ID ${recipient.zomeoId.isEmpty ? '-' : recipient.zomeoId}).'
           '${note.isEmpty ? '' : '\n\nNote: $note'}'
@@ -213,7 +215,13 @@ class _TransferCoinsScreenState extends State<TransferCoinsScreen> {
             children: [
               _header(profile),
               const SizedBox(height: 16),
-              _balanceCard(state.coins),
+              StreamBuilder<CoinSellerWallet>(
+                stream: _service.sellerWalletStream(profile?.uid ?? ''),
+                builder: (context, snapshot) {
+                  _sellerCoins = snapshot.data?.coins ?? 0;
+                  return _balanceCard(_sellerCoins);
+                },
+              ),
               if (_message.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 Container(
@@ -388,10 +396,9 @@ class _TransferCoinsScreenState extends State<TransferCoinsScreen> {
               shape: BoxShape.circle,
               gradient: AppTheme.goldGradient,
             ),
-            child: const Icon(
-              Icons.workspace_premium_rounded,
-              size: 36,
-              color: AppTheme.darkText,
+            child: const Padding(
+              padding: EdgeInsets.all(6),
+              child: CoinIcon(size: 56),
             ),
           ),
           const SizedBox(width: 14),
@@ -400,7 +407,7 @@ class _TransferCoinsScreenState extends State<TransferCoinsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'My Coins Balance',
+                  'Coin Seller Wallet Balance',
                   style: AppTheme.body(
                     13,
                     weight: FontWeight.w700,
@@ -419,11 +426,7 @@ class _TransferCoinsScreenState extends State<TransferCoinsScreen> {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    const Icon(
-                      Icons.monetization_on_rounded,
-                      size: 20,
-                      color: AppTheme.selection,
-                    ),
+                    CoinIcon(size: 20),
                   ],
                 ),
                 const SizedBox(height: 6),
@@ -467,26 +470,11 @@ class _TransferCoinsScreenState extends State<TransferCoinsScreen> {
           ),
           const Column(
             children: [
-              Icon(
-                Icons.monetization_on_rounded,
-                size: 26,
-                color: AppTheme.selection,
-              ),
+              CoinIcon(size: 30),
               SizedBox(height: 4),
               Row(
                 mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.monetization_on_rounded,
-                    size: 30,
-                    color: AppTheme.gold2,
-                  ),
-                  Icon(
-                    Icons.monetization_on_rounded,
-                    size: 22,
-                    color: AppTheme.selectionDark,
-                  ),
-                ],
+                children: [CoinIcon(size: 34), CoinIcon(size: 24)],
               ),
             ],
           ),
@@ -834,11 +822,7 @@ class _TransferCoinsScreenState extends State<TransferCoinsScreen> {
               ),
             ),
             const SizedBox(width: 5),
-            Icon(
-              Icons.monetization_on_rounded,
-              size: 16,
-              color: selected ? AppTheme.darkText : AppTheme.selection,
-            ),
+            const CoinIcon(size: 18),
           ],
         ),
       ),
@@ -848,11 +832,7 @@ class _TransferCoinsScreenState extends State<TransferCoinsScreen> {
   Widget _sendFeeRow() {
     return Row(
       children: [
-        const Icon(
-          Icons.monetization_on_rounded,
-          size: 30,
-          color: AppTheme.selection,
-        ),
+        CoinIcon(size: 30),
         const SizedBox(width: 10),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -979,11 +959,7 @@ class _TransferCoinsScreenState extends State<TransferCoinsScreen> {
             style: AppTheme.display(20, color: AppTheme.selection),
           ),
           const SizedBox(width: 6),
-          const Icon(
-            Icons.monetization_on_rounded,
-            size: 20,
-            color: AppTheme.selection,
-          ),
+          CoinIcon(size: 20),
         ],
       ),
     );

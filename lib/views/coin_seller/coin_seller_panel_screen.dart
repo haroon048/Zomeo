@@ -15,7 +15,8 @@ import 'transfer_coins_screen.dart';
 
 /// Coin Seller panel. Only an ID with the Coin Seller tag/frame
 /// (or the Global Manager) sees it. The seller recharges a buyer
-/// ID from their own wallet: Dollar Coin Reward Sheet packs with
+/// ID from their separate Coin Seller wallet: Dollar Coin Reward
+/// Sheet packs with
 /// commission coins + automatic VIP reward, custom dollar/coin
 /// recharge at 1 Dollar = 40,000 Coins, and VIP 1 to VIP 4 grant.
 class CoinSellerPanelScreen extends StatefulWidget {
@@ -32,6 +33,7 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
   final _manager = ManagerService();
   final _buyerController = TextEditingController();
   final _amountController = TextEditingController();
+  final _moveController = TextEditingController();
 
   UserProfile? _buyer;
   bool _searching = false;
@@ -45,6 +47,7 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
   void dispose() {
     _buyerController.dispose();
     _amountController.dispose();
+    _moveController.dispose();
     super.dispose();
   }
 
@@ -142,7 +145,7 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
     final ok = await _confirm(
       'Recharge ${buyer.nickname}?',
       '$summary\n\n${_num(_summaryCoins)} coins will be deducted from '
-          'your seller wallet and credited to ID '
+          'your Coin Seller wallet and credited to ID '
           '${buyer.zomeoId.isEmpty ? buyer.uid : buyer.zomeoId}.',
     );
     if (!ok || !mounted) return;
@@ -178,6 +181,47 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _message = friendlyErrorText('Recharge failed', e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _moveOwnCoins() async {
+    final state = context.read<AppState>();
+    final seller = state.myProfile;
+    if (seller == null) return;
+    final coins =
+        int.tryParse(_moveController.text.replaceAll(',', '').trim()) ?? 0;
+    if (coins < 1) {
+      setState(
+        () => _message =
+            'Enter the coins to move into your '
+            'Coin Seller wallet.',
+      );
+      return;
+    }
+    final ok = await _confirm(
+      'Move coins to Coin Seller wallet?',
+      '${_num(coins)} coins will move from your personal wallet '
+          'into your separate Coin Seller wallet. Recharge and '
+          'Transfer deduct only from the Coin Seller wallet.',
+    );
+    if (!ok || !mounted) return;
+    setState(() {
+      _busy = true;
+      _message = '';
+    });
+    try {
+      await _service.moveOwnCoins(seller: seller, coins: coins);
+      if (!mounted) return;
+      setState(() {
+        _message =
+            'Done. ${_num(coins)} coins moved into your Coin Seller wallet.';
+        _moveController.clear();
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _message = friendlyErrorText('Move failed', e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -243,182 +287,242 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
       backgroundColor: AppTheme.bg,
       appBar: appBar,
       body: ProBackground(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-          children: [
-            _sellerHeader(state, profile),
-            const SizedBox(height: 14),
-            InkWell(
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const TransferCoinsScreen(),
-                ),
-              ),
-              borderRadius: BorderRadius.circular(16),
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  gradient: AppTheme.goldGradient,
+        child: StreamBuilder<CoinSellerWallet>(
+          stream: _service.sellerWalletStream(profile?.uid ?? ''),
+          builder: (context, walletSnapshot) {
+            final sellerWallet =
+                walletSnapshot.data ?? const CoinSellerWallet();
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+              children: [
+                _sellerHeader(state, profile, sellerWallet),
+                const SizedBox(height: 14),
+                _moveCoinsCard(state),
+                const SizedBox(height: 14),
+                InkWell(
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const TransferCoinsScreen(),
+                    ),
+                  ),
                   borderRadius: BorderRadius.circular(16),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(
-                      Icons.swap_horiz_rounded,
-                      size: 24,
-                      color: AppTheme.darkText,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      gradient: AppTheme.goldGradient,
+                      borderRadius: BorderRadius.circular(16),
                     ),
-                    const SizedBox(width: 10),
-                    Text(
-                      'Transfer Coins',
-                      style: AppTheme.display(18, color: AppTheme.darkText),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.swap_horiz_rounded,
+                          size: 24,
+                          color: AppTheme.darkText,
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          'Transfer Coins',
+                          style: AppTheme.display(18, color: AppTheme.darkText),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
-            ),
-            if (_message.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              ProCard(
-                padding: const EdgeInsets.all(14),
-                child: Text(
-                  _message,
-                  style: AppTheme.body(
-                    13.5,
-                    weight: FontWeight.w700,
-                    color: AppTheme.champagne,
                   ),
                 ),
-              ),
-            ],
-            const SizedBox(height: 14),
-            PanelCard(
-              title: 'Find Buyer',
-              subtitle: 'Mini Voice Party ID, email or name',
-              icon: Icons.person_search_outlined,
-              children: [
-                Row(
+                if (_message.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  ProCard(
+                    padding: const EdgeInsets.all(14),
+                    child: Text(
+                      _message,
+                      style: AppTheme.body(
+                        13.5,
+                        weight: FontWeight.w700,
+                        color: AppTheme.champagne,
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 14),
+                PanelCard(
+                  title: 'Find Buyer',
+                  subtitle: 'Mini Voice Party ID, email or name',
+                  icon: Icons.person_search_outlined,
                   children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _buyerController,
-                        keyboardType: TextInputType.text,
-                        textInputAction: TextInputAction.search,
-                        onSubmitted: (_) => _findBuyer(),
-                        decoration: const InputDecoration(
-                          hintText: 'Buyer ID',
-                          prefixIcon: Icon(Icons.badge_outlined),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _buyerController,
+                            keyboardType: TextInputType.text,
+                            textInputAction: TextInputAction.search,
+                            onSubmitted: (_) => _findBuyer(),
+                            decoration: const InputDecoration(
+                              hintText: 'Buyer ID',
+                              prefixIcon: Icon(Icons.badge_outlined),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        GoldButton(
+                          label: _searching ? 'Finding...' : 'Find',
+                          small: true,
+                          onPressed: _searching ? null : _findBuyer,
+                        ),
+                      ],
+                    ),
+                    if (_buyer != null) ...[
+                      const SizedBox(height: 12),
+                      _buyerCard(_buyer!),
+                    ],
+                  ],
+                ),
+                PanelCard(
+                  title: 'Coins Recharge',
+                  subtitle:
+                      '1 Dollar = 40,000 Coins • paid from Coin Seller wallet',
+                  icon: Icons.monetization_on_outlined,
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        _modeChip(_RechargeMode.pack, 'Reward packs'),
+                        _modeChip(_RechargeMode.dollars, 'Custom dollars'),
+                        _modeChip(_RechargeMode.coins, 'Custom coins'),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    if (_mode == _RechargeMode.pack)
+                      ...DepositReward.sheet.asMap().entries.map(
+                        (entry) => _packTile(entry.key, entry.value),
+                      )
+                    else
+                      TextField(
+                        controller: _amountController,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
+                        onChanged: (_) => setState(() {}),
+                        decoration: InputDecoration(
+                          hintText: _mode == _RechargeMode.dollars
+                              ? 'Dollar amount'
+                              : 'Coin amount',
+                          prefixIcon: _mode == _RechargeMode.dollars
+                              ? const Icon(Icons.attach_money_rounded)
+                              : const Padding(
+                                  padding: EdgeInsets.all(10),
+                                  child: CoinIcon(size: 24),
+                                ),
+                          suffixText: _mode == _RechargeMode.dollars
+                              ? '= ${_num(_summaryCoins)} coins'
+                              : 'coins',
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    GoldButton(
-                      label: _searching ? 'Finding...' : 'Find',
-                      small: true,
-                      onPressed: _searching ? null : _findBuyer,
-                    ),
-                  ],
-                ),
-                if (_buyer != null) ...[
-                  const SizedBox(height: 12),
-                  _buyerCard(_buyer!),
-                ],
-              ],
-            ),
-            PanelCard(
-              title: 'Coins Recharge',
-              subtitle: '1 Dollar = 40,000 Coins • paid from your wallet',
-              icon: Icons.monetization_on_outlined,
-              children: [
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    _modeChip(_RechargeMode.pack, 'Reward packs'),
-                    _modeChip(_RechargeMode.dollars, 'Custom dollars'),
-                    _modeChip(_RechargeMode.coins, 'Custom coins'),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                if (_mode == _RechargeMode.pack)
-                  ...DepositReward.sheet.asMap().entries.map(
-                    (entry) => _packTile(entry.key, entry.value),
-                  )
-                else
-                  TextField(
-                    controller: _amountController,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    onChanged: (_) => setState(() {}),
-                    decoration: InputDecoration(
-                      hintText: _mode == _RechargeMode.dollars
-                          ? 'Dollar amount'
-                          : 'Coin amount',
-                      prefixIcon: Icon(
-                        _mode == _RechargeMode.dollars
-                            ? Icons.attach_money_rounded
-                            : Icons.monetization_on_outlined,
+                    const SizedBox(height: 14),
+                    _summaryRow(sellerWallet.coins),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: GoldButton(
+                        label: _busy ? 'Please wait...' : 'Recharge Buyer',
+                        onPressed: _busy ? null : _recharge,
                       ),
-                      suffixText: _mode == _RechargeMode.dollars
-                          ? '= ${_num(_summaryCoins)} coins'
-                          : 'coins',
                     ),
-                  ),
-                const SizedBox(height: 14),
-                _summaryRow(state),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: GoldButton(
-                    label: _busy ? 'Please wait...' : 'Recharge Buyer',
-                    onPressed: _busy ? null : _recharge,
-                  ),
-                ),
-              ],
-            ),
-            PanelCard(
-              title: 'VIP 1 to VIP 4',
-              subtitle:
-                  'Coin Seller VIP grant • ${CoinSellerService.manualVipDays} days',
-              icon: Icons.workspace_premium_outlined,
-              children: [
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (var tier = 1; tier <= 4; tier++)
-                      ChoiceChip(
-                        label: Text('VIP $tier'),
-                        selected: _vipTier == tier,
-                        onSelected: (_) => setState(() => _vipTier = tier),
-                      ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: GoldButton(
-                    label: _busy ? 'Please wait...' : 'Give VIP $_vipTier',
-                    onPressed: _busy ? null : _grantVip,
-                  ),
+                PanelCard(
+                  title: 'VIP 1 to VIP 4',
+                  subtitle:
+                      'Coin Seller VIP grant • ${CoinSellerService.manualVipDays} days',
+                  icon: Icons.workspace_premium_outlined,
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (var tier = 1; tier <= 4; tier++)
+                          ChoiceChip(
+                            label: Text('VIP $tier'),
+                            selected: _vipTier == tier,
+                            onSelected: (_) => setState(() => _vipTier = tier),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: GoldButton(
+                        label: _busy ? 'Please wait...' : 'Give VIP $_vipTier',
+                        onPressed: _busy ? null : _grantVip,
+                      ),
+                    ),
+                  ],
+                ),
+                PanelCard(
+                  title: 'Recent Sales',
+                  subtitle: 'Your latest coin recharges and VIP grants',
+                  icon: Icons.receipt_long_outlined,
+                  children: [_salesList(profile?.uid ?? '')],
                 ),
               ],
-            ),
-            PanelCard(
-              title: 'Recent Sales',
-              subtitle: 'Your latest coin recharges and VIP grants',
-              icon: Icons.receipt_long_outlined,
-              children: [_salesList(profile?.uid ?? '')],
-            ),
-          ],
+            );
+          },
         ),
       ),
     );
   }
 
-  Widget _sellerHeader(AppState state, UserProfile? profile) {
+  Widget _moveCoinsCard(AppState state) {
+    return PanelCard(
+      title: 'Load Coin Seller Wallet',
+      subtitle:
+          'Separate selling wallet • personal balance ${_num(state.coins)} coins',
+      icon: Icons.account_balance_wallet_outlined,
+      children: [
+        Row(
+          children: [
+            const CoinIcon(size: 30),
+            const SizedBox(width: 10),
+            Expanded(
+              child: TextField(
+                controller: _moveController,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: const InputDecoration(
+                  hintText: 'Coins to move from personal wallet',
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            GoldButton(
+              label: _busy ? 'Please wait...' : 'Move Coins',
+              small: true,
+              onPressed: _busy ? null : _moveOwnCoins,
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'The Global Manager can also load this wallet from the '
+          'Global Manager Panel. Sales never touch personal coins.',
+          style: AppTheme.body(
+            12.5,
+            weight: FontWeight.w600,
+            color: AppTheme.muted,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _sellerHeader(
+    AppState state,
+    UserProfile? profile,
+    CoinSellerWallet sellerWallet,
+  ) {
     return ProCard(
       padding: const EdgeInsets.all(18),
       child: Column(
@@ -466,26 +570,28 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
             children: [
               Expanded(
                 child: _statBox(
-                  'Seller wallet',
-                  '${_num(state.coins)} coins',
+                  'Coin Seller wallet',
+                  '${_num(sellerWallet.coins)} coins',
                   Icons.account_balance_wallet_outlined,
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: _statBox(
-                  'Wallet value',
-                  DollarMath.usdFromCoins(state.coins),
-                  Icons.attach_money_rounded,
+                  'Personal wallet',
+                  '${_num(state.coins)} coins',
+                  Icons.person_outline_rounded,
                 ),
               ),
             ],
           ),
           const SizedBox(height: 10),
           Text(
-            'Recharge coins are deducted from your seller wallet and '
-            'credited to the buyer instantly. Pack commission coins '
-            'and the VIP reward are applied automatically.',
+            'Recharge and Transfer deduct only from the separate Coin '
+            'Seller wallet (${_num(sellerWallet.coins)} coins, '
+            '${DollarMath.usdFromCoins(sellerWallet.coins)}), never from '
+            'your personal wallet. Pack commission coins and the VIP '
+            'reward are applied automatically.',
             style: AppTheme.body(
               12.5,
               weight: FontWeight.w600,
@@ -690,8 +796,8 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
     );
   }
 
-  Widget _summaryRow(AppState state) {
-    final enough = _summaryCoins > 0 && _summaryCoins <= state.coins;
+  Widget _summaryRow(int sellerCoins) {
+    final enough = _summaryCoins > 0 && _summaryCoins <= sellerCoins;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -715,6 +821,8 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
               ),
             ),
           ),
+          const CoinIcon(size: 24),
+          const SizedBox(width: 6),
           Text(
             '${_num(_summaryCoins)} coins',
             style: AppTheme.display(

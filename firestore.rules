@@ -226,6 +226,12 @@ return isGlobalManager()
 function coinSellerSalePath(saleId) {
 return /databases/$(database)/documents/coinSellerSales/$(saleId);
 }
+function coinSellerWalletPath(uid) {
+return /databases/$(database)/documents/coinSellerWallets/$(uid);
+}
+function coinSellerLedgerPath(id) {
+return /databases/$(database)/documents/coinSellerWalletLedger/$(id);
+}
 function validCoinSellerAmounts(data) {
 return data.depositUsd is int
 && data.baseCoins is int
@@ -2068,12 +2074,12 @@ allow create: if signedIn()
 && nd().nickname == profileData(uid).get('nickname', '')
 && nd().country == profileData(uid).get('country', '')
 && nd().level == profileData(uid).get('level', 1)
-&& nd().coins == 100000
 && nd().lastDailyCheckInDate == ''
 && (
 (
 isSelf(uid)
 && profileData(uid).get('isAnonymous', false) != true
+&& nd().coins == 100000
 && nd().beans == 0
 && nd().totalGiftSent == 0
 && nd().totalGiftReceived == 0
@@ -2082,12 +2088,29 @@ isSelf(uid)
 )
 || (
 uid != au()
+&& nd().coins == 100000
 && newGift(nd().lastTransactionId)
 && getAfter(giftPath(nd().lastTransactionId)).data.senderUid == au()
 && getAfter(giftPath(nd().lastTransactionId)).data.recipientUid == uid
 && nd().beans == getAfter(giftPath(nd().lastTransactionId)).data.beansEarned
 && nd().totalGiftSent == 0
 && nd().totalGiftReceived == getAfter(giftPath(nd().lastTransactionId)).data.totalCoins
+)
+|| (
+uid != au()
+&& isCoinSeller()
+&& nd().beans == 0
+&& nd().totalGiftSent == 0
+&& nd().totalGiftReceived == 0
+&& existsAfter(ledgerPath(nd().lastTransactionId))
+&& getAfter(ledgerPath(nd().lastTransactionId)).data.type == 'coin_recharge'
+&& getAfter(ledgerPath(nd().lastTransactionId)).data.uid == uid
+&& nd().lastTransactionId == getAfter(ledgerPath(nd().lastTransactionId)).data.relatedId + '_buyer'
+&& existsAfter(coinSellerSalePath(getAfter(ledgerPath(nd().lastTransactionId)).data.relatedId))
+&& getAfter(coinSellerSalePath(getAfter(ledgerPath(nd().lastTransactionId)).data.relatedId)).data.sellerUid == au()
+&& getAfter(coinSellerSalePath(getAfter(ledgerPath(nd().lastTransactionId)).data.relatedId)).data.buyerUid == uid
+&& nd().coins == 100000
++ getAfter(coinSellerSalePath(getAfter(ledgerPath(nd().lastTransactionId)).data.relatedId)).data.totalCoins
 )
 );
 allow update: if signedIn()
@@ -2301,14 +2324,18 @@ isSelf(uid)
 ])
 && newLedger(nd().lastTransactionId)
 && getAfter(ledgerPath(nd().lastTransactionId)).data.uid == uid
-&& getAfter(ledgerPath(nd().lastTransactionId)).data.type == 'coin_seller_sale'
+&& getAfter(ledgerPath(nd().lastTransactionId)).data.type == 'coin_seller_wallet_move'
 && nd().coins == od().get('coins', 0)
 + getAfter(ledgerPath(nd().lastTransactionId)).data.amountCoins
 && nd().coins >= 0
-&& existsAfter(coinSellerSalePath(getAfter(ledgerPath(nd().lastTransactionId)).data.relatedId))
-&& getAfter(coinSellerSalePath(getAfter(ledgerPath(nd().lastTransactionId)).data.relatedId)).data.sellerUid == uid
-&& getAfter(coinSellerSalePath(getAfter(ledgerPath(nd().lastTransactionId)).data.relatedId)).data.totalCoins
+&& getAfter(ledgerPath(nd().lastTransactionId)).data.amountCoins <= -1
+&& existsAfter(coinSellerLedgerPath(getAfter(ledgerPath(nd().lastTransactionId)).data.relatedId))
+&& getAfter(coinSellerLedgerPath(getAfter(ledgerPath(nd().lastTransactionId)).data.relatedId)).data.uid == uid
+&& getAfter(coinSellerLedgerPath(getAfter(ledgerPath(nd().lastTransactionId)).data.relatedId)).data.type == 'own_move_in'
+&& getAfter(coinSellerLedgerPath(getAfter(ledgerPath(nd().lastTransactionId)).data.relatedId)).data.amountCoins
 == -getAfter(ledgerPath(nd().lastTransactionId)).data.amountCoins
+&& getAfter(coinSellerWalletPath(uid)).data.get('lastTransactionId', '')
+== getAfter(ledgerPath(nd().lastTransactionId)).data.relatedId
 );
 allow update: if signedIn()
 && nd().get('uid', uid) == uid
@@ -2614,19 +2641,21 @@ allow create: if signedIn()
 && nd().label.size() >= 1
 && nd().label.size() <= 140
 && (
-nd().type == 'coin_seller_sale'
+nd().type == 'coin_seller_wallet_move'
 && isSelf(nd().uid)
 && isCoinSeller()
-&& ledgerId == nd().relatedId + '_seller'
+&& ledgerId == nd().relatedId + '_personal'
 && nd().amountCoins <= -1
-&& nd().amountCoins >= -63000000
+&& nd().amountCoins >= -10000000
 && nd().amountBeans == 0
-&& existsAfter(coinSellerSalePath(nd().relatedId))
-&& getAfter(coinSellerSalePath(nd().relatedId)).data.sellerUid
-== au()
-&& getAfter(coinSellerSalePath(nd().relatedId)).data.totalCoins
+&& existsAfter(coinSellerLedgerPath(nd().relatedId))
+&& getAfter(coinSellerLedgerPath(nd().relatedId)).data.uid == au()
+&& getAfter(coinSellerLedgerPath(nd().relatedId)).data.type == 'own_move_in'
+&& getAfter(coinSellerLedgerPath(nd().relatedId)).data.amountCoins
 == -nd().amountCoins
 && getAfter(walletPath(au())).data.get('lastTransactionId', '') == ledgerId
+&& getAfter(coinSellerWalletPath(au())).data.get('lastTransactionId', '')
+== nd().relatedId
 );
 allow create: if signedIn()
 && kh([
@@ -2775,6 +2804,86 @@ getAfter(/databases/$(database)/documents/agencyWeeklyClaims/$(nd().relatedId)).
 );
 allow update, delete: if false;
 }
+match /coinSellerWallets/{uid} {
+allow read: if isSelf(uid) || isGlobalManager();
+allow create: if signedIn()
+&& kh(['uid', 'coins', 'totalLoaded', 'totalSold', 'lastTransactionId', 'createdAt', 'updatedAt'])
+&& nd().uid == uid
+&& nd().coins is int && nd().coins >= 1 && nd().coins <= 100000000
+&& nd().totalLoaded == nd().coins
+&& nd().totalSold == 0
+&& existsAfter(coinSellerLedgerPath(nd().lastTransactionId))
+&& getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.uid == uid
+&& getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins == nd().coins
+&& (
+(isSelf(uid) && isCoinSeller()
+&& getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.type == 'own_move_in'
+&& getAfter(walletPath(uid)).data.get('lastTransactionId', '') == nd().lastTransactionId + '_personal')
+|| (isGlobalManager()
+&& getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.type == 'manager_load')
+);
+allow update: if signedIn()
+&& nd().get('uid', uid) == uid
+&& ak().hasOnly(['uid', 'coins', 'totalLoaded', 'totalSold', 'lastTransactionId', 'updatedAt'])
+&& nd().coins is int && nd().coins >= 0
+&& nd().lastTransactionId != od().get('lastTransactionId', '')
+&& existsAfter(coinSellerLedgerPath(nd().lastTransactionId))
+&& getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.uid == uid
+&& (
+(isSelf(uid) && isCoinSeller()
+&& getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.type == 'coin_seller_sale'
+&& nd().coins == od().get('coins', 0) + getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins
+&& getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins <= -1
+&& nd().totalLoaded == od().get('totalLoaded', 0)
+&& nd().totalSold == od().get('totalSold', 0) - getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins
+&& existsAfter(coinSellerSalePath(getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.relatedId))
+&& getAfter(coinSellerSalePath(getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.relatedId)).data.sellerUid == uid
+&& getAfter(coinSellerSalePath(getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.relatedId)).data.totalCoins == -getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins)
+|| (isSelf(uid) && isCoinSeller()
+&& getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.type == 'own_move_in'
+&& nd().coins == od().get('coins', 0) + getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins
+&& getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins >= 1
+&& getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins <= 10000000
+&& nd().totalLoaded == od().get('totalLoaded', 0) + getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins
+&& nd().totalSold == od().get('totalSold', 0)
+&& getAfter(walletPath(uid)).data.get('lastTransactionId', '') == nd().lastTransactionId + '_personal')
+|| (isGlobalManager()
+&& getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.type == 'manager_load'
+&& nd().coins == od().get('coins', 0) + getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins
+&& getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins >= 1
+&& getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins <= 100000000
+&& nd().totalLoaded == od().get('totalLoaded', 0) + getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins
+&& nd().totalSold == od().get('totalSold', 0))
+);
+allow delete: if false;
+}
+match /coinSellerWalletLedger/{ledgerId} {
+allow read: if isGlobalManager()
+|| (signedIn() && od().uid == au());
+allow create: if signedIn()
+&& kh(['uid', 'type', 'label', 'amountCoins', 'relatedId', 'createdAt'])
+&& nd().label is string && nd().label.size() >= 1 && nd().label.size() <= 140
+&& getAfter(coinSellerWalletPath(nd().uid)).data.get('lastTransactionId', '') == ledgerId
+&& (
+(nd().type == 'coin_seller_sale' && isSelf(nd().uid) && isCoinSeller()
+&& ledgerId == nd().relatedId + '_seller'
+&& nd().amountCoins <= -1 && nd().amountCoins >= -63000000
+&& existsAfter(coinSellerSalePath(nd().relatedId))
+&& getAfter(coinSellerSalePath(nd().relatedId)).data.sellerUid == au()
+&& getAfter(coinSellerSalePath(nd().relatedId)).data.totalCoins == -nd().amountCoins)
+|| (nd().type == 'own_move_in' && isSelf(nd().uid) && isCoinSeller()
+&& ledgerId == nd().relatedId
+&& nd().amountCoins >= 1 && nd().amountCoins <= 10000000
+&& getAfter(walletPath(au())).data.get('lastTransactionId', '') == ledgerId + '_personal'
+&& existsAfter(ledgerPath(ledgerId + '_personal'))
+&& getAfter(ledgerPath(ledgerId + '_personal')).data.type == 'coin_seller_wallet_move'
+&& getAfter(ledgerPath(ledgerId + '_personal')).data.amountCoins == -nd().amountCoins)
+|| (nd().type == 'manager_load' && isGlobalManager()
+&& ledgerId == nd().relatedId
+&& nd().amountCoins >= 1 && nd().amountCoins <= 100000000)
+);
+allow update, delete: if false;
+}
 match /coinSellerSales/{saleId} {
 allow get, list: if isGlobalManager()
 || (signedIn()
@@ -2814,14 +2923,14 @@ in ['recharge', 'transfer', 'vip_grant']
 && (
 nd().totalCoins == 0
 || (
-getAfter(walletPath(au())).data.get('lastTransactionId', '')
+getAfter(coinSellerWalletPath(au())).data.get('lastTransactionId', '')
 == saleId + '_seller'
 && getAfter(walletPath(nd().buyerUid)).data.get('lastTransactionId', '')
 == saleId + '_buyer'
-&& existsAfter(ledgerPath(saleId + '_seller'))
-&& getAfter(ledgerPath(saleId + '_seller')).data.type
+&& existsAfter(coinSellerLedgerPath(saleId + '_seller'))
+&& getAfter(coinSellerLedgerPath(saleId + '_seller')).data.type
 == 'coin_seller_sale'
-&& getAfter(ledgerPath(saleId + '_seller')).data.amountCoins
+&& getAfter(coinSellerLedgerPath(saleId + '_seller')).data.amountCoins
 == -nd().totalCoins
 && existsAfter(ledgerPath(saleId + '_buyer'))
 && getAfter(ledgerPath(saleId + '_buyer')).data.type

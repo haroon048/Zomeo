@@ -82,6 +82,27 @@ class ProBackground extends StatelessWidget {
   }
 }
 
+/// Real golden coin artwork used wherever a coin amount is shown,
+/// instead of the plain Material monetization icon.
+class CoinIcon extends StatelessWidget {
+  final double size;
+  const CoinIcon({super.key, this.size = 24});
+
+  @override
+  Widget build(BuildContext context) => Image.asset(
+    'assets/gifts/lucky-coin.webp',
+    width: size,
+    height: size,
+    fit: BoxFit.contain,
+    filterQuality: FilterQuality.high,
+    errorBuilder: (_, _, _) => Icon(
+      Icons.monetization_on_rounded,
+      size: size,
+      color: AppTheme.selection,
+    ),
+  );
+}
+
 class ProCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;

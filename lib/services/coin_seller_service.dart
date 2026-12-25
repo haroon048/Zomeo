@@ -77,14 +77,44 @@ class CoinSellerSale {
   }
 }
 
+/// The Coin Seller's separate selling wallet
+/// (`coinSellerWallets/{uid}`). It is NOT the seller's personal
+/// wallet: personal coins are never touched by a sale, and the
+/// selling balance only grows when the Global Manager loads it
+/// or the seller moves their own coins into it.
+class CoinSellerWallet {
+  final int coins;
+  final int totalLoaded;
+  final int totalSold;
+  const CoinSellerWallet({
+    this.coins = 0,
+    this.totalLoaded = 0,
+    this.totalSold = 0,
+  });
+
+  factory CoinSellerWallet.fromMap(Map<String, dynamic>? data) {
+    int num_(String key) {
+      final v = data?[key];
+      return v is num ? v.toInt() : int.tryParse('$v') ?? 0;
+    }
+
+    return CoinSellerWallet(
+      coins: num_('coins'),
+      totalLoaded: num_('totalLoaded'),
+      totalSold: num_('totalSold'),
+    );
+  }
+}
+
 /// Coin Seller panel logic.
 ///
 /// A Coin Seller (Coin Seller / Coin Seller VIP tag, or the
-/// COIN SELLER frame equipped) sells coins from their own wallet:
-/// the coins are deducted from the seller and credited to the
-/// buyer in one Firestore transaction, with a sale receipt, both
-/// wallet ledger entries and a buyer notification. Coins are
-/// never minted here.
+/// COIN SELLER frame equipped) sells coins from their separate
+/// Coin Seller wallet: the coins are deducted from that wallet
+/// and credited to the buyer's personal wallet in one Firestore
+/// transaction, with a sale receipt, both ledger entries and a
+/// buyer notification. Coins are never minted here, and the
+/// seller's personal wallet balance never changes in a sale.
 ///
 /// Recharge follows the final policy: 1 Dollar = 40,000 Coins.
 /// The Dollar Coin Reward Sheet packs credit base coins +
@@ -120,8 +150,9 @@ class CoinSellerService {
       return 'Enter coins between 1 and 10,000,000.';
     }
     if (coins > balance) {
-      return 'You have $balance coins in your wallet. '
-          'This transfer needs $coins coins.';
+      return 'You have $balance coins in your Coin Seller wallet. '
+          'This transfer needs $coins coins. Load the Coin Seller '
+          'wallet first, then transfer again.';
     }
     return null;
   }
@@ -143,6 +174,92 @@ class CoinSellerService {
 
   String _newId() =>
       'coin_sale_${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
+
+  /// Live separate Coin Seller wallet balance. A seller who has
+  /// never been loaded reads as 0, never as their personal coins.
+  Stream<CoinSellerWallet> sellerWalletStream(String sellerUid) {
+    if (sellerUid.isEmpty) return Stream.value(const CoinSellerWallet());
+    return firestore
+        .collection('coinSellerWallets')
+        .doc(sellerUid)
+        .snapshots()
+        .map((snapshot) => CoinSellerWallet.fromMap(snapshot.data()));
+  }
+
+  /// Move the seller's own personal coins into the separate Coin
+  /// Seller wallet, so they can be sold/transferred from there.
+  /// Personal wallet, seller wallet and both ledger entries move
+  /// in one transaction; no coins are created or lost.
+  Future<void> moveOwnCoins({
+    required UserProfile seller,
+    required int coins,
+  }) async {
+    if (coins < 1 || coins > maxCustomCoins) {
+      throw const CoinSellerException('Enter coins between 1 and 10,000,000.');
+    }
+    final txId = 'coin_seller_move_${_newId()}';
+    final personalRef = firestore.collection('wallets').doc(seller.uid);
+    final sellerWalletRef = firestore
+        .collection('coinSellerWallets')
+        .doc(seller.uid);
+    await firestore.runTransaction((transaction) async {
+      final personal = await transaction.get(personalRef);
+      final sellerWallet = await transaction.get(sellerWalletRef);
+      if (!personal.exists) {
+        throw const CoinSellerException(
+          'Your wallet is not ready yet. Open Wallet once, then try again.',
+        );
+      }
+      final personalCoins = (personal.data()?['coins'] as num?)?.toInt() ?? 0;
+      if (coins > personalCoins) {
+        throw CoinSellerException(
+          'You have $personalCoins coins in your personal wallet. '
+          'This move needs $coins coins.',
+        );
+      }
+      final current = CoinSellerWallet.fromMap(sellerWallet.data());
+      transaction.update(personalRef, {
+        'coins': personalCoins - coins,
+        'lastTransactionId': '${txId}_personal',
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      final sellerData = {
+        'uid': seller.uid,
+        'coins': current.coins + coins,
+        'totalLoaded': current.totalLoaded + coins,
+        'totalSold': current.totalSold,
+        'lastTransactionId': txId,
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+      if (sellerWallet.exists) {
+        transaction.update(sellerWalletRef, sellerData);
+      } else {
+        transaction.set(sellerWalletRef, {
+          ...sellerData,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
+      transaction
+          .set(firestore.collection('walletLedger').doc('${txId}_personal'), {
+            'uid': seller.uid,
+            'type': 'coin_seller_wallet_move',
+            'label': 'Coins moved to Coin Seller wallet',
+            'amountCoins': -coins,
+            'amountBeans': 0,
+            'relatedId': txId,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+      transaction
+          .set(firestore.collection('coinSellerWalletLedger').doc(txId), {
+            'uid': seller.uid,
+            'type': 'own_move_in',
+            'label': 'Coins moved from personal wallet',
+            'amountCoins': coins,
+            'relatedId': txId,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+    });
+  }
 
   Stream<List<CoinSellerSale>> salesStream(String sellerUid) {
     if (sellerUid.isEmpty) return Stream.value(const []);
@@ -301,7 +418,9 @@ class CoinSellerService {
     final totalCoins = baseCoins + commissionCoins;
     final saleId = _newId();
     final saleRef = firestore.collection('coinSellerSales').doc(saleId);
-    final sellerWalletRef = firestore.collection('wallets').doc(seller.uid);
+    final sellerWalletRef = firestore
+        .collection('coinSellerWallets')
+        .doc(seller.uid);
     final buyerWalletRef = firestore.collection('wallets').doc(buyer.uid);
     final buyerRef = firestore.collection('users').doc(buyer.uid);
     final inventoryRef = vipTier > 0
@@ -323,49 +442,69 @@ class CoinSellerService {
           : await transaction.get(inventoryRef);
 
       if (totalCoins > 0) {
-        if (!sellerWallet.exists) {
-          throw const CoinSellerException(
-            'Your wallet is not ready yet. Open Wallet once, then try again.',
-          );
-        }
-        if (buyerWallet == null || !buyerWallet.exists) {
+        // Separate Coin Seller wallet only. A seller who was never
+        // loaded has balance 0 here even if their personal wallet
+        // is full, and the message says exactly how to load it.
+        final sellerBalance = CoinSellerWallet.fromMap(sellerWallet.data());
+        if (totalCoins > sellerBalance.coins) {
           throw CoinSellerException(
-            '${buyer.nickname} has not opened a wallet yet. '
-            '${kind == 'transfer' ? 'Ask the recipient to open Wallet once, then transfer again.' : 'Ask the buyer to open Wallet once, then recharge again.'}',
+            'You have ${sellerBalance.coins} coins in your Coin Seller '
+            'wallet. This ${kind == 'transfer' ? 'transfer' : 'recharge'} '
+            'needs $totalCoins coins. Load the Coin Seller wallet first '
+            '(Global Manager load, or move your own coins into it), '
+            'then try again.',
           );
         }
-        final sellerCoins =
-            (sellerWallet.data()?['coins'] as num?)?.toInt() ?? 0;
-        if (totalCoins > sellerCoins) {
-          throw CoinSellerException(
-            'You have $sellerCoins coins in your seller wallet. '
-            'This ${kind == 'transfer' ? 'transfer' : 'recharge'} '
-            'needs $totalCoins coins.',
-          );
-        }
-        final buyerCoins = (buyerWallet.data()?['coins'] as num?)?.toInt() ?? 0;
         transaction.update(sellerWalletRef, {
-          'coins': sellerCoins - totalCoins,
+          'coins': sellerBalance.coins - totalCoins,
+          'totalLoaded': sellerBalance.totalLoaded,
+          'totalSold': sellerBalance.totalSold + totalCoins,
           'lastTransactionId': '${saleId}_seller',
           'updatedAt': FieldValue.serverTimestamp(),
         });
-        transaction.update(buyerWalletRef, {
-          'coins': buyerCoins + totalCoins,
-          'lastTransactionId': '${saleId}_buyer',
-          'updatedAt': FieldValue.serverTimestamp(),
-        });
-        transaction
-            .set(firestore.collection('walletLedger').doc('${saleId}_seller'), {
-              'uid': seller.uid,
-              'type': 'coin_seller_sale',
-              'label': kind == 'transfer'
-                  ? 'Coins transferred to ${buyer.nickname}'
-                  : 'Coins sold to ${buyer.nickname}',
-              'amountCoins': -totalCoins,
-              'amountBeans': 0,
-              'relatedId': saleId,
-              'createdAt': FieldValue.serverTimestamp(),
-            });
+        if (buyerWallet != null && buyerWallet.exists) {
+          final buyerCoins =
+              (buyerWallet.data()?['coins'] as num?)?.toInt() ?? 0;
+          transaction.update(buyerWalletRef, {
+            'coins': buyerCoins + totalCoins,
+            'lastTransactionId': '${saleId}_buyer',
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+        } else {
+          // Recipient never opened Wallet: create their wallet in
+          // the same transaction (welcome coins + this transfer)
+          // instead of failing the transfer. This was the
+          // "transfer failed" case for fresh IDs.
+          transaction.set(buyerWalletRef, {
+            'uid': buyer.uid,
+            'nickname': buyer.nickname,
+            'country': buyer.country,
+            'level': buyer.level,
+            'coins': 100000 + totalCoins,
+            'beans': 0,
+            'totalGiftSent': 0,
+            'totalGiftReceived': 0,
+            'lastDailyCheckInDate': '',
+            'lastTransactionId': '${saleId}_buyer',
+            'createdAt': FieldValue.serverTimestamp(),
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+        }
+        transaction.set(
+          firestore
+              .collection('coinSellerWalletLedger')
+              .doc('${saleId}_seller'),
+          {
+            'uid': seller.uid,
+            'type': 'coin_seller_sale',
+            'label': kind == 'transfer'
+                ? 'Coins transferred to ${buyer.nickname}'
+                : 'Coins sold to ${buyer.nickname}',
+            'amountCoins': -totalCoins,
+            'relatedId': saleId,
+            'createdAt': FieldValue.serverTimestamp(),
+          },
+        );
         transaction
             .set(firestore.collection('walletLedger').doc('${saleId}_buyer'), {
               'uid': buyer.uid,

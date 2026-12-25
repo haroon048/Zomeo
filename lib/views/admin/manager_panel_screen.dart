@@ -1550,6 +1550,36 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                 await _refreshTarget();
               },
       ),
+      const SizedBox(height: 8),
+      _goldButton(
+        'Load Coin Seller Wallet',
+        _target == null || _busy || !manager.isGlobalManager
+            ? null
+            : () async {
+                final amount = int.tryParse(_coinsCtrl.text.trim()) ?? 0;
+                final ok = await _confirm(
+                  'Load Coin Seller wallet?',
+                  '$amount coins will be loaded into the separate '
+                      'Coin Seller wallet of ${_target!.nickname} '
+                      '(ID ${_target!.zomeoId}). Their personal wallet '
+                      'will not change.',
+                );
+                if (!ok || !mounted) return;
+                await _run(
+                  () => _service.loadCoinSellerWallet(
+                    manager: manager,
+                    target: _target!,
+                    amount: amount,
+                  ),
+                  'Coin Seller wallet loaded with $amount coins.',
+                );
+                await _refreshTarget();
+              },
+      ),
+      _note(
+        'Coin Seller wallet is separate from the personal wallet. '
+        'Recharge and Transfer deduct only from the Coin Seller wallet.',
+      ),
     ]);
   }
 
