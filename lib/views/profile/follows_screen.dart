@@ -66,6 +66,19 @@ class _ProfileStatsScreenState extends State<ProfileStatsScreen> {
   final _busyUids = <String>{};
   String _profilesKey = '';
   Future<List<UserProfile>>? _profilesFuture;
+  String _ownerKey = '';
+  Future<UserProfile?>? _ownerFuture;
+
+  Future<UserProfile?> _ownerProfile(String uid) {
+    if (uid != _ownerKey || _ownerFuture == null) {
+      _ownerKey = uid;
+      _ownerFuture = SocialService()
+          .profilesByIds([uid])
+          .then((list) => list.isEmpty ? null : list.first)
+          .catchError((_) => null);
+    }
+    return _ownerFuture!;
+  }
 
   @override
   void initState() {
@@ -133,45 +146,53 @@ class _ProfileStatsScreenState extends State<ProfileStatsScreen> {
                                     (_tab == 'Sent' || _tab == 'Received')) {
                                   return _empty(_tab, privateGifts: true);
                                 }
-                                return StreamBuilder<List<GiftUserAggregate>>(
-                                  stream: isOwn
-                                      ? stats.giftUsersStream(
-                                          targetUid,
-                                          sent: _tab != 'Received',
-                                        )
-                                      : const Stream.empty(),
-                                  builder: (context, giftSnap) {
-                                    final loading =
-                                        followingSnap.connectionState ==
-                                            ConnectionState.waiting &&
-                                        followerSnap.connectionState ==
-                                            ConnectionState.waiting;
-                                    if (loading) {
-                                      return const Center(
-                                        child: CircularProgressIndicator(),
+                                if (!isOwn &&
+                                    (_tab == 'Fans' || _tab == 'Follow')) {
+                                  return FutureBuilder<UserProfile?>(
+                                    future: _ownerProfile(targetUid),
+                                    builder: (context, ownerSnap) {
+                                      if (ownerSnap.connectionState ==
+                                          ConnectionState.waiting) {
+                                        return const Center(
+                                          child: CircularProgressIndicator(
+                                            color: AppTheme.gold,
+                                          ),
+                                        );
+                                      }
+                                      final settings =
+                                          ownerSnap.data?.settings ??
+                                          const <String, dynamic>{};
+                                      final hidden = _tab == 'Fans'
+                                          ? settings['fansListVisible'] == false
+                                          : settings['followListVisible'] ==
+                                                false;
+                                      if (hidden) {
+                                        return _empty(_tab, privateList: true);
+                                      }
+                                      return _listBody(
+                                        state,
+                                        targetUid,
+                                        isOwn,
+                                        followingSnap.data ?? const <String>{},
+                                        followerSnap.data ?? const <String>{},
+                                        visitorSnap.data ??
+                                            const <VisitorRecord>[],
                                       );
-                                    }
-                                    if (followingSnap.hasError &&
-                                        followerSnap.hasError) {
-                                      return _empty(_tab, error: true);
-                                    }
-                                    final following =
-                                        followingSnap.data ?? const <String>{};
-                                    final followers =
-                                        followerSnap.data ?? const <String>{};
-                                    final rows = _rowsFor(
-                                      following: following,
-                                      followers: followers,
-                                      visitors:
-                                          visitorSnap.data ??
-                                          const <VisitorRecord>[],
-                                      gifts:
-                                          giftSnap.data ??
-                                          const <GiftUserAggregate>[],
-                                    );
-                                    if (rows.isEmpty) return _empty(_tab);
-                                    return _list(state, rows);
-                                  },
+                                    },
+                                  );
+                                }
+                                return _listBody(
+                                  state,
+                                  targetUid,
+                                  isOwn,
+                                  followingSnap.data ?? const <String>{},
+                                  followerSnap.data ?? const <String>{},
+                                  visitorSnap.data ?? const <VisitorRecord>[],
+                                  loading:
+                                      followingSnap.connectionState ==
+                                          ConnectionState.waiting &&
+                                      followerSnap.connectionState ==
+                                          ConnectionState.waiting,
                                 );
                               },
                             );
@@ -183,6 +204,38 @@ class _ProfileStatsScreenState extends State<ProfileStatsScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _listBody(
+    AppState state,
+    String targetUid,
+    bool isOwn,
+    Set<String> following,
+    Set<String> followers,
+    List<VisitorRecord> visitors, {
+    bool loading = false,
+  }) {
+    if (loading) {
+      return const Center(
+        child: CircularProgressIndicator(color: AppTheme.gold),
+      );
+    }
+    final stats = ProfileStatsService();
+    return StreamBuilder<List<GiftUserAggregate>>(
+      stream: isOwn
+          ? stats.giftUsersStream(targetUid, sent: _tab != 'Received')
+          : const Stream.empty(),
+      builder: (context, giftSnap) {
+        final rows = _rowsFor(
+          following: following,
+          followers: followers,
+          visitors: visitors,
+          gifts: giftSnap.data ?? const <GiftUserAggregate>[],
+        );
+        if (rows.isEmpty) return _empty(_tab);
+        return _list(state, rows);
+      },
     );
   }
 
@@ -616,6 +669,7 @@ class _ProfileStatsScreenState extends State<ProfileStatsScreen> {
     bool error = false,
     bool searching = false,
     bool privateGifts = false,
+    bool privateList = false,
   }) {
     final (icon, title, subtitle) = switch (tab) {
       'Fans' => (
@@ -663,6 +717,8 @@ class _ProfileStatsScreenState extends State<ProfileStatsScreen> {
                 ? 'Could not load the list'
                 : searching
                 ? 'No results found'
+                : privateList
+                ? 'This list is private'
                 : privateGifts
                 ? 'This gift list is private'
                 : title,
@@ -677,6 +733,8 @@ class _ProfileStatsScreenState extends State<ProfileStatsScreen> {
                 ? 'Check your internet connection and try again.'
                 : searching
                 ? 'Search for another name or ID.'
+                : privateList
+                ? 'The owner has hidden this list in Privacy Settings.'
                 : privateGifts
                 ? 'Sent/Received is shown only on your own profile.'
                 : subtitle,

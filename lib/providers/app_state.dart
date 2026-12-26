@@ -465,6 +465,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       nickname: myProfile?.nickname ?? admin?.nickname ?? '',
     );
   }
+
   bool get hasSuperAdminTag =>
       myProfile?.tags.any((t) => t.trim().toLowerCase() == 'super admin') ??
       false;
@@ -592,7 +593,17 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   // confirmed total when its chat line lands, never double.
   final Map<String, int> _sessionSeatGiftTotals = {};
   final Set<String> _countedSeatGiftIds = {};
-  final Map<String, ({int amount, bool selfGift, int baseSent, int baseReceived, bool confirmed})> _optimisticGiftTotals = {};
+  final Map<
+    String,
+    ({
+      int amount,
+      bool selfGift,
+      int baseSent,
+      int baseReceived,
+      bool confirmed,
+    })
+  >
+  _optimisticGiftTotals = {};
   final Map<String, int> _optimisticSeatGiftAmounts = {};
   // Centre gift popup: the gift just sent (its real artwork, e.g.
   // Lion), who sent it, to whom and for how much. Shows briefly
@@ -1205,10 +1216,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Sending (LV) level from lifetime gift coins sent, using the
   /// thresholds set in the Global Manager Panel.
-  int get senderLevel => appConfig.levelForCoins(
-    receiving: false,
-    coins: effectiveTotalGiftSent,
-  );
+  int get senderLevel =>
+      appConfig.levelForCoins(receiving: false, coins: effectiveTotalGiftSent);
 
   /// Receiving (heart) level from lifetime gift coins received,
   /// using the panel thresholds. This is not the fans count.
@@ -1371,7 +1380,6 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       .where((item) => item.isActive)
       .map((item) => item.itemId)
       .toSet();
-  final List<String> roomAdmins = [];
   final Set<int> cpInvites = {};
   String? lastExitedRoomId;
   Map<String, int> roomContributors = {};
@@ -1824,9 +1832,53 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  /// Hosts who turned on Privacy -> Hide My Room. Their room is
+  /// hidden from their fans (people who follow them) in the room
+  /// list. Refreshed from host profiles when the room list changes.
+  final Map<String, bool> _hostHidesRoom = {};
+  final Map<String, DateTime> _hostHideCheckedAt = {};
+
+  void _refreshHostHideRoom(List<RoomModel> rooms) {
+    final now = DateTime.now();
+    final unknown = <String>{};
+    for (final room in rooms) {
+      final host = room.hostUid;
+      if (host.isEmpty || host == authUid) continue;
+      final checked = _hostHideCheckedAt[host];
+      if (checked == null ||
+          now.difference(checked) > const Duration(minutes: 10)) {
+        unknown.add(host);
+      }
+    }
+    if (unknown.isEmpty) return;
+    for (final host in unknown) {
+      _hostHideCheckedAt[host] = now;
+    }
+    socialService
+        .profilesByIds(unknown.take(50).toList())
+        .then((profiles) {
+          var changed = false;
+          for (final profile in profiles) {
+            final hides = profile.settings['hideMyRoom'] == true;
+            if (_hostHidesRoom[profile.uid] != hides) {
+              _hostHidesRoom[profile.uid] = hides;
+              changed = true;
+            }
+          }
+          if (changed) notifyListeners();
+        })
+        .catchError((_) {});
+  }
+
   List<RoomModel> filteredRooms() {
     return pinnedFirst(
       allRooms.where((r) {
+        if (r.hostUid.isNotEmpty &&
+            r.hostUid != authUid &&
+            followingUids.contains(r.hostUid) &&
+            _hostHidesRoom[r.hostUid] == true) {
+          return false;
+        }
         if (homeCategory != 'All' && r.category != homeCategory) return false;
         if (homeTab == 'Following' && !followingUids.contains(r.hostUid))
           return false;
@@ -1860,6 +1912,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _roomsSub = roomService.roomsStream().listen(
       (rooms) {
         liveRooms = rooms;
+        _refreshHostHideRoom(rooms);
         roomsLoading = false;
         roomsError = null;
         if (currentRoom != null) {
@@ -2188,7 +2241,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
             notifyListeners();
           },
         );
-    pushService.start(authUid!);
+    if (notificationsOn) pushService.start(authUid!);
   }
 
   Future<void> ensureWalletNow() async {
@@ -2453,6 +2506,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     final profile = myProfile;
     if (room.isReal &&
         profile != null &&
+        !invisibleVisit &&
         (entryEffectOn || profile.equippedVehicleId.isNotEmpty)) {
       _lastEntranceQueuedAt[profile.uid] = DateTime.now();
       entranceQueue.add(
@@ -3767,6 +3821,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     Iterable<String> targetTags = const [],
   }) {
     if (member == null) return false;
+    // A room admin can never moderate the room host.
+    if (member.uid.isNotEmpty && member.uid == currentRoom?.hostUid) {
+      return false;
+    }
     return RoomModeration.canModerate(
       actorRank: myRoomRank,
       targetRank: roomRankOfMember(member, tags: targetTags),
@@ -5208,13 +5266,19 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     persistSettings();
   }
 
-  void addRoomAdmin(String name) {
-    if (!roomAdmins.contains(name)) roomAdmins.add(name);
-    notifyListeners();
-  }
-
-  void removeRoomAdmin(String name) {
-    roomAdmins.remove(name);
+  /// Real room admin: the room host sets the member's role in
+  /// Firestore, so the admin keeps seat/chat moderation in this
+  /// room on every phone and after rejoining.
+  Future<void> setRoomAdmin(String uid, bool makeAdmin) async {
+    final room = currentRoom;
+    if (room == null || !room.isReal || room.hostUid != authUid) {
+      throw StateError('Only the room host can change room admins.');
+    }
+    await roomService.setMemberRole(
+      room.id,
+      uid,
+      makeAdmin ? 'admin' : 'member',
+    );
     notifyListeners();
   }
 
@@ -5488,7 +5552,14 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void setToggle(String key, bool v) {
-    if (key == 'notif') notificationsOn = v;
+    if (key == 'notif') {
+      notificationsOn = v;
+      if (v) {
+        if (authUid != null) pushService.start(authUid!);
+      } else {
+        pushService.stop();
+      }
+    }
     if (key == 'sfx') soundOn = v;
     if (key == 'anim') {
       animationsOn = v;

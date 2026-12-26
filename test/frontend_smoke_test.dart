@@ -427,12 +427,8 @@ void main() {
 
     state.setPrivacyToggle('online', false);
     state.setToggle('autoplay', false);
-    state.addRoomAdmin('Room Admin');
     expect(state.showOnline, isFalse);
     expect(state.autoPlayVideo, isFalse);
-    expect(state.roomAdmins, contains('Room Admin'));
-    state.removeRoomAdmin('Room Admin');
-    expect(state.roomAdmins, isNot(contains('Room Admin')));
   });
 
   testWidgets('main screens render on a small phone without overflow', (

@@ -413,6 +413,17 @@ class RoomService {
     return future.whenComplete(() => _joinInFlight.remove(key));
   }
 
+  /// Host-only (rules enforce): make/remove a room admin. The role
+  /// lives on the member doc, so it survives rejoining the room.
+  Future<void> setMemberRole(String roomId, String uid, String role) async {
+    await firestore
+        .collection('rooms')
+        .doc(roomId)
+        .collection('members')
+        .doc(uid)
+        .update({'role': role, 'updatedAt': FieldValue.serverTimestamp()});
+  }
+
   static const Set<String> memberCreateFields = {
     'uid',
     'zomeoId',
@@ -678,8 +689,11 @@ class RoomService {
         freshMember: wasFresh,
       );
       if (blocker != null) throw RoomJoinException(blocker);
-      final expectedRole = hostUid == profile.uid ? 'host' : 'member';
-      if (memberSnapshot.exists && existing['role'] != expectedRole) {
+      final existingRole = existing['role']?.toString() ?? '';
+      final roleWrong = hostUid == profile.uid
+          ? existingRole != 'host'
+          : existingRole == 'host';
+      if (memberSnapshot.exists && roleWrong) {
         try {
           await memberRef.delete();
           existing = const {};
@@ -791,7 +805,7 @@ class RoomService {
       }
     }
 
-    if (!wasFresh) {
+    if (!wasFresh && profile.settings['invisibleVisit'] != true) {
       try {
         // Unique id per join: re-entering must create a new entrance
         // message so the entry effect plays again for everyone.

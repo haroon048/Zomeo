@@ -1558,11 +1558,11 @@ class _RoomScreenState extends State<RoomScreen> {
                         name: _entranceName!,
                         avatarUrl: _entranceAvatarUrl ?? '',
                         onDone: _hideEntrance,
+                        muted: !state.soundOn,
                       ),
                     )
-                  else if (CarEntryEffect.hasVehicle(
-                        _entranceVehicleId ?? '',
-                      ) &&
+                  else if (state.carAnimationAutoPlay &&
+                      CarEntryEffect.hasVehicle(_entranceVehicleId ?? '') &&
                       _entranceName != null)
                     Positioned.fill(
                       child: CarEntryEffect(
@@ -1586,6 +1586,7 @@ class _RoomScreenState extends State<RoomScreen> {
                         name: _entranceName!,
                         avatarUrl: _entranceAvatarUrl ?? '',
                         onDone: _hideEntrance,
+                        muted: !state.soundOn,
                       ),
                     )
                   else if ((VipEntryEffect.hasEffect(_entranceVipTier) ||
@@ -5657,7 +5658,10 @@ class _RoomScreenState extends State<RoomScreen> {
                   ? targetRank
                   : RoomModeration.rankForTags(profile?.tags ?? const []);
               final liveCanModerate =
-                  !isSelf && myRank >= 50 && myRank > liveTargetRank;
+                  !isSelf &&
+                  !isRoomHost &&
+                  myRank >= 50 &&
+                  myRank > liveTargetRank;
               final liveCanVoiceMute =
                   seat != null && (liveCanModerate || isSelf);
               final liveModReason = isSelf

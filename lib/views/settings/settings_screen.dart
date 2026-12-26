@@ -360,11 +360,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     for (final (value, label) in options)
                       InkWell(
                         onTap: () {
-                          state.setLanguage(value);
                           Navigator.of(sheetContext).pop();
-                          _message(
-                            'Language preference saved: $value. Full app translation is rolling out.',
-                          );
+                          if (value != 'English') {
+                            _message(
+                              '$value is coming soon. The app is in English for now.',
+                            );
+                            return;
+                          }
+                          state.setLanguage(value);
+                          _message('Language: English');
                         },
                         child: Container(
                           width: double.infinity,
@@ -627,96 +631,141 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context,
       StatefulBuilder(
         builder: (sheetContext, setSheetState) {
-          final candidates = state.roomMembers
-              .where((member) => !state.roomAdmins.contains(member.nickname))
-              .take(6)
+          final room = state.currentRoom;
+          final isHost =
+              room != null &&
+              room.isReal &&
+              room.hostUid == state.authUid &&
+              state.inRoom;
+          final admins = state.roomMembers
+              .where((member) => member.role.toLowerCase() == 'admin')
               .toList();
+          final candidates = state.roomMembers
+              .where(
+                (member) =>
+                    member.online &&
+                    member.uid != state.authUid &&
+                    member.uid != room?.hostUid &&
+                    member.role.toLowerCase() != 'admin',
+              )
+              .take(10)
+              .toList();
+          Future<void> changeAdmin(String uid, String name, bool make) async {
+            try {
+              await state.setRoomAdmin(uid, make);
+              if (!sheetContext.mounted) return;
+              setSheetState(() {});
+              _message(
+                make
+                    ? '$name is now a room admin'
+                    : '$name is no longer a room admin',
+              );
+            } catch (_) {
+              if (sheetContext.mounted) {
+                _message(
+                  'Room admin could not update. Check internet and Firestore rules.',
+                );
+              }
+            }
+          }
+
           return Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _sheetTitle(
                 'Admin of room',
-                'Room admins can help manage seats, chat and room order.',
+                'Room admins can help manage seats, chat and room order in your room.',
                 icon: Icons.shield_outlined,
               ),
-              Text(
-                'Current admins',
-                style: AppTheme.body(14, weight: FontWeight.w800),
-              ),
-              const SizedBox(height: 8),
-              if (state.roomAdmins.isEmpty)
+              if (!isHost)
                 Text(
-                  'No room admins yet.',
+                  room == null || !state.inRoom
+                      ? 'Open your own room first. Room admins are added from the people inside your room.'
+                      : 'Only the room host can add or remove room admins.',
                   style: AppTheme.body(13, color: AppTheme.muted),
                 )
-              else
-                for (final admin in List<String>.from(state.roomAdmins))
-                  ListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                    leading: const ProIconBadge(
-                      icon: Icons.shield_outlined,
-                      size: 40,
-                    ),
-                    title: Text(
-                      admin,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTheme.body(15, weight: FontWeight.w700),
-                    ),
-                    trailing: IconButton(
-                      tooltip: 'Remove $admin',
-                      icon: const Icon(
-                        Icons.remove_circle_outline,
-                        color: AppTheme.err,
-                      ),
-                      onPressed: () {
-                        state.removeRoomAdmin(admin);
-                        setSheetState(() {});
-                      },
-                    ),
-                  ),
-              const SizedBox(height: 12),
-              Text(
-                'Add admin',
-                style: AppTheme.body(14, weight: FontWeight.w800),
-              ),
-              const SizedBox(height: 8),
-              for (final user in candidates)
-                ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                  leading: const ProIconBadge(
-                    icon: Icons.person_outline,
-                    size: 40,
-                  ),
-                  title: Text(
-                    user.nickname,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTheme.body(15, weight: FontWeight.w700),
-                  ),
-                  subtitle: Text(
-                    'Level ${user.level}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTheme.body(
-                      12,
-                      weight: FontWeight.w600,
-                      color: AppTheme.muted,
-                    ),
-                  ),
-                  trailing: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 84),
-                    child: GoldButton(
-                      label: 'Add',
-                      small: true,
-                      onPressed: () {
-                        state.addRoomAdmin(user.nickname);
-                        setSheetState(() {});
-                      },
-                    ),
-                  ),
+              else ...[
+                Text(
+                  'Current admins',
+                  style: AppTheme.body(14, weight: FontWeight.w800),
                 ),
+                const SizedBox(height: 8),
+                if (admins.isEmpty)
+                  Text(
+                    'No room admins yet.',
+                    style: AppTheme.body(13, color: AppTheme.muted),
+                  )
+                else
+                  for (final admin in admins)
+                    ListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                      leading: const ProIconBadge(
+                        icon: Icons.shield_outlined,
+                        size: 40,
+                      ),
+                      title: Text(
+                        admin.nickname,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTheme.body(15, weight: FontWeight.w700),
+                      ),
+                      trailing: IconButton(
+                        tooltip: 'Remove ${admin.nickname}',
+                        icon: const Icon(
+                          Icons.remove_circle_outline,
+                          color: AppTheme.err,
+                        ),
+                        onPressed: () =>
+                            changeAdmin(admin.uid, admin.nickname, false),
+                      ),
+                    ),
+                const SizedBox(height: 12),
+                Text(
+                  'Add admin',
+                  style: AppTheme.body(14, weight: FontWeight.w800),
+                ),
+                const SizedBox(height: 8),
+                if (candidates.isEmpty)
+                  Text(
+                    'No other people are in your room right now.',
+                    style: AppTheme.body(13, color: AppTheme.muted),
+                  )
+                else
+                  for (final user in candidates)
+                    ListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                      leading: const ProIconBadge(
+                        icon: Icons.person_outline,
+                        size: 40,
+                      ),
+                      title: Text(
+                        user.nickname,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTheme.body(15, weight: FontWeight.w700),
+                      ),
+                      subtitle: Text(
+                        'Level ${user.level}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTheme.body(
+                          12,
+                          weight: FontWeight.w600,
+                          color: AppTheme.muted,
+                        ),
+                      ),
+                      trailing: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 84),
+                        child: GoldButton(
+                          label: 'Add',
+                          small: true,
+                          onPressed: () =>
+                              changeAdmin(user.uid, user.nickname, true),
+                        ),
+                      ),
+                    ),
+              ],
             ],
           );
         },
@@ -1184,7 +1233,8 @@ class _PrivacyPage extends StatelessWidget {
                   ),
                   _privacyToggle(
                     title: 'Hide My Room',
-                    subtitle: 'Hide my room from my fans',
+                    subtitle:
+                        'Your fans will not see your room in the room list',
                     value: state.hideMyRoom,
                     divider: false,
                     onChanged: (v) => state.setPrivacyToggle('hideMyRoom', v),
@@ -1212,7 +1262,7 @@ class _PrivacyPage extends StatelessWidget {
                   _privacyToggle(
                     title: 'Invisible Visit',
                     subtitle:
-                        'When entering a room, the entry notification and vehicle effects will be displayed normally, and you will appear in the online list',
+                        'No entry effect or entry message when you enter a room. You still appear in the online list.',
                     value: state.invisibleVisit,
                     svip: true,
                     onChanged: (v) => svipToggle('invisibleVisit', v),
@@ -1220,7 +1270,7 @@ class _PrivacyPage extends StatelessWidget {
                   _privacyToggle(
                     title: 'Mysterious Visitor',
                     subtitle:
-                        "When visiting others' profiles, your real information will be displayed, and the other party can view your profile and follow you",
+                        'Your visit will not appear in their Visitors list.',
                     value: state.mysteriousVisitor,
                     svip: true,
                     divider: false,
@@ -1245,13 +1295,11 @@ class _MediaPage extends StatefulWidget {
 
 class _MediaPageState extends State<_MediaPage> {
   bool? _carAnimation;
-  bool? _carAudio;
 
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     _carAnimation ??= state.carAnimationAutoPlay;
-    _carAudio ??= state.carAudioAutoPlay;
     Widget row(String title, bool value, ValueChanged<bool> onChanged) {
       return InkWell(
         onTap: () => _choose(context, title, value, onChanged),
@@ -1287,7 +1335,6 @@ class _MediaPageState extends State<_MediaPage> {
         action: TextButton(
           onPressed: () {
             state.setToggle('carAnimation', _carAnimation!);
-            state.setToggle('carAudio', _carAudio!);
             Navigator.of(context).pop();
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(content: Text('Media settings saved')),
@@ -1306,7 +1353,7 @@ class _MediaPageState extends State<_MediaPage> {
       body: ProBackground(
         child: ListView(
           children: [
-            _sectionLabel('Profile Section Auto-Play'),
+            _sectionLabel('Room Entry Auto-Play'),
             Container(
               color: AppTheme.card,
               child: Column(
@@ -1315,15 +1362,6 @@ class _MediaPageState extends State<_MediaPage> {
                     'Animation of cars Auto-Play',
                     _carAnimation!,
                     (v) => setState(() => _carAnimation = v),
-                  ),
-                  const Padding(
-                    padding: EdgeInsets.only(left: 16),
-                    child: Divider(height: 1, color: AppTheme.line),
-                  ),
-                  row(
-                    'Audio of cars Auto-Play',
-                    _carAudio!,
-                    (v) => setState(() => _carAudio = v),
                   ),
                 ],
               ),
@@ -1335,13 +1373,14 @@ class _MediaPageState extends State<_MediaPage> {
                 children: [
                   _privacyToggle(
                     title: 'Notifications',
-                    subtitle: 'Receive room, message and gift alerts.',
+                    subtitle:
+                        'Receive push alerts for rooms, messages and gifts.',
                     value: state.notificationsOn,
                     onChanged: (v) => state.setToggle('notif', v),
                   ),
                   _privacyToggle(
                     title: 'Sound effects',
-                    subtitle: 'Play sounds for gifts and room actions.',
+                    subtitle: 'Play the sound of entry effects in rooms.',
                     value: state.soundOn,
                     onChanged: (v) => state.setToggle('sfx', v),
                   ),

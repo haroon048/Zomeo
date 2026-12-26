@@ -141,7 +141,17 @@ class SocialService {
       'followerUid': myUid,
       'createdAt': FieldValue.serverTimestamp(),
     });
+    var followerNews = true;
     if (actor != null && actor.uid == myUid) {
+      try {
+        final target = await _users.doc(targetUid).get();
+        final settings = target.data()?['settings'];
+        if (settings is Map && settings['newFollowersNews'] == false) {
+          followerNews = false;
+        }
+      } catch (_) {}
+    }
+    if (actor != null && actor.uid == myUid && followerNews) {
       batch.set(
         firestore
             .collection('notifications')

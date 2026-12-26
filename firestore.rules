@@ -340,6 +340,7 @@ roomData(roomId).hostUid == uid ? 50 : 0
 function canModerateRoomMember(roomId, uid, memberRole) {
 return signedIn()
 && au() != uid
+&& roomData(roomId).hostUid != uid
 && actorRoomRank(roomId) >= 50
 && actorRoomRank(roomId) > targetRoomRank(roomId, uid, memberRole);
 }
@@ -1282,9 +1283,14 @@ signedIn()
 && memberString(nd(), 'reactionEmoji') == ''
 && nd().reactionAt == null
 );
+allow update: if isRoomHost(roomId)
+&& au() != uid
+&& ak().hasOnly(['role','updatedAt'])
+&& nd().get('role','member') in ['admin','member']
+&& od().get('role','member') in ['admin','member'];
 allow update: if isGlobalManager()
 && ak().hasOnly(['role','updatedAt'])
-&& nd().get('role','member') in ['host','cohost','member'];
+&& nd().get('role','member') in ['host','cohost','admin','member'];
 allow delete: if (isSelf(uid)
 && od().get('chatMuted', false) != true)
 || canModerateRoomMember(

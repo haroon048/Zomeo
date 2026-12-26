@@ -18,12 +18,16 @@ class EntryEffectOverlay extends StatefulWidget {
   final String avatarUrl;
   final VoidCallback onDone;
 
+  /// Settings -> Media & Playback -> Sound effects off.
+  final bool muted;
+
   const EntryEffectOverlay({
     super.key,
     required this.effectId,
     required this.name,
     required this.avatarUrl,
     required this.onDone,
+    this.muted = false,
   });
 
   static const videoAssets = <String, String>{
@@ -75,7 +79,7 @@ class _EntryEffectOverlayState extends State<EntryEffectOverlay> {
         .then((_) async {
           if (!mounted || _done) return;
           await controller.setLooping(false);
-          await controller.setVolume(1);
+          await controller.setVolume(widget.muted ? 0 : 1);
           if (!mounted || _done) return;
           setState(() => _ready = true);
           await controller.play();

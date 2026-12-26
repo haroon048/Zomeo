@@ -54,8 +54,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || profile == null || Firebase.apps.isEmpty) return;
-      final myUid = context.read<AppState>().authUid;
+      final appState = context.read<AppState>();
+      final myUid = appState.authUid;
       if (myUid == null || myUid == profile!.uid) return;
+      // Privacy -> Mysterious Visitor: visit is not recorded.
+      if (appState.mysteriousVisitor) return;
       // Best-effort visitor tracking for the Visitors list.
       ProfileStatsService().recordVisit(myUid, profile!.uid).catchError((_) {});
     });
