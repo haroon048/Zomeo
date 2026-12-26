@@ -1177,17 +1177,44 @@ class ManagerService {
       final profile = await transaction.get(profileRef);
       final inventory = await transaction.get(inventoryRef);
       if (!profile.exists) throw Exception('User ID not found.');
-      if (!wallet.exists) {
-        throw Exception(
-          'The user wallet is not ready yet. Please ask the user to open the app first.',
-        );
+      if (wallet.exists) {
+        final coins = (wallet.data()?['coins'] as num?)?.toInt() ?? 0;
+        transaction.update(walletRef, {
+          'coins': coins + package.coins,
+          'lastTransactionId': txId,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      } else {
+        // Fresh ID that never opened its wallet: create it with
+        // the welcome balance plus the package coins, mirroring
+        // the stored profile identity exactly as the rules
+        // compare it, so the package lands in one send.
+        final stored = profile.data() ?? const <String, dynamic>{};
+        transaction.set(walletRef, {
+          'uid': target.uid,
+          'nickname': stored['nickname'] is String
+              ? (stored['nickname'] as String).length > 80
+                    ? (stored['nickname'] as String).substring(0, 80)
+                    : stored['nickname']
+              : '',
+          'country': stored['country'] is String
+              ? (stored['country'] as String).length > 40
+                    ? (stored['country'] as String).substring(0, 40)
+                    : stored['country']
+              : '',
+          'level': stored['level'] is int
+              ? (stored['level'] as int).clamp(0, 100)
+              : 1,
+          'coins': 100000 + package.coins,
+          'beans': 0,
+          'totalGiftSent': 0,
+          'totalGiftReceived': 0,
+          'lastDailyCheckInDate': '',
+          'lastTransactionId': txId,
+          'createdAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
       }
-      final coins = (wallet.data()?['coins'] as num?)?.toInt() ?? 0;
-      transaction.update(walletRef, {
-        'coins': coins + package.coins,
-        'lastTransactionId': txId,
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
       transaction.set(ledgerRef, {
         'uid': target.uid,
         'type': 'manager_grant',
@@ -1310,10 +1337,28 @@ class ManagerService {
     }
     final txId =
         'coin_seller_load_${manager.uid}_${DateTime.now().millisecondsSinceEpoch}';
+    final profileRef = _db.collection('users').doc(target.uid);
     final walletRef = _db.collection('coinSellerWallets').doc(target.uid);
     final ledgerRef = _db.collection('coinSellerWalletLedger').doc(txId);
     await _db.runTransaction((transaction) async {
+      final profile = await transaction.get(profileRef);
       final wallet = await transaction.get(walletRef);
+      if (!profile.exists) throw Exception('User ID not found.');
+      // Loading the seller wallet also opens the portal: without
+      // the Coin Seller tag the Me row never shows and the loaded
+      // coins are stranded.
+      final storedTags = profile.data()?['tags'];
+      final tags = storedTags is List
+          ? storedTags.map((t) => '$t').toList()
+          : <String>[];
+      final lower = tags.map((t) => t.trim().toLowerCase()).toSet();
+      if (!lower.contains('coin seller') &&
+          !lower.contains('coin seller vip')) {
+        transaction.update(profileRef, {
+          'tags': cleanTags([...tags, 'Coin Seller']),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
       int num_(String key) => (wallet.data()?[key] as num?)?.toInt() ?? 0;
       final data = {
         'uid': target.uid,
