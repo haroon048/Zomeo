@@ -144,8 +144,16 @@ class _WalletScreenState extends State<WalletScreen> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                _tabPill('Gold', Icons.monetization_on, 0),
-                                _tabPill('Diamond', Icons.diamond, 1),
+                                _tabPill('Gold', const CoinIcon(size: 17), 0),
+                                _tabPill(
+                                  'Diamond',
+                                  const Icon(
+                                    Icons.diamond,
+                                    size: 15,
+                                    color: Color(0xFF2196F3),
+                                  ),
+                                  1,
+                                ),
                               ],
                             ),
                           ),
@@ -162,13 +170,13 @@ class _WalletScreenState extends State<WalletScreen> {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(
-                              gold ? Icons.monetization_on : Icons.diamond,
-                              size: 16,
-                              color: gold
-                                  ? AppTheme.gold2
-                                  : const Color(0xFF8FC7FF),
-                            ),
+                            gold
+                                ? const CoinIcon(size: 18)
+                                : const Icon(
+                                    Icons.diamond,
+                                    size: 16,
+                                    color: Color(0xFF8FC7FF),
+                                  ),
                             const SizedBox(width: 5),
                             Text(
                               gold ? 'Gold balance' : 'Diamond balance',
@@ -207,7 +215,7 @@ class _WalletScreenState extends State<WalletScreen> {
     );
   }
 
-  Widget _tabPill(String label, IconData icon, int index) {
+  Widget _tabPill(String label, Widget icon, int index) {
     final selected = _tab == index;
     return GestureDetector(
       onTap: () => setState(() => _tab = index),
@@ -229,15 +237,7 @@ class _WalletScreenState extends State<WalletScreen> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              icon,
-              size: 15,
-              color: selected
-                  ? (index == 0
-                        ? const Color(0xFFE8A00C)
-                        : const Color(0xFF2196F3))
-                  : const Color(0xFF8A6D3B),
-            ),
+            icon,
             const SizedBox(width: 5),
             Text(
               label,
@@ -358,11 +358,7 @@ class _WalletScreenState extends State<WalletScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(
-                          Icons.monetization_on,
-                          size: 16,
-                          color: Color(0xFFE8A00C),
-                        ),
+                        const CoinIcon(size: 18),
                         const SizedBox(width: 3),
                         Text(
                           state.formatNumber(_packs[i].$1),
@@ -448,14 +444,12 @@ class _WalletScreenState extends State<WalletScreen> {
                 ),
               ),
               _exchangeButton(
-                Icons.monetization_on,
                 state.formatNumber(amount),
                 const Color(0xFFE8A00C),
                 () => _exchange(state, amount),
               ),
               const SizedBox(width: 8),
               _exchangeButton(
-                Icons.monetization_on,
                 state.formatNumber((amount * 1.05).round()),
                 const Color(0xFFE65100),
                 () => _exchange(state, amount),
@@ -499,12 +493,7 @@ class _WalletScreenState extends State<WalletScreen> {
     }
   }
 
-  Widget _exchangeButton(
-    IconData icon,
-    String label,
-    Color color,
-    VoidCallback onTap,
-  ) {
+  Widget _exchangeButton(String label, Color color, VoidCallback onTap) {
     return GestureDetector(
       onTap: onTap,
       child: Column(
@@ -513,7 +502,7 @@ class _WalletScreenState extends State<WalletScreen> {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 15, color: color),
+              const CoinIcon(size: 17),
               const SizedBox(width: 2),
               Text(label, style: AppTheme.body(14, weight: FontWeight.w800)),
             ],

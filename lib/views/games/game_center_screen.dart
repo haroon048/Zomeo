@@ -62,7 +62,7 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
                 children: [
                   Flexible(
                     child: _balancePill(
-                      Icons.monetization_on,
+                      const CoinIcon(size: 18),
                       state.formatNumber(state.coins),
                       const Color(0xFFD9A514),
                     ),
@@ -70,7 +70,11 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
                   const SizedBox(width: 8),
                   Flexible(
                     child: _balancePill(
-                      Icons.diamond,
+                      const Icon(
+                        Icons.diamond,
+                        size: 16,
+                        color: Color(0xFFD42B2B),
+                      ),
                       state.formatNumber(state.beans),
                       const Color(0xFFD42B2B),
                     ),
@@ -251,7 +255,7 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
     );
   }
 
-  Widget _balancePill(IconData icon, String value, Color color) {
+  Widget _balancePill(Widget icon, String value, Color color) {
     return Container(
       constraints: const BoxConstraints(maxWidth: 128, minHeight: 32),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -263,7 +267,7 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 16, color: color),
+          icon,
           const SizedBox(width: 4),
           Flexible(
             child: FittedBox(

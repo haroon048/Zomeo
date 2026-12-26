@@ -75,11 +75,7 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Icon(
-                            Icons.monetization_on_outlined,
-                            size: 18,
-                            color: Colors.white,
-                          ),
+                          const CoinIcon(size: 20),
                           const SizedBox(width: 7),
                           Flexible(
                             child: Text(

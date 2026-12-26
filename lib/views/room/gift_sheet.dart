@@ -13,6 +13,7 @@ import '../../services/relationship_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../widgets/gift_art.dart';
+import '../../widgets/pro_widgets.dart';
 import '../../widgets/vip_decor.dart';
 import '../profile/my_dress_screen.dart';
 import '../wallet/recharge_screen.dart';
@@ -292,11 +293,7 @@ class _GiftSheetState extends State<GiftSheet> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(
-                      Icons.monetization_on,
-                      size: 20,
-                      color: Color(0xFFFFC107),
-                    ),
+                    const CoinIcon(size: 22),
                     const SizedBox(width: 5),
                     Flexible(
                       child: Text(
@@ -977,11 +974,7 @@ class _GiftSheetState extends State<GiftSheet> {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(
-                  Icons.monetization_on,
-                  size: 12,
-                  color: Color(0xFFFFC107),
-                ),
+                const CoinIcon(size: 14),
                 const SizedBox(width: 3),
                 Text(
                   state.formatNumber(g.price),

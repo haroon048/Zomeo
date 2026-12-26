@@ -362,7 +362,7 @@ class MeScreen extends StatelessWidget {
                       if (state.canSeeCoinSellerPanel)
                         _menuRow(
                           context,
-                          Icons.monetization_on_outlined,
+                          Icons.storefront_outlined,
                           'Coin Seller Panel',
                           () => Navigator.of(context).push(
                             MaterialPageRoute(
@@ -387,6 +387,7 @@ class MeScreen extends StatelessWidget {
                               ),
                             ],
                           ),
+                          coinIcon: true,
                         ),
                     ]),
                     const SizedBox(height: 16),
@@ -1231,6 +1232,7 @@ class MeScreen extends StatelessWidget {
     String title,
     VoidCallback onTap, {
     Widget? trailing,
+    bool coinIcon = false,
   }) {
     return Material(
       color: Colors.transparent,
@@ -1241,7 +1243,9 @@ class MeScreen extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
           child: Row(
             children: [
-              Icon(icon, size: 28, color: AppTheme.gold2),
+              coinIcon
+                  ? const CoinIcon(size: 30)
+                  : Icon(icon, size: 28, color: AppTheme.gold2),
               const SizedBox(width: 14),
               Expanded(
                 child: Text(

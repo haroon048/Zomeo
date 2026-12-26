@@ -95,10 +95,13 @@ class CoinIcon extends StatelessWidget {
     height: size,
     fit: BoxFit.contain,
     filterQuality: FilterQuality.high,
-    errorBuilder: (_, _, _) => Icon(
-      Icons.monetization_on_rounded,
-      size: size,
-      color: AppTheme.selection,
+    errorBuilder: (_, _, _) => Container(
+      width: size,
+      height: size,
+      decoration: const BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: AppTheme.goldGradient,
+      ),
     ),
   );
 }
@@ -245,6 +248,7 @@ class ProIconBadge extends StatelessWidget {
 class ProPill extends StatelessWidget {
   final String label;
   final IconData? icon;
+  final bool coinIcon;
   final Gradient gradient;
   final Color textColor;
 
@@ -252,6 +256,7 @@ class ProPill extends StatelessWidget {
     super.key,
     required this.label,
     this.icon,
+    this.coinIcon = false,
     this.gradient = AppTheme.goldGradient,
     this.textColor = AppTheme.darkText,
   });
@@ -274,7 +279,10 @@ class ProPill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (icon != null) ...[
+          if (coinIcon) ...[
+            const CoinIcon(size: 16),
+            const SizedBox(width: 4),
+          ] else if (icon != null) ...[
             Icon(icon, size: 14, color: textColor),
             const SizedBox(width: 4),
           ],
@@ -485,6 +493,7 @@ class PanelAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
   final String? subtitle;
   final IconData icon;
+  final bool coinIcon;
   final List<Widget>? actions;
   final PreferredSizeWidget? bottom;
   final IconData leadingIcon;
@@ -494,6 +503,7 @@ class PanelAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.title,
     this.subtitle,
     this.icon = Icons.admin_panel_settings_outlined,
+    this.coinIcon = false,
     this.actions,
     this.bottom,
     this.leadingIcon = Icons.arrow_back_rounded,
@@ -528,7 +538,9 @@ class PanelAppBar extends StatelessWidget implements PreferredSizeWidget {
                 color: AppTheme.selection.withValues(alpha: 0.35),
               ),
             ),
-            child: Icon(icon, size: 20, color: AppTheme.selection),
+            child: coinIcon
+                ? const Center(child: CoinIcon(size: 26))
+                : Icon(icon, size: 20, color: AppTheme.selection),
           ),
           const SizedBox(width: 11),
           Expanded(
@@ -588,6 +600,7 @@ class PanelCard extends StatelessWidget {
   final String title;
   final String? subtitle;
   final IconData? icon;
+  final bool coinIcon;
   final Widget? trailing;
   final bool dense;
   final List<Widget> children;
@@ -597,6 +610,7 @@ class PanelCard extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.icon,
+    this.coinIcon = false,
     this.trailing,
     this.dense = false,
     required this.children,
@@ -624,7 +638,7 @@ class PanelCard extends StatelessWidget {
     if (t.contains('host')) return Icons.headset_mic_outlined;
     if (t.contains('room')) return Icons.meeting_room_outlined;
     if (t.contains('price') || t.contains('coin')) {
-      return Icons.monetization_on_outlined;
+      return Icons.toll_outlined;
     }
     if (t.contains('level') || t.contains('threshold')) {
       return Icons.trending_up_rounded;
@@ -643,6 +657,12 @@ class PanelCard extends StatelessWidget {
     if (t.contains('application')) return Icons.assignment_outlined;
     return Icons.widgets_outlined;
   }
+
+  bool get _showCoin =>
+      coinIcon ||
+      (icon == null &&
+          (title.toLowerCase().contains('price') ||
+              title.toLowerCase().contains('coin')));
 
   @override
   Widget build(BuildContext context) {
@@ -686,11 +706,13 @@ class PanelCard extends StatelessWidget {
                       color: AppTheme.selection.withValues(alpha: 0.24),
                     ),
                   ),
-                  child: Icon(
-                    _icon,
-                    size: dense ? 17 : 19,
-                    color: AppTheme.selection,
-                  ),
+                  child: _showCoin
+                      ? Center(child: CoinIcon(size: dense ? 22 : 25))
+                      : Icon(
+                          _icon,
+                          size: dense ? 17 : 19,
+                          color: AppTheme.selection,
+                        ),
                 ),
                 const SizedBox(width: 11),
                 Expanded(

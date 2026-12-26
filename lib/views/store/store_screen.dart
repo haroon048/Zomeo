@@ -34,7 +34,6 @@ class _StoreScreenState extends State<StoreScreen> {
   static const _palePill = Color(0xFF2B0B10);
   static const _palePillSelected = Color(0xFF3D1016);
   static const _priceOrange = Color(0xFFE8B923);
-  static const _coinOrange = Color(0xFFFF9F1C);
 
   String _tab = 'Car';
   String _subTab = 'Sell';
@@ -588,11 +587,7 @@ class _StoreScreenState extends State<StoreScreen> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
-                  Icons.monetization_on_rounded,
-                  size: 15,
-                  color: _coinOrange,
-                ),
+                const CoinIcon(size: 17),
                 const SizedBox(width: 3),
                 Text(
                   state.formatNumber(item.price),
@@ -650,11 +645,7 @@ class _StoreScreenState extends State<StoreScreen> {
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
           child: Row(
             children: [
-              const Icon(
-                Icons.monetization_on_rounded,
-                size: 24,
-                color: _coinOrange,
-              ),
+              const CoinIcon(size: 26),
               const SizedBox(width: 6),
               Flexible(
                 child: FittedBox(
@@ -916,7 +907,7 @@ class _StoreScreenState extends State<StoreScreen> {
                 ProPill(
                   label:
                       '${state.formatNumber(item.price)} coins${item.perDay ? ' / 7 days' : ''}',
-                  icon: Icons.monetization_on_rounded,
+                  coinIcon: true,
                 ),
                 const SizedBox(height: 8),
                 Text(

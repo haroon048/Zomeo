@@ -270,11 +270,7 @@ class _VipScreenState extends State<VipScreen>
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(
-                            Icons.monetization_on,
-                            color: Color(0xFFFFC400),
-                            size: 20,
-                          ),
+                          const CoinIcon(size: 22),
                           const SizedBox(width: 4),
                           Text(
                             state.formatNumber(price),

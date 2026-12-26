@@ -994,7 +994,7 @@ class EconomyCatalog {
       name: 'COIN SELLER',
       price: 0,
       category: 'Frame',
-      icon: Icons.monetization_on,
+      icon: Icons.storefront_outlined,
       colors: [Color(0xFFB91C1C), Color(0xFFD4AF37)],
       perDay: false,
     ),

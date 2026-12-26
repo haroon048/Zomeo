@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../theme/app_theme.dart';
+import '../../widgets/pro_widgets.dart';
 import 'bounty_football_engine.dart';
 
 enum _Phase { betting, drawing, result }
@@ -316,11 +317,7 @@ class _BountyFootballScreenState extends State<BountyFootballScreen> {
                     ),
                   ),
                   SizedBox(width: 16 * s),
-                  Icon(
-                    Icons.monetization_on,
-                    color: const Color(0xFFFFD54F),
-                    size: 20 * s,
-                  ),
+                  CoinIcon(size: 22 * s),
                   SizedBox(width: 3 * s),
                   Text(
                     '$_balance',
@@ -1104,11 +1101,7 @@ class _BountyFootballScreenState extends State<BountyFootballScreen> {
                     style: AppTheme.body(16, color: Colors.white),
                   ),
                 ),
-                const Icon(
-                  Icons.monetization_on,
-                  color: Color(0xFFFFD54F),
-                  size: 18,
-                ),
+                const CoinIcon(size: 20),
                 const SizedBox(width: 4),
                 Text(
                   '$_balance',

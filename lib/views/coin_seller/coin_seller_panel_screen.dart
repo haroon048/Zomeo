@@ -267,7 +267,7 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
     const appBar = PanelAppBar(
       title: 'Coin Seller Panel',
       subtitle: 'Coins recharge • VIP rewards',
-      icon: Icons.monetization_on_outlined,
+      coinIcon: true,
     );
     if (!state.canSeeCoinSellerPanel) {
       return const Scaffold(
@@ -382,7 +382,7 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
                   title: 'Coins Recharge',
                   subtitle:
                       '1 Dollar = 40,000 Coins • paid from Coin Seller wallet',
-                  icon: Icons.monetization_on_outlined,
+                  coinIcon: true,
                   children: [
                     Wrap(
                       spacing: 8,
@@ -410,12 +410,10 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
                           hintText: _mode == _RechargeMode.dollars
                               ? 'Dollar amount'
                               : 'Coin amount',
-                          prefixIcon: _mode == _RechargeMode.dollars
-                              ? const Icon(Icons.attach_money_rounded)
-                              : const Padding(
-                                  padding: EdgeInsets.all(10),
-                                  child: CoinIcon(size: 24),
-                                ),
+                          prefixIcon: const Padding(
+                            padding: EdgeInsets.all(10),
+                            child: CoinIcon(size: 24),
+                          ),
                           suffixText: _mode == _RechargeMode.dollars
                               ? '= ${_num(_summaryCoins)} coins'
                               : 'coins',
@@ -533,11 +531,7 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
                 'assets/tags/coin-seller-tag.png',
                 height: 44,
                 fit: BoxFit.contain,
-                errorBuilder: (_, _, _) => const Icon(
-                  Icons.monetization_on_outlined,
-                  color: AppTheme.selection,
-                  size: 36,
-                ),
+                errorBuilder: (_, _, _) => const CoinIcon(size: 40),
               ),
               const SizedBox(width: 12),
               Expanded(

@@ -487,11 +487,7 @@ class _ProfileStatsScreenState extends State<ProfileStatsScreen> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
-                          Icons.monetization_on,
-                          size: 13,
-                          color: Colors.white,
-                        ),
+                        const CoinIcon(size: 15),
                         const SizedBox(width: 3),
                         Text(
                           state.formatCompact(row.gift!.totalCoins),

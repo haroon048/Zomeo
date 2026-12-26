@@ -39,7 +39,7 @@ class SalaryTargetsCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.attach_money, color: AppTheme.gold, size: 22),
+              const CoinIcon(size: 24),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(

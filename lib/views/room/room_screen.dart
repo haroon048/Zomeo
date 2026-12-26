@@ -3778,11 +3778,7 @@ class _RoomScreenState extends State<RoomScreen> {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
-                  Icons.monetization_on,
-                  size: 16,
-                  color: Color(0xFFFFD54F),
-                ),
+                const CoinIcon(size: 18),
                 Text(
                   '${match?.group(4) ?? ''} x$qty',
                   style: AppTheme.body(
