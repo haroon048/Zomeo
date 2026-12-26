@@ -2301,7 +2301,12 @@ isSelf(uid)
 && getAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().lastTransactionId)).data.uid == uid
 && getAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().lastTransactionId)).data.beansAmount
 == -getAfter(ledgerPath(nd().lastTransactionId)).data.amountBeans
-&& getAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().lastTransactionId)).data.status == 'pending'
+&& (getAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().lastTransactionId)).data.status == 'pending'
+|| (getAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().lastTransactionId)).data.status == 'completed'
+&& getAfter(ledgerPath(nd().lastTransactionId)).data.amountBeans
+in [-80000, -100000, -200000, -400000, -1000000, -2000000]
+&& getAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().lastTransactionId)).data.get('coinsAmount', 0)
+== -getAfter(ledgerPath(nd().lastTransactionId)).data.amountBeans * 2))
 );
 allow update: if signedIn()
 && nd().get('uid', uid) == uid
@@ -2684,6 +2689,11 @@ nd().type == 'withdrawal_hold'
 && existsAfter(/databases/$(database)/documents/withdrawalRequests/$(ledgerId))
 && getAfter(/databases/$(database)/documents/withdrawalRequests/$(ledgerId)).data.uid == nd().uid
 && getAfter(/databases/$(database)/documents/withdrawalRequests/$(ledgerId)).data.beansAmount == -nd().amountBeans
+&& (getAfter(/databases/$(database)/documents/withdrawalRequests/$(ledgerId)).data.status == 'pending'
+|| (getAfter(/databases/$(database)/documents/withdrawalRequests/$(ledgerId)).data.status == 'completed'
+&& nd().amountBeans in [-80000, -100000, -200000, -400000, -1000000, -2000000]
+&& getAfter(/databases/$(database)/documents/withdrawalRequests/$(ledgerId)).data.get('coinsAmount', 0)
+== -nd().amountBeans * 2))
 );
 allow create: if signedIn()
 && kh([
@@ -2929,6 +2939,13 @@ allow create: if signedIn()
 && getAfter(walletPath(uid)).data.get('lastTransactionId', '') == nd().lastTransactionId + '_personal')
 || (isGlobalManager()
 && getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.type == 'manager_load')
+|| (getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.type == 'withdrawal_coins'
+&& existsAfter(/databases/$(database)/documents/withdrawalRequests/$(getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.relatedId))
+&& getAfter(/databases/$(database)/documents/withdrawalRequests/$(getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.relatedId)).data.uid == au()
+&& getAfter(/databases/$(database)/documents/withdrawalRequests/$(getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.relatedId)).data.coinSellerUid == uid
+&& getAfter(/databases/$(database)/documents/withdrawalRequests/$(getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.relatedId)).data.status == 'completed'
+&& getAfter(/databases/$(database)/documents/withdrawalRequests/$(getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.relatedId)).data.get('coinsAmount', 0) == nd().coins
+&& getAfter(/databases/$(database)/documents/withdrawalRequests/$(getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.relatedId)).data.beansAmount * 2 == nd().coins)
 );
 allow update: if signedIn()
 && nd().get('uid', uid) == uid
@@ -2962,6 +2979,17 @@ allow update: if signedIn()
 && getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins <= 100000000
 && nd().totalLoaded == od().get('totalLoaded', 0) + getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins
 && nd().totalSold == od().get('totalSold', 0))
+|| (getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.type == 'withdrawal_coins'
+&& nd().coins == od().get('coins', 0) + getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins
+&& getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins in [160000, 200000, 400000, 800000, 2000000, 4000000]
+&& nd().totalLoaded == od().get('totalLoaded', 0) + getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins
+&& nd().totalSold == od().get('totalSold', 0)
+&& existsAfter(/databases/$(database)/documents/withdrawalRequests/$(getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.relatedId))
+&& getAfter(/databases/$(database)/documents/withdrawalRequests/$(getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.relatedId)).data.uid == au()
+&& getAfter(/databases/$(database)/documents/withdrawalRequests/$(getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.relatedId)).data.coinSellerUid == uid
+&& getAfter(/databases/$(database)/documents/withdrawalRequests/$(getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.relatedId)).data.status == 'completed'
+&& getAfter(/databases/$(database)/documents/withdrawalRequests/$(getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.relatedId)).data.get('coinsAmount', 0)
+== getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins)
 );
 allow delete: if false;
 }
@@ -2989,6 +3017,15 @@ allow create: if signedIn()
 || (nd().type == 'manager_load' && isGlobalManager()
 && ledgerId == nd().relatedId
 && nd().amountCoins >= 1 && nd().amountCoins <= 100000000)
+|| (nd().type == 'withdrawal_coins'
+&& ledgerId == nd().relatedId + '_seller'
+&& nd().amountCoins in [160000, 200000, 400000, 800000, 2000000, 4000000]
+&& existsAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().relatedId))
+&& getAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().relatedId)).data.uid == au()
+&& getAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().relatedId)).data.coinSellerUid == nd().uid
+&& getAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().relatedId)).data.status == 'completed'
+&& getAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().relatedId)).data.beansAmount * 2 == nd().amountCoins
+&& getAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().relatedId)).data.get('coinsAmount', 0) == nd().amountCoins)
 );
 allow update, delete: if false;
 }
@@ -3350,7 +3387,7 @@ allow list: if (signedIn()
 allow create: if notSuspended()
 && profileData(au()).get('isAnonymous', false) != true
 && kh([
-'uid', 'nickname', 'beansAmount', 'method',
+'uid', 'nickname', 'beansAmount', 'coinsAmount', 'method',
 'accountLastDigits', 'accountTitle', 'status', 'adminNote',
 'reviewedBy', 'coinSellerUid', 'coinSellerName',
 'coinSellerZomeoId', 'createdAt', 'updatedAt'
@@ -3361,13 +3398,25 @@ allow create: if notSuspended()
 && nd().beansAmount >= 1000
 && exists(/databases/$(database)/documents/wallets/$(request.auth.uid))
 && nd().beansAmount <= get(/databases/$(database)/documents/wallets/$(request.auth.uid)).data.beans
+&& ((nd().status == 'pending'
 && nd().method in ['Easypaisa', 'JazzCash', 'Bank']
 && nd().accountLastDigits is string
 && nd().accountLastDigits.size() == 4
 && nd().accountTitle is string
 && nd().accountTitle.size() >= 3
-&& nd().accountTitle.size() <= 80
-&& nd().status == 'pending'
+&& nd().accountTitle.size() <= 80)
+|| (nd().status == 'completed'
+&& nd().method == 'Coin Seller'
+&& nd().beansAmount in [80000, 100000, 200000, 400000, 1000000, 2000000]
+&& nd().get('coinsAmount', 0) == nd().beansAmount * 2
+&& nd().accountLastDigits == ''
+&& nd().accountTitle == ''
+&& getAfter(coinSellerWalletPath(nd().coinSellerUid)).data.get('lastTransactionId', '')
+== requestId + '_seller'
+&& existsAfter(coinSellerLedgerPath(requestId + '_seller'))
+&& getAfter(coinSellerLedgerPath(requestId + '_seller')).data.type == 'withdrawal_coins'
+&& getAfter(coinSellerLedgerPath(requestId + '_seller')).data.uid == nd().coinSellerUid
+&& getAfter(coinSellerLedgerPath(requestId + '_seller')).data.amountCoins == nd().get('coinsAmount', 0)))
 && nd().adminNote == ''
 && nd().reviewedBy == ''
 && nd().coinSellerUid is string

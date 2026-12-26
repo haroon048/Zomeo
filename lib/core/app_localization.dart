@@ -657,6 +657,7 @@ class AppStrings {
     'Admin': ['ایڈمن', 'المشرف', 'Admin'],
     'Coins': ['کوائنز', 'العملات', 'Coinler'],
     'Diamonds': ['ہیرے', 'الماس', 'Elmaslar'],
+    'Withdraw Diamonds': ['ہیرے نکالیں', 'سحب الماس', 'Elmas Çek'],
     'Diamond Exchange': ['ہیرے کا تبادلہ', 'تبديل الماس', 'Elmas Takası'],
     'Exchange': ['تبادلہ کریں', 'تبديل', 'Takas Et'],
     'Your Diamonds': ['آپ کے ہیرے', 'الماس الخاص بك', 'Elmaslarınız'],

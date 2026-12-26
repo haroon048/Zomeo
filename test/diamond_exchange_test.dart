@@ -60,6 +60,42 @@ void main() {
     expect(parsed.coinSellerZomeoId, '1001');
   });
 
+  test('withdraw diamonds packages coins = diamonds x 2', () {
+    expect(DiamondExchangeService.withdrawPackages, [
+      80000,
+      100000,
+      200000,
+      400000,
+      1000000,
+      2000000,
+    ]);
+    expect(DiamondExchangeService.withdrawMinimum, 80000);
+    expect(DiamondExchangeService.coinsForWithdraw(80000), 160000);
+    expect(DiamondExchangeService.coinsForWithdraw(2000000), 4000000);
+    expect(DiamondExchangeService.usdForWithdraw(80000), 4);
+    expect(DiamondExchangeService.usdForWithdraw(100000), 5);
+    expect(DiamondExchangeService.usdForWithdraw(200000), 10);
+    expect(DiamondExchangeService.usdForWithdraw(400000), 20);
+    expect(DiamondExchangeService.usdForWithdraw(1000000), 50);
+    expect(DiamondExchangeService.usdForWithdraw(2000000), 100);
+    expect(DiamondExchangeService.withdrawError(80000, 80000), isNull);
+    expect(
+      DiamondExchangeService.withdrawError(80000, 79999),
+      contains('Insufficient diamond balance'),
+    );
+    expect(DiamondExchangeService.withdrawError(50000, 999999), isNotNull);
+    final rules = File('firestore.rules').readAsStringSync();
+    expect(rules, contains("'withdrawal_coins'"));
+    expect(
+      rules,
+      contains('[80000, 100000, 200000, 400000, 1000000, 2000000]'),
+    );
+    expect(
+      rules,
+      contains('[160000, 200000, 400000, 800000, 2000000, 4000000]'),
+    );
+  });
+
   test('diamond exchange and coin seller withdraw wiring in rules', () {
     final rules = File('firestore.rules').readAsStringSync();
     final screen = File(
@@ -75,8 +111,12 @@ void main() {
     expect(screen, contains('2 Diamond = '));
     expect(screen, contains('Your Diamonds'));
     expect(screen, contains('WithdrawScreen'));
-    expect(withdraw, contains('20,000 Diamond ='));
-    expect(withdraw, contains('coinSellerAccounts'));
+    expect(withdraw, contains('1 Dollar'));
+    expect(withdraw, contains('20,000 Diamonds'));
+    expect(withdraw, contains('FIRST PACKAGE'));
+    expect(withdraw, contains('findCoinSellerById'));
+    expect(withdraw, contains('Confirm Withdraw'));
+    expect(withdraw, contains('Transaction History'));
     expect(panel, contains('Withdrawal Requests'));
     expect(panel, contains('coinSellerWithdrawalsStream'));
 
@@ -116,9 +156,11 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('20,000 Diamond = \$1'), findsOneWidget);
-    expect(find.text('Coin Seller'), findsOneWidget);
-    expect(find.text('Request withdrawal'), findsOneWidget);
+    expect(find.text('Withdraw Diamonds'), findsOneWidget);
+    expect(find.text('FIRST PACKAGE'), findsOneWidget);
+    expect(find.text('80,000'), findsOneWidget);
+    expect(find.text('\$4'), findsOneWidget);
+    expect(find.text('Withdraw'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 }

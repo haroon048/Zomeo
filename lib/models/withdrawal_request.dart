@@ -3,6 +3,10 @@ class WithdrawalRequest {
   final String uid;
   final String nickname;
   final int beansAmount;
+
+  /// Coins credited to the Coin Seller portal wallet on a
+  /// package withdraw (Coins = Diamonds x 2). 0 on old requests.
+  final int coinsAmount;
   final String method;
   final String accountLastDigits;
   final String accountTitle;
@@ -21,6 +25,7 @@ class WithdrawalRequest {
     required this.uid,
     required this.nickname,
     required this.beansAmount,
+    this.coinsAmount = 0,
     required this.method,
     required this.accountLastDigits,
     required this.accountTitle,
@@ -71,6 +76,7 @@ class WithdrawalRequest {
       uid: data['uid'] as String? ?? '',
       nickname: data['nickname'] as String? ?? 'Mini Voice Party user',
       beansAmount: (data['beansAmount'] as num?)?.toInt() ?? 0,
+      coinsAmount: (data['coinsAmount'] as num?)?.toInt() ?? 0,
       method: data['method'] as String? ?? '',
       accountLastDigits: data['accountLastDigits'] as String? ?? '',
       accountTitle: data['accountTitle'] as String? ?? '',

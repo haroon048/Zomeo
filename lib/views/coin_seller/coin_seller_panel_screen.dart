@@ -463,8 +463,9 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
                 PanelCard(
                   title: 'Withdrawal Requests',
                   subtitle:
-                      '20,000 Diamond = \$1 • approve only after paying '
-                      'the user, reject returns the diamonds',
+                      '20,000 Diamond = \$1 • package withdraw coins '
+                      'land in your Coin Seller wallet, old pending '
+                      'requests approve only after paying the user',
                   icon: Icons.account_balance_wallet_outlined,
                   children: [_withdrawalsList(state, profile?.uid ?? '')],
                 ),
@@ -551,8 +552,12 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '${item.nickname} • ${item.method} '
-                    '••••${item.accountLastDigits} • ${item.accountTitle}',
+                    item.coinsAmount > 0
+                        ? '${item.nickname} • ${_num(item.coinsAmount)} '
+                              'coins received in Coin Seller wallet'
+                        : '${item.nickname} • ${item.method} '
+                              '••••${item.accountLastDigits} • '
+                              '${item.accountTitle}',
                     style: AppTheme.body(
                       12.5,
                       weight: FontWeight.w600,

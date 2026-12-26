@@ -1178,8 +1178,8 @@ void main() {
     await pumpScreen(tester, state, const SafetyScreen());
     expect(find.text('Community guidelines'), findsOneWidget);
     await pumpScreen(tester, state, const WithdrawScreen());
-    expect(find.text('Request withdrawal'), findsOneWidget);
-    expect(find.textContaining('payout is not live'), findsOneWidget);
+    expect(find.text('Withdraw Diamonds'), findsOneWidget);
+    expect(find.text('FIRST PACKAGE'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

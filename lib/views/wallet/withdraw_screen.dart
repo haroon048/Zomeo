@@ -8,386 +8,689 @@ import '../../models/user_profile.dart';
 import '../../models/withdrawal_request.dart';
 import '../../providers/app_state.dart';
 import '../../services/diamond_exchange_service.dart';
+import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/pro_widgets.dart';
-import '../../widgets/gold_button.dart';
 
-/// Withdraw diamonds through a Coin Seller account
-/// (client voice, Dec 26, 2026): rate 20,000 Diamond = $1,
-/// the Coin Seller accounts show inside Withdraw and the user
-/// selects one. Diamonds are held on submit; the Coin Seller
-/// approves after paying the user, or rejects and the diamonds
-/// return. In-app payout is not live yet.
-class WithdrawScreen extends StatefulWidget {
+/// Withdraw Diamonds, exact on the client design (Dec 26, 2026):
+/// golden title, "Rate: 1 Dollar = 20,000 Diamonds" pill, exact
+/// packages 80,000 = $4 First Package up to 2,000,000 = $100,
+/// a blue Withdraw button on every row and no big bottom button.
+/// Tapping Withdraw asks for the Coin Seller ID, confirms the
+/// seller name, then diamonds leave the user and Coins =
+/// Diamonds x 2 land in the Coin Seller portal wallet
+/// (20,000 Diamonds = $1, 1 Dollar = 40,000 Coins).
+class WithdrawScreen extends StatelessWidget {
   const WithdrawScreen({super.key});
-
-  @override
-  State<WithdrawScreen> createState() => _WithdrawScreenState();
-}
-
-class _WithdrawScreenState extends State<WithdrawScreen> {
-  final _amountCtrl = TextEditingController();
-  final _digitsCtrl = TextEditingController();
-  final _titleCtrl = TextEditingController();
-  final _exchange = DiamondExchangeService();
-  String _method = WithdrawalRequest.methods.first;
-  bool _sending = false;
-  UserProfile? _coinSeller;
-  late final Future<List<UserProfile>> _sellersFuture = _exchange
-      .coinSellerAccounts();
-
-  @override
-  void dispose() {
-    _amountCtrl.dispose();
-    _digitsCtrl.dispose();
-    _titleCtrl.dispose();
-    super.dispose();
-  }
-
-  int get _amount =>
-      int.tryParse(_amountCtrl.text.replaceAll(',', '').trim()) ?? 0;
 
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     return Scaffold(
       backgroundColor: AppTheme.bg,
-      appBar: AppBar(
-        backgroundColor: AppTheme.bg,
-        elevation: 0,
-        foregroundColor: AppTheme.text,
-        title: Text('Withdraw'.tr, style: AppTheme.display(20)),
-      ),
       body: ProBackground(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-          children: [
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                gradient: AppTheme.balanceGradient,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppTheme.gold.withValues(alpha: 0.7)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.diamond,
-                        color: Color(0xFF64B5F6),
-                        size: 26,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          '${state.formatNumber(state.beans)} diamonds • '
-                          '${DollarMath.usdFromBeans(state.beans)}',
-                          style: AppTheme.display(
-                            24,
-                          ).copyWith(color: Colors.white),
-                        ),
-                      ),
-                    ],
+        child: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            children: [
+              _header(context),
+              const SizedBox(height: 10),
+              Center(child: _ratePill()),
+              const SizedBox(height: 10),
+              Center(
+                child: Text(
+                  'Your Diamonds: ${state.formatNumber(state.beans)}'
+                  '  •  ${DollarMath.usdFromBeans(state.beans)}',
+                  style: AppTheme.body(
+                    13,
+                    weight: FontWeight.w800,
+                    color: AppTheme.muted,
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    '20,000 Diamond = \$1',
-                    style: AppTheme.body(
-                      15,
-                      weight: FontWeight.w900,
-                      color: AppTheme.gold2,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Select a Coin Seller account below. Your diamonds '
-                    'are held when you submit; the Coin Seller pays '
-                    'you and approves, or rejects and the diamonds '
-                    'return to your wallet. In-app payout is not live '
-                    'yet, so no money is sent inside the app.',
-                    style: AppTheme.body(13, color: Colors.white70),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text('Coin Seller'.tr, style: AppTheme.display(16)),
-            const SizedBox(height: 10),
-            _coinSellerAccounts(state),
-            const SizedBox(height: 18),
-            Text('Request withdrawal', style: AppTheme.display(16)),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              children: WithdrawalRequest.methods.map((method) {
-                return ChoiceChip(
-                  label: Text(method),
-                  selected: _method == method,
-                  selectedColor: AppTheme.selection,
-                  onSelected: (_) => setState(() => _method = method),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _amountCtrl,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                labelText: 'Diamonds amount',
-                hintText: 'Minimum ${WithdrawalRequest.minimumBeans} diamonds',
-                suffixText: _amount > 0
-                    ? '= ${DollarMath.usdFromBeans(_amount)}'
-                    : null,
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _digitsCtrl,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              maxLength: 4,
-              decoration: const InputDecoration(
-                labelText: 'Account last 4 digits only',
-                hintText: 'Do not enter full account number',
-                counterText: '',
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _titleCtrl,
-              decoration: const InputDecoration(labelText: 'Account title'),
-            ),
-            const SizedBox(height: 16),
-            GoldButton(
-              label: _sending ? 'Sending...' : 'Submit request',
-              onPressed: _sending ? null : () => _submit(state),
-            ),
-            const SizedBox(height: 22),
-            Text('Your requests', style: AppTheme.display(16)),
-            const SizedBox(height: 8),
-            if (state.myProfile == null)
-              Text(
-                'Sign in to see withdrawal requests.',
-                style: AppTheme.body(13, color: AppTheme.muted),
-              )
-            else
-              StreamBuilder<List<WithdrawalRequest>>(
-                stream: state.phase5Service.myWithdrawalsStream(
-                  state.myProfile!.uid,
                 ),
-                builder: (context, snapshot) {
-                  if (snapshot.hasError) {
-                    return Text(
-                      'Requests could not load.',
-                      style: AppTheme.body(13, color: AppTheme.muted),
-                    );
-                  }
-                  if (!snapshot.hasData) {
-                    return const Center(
-                      child: CircularProgressIndicator(color: AppTheme.gold),
-                    );
-                  }
-                  if (snapshot.data!.isEmpty) {
-                    return Text(
-                      'No withdrawal requests yet.',
-                      style: AppTheme.body(13, color: AppTheme.muted),
-                    );
-                  }
-                  return Column(
-                    children: snapshot.data!
-                        .map(
-                          (item) => Container(
-                            margin: const EdgeInsets.only(bottom: 8),
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: AppTheme.card,
-                              border: Border.all(color: AppTheme.line),
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    '${state.formatNumber(item.beansAmount)} '
-                                    'diamonds • '
-                                    '${DollarMath.usdFromBeans(item.beansAmount)}'
-                                    '${item.coinSellerName.isEmpty ? '' : ' • Coin Seller ${item.coinSellerName}'}'
-                                    '\n${item.method} '
-                                    '••••${item.accountLastDigits}',
-                                    style: AppTheme.body(
-                                      13,
-                                      weight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                                Text(
-                                  item.status,
-                                  style: AppTheme.body(
-                                    12,
-                                    color: AppTheme.muted,
-                                    weight: FontWeight.w800,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        )
-                        .toList(),
-                  );
-                },
               ),
-          ],
+              const SizedBox(height: 14),
+              for (
+                var i = 0;
+                i < DiamondExchangeService.withdrawPackages.length;
+                i++
+              ) ...[
+                _packageRow(
+                  context,
+                  state,
+                  DiamondExchangeService.withdrawPackages[i],
+                  first: i == 0,
+                ),
+                const SizedBox(height: 12),
+              ],
+              const SizedBox(height: 2),
+              Text(
+                '•  Secure  •  Fast  •  Trusted Payout  •',
+                textAlign: TextAlign.center,
+                style: AppTheme.body(
+                  12,
+                  weight: FontWeight.w700,
+                  color: AppTheme.muted,
+                ),
+              ),
+              const SizedBox(height: 22),
+              Text('Transaction History', style: AppTheme.display(16)),
+              const SizedBox(height: 8),
+              _history(state),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _coinSellerAccounts(AppState state) {
-    return FutureBuilder<List<UserProfile>>(
-      future: _sellersFuture,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(
-            child: CircularProgressIndicator(color: AppTheme.gold),
-          );
-        }
-        final sellers = (snapshot.data ?? const <UserProfile>[])
-            .where((seller) => seller.uid != state.myProfile?.uid)
-            .toList();
-        if (snapshot.hasError || sellers.isEmpty) {
-          return Container(
-            padding: const EdgeInsets.all(14),
+  Widget _header(BuildContext context) {
+    return Row(
+      children: [
+        GestureDetector(
+          onTap: () => Navigator.of(context).pop(),
+          child: Container(
+            width: 40,
+            height: 40,
             decoration: BoxDecoration(
-              color: AppTheme.card,
-              border: Border.all(color: AppTheme.line),
-              borderRadius: BorderRadius.circular(14),
+              shape: BoxShape.circle,
+              color: Colors.black.withValues(alpha: 0.35),
+              border: Border.all(color: AppTheme.gold, width: 1.4),
             ),
-            child: Text(
-              'No Coin Seller account is available yet. A Coin '
-              'Seller account appears here when the Global Manager '
-              'gives an ID the Coin Seller tag.',
-              style: AppTheme.body(13, color: AppTheme.muted),
+            child: const Icon(
+              Icons.arrow_back_ios_new,
+              color: AppTheme.gold2,
+              size: 18,
             ),
-          );
-        }
-        return Column(
-          children: sellers.map((seller) {
-            final selected = _coinSeller?.uid == seller.uid;
-            return GestureDetector(
-              onTap: () => setState(() => _coinSeller = seller),
-              child: Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: selected ? AppTheme.card2 : AppTheme.card,
-                  border: Border.all(
-                    color: selected ? AppTheme.selection : AppTheme.line,
-                    width: selected ? 1.6 : 1,
-                  ),
-                  borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+        Expanded(
+          child: Column(
+            children: [
+              const Icon(Icons.diamond, size: 34, color: Color(0xFF64B5F6)),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  'Withdraw Diamonds'.tr,
+                  style: AppTheme.display(30, color: AppTheme.gold2),
                 ),
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 22,
-                      backgroundColor: AppTheme.card2,
-                      backgroundImage: seller.avatarUrl.isEmpty
-                          ? null
-                          : NetworkImage(seller.avatarUrl),
-                      child: seller.avatarUrl.isEmpty
-                          ? const Icon(
-                              Icons.storefront_outlined,
-                              color: AppTheme.gold2,
-                            )
-                          : null,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 40),
+      ],
+    );
+  }
+
+  Widget _ratePill() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: AppTheme.gold.withValues(alpha: 0.8)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'Rate: ',
+            style: AppTheme.body(
+              15,
+              weight: FontWeight.w800,
+              color: AppTheme.text,
+            ),
+          ),
+          Text(
+            '1 Dollar',
+            style: AppTheme.body(
+              15,
+              weight: FontWeight.w900,
+              color: const Color(0xFF4CAF50),
+            ),
+          ),
+          Text(
+            ' = 20,000 Diamonds ',
+            style: AppTheme.body(
+              15,
+              weight: FontWeight.w800,
+              color: const Color(0xFF90CAF9),
+            ),
+          ),
+          const Icon(Icons.diamond, size: 18, color: Color(0xFF64B5F6)),
+        ],
+      ),
+    );
+  }
+
+  Widget _packageRow(
+    BuildContext context,
+    AppState state,
+    int diamonds, {
+    required bool first,
+  }) {
+    final usd = DiamondExchangeService.usdForWithdraw(diamonds);
+    final enough = state.beans >= diamonds;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF3D060C), Color(0xFF5C0A12), Color(0xFF2B0509)],
+            ),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: AppTheme.gold.withValues(alpha: enough ? 0.9 : 0.45),
+              width: 1.4,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: AppTheme.gold.withValues(alpha: 0.16),
+                blurRadius: 10,
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.diamond, size: 44, color: Color(0xFF64B5F6)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            seller.nickname,
-                            style: AppTheme.body(14.5, weight: FontWeight.w800),
+                            state.formatNumber(diamonds),
+                            style: AppTheme.display(24, color: AppTheme.text),
                           ),
                           Text(
-                            'Coin Seller'
-                            '${seller.zomeoId.isEmpty ? '' : ' • ID ${seller.zomeoId}'}',
+                            'Diamonds',
                             style: AppTheme.body(
-                              12,
-                              weight: FontWeight.w600,
-                              color: AppTheme.muted,
+                              12.5,
+                              weight: FontWeight.w700,
+                              color: const Color(0xFF90CAF9),
                             ),
                           ),
                         ],
                       ),
-                    ),
-                    Icon(
-                      selected
-                          ? Icons.check_circle
-                          : Icons.radio_button_unchecked,
-                      color: selected ? AppTheme.selection : AppTheme.muted,
-                    ),
-                  ],
+                      const SizedBox(width: 10),
+                      Container(
+                        width: 30,
+                        height: 30,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: AppTheme.gold, width: 1.6),
+                        ),
+                        child: const Icon(
+                          Icons.arrow_forward,
+                          size: 17,
+                          color: AppTheme.gold2,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        '\$$usd',
+                        style: AppTheme.display(
+                          28,
+                          color: const Color(0xFF4CAF50),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            );
-          }).toList(),
+              const SizedBox(width: 8),
+              GestureDetector(
+                onTap: () => _startWithdraw(context, state, diamonds),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 11,
+                  ),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF42A5F5), Color(0xFF1565C0)],
+                    ),
+                    borderRadius: BorderRadius.circular(11),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: Text(
+                    'Withdraw'.tr,
+                    style: AppTheme.body(
+                      14.5,
+                      weight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (first)
+          Positioned(
+            top: -10,
+            left: 14,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+              decoration: BoxDecoration(
+                gradient: AppTheme.goldGradient,
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Text(
+                'FIRST PACKAGE',
+                style: AppTheme.body(
+                  10.5,
+                  weight: FontWeight.w900,
+                  color: AppTheme.darkText,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _history(AppState state) {
+    if (state.myProfile == null) {
+      return Text(
+        'Sign in to see withdrawal history.',
+        style: AppTheme.body(13, color: AppTheme.muted),
+      );
+    }
+    return StreamBuilder<List<WithdrawalRequest>>(
+      stream: state.phase5Service.myWithdrawalsStream(state.myProfile!.uid),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Text(
+            'History could not load.',
+            style: AppTheme.body(13, color: AppTheme.muted),
+          );
+        }
+        if (!snapshot.hasData) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppTheme.gold),
+          );
+        }
+        if (snapshot.data!.isEmpty) {
+          return Text(
+            'No withdrawals yet.',
+            style: AppTheme.body(13, color: AppTheme.muted),
+          );
+        }
+        return Column(
+          children: snapshot.data!
+              .map(
+                (item) => Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppTheme.card,
+                    border: Border.all(color: AppTheme.line),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.diamond,
+                        size: 20,
+                        color: Color(0xFF64B5F6),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '${state.formatNumber(item.beansAmount)} '
+                          'diamonds • '
+                          '${DollarMath.usdFromBeans(item.beansAmount)}'
+                          '${item.coinsAmount > 0 ? ' • ${state.formatNumber(item.coinsAmount)} coins to Coin Seller' : ''}'
+                          '${item.coinSellerName.isEmpty ? '' : '\nCoin Seller ${item.coinSellerName}'}',
+                          style: AppTheme.body(13, weight: FontWeight.w700),
+                        ),
+                      ),
+                      Text(
+                        item.status,
+                        style: AppTheme.body(
+                          12,
+                          color: AppTheme.muted,
+                          weight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+              .toList(),
         );
       },
     );
   }
 
-  Future<void> _submit(AppState state) async {
+  Future<void> _startWithdraw(
+    BuildContext context,
+    AppState state,
+    int diamonds,
+  ) async {
     final profile = state.myProfile;
     if (profile == null) {
-      _snack('Sign in first.');
+      _snack(context, 'Sign in first.');
       return;
     }
-    final seller = _coinSeller;
-    if (seller == null) {
-      _snack('Select a Coin Seller account first.');
+    final error = DiamondExchangeService.withdrawError(diamonds, state.beans);
+    if (error != null) {
+      _snack(context, error);
       return;
     }
-    final error = WithdrawalRequest.validate(
-      beansAmount: _amount,
-      availableBeans: state.beans,
-      method: _method,
-      accountLastDigits: _digitsCtrl.text,
-      accountTitle: _titleCtrl.text,
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppTheme.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => _CoinSellerConfirmSheet(
+        state: state,
+        profile: profile,
+        diamonds: diamonds,
+      ),
+    );
+  }
+
+  void _snack(BuildContext context, String text) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+}
+
+/// Coin Seller ID confirm step: enter the ID, the seller name
+/// shows for confirmation, then Confirm Withdraw sends the
+/// diamonds and credits Coins = Diamonds x 2 to the seller.
+class _CoinSellerConfirmSheet extends StatefulWidget {
+  final AppState state;
+  final UserProfile profile;
+  final int diamonds;
+
+  const _CoinSellerConfirmSheet({
+    required this.state,
+    required this.profile,
+    required this.diamonds,
+  });
+
+  @override
+  State<_CoinSellerConfirmSheet> createState() =>
+      _CoinSellerConfirmSheetState();
+}
+
+class _CoinSellerConfirmSheetState extends State<_CoinSellerConfirmSheet> {
+  final _idCtrl = TextEditingController();
+  final _service = DiamondExchangeService();
+  UserProfile? _seller;
+  bool _searching = false;
+  bool _sending = false;
+  String? _message;
+
+  @override
+  void dispose() {
+    _idCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = widget.state;
+    final coins = DiamondExchangeService.coinsForWithdraw(widget.diamonds);
+    final usd = DiamondExchangeService.usdForWithdraw(widget.diamonds);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        18,
+        16,
+        18,
+        18 + MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Withdraw ${state.formatNumber(widget.diamonds)} Diamonds '
+            '= \$$usd',
+            style: AppTheme.display(19, color: AppTheme.gold2),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Enter the Coin Seller ID. The Coin Seller will receive '
+            '${state.formatNumber(coins)} coins in the Coin Seller '
+            'portal wallet.',
+            style: AppTheme.body(13, color: AppTheme.muted),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _idCtrl,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  onChanged: (_) => setState(() {
+                    _seller = null;
+                    _message = null;
+                  }),
+                  decoration: const InputDecoration(
+                    labelText: 'Coin Seller ID',
+                    hintText: 'Enter User ID',
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              GestureDetector(
+                onTap: _searching ? null : _search,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 13,
+                  ),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF42A5F5), Color(0xFF1565C0)],
+                    ),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Text(
+                    _searching ? '...' : 'Search',
+                    style: AppTheme.body(
+                      14.5,
+                      weight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (_message != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              _message!,
+              style: AppTheme.body(
+                13,
+                weight: FontWeight.w700,
+                color: const Color(0xFFEF9A9A),
+              ),
+            ),
+          ],
+          if (_seller != null) ...[
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppTheme.card2,
+                border: Border.all(color: AppTheme.selection, width: 1.4),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 24,
+                    backgroundColor: AppTheme.card,
+                    backgroundImage: _seller!.avatarUrl.isEmpty
+                        ? null
+                        : NetworkImage(_seller!.avatarUrl),
+                    child: _seller!.avatarUrl.isEmpty
+                        ? const Icon(
+                            Icons.storefront_outlined,
+                            color: AppTheme.gold2,
+                          )
+                        : null,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _seller!.nickname,
+                          style: AppTheme.body(15, weight: FontWeight.w900),
+                        ),
+                        Text(
+                          'Coin Seller • ID ${_seller!.zomeoId}',
+                          style: AppTheme.body(
+                            12.5,
+                            weight: FontWeight.w600,
+                            color: AppTheme.muted,
+                          ),
+                        ),
+                        Row(
+                          children: [
+                            const CoinIcon(size: 16),
+                            const SizedBox(width: 4),
+                            Text(
+                              '${state.formatNumber(coins)} coins will '
+                              'go to this Coin Seller',
+                              style: AppTheme.body(
+                                12.5,
+                                weight: FontWeight.w800,
+                                color: AppTheme.gold2,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.check_circle, color: AppTheme.selection),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            GestureDetector(
+              onTap: _sending ? null : _confirm,
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                decoration: BoxDecoration(
+                  gradient: AppTheme.goldGradient,
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Text(
+                  _sending ? 'Sending...' : 'Confirm Withdraw',
+                  textAlign: TextAlign.center,
+                  style: AppTheme.display(17, color: AppTheme.darkText),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _search() async {
+    final id = _idCtrl.text.trim();
+    if (id.isEmpty) {
+      setState(() => _message = 'Enter the Coin Seller ID first.');
+      return;
+    }
+    setState(() {
+      _searching = true;
+      _message = null;
+      _seller = null;
+    });
+    try {
+      final seller = await _service.findCoinSellerById(id);
+      if (!mounted) return;
+      if (seller == null) {
+        setState(() => _message = 'No account found with ID $id.');
+      } else if (seller.uid == widget.profile.uid) {
+        setState(
+          () => _message = 'Enter a Coin Seller ID other than your own ID.',
+        );
+      } else if (!DiamondExchangeService.isCoinSellerProfile(seller)) {
+        setState(
+          () => _message =
+              '${seller.nickname} (ID ${seller.zomeoId}) is not a '
+              'Coin Seller account.',
+        );
+      } else {
+        setState(() => _seller = seller);
+      }
+    } catch (error) {
+      if (!mounted) return;
+      setState(
+        () => _message = friendlyErrorText('Coin Seller search failed', error),
+      );
+    } finally {
+      if (mounted) setState(() => _searching = false);
+    }
+  }
+
+  Future<void> _confirm() async {
+    final seller = _seller;
+    if (seller == null) return;
+    final error = DiamondExchangeService.withdrawError(
+      widget.diamonds,
+      widget.state.beans,
     );
     if (error != null) {
-      _snack(error);
+      setState(() => _message = error);
       return;
     }
     setState(() => _sending = true);
     try {
-      await state.phase5Service.createWithdrawal(
-        profile: profile,
-        beansAmount: _amount,
-        method: _method,
-        accountLastDigits: _digitsCtrl.text,
-        accountTitle: _titleCtrl.text,
+      final coins = await _service.withdrawPackage(
+        profile: widget.profile,
         coinSeller: seller,
+        diamonds: widget.diamonds,
       );
-      _amountCtrl.clear();
-      _digitsCtrl.clear();
-      _snack(
-        'Withdrawal request sent to Coin Seller ${seller.nickname}. '
-        'Diamonds are held until the Coin Seller approves.',
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Withdraw successful. '
+            '${widget.state.formatNumber(widget.diamonds)} diamonds '
+            'sent to Coin Seller ${seller.nickname}, '
+            '${widget.state.formatNumber(coins)} coins added to the '
+            'Coin Seller wallet.',
+          ),
+        ),
       );
-    } catch (_) {
-      _snack('Request could not send. Check internet and Firestore rules.');
+    } catch (error) {
+      if (!mounted) return;
+      setState(
+        () => _message = friendlyErrorText(
+          'Withdraw could not be completed',
+          error,
+        ),
+      );
     } finally {
       if (mounted) setState(() => _sending = false);
     }
-  }
-
-  void _snack(String text) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 }

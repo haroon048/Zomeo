@@ -21,6 +21,15 @@ class DiamondExchangeException implements Exception {
 /// Withdraw rate: 20,000 Diamonds = $1
 /// (DollarMath.diamondsPerDollar). Withdrawal goes through a
 /// Coin Seller account; see WithdrawScreen.
+///
+/// Withdraw Diamonds packages (client design, Dec 26, 2026):
+/// 80,000 = $4 (First Package) up to 2,000,000 = $100, minimum
+/// 80,000 diamonds. Rate decided from the final policy:
+/// 20,000 Diamonds = $1 and 1 Dollar = 40,000 Coins, so the
+/// Coin Seller receives Coins = Diamonds x 2 in the Coin Seller
+/// portal wallet (80,000 diamonds = 160,000 coins = $4). The
+/// Diamond Exchange screen keeps its own design rate
+/// 2 Diamond = 1 Coin for exchanging into own balance.
 class DiamondExchangeService {
   DiamondExchangeService({FirebaseFirestore? firestore})
     : _firestore = firestore;
@@ -57,6 +66,232 @@ class DiamondExchangeService {
           '$diamonds diamonds.';
     }
     return null;
+  }
+
+  /// Exact Withdraw Diamonds packages from the client design.
+  static const List<int> withdrawPackages = [
+    80000,
+    100000,
+    200000,
+    400000,
+    1000000,
+    2000000,
+  ];
+
+  static const int withdrawMinimum = 80000;
+
+  /// Coins the Coin Seller receives: Diamonds x 2
+  /// (20,000 Diamonds = $1, 1 Dollar = 40,000 Coins).
+  static int coinsForWithdraw(int diamonds) => diamonds * 2;
+
+  static int usdForWithdraw(int diamonds) => diamonds ~/ 20000;
+
+  static bool isWithdrawPackage(int diamonds) =>
+      withdrawPackages.contains(diamonds);
+
+  static String? withdrawError(int diamonds, int balance) {
+    if (!isWithdrawPackage(diamonds)) {
+      return 'Choose a withdraw package. Minimum withdrawal is '
+          '80,000 diamonds.';
+    }
+    if (balance < diamonds) {
+      return 'Insufficient diamond balance. You have $balance '
+          'diamonds, this package needs $diamonds diamonds.';
+    }
+    return null;
+  }
+
+  static bool isCoinSellerProfile(UserProfile profile) =>
+      profile.tags.contains('Coin Seller') ||
+      profile.tags.contains('Coin Seller VIP');
+
+  /// Find a Coin Seller by Mini Voice Party ID for withdraw
+  /// confirmation. Legacy profiles may store the ID as a number,
+  /// so both forms are checked.
+  Future<UserProfile?> findCoinSellerById(String zomeoId) async {
+    if (!isReady) return null;
+    final clean = zomeoId.trim();
+    if (clean.isEmpty) return null;
+    var snapshot = await firestore
+        .collection('users')
+        .where('zomeoId', isEqualTo: clean)
+        .limit(1)
+        .get();
+    if (snapshot.docs.isEmpty) {
+      final numeric = int.tryParse(clean);
+      if (numeric != null) {
+        snapshot = await firestore
+            .collection('users')
+            .where('zomeoId', isEqualTo: numeric)
+            .limit(1)
+            .get();
+      }
+    }
+    if (snapshot.docs.isEmpty) return null;
+    final doc = snapshot.docs.first;
+    return UserProfile.fromMap(doc.id, doc.data());
+  }
+
+  /// Withdraw a package: diamonds leave the user's wallet and
+  /// Coins = Diamonds x 2 land in the Coin Seller portal wallet
+  /// in one transaction, with a completed withdrawal record,
+  /// ledger entries on both sides and a seller notification.
+  /// Returns the coins credited to the Coin Seller.
+  Future<int> withdrawPackage({
+    required UserProfile profile,
+    required UserProfile coinSeller,
+    required int diamonds,
+  }) async {
+    if (!isWithdrawPackage(diamonds)) {
+      throw const DiamondExchangeException(
+        'Choose a withdraw package. Minimum withdrawal is '
+        '80,000 diamonds.',
+      );
+    }
+    if (coinSeller.uid == profile.uid) {
+      throw const DiamondExchangeException(
+        'Enter a Coin Seller ID other than your own ID.',
+      );
+    }
+    final coins = coinsForWithdraw(diamonds);
+    final requestRef = firestore.collection('withdrawalRequests').doc();
+    final walletRef = firestore.collection('wallets').doc(profile.uid);
+    final ledgerRef = firestore.collection('walletLedger').doc(requestRef.id);
+    final sellerWalletRef = firestore
+        .collection('coinSellerWallets')
+        .doc(coinSeller.uid);
+    final sellerLedgerRef = firestore
+        .collection('coinSellerWalletLedger')
+        .doc('${requestRef.id}_seller');
+    final notificationRef = firestore
+        .collection('notifications')
+        .doc(coinSeller.uid)
+        .collection('items')
+        .doc(requestRef.id);
+    await firestore.runTransaction((transaction) async {
+      final wallet = await transaction.get(walletRef);
+      final ownProfile = await transaction.get(
+        firestore.collection('users').doc(profile.uid),
+      );
+      final sellerProfile = await transaction.get(
+        firestore.collection('users').doc(coinSeller.uid),
+      );
+      final sellerWallet = await transaction.get(sellerWalletRef);
+      if (!wallet.exists) {
+        throw const DiamondExchangeException('Your wallet is not ready yet.');
+      }
+      if (!sellerProfile.exists) {
+        throw const DiamondExchangeException('Coin Seller ID not found.');
+      }
+      final sellerTags = sellerProfile.data()?['tags'];
+      final sellerIsCoinSeller =
+          sellerTags is List &&
+          (sellerTags.contains('Coin Seller') ||
+              sellerTags.contains('Coin Seller VIP'));
+      if (!sellerIsCoinSeller) {
+        throw const DiamondExchangeException(
+          'This ID is not a Coin Seller account.',
+        );
+      }
+      final beans = (wallet.data()?['beans'] as num?)?.toInt() ?? 0;
+      if (diamonds > beans) {
+        throw DiamondExchangeException(
+          'Insufficient diamond balance. You have $beans '
+          'diamonds, this package needs $diamonds diamonds.',
+        );
+      }
+      final ownName = '${ownProfile.data()?['nickname'] ?? profile.nickname}';
+      final sellerName =
+          '${sellerProfile.data()?['nickname'] ?? coinSeller.nickname}';
+      final sellerZomeoId =
+          '${sellerProfile.data()?['zomeoId'] ?? coinSeller.zomeoId}';
+      transaction.update(walletRef, {
+        'beans': beans - diamonds,
+        'lastTransactionId': requestRef.id,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      transaction.set(ledgerRef, {
+        'uid': profile.uid,
+        'type': 'withdrawal_hold',
+        'label': 'Withdraw $diamonds diamonds via Coin Seller',
+        'amountCoins': 0,
+        'amountBeans': -diamonds,
+        'relatedId': requestRef.id,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      transaction.set(requestRef, {
+        'uid': profile.uid,
+        'nickname': ownName,
+        'beansAmount': diamonds,
+        'coinsAmount': coins,
+        'method': 'Coin Seller',
+        'accountLastDigits': '',
+        'accountTitle': '',
+        'status': 'completed',
+        'adminNote': '',
+        'reviewedBy': '',
+        'coinSellerUid': coinSeller.uid,
+        'coinSellerName': sellerName,
+        'coinSellerZomeoId': sellerZomeoId,
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      if (sellerWallet.exists) {
+        final sellerCoins =
+            (sellerWallet.data()?['coins'] as num?)?.toInt() ?? 0;
+        final totalLoaded =
+            (sellerWallet.data()?['totalLoaded'] as num?)?.toInt() ?? 0;
+        final totalSold =
+            (sellerWallet.data()?['totalSold'] as num?)?.toInt() ?? 0;
+        transaction.update(sellerWalletRef, {
+          'uid': coinSeller.uid,
+          'coins': sellerCoins + coins,
+          'totalLoaded': totalLoaded + coins,
+          'totalSold': totalSold,
+          'lastTransactionId': '${requestRef.id}_seller',
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      } else {
+        transaction.set(sellerWalletRef, {
+          'uid': coinSeller.uid,
+          'coins': coins,
+          'totalLoaded': coins,
+          'totalSold': 0,
+          'lastTransactionId': '${requestRef.id}_seller',
+          'createdAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+      transaction.set(sellerLedgerRef, {
+        'uid': coinSeller.uid,
+        'type': 'withdrawal_coins',
+        'label':
+            'Withdraw coins from ${ownName.length > 100 ? ownName.substring(0, 100) : ownName}',
+        'amountCoins': coins,
+        'relatedId': requestRef.id,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      final actorName = ownName.length > 40
+          ? ownName.substring(0, 40)
+          : ownName;
+      var body =
+          '$actorName withdrew $diamonds diamonds through your '
+          'Coin Seller account. $coins coins were added to your '
+          'Coin Seller wallet.';
+      if (body.length > 180) body = body.substring(0, 180);
+      transaction.set(notificationRef, {
+        'recipientUid': coinSeller.uid,
+        'actorUid': profile.uid,
+        'actorName': actorName,
+        'type': 'withdrawal_request',
+        'title': 'Withdraw diamonds received',
+        'body': body,
+        'relatedId': requestRef.id,
+        'read': false,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    });
+    return coins;
   }
 
   /// Coin Seller accounts a user can withdraw through: profiles
