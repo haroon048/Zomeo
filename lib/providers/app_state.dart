@@ -2458,6 +2458,48 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     return Duration(seconds: seconds > 30 ? 30 : seconds);
   }
 
+  /// Entry baseline for live-only chat: ids that already existed
+  /// before this user entered, taken from the first server snapshot.
+  /// The old baseline was EVERY id in that snapshot, so a message
+  /// sent after entering but before the first snapshot landed was
+  /// hidden for the whole session (receiver never saw it). Now only
+  /// messages older than the entry moment are baseline. The entry
+  /// moment in server time comes from this join's own entrance
+  /// message (its doc id carries the phone stamp, its createdAt the
+  /// server stamp), so a phone clock ahead of/behind the server
+  /// does not hide new chat or replay the previous visit's chat.
+  /// No entrance this join (invisible visit / already-fresh member):
+  /// fall back to the phone session start.
+  static Set<String> roomChatBaselineIds(
+    List<ChatMessage> messages, {
+    required DateTime sessionStart,
+    required String ownUid,
+  }) {
+    var anchor = sessionStart;
+    if (ownUid.isNotEmpty) {
+      for (final m in messages) {
+        if (!m.isEntrance || m.senderUid != ownUid || m.createdAt == null) {
+          continue;
+        }
+        final stamp = int.tryParse(m.id.split('_').last);
+        if (stamp == null) continue;
+        final stampAt = DateTime.fromMillisecondsSinceEpoch(stamp);
+        // Only this join's entrance: stamped at/just after entering.
+        if (stampAt.isBefore(
+          sessionStart.subtract(const Duration(seconds: 2)),
+        )) {
+          continue;
+        }
+        // Session start translated into server time.
+        anchor = m.createdAt!.subtract(stampAt.difference(sessionStart));
+      }
+    }
+    return {
+      for (final m in messages)
+        if (m.createdAt != null && m.createdAt!.isBefore(anchor)) m.id,
+    };
+  }
+
   static List<ChatMessage> visibleRoomChat(
     List<ChatMessage> messages, {
     DateTime? sessionStart,
@@ -2470,18 +2512,32 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     final unique = messages
         .where((m) => m.id.isEmpty || seenIds.add(m.id))
         .toList();
-    var ordered = dedupeEntrances(unique);
+    // Chronological order by server time; a pending server timestamp
+    // (just sent, createdAt still null) sorts last instead of
+    // jumping to the top of the chat until it confirms. Input order
+    // breaks ties so equal timestamps never shuffle between rebuilds.
+    final indexed = unique.asMap().entries.toList()
+      ..sort((a, b) {
+        final at = a.value.createdAt;
+        final bt = b.value.createdAt;
+        if (at == null && bt == null) return a.key.compareTo(b.key);
+        if (at == null) return 1;
+        if (bt == null) return -1;
+        final byTime = at.compareTo(bt);
+        return byTime != 0 ? byTime : a.key.compareTo(b.key);
+      });
+    var ordered = dedupeEntrances([for (final e in indexed) e.value]);
     if (sessionStart != null) {
       final from = sessionStart.subtract(roomChatSessionGrace);
       ordered = ordered.where((message) {
         // Messages this device just sent always show, even when the
         // phone clock is ahead of the server timestamp.
         if (alwaysShowIds.contains(message.id)) return true;
-        // Anything that was not in the first snapshot after entering
-        // arrived during this session, whatever the clocks say.
-        if (baselineIds != null && !baselineIds.contains(message.id)) {
-          return true;
-        }
+        // Anything that was not in the entry baseline arrived
+        // during this session, whatever the clocks say. Baseline
+        // ids are pre-entry chat and stay hidden even when a skewed
+        // phone clock makes their server time look after entry.
+        if (baselineIds != null) return !baselineIds.contains(message.id);
         final at = message.createdAt;
         // Pending server timestamps (just sent) have no time yet: show.
         return at == null || !at.isBefore(from);
@@ -2745,6 +2801,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
                   1,
                   100,
                 ),
+                // Without this the receiver only saw a photo icon
+                // for every room image message.
+                imageUrl: data['imageUrl'] as String? ?? '',
                 avatarUrl: data['avatarUrl'] as String? ?? '',
                 goldenId: data['goldenId'] == true,
                 senderTags: data['senderTags'] is List
@@ -2772,21 +2831,24 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
             // partial, and history arriving after it would then look
             // like new live chat (or replay old entrances).
             final fromServer = !snapshot.metadata.isFromCache;
+            if (fromServer && _roomChatBaselineIds == null) {
+              _roomChatBaselineIds = roomChatBaselineIds(
+                ordered,
+                sessionStart: _roomChatSessionStart ?? DateTime.now(),
+                ownUid: authUid ?? '',
+              );
+            }
             if (fromServer && !_entranceBaselineDone) {
               _entranceBaselineDone = true;
-              _seenEntranceIds = entrances.map((m) => m.id).toSet();
-              final selfEntrance = entrances
-                  .where((m) => m.senderUid == authUid)
-                  .toList();
-              if (selfEntrance.isNotEmpty) {
-                final latest = selfEntrance.last;
-                final age = latest.createdAt == null
-                    ? const Duration(days: 1)
-                    : DateTime.now().difference(latest.createdAt!);
-                if (age.inSeconds < 30) {
-                  _seenEntranceIds.remove(latest.id);
-                }
-              }
+              // Only entrances from before entry are already seen;
+              // someone who entered after me but before this first
+              // snapshot still plays. Own entrances are seen: the
+              // local entry effect already played on entering.
+              final baseline = _roomChatBaselineIds ?? const <String>{};
+              _seenEntranceIds = {
+                for (final e in entrances)
+                  if (baseline.contains(e.id) || e.senderUid == authUid) e.id,
+              };
             }
             for (final entrance in entrances) {
               if (!_entranceBaselineDone) break;
@@ -2813,16 +2875,32 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
               entranceQueue.add(entrance);
               entranceCounter++;
             }
-            if (fromServer) {
-              _roomChatBaselineIds ??= ordered.map((m) => m.id).toSet();
-            }
+            // Pending optimistic lines merge through the same
+            // ordering/dedupe/clear-chat filter as confirmed chat:
+            // appended raw at the end, a message sent just before a
+            // host clear-chat reappeared after the clear, and a
+            // confirmed copy could render beside its echo.
+            final confirmedIds = ordered.map((m) => m.id).toSet();
+            final stillPending = _pendingRoomChat
+                .where((m) => !confirmedIds.contains(m.id))
+                .toList();
             final visible = visibleRoomChat(
-              ordered,
+              [...ordered, ...stillPending],
               sessionStart: _roomChatSessionStart,
               baselineIds: _roomChatBaselineIds,
               alwaysShowIds: _localSentRoomMessageIds,
             );
             final visibleIds = visible.map((m) => m.id).toSet();
+            final hasClearLine = ordered.any(
+              (m) => m.isSystem && m.text.endsWith(' cleared the room chat'),
+            );
+            _pendingRoomChat
+              ..clear()
+              ..addAll(
+                stillPending.where(
+                  (m) => visibleIds.contains(m.id) || !hasClearLine,
+                ),
+              );
             // Seat sending badges persist for this session only:
             // remember gifts that arrived after entering, never
             // the entry baseline (a previous visit's sending).
@@ -2836,7 +2914,6 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
                         _localSentRoomMessageIds.contains(m.id)),
               ),
             );
-            _pendingRoomChat.removeWhere((m) => visibleIds.contains(m.id));
             roomChat = [
               ChatMessage(
                 sender: '',
@@ -2844,7 +2921,6 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
                 isSystem: true,
               ),
               ...visible,
-              ..._pendingRoomChat,
             ];
             final contributors = <String, int>{};
             for (final message in visible.where((m) => m.isGift)) {
@@ -4858,6 +4934,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         replyToText: replyTo == null
             ? ''
             : (replyTo.imageUrl.isNotEmpty ? 'Photo' : replyTo.text),
+        // Local send time: ordering and the clear-chat filter place
+        // the pending line correctly before the server confirms it.
+        createdAt: DateTime.now(),
       );
       _pendingRoomChat.add(pending);
       roomChat = [...roomChat, pending];
@@ -4927,6 +5006,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         avatarUrl: myProfile!.avatarUrl,
         vipTier: vipTier,
         equippedFrameId: myProfile!.equippedFrameId,
+        createdAt: DateTime.now(),
       );
       _pendingRoomChat.add(pending);
       roomChat = [...roomChat, pending];
@@ -5223,8 +5303,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
               'recipientName': recipientName.length <= 80
                   ? recipientName
                   : recipientName.substring(0, 80),
-              'recipientZomeoId':
-                  (recipientMember?.zomeoId ?? '').length <= 20
+              'recipientZomeoId': (recipientMember?.zomeoId ?? '').length <= 20
                   ? (recipientMember?.zomeoId ?? '')
                   : (recipientMember?.zomeoId ?? '').substring(0, 20),
               'giftId': gift.id,
