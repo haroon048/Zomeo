@@ -583,6 +583,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   int _roomSession = 0;
   DateTime? _roomChatSessionStart;
   Set<String>? _roomChatBaselineIds;
+  Timer? _messagesRetryTimer;
+  int _messagesRetryAttempt = 0;
+  int _messagesGeneration = 0;
   final Set<String> _localSentRoomMessageIds = {};
   final List<ChatMessage> _pendingRoomChat = [];
   // Optimistic seat sending boxes: shown the moment Send is tapped,
@@ -2307,6 +2310,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     musicLibrary = [];
     _membersSub?.cancel();
     _selfMemberSub?.cancel();
+    _messagesRetryTimer?.cancel();
+    _messagesGeneration++;
     _messagesSub?.cancel();
     _roomDocSub?.cancel();
     _seatIntentTimer?.cancel();
@@ -2409,13 +2414,29 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   /// always showing messages this device just sent.
   static const Duration roomChatSessionGrace = Duration.zero;
 
+  /// Backoff before re-subscribing the room chat listener after it
+  /// errors (permission/presence/quota). Firestore terminates a
+  /// snapshots() listener on error, so without a resubscribe the
+  /// receiver silently stops getting live messages until re-entry.
+  static Duration roomChatRetryDelay(int attempt, {String code = ''}) {
+    if (code == 'resource-exhausted') return const Duration(minutes: 5);
+    final seconds = 2 << attempt.clamp(0, 4);
+    return Duration(seconds: seconds > 30 ? 30 : seconds);
+  }
+
   static List<ChatMessage> visibleRoomChat(
     List<ChatMessage> messages, {
     DateTime? sessionStart,
     Set<String>? baselineIds,
     Set<String> alwaysShowIds = const {},
   }) {
-    var ordered = dedupeEntrances(messages);
+    // One copy per message id: the optimistic echo and the confirmed
+    // stream copy share an id and must never render twice.
+    final seenIds = <String>{};
+    final unique = messages
+        .where((m) => m.id.isEmpty || seenIds.add(m.id))
+        .toList();
+    var ordered = dedupeEntrances(unique);
     if (sessionStart != null) {
       final from = sessionStart.subtract(roomChatSessionGrace);
       ordered = ordered.where((message) {
@@ -2459,6 +2480,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     clearSeatSendingSession();
     _roomChatSessionStart = DateTime.now();
     _roomChatBaselineIds = null;
+    _messagesRetryAttempt = 0;
     _localSentRoomMessageIds.clear();
     _pendingRoomChat.clear();
     currentRoom = room;
@@ -2550,6 +2572,206 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
     notifyListeners();
     _joinRealRoom(room);
+  }
+
+  /// Live room chat listener with self-healing resubscribe. One
+  /// listener per room session; a generation counter makes stale
+  /// callbacks from a previous room/session harmless.
+  void _subscribeRoomMessages(RoomModel room, int session) {
+    _messagesRetryTimer?.cancel();
+    final generation = ++_messagesGeneration;
+    _messagesSub?.cancel();
+    _messagesSub = FirebaseFirestore.instance
+        .collection('rooms')
+        .doc(room.id)
+        .collection('messages')
+        .orderBy('createdAt', descending: true)
+        .limit(50)
+        .snapshots()
+        .listen(
+          (snapshot) {
+            if (generation != _messagesGeneration ||
+                currentRoom?.id != room.id ||
+                session != _roomSession) {
+              return;
+            }
+            _messagesRetryAttempt = 0;
+            if (backendError != null &&
+                backendError!.startsWith('Room chat could not load')) {
+              backendError = null;
+            }
+            final messages = snapshot.docs.map((doc) {
+              final data = doc.data();
+              final created = data['createdAt'];
+              return ChatMessage(
+                id: doc.id,
+                senderUid: data['senderUid'] as String? ?? '',
+                sender:
+                    data['senderName'] as String? ?? 'Mini Voice Party user',
+                text: data['text'] as String? ?? '',
+                isSystem:
+                    data['type'] == 'system' || data['type'] == 'entrance',
+                isGift: data['type'] == 'gift',
+                isEntrance: data['type'] == 'entrance',
+                equippedFrameId: data['equippedFrameId'] as String? ?? '',
+                equippedMicWaveId: data['equippedMicWaveId'] as String? ?? '',
+                equippedVehicleId: data['equippedVehicleId'] as String? ?? '',
+                equippedEntryId: data['equippedEntryId'] as String? ?? '',
+                vipTier: ((data['vipTier'] as num?)?.toInt() ?? 0).clamp(0, 8),
+                svipTier: ((data['svipTier'] as num?)?.toInt() ?? 0).clamp(
+                  0,
+                  5,
+                ),
+                level: ((data['senderLevel'] as num?)?.toInt() ?? 1).clamp(
+                  1,
+                  100,
+                ),
+                avatarUrl: data['avatarUrl'] as String? ?? '',
+                goldenId: data['goldenId'] == true,
+                senderTags: data['senderTags'] is List
+                    ? (data['senderTags'] as List).map((e) => '$e').toList()
+                    : const [],
+                senderZomeoId: data['senderZomeoId']?.toString() ?? '',
+                recipientUid: data['recipientUid'] as String? ?? '',
+                recipientName: data['recipientName'] as String? ?? '',
+                giftName: data['giftName'] as String? ?? '',
+                giftQuantity: ((data['giftQuantity'] as num?)?.toInt() ?? 0)
+                    .clamp(0, 100000),
+                replyToId: data['replyToId'] as String? ?? '',
+                replyToSender: data['replyToSender'] as String? ?? '',
+                replyToText: data['replyToText'] as String? ?? '',
+                isMe: data['senderUid'] == authUid,
+                createdAt: created is Timestamp ? created.toDate() : null,
+              );
+            }).toList();
+            final ordered = dedupeEntrances(messages.reversed.toList());
+            final entrances = messages.reversed
+                .where((m) => m.isEntrance)
+                .toList();
+            // Baselines must come from the first server snapshot, not
+            // a cache snapshot: a cache snapshot can be empty or
+            // partial, and history arriving after it would then look
+            // like new live chat (or replay old entrances).
+            final fromServer = !snapshot.metadata.isFromCache;
+            if (fromServer && !_entranceBaselineDone) {
+              _entranceBaselineDone = true;
+              _seenEntranceIds = entrances.map((m) => m.id).toSet();
+              final selfEntrance = entrances
+                  .where((m) => m.senderUid == authUid)
+                  .toList();
+              if (selfEntrance.isNotEmpty) {
+                final latest = selfEntrance.last;
+                final age = latest.createdAt == null
+                    ? const Duration(days: 1)
+                    : DateTime.now().difference(latest.createdAt!);
+                if (age.inSeconds < 30) {
+                  _seenEntranceIds.remove(latest.id);
+                }
+              }
+            }
+            for (final entrance in entrances) {
+              if (!_entranceBaselineDone) break;
+              if (_seenEntranceIds.contains(entrance.id)) continue;
+              _seenEntranceIds.add(entrance.id);
+              // Parallel join writes can land twice within seconds;
+              // play once for those, but every real re-entry (later)
+              // plays again.
+              final queuedAt = _lastEntranceQueuedAt[entrance.senderUid];
+              if (queuedAt != null &&
+                  DateTime.now().difference(queuedAt).inSeconds < 5) {
+                continue;
+              }
+              if (!entryEffectOn && entrance.equippedVehicleId.isEmpty) {
+                continue;
+              }
+              _lastEntranceQueuedAt[entrance.senderUid] = DateTime.now();
+              lastEntranceName = entrance.sender;
+              lastEntranceVehicleId = entrance.equippedVehicleId;
+              lastEntranceMicWaveId = entrance.equippedMicWaveId;
+              lastEntranceFrameId = entrance.equippedFrameId;
+              lastEntranceAvatarUrl = entrance.avatarUrl;
+              lastEntranceEntryId = entrance.equippedEntryId;
+              entranceQueue.add(entrance);
+              entranceCounter++;
+            }
+            if (fromServer) {
+              _roomChatBaselineIds ??= ordered.map((m) => m.id).toSet();
+            }
+            final visible = visibleRoomChat(
+              ordered,
+              sessionStart: _roomChatSessionStart,
+              baselineIds: _roomChatBaselineIds,
+              alwaysShowIds: _localSentRoomMessageIds,
+            );
+            final visibleIds = visible.map((m) => m.id).toSet();
+            // Seat sending badges persist for this session only:
+            // remember gifts that arrived after entering, never
+            // the entry baseline (a previous visit's sending).
+            final baseline = _roomChatBaselineIds;
+            rememberSessionSeatGifts(
+              visible.where(
+                (m) =>
+                    m.isGift &&
+                    (baseline == null ||
+                        !baseline.contains(m.id) ||
+                        _localSentRoomMessageIds.contains(m.id)),
+              ),
+            );
+            _pendingRoomChat.removeWhere((m) => visibleIds.contains(m.id));
+            roomChat = [
+              ChatMessage(
+                sender: '',
+                text: 'Welcome to ${room.title}. Be kind and keep it clean.',
+                isSystem: true,
+              ),
+              ...visible,
+              ..._pendingRoomChat,
+            ];
+            final contributors = <String, int>{};
+            for (final message in visible.where((m) => m.isGift)) {
+              final parsed = parseGiftText(message.text);
+              if (parsed == null || message.senderUid.isEmpty) continue;
+              contributors[message.senderUid] =
+                  (contributors[message.senderUid] ?? 0) + parsed.$2;
+            }
+            roomContributors = contributors;
+            notifyListeners();
+          },
+          onError: (Object error) {
+            if (generation != _messagesGeneration ||
+                currentRoom?.id != room.id ||
+                session != _roomSession) {
+              return;
+            }
+            // Firestore kills this listener on error (member doc
+            // offline/missing -> permission-denied, quota, network).
+            // The old code only bannered and never resubscribed, so
+            // this phone stopped receiving live chat until re-entry
+            // while the sender still saw their optimistic message.
+            // Repair presence and resubscribe with backoff; the
+            // session baseline is kept, so live-only chat and the
+            // messages sent during the outage still show correctly.
+            _messagesSub = null;
+            final code = error is FirebaseException ? error.code : '';
+            backendError = code == 'resource-exhausted'
+                ? 'Room chat could not load. Daily free limit is '
+                      'finished for today.'
+                : 'Room chat could not load. Reconnecting...';
+            if (code == 'permission-denied') _repairPresence();
+            final delay = roomChatRetryDelay(_messagesRetryAttempt, code: code);
+            _messagesRetryAttempt++;
+            _messagesRetryTimer?.cancel();
+            _messagesRetryTimer = Timer(delay, () {
+              if (currentRoom?.id != room.id ||
+                  session != _roomSession ||
+                  !inRoom) {
+                return;
+              }
+              _subscribeRoomMessages(room, session);
+            });
+            notifyListeners();
+          },
+        );
   }
 
   Future<void> _joinRealRoom(RoomModel room) async {
@@ -2801,161 +3023,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
               notifyListeners();
             },
           );
-      _messagesSub = roomRef
-          .collection('messages')
-          .orderBy('createdAt', descending: true)
-          .limit(50)
-          .snapshots()
-          .listen(
-            (snapshot) {
-              if (currentRoom?.id != room.id || session != _roomSession) {
-                return;
-              }
-              final messages = snapshot.docs.map((doc) {
-                final data = doc.data();
-                final created = data['createdAt'];
-                return ChatMessage(
-                  id: doc.id,
-                  senderUid: data['senderUid'] as String? ?? '',
-                  sender:
-                      data['senderName'] as String? ?? 'Mini Voice Party user',
-                  text: data['text'] as String? ?? '',
-                  isSystem:
-                      data['type'] == 'system' || data['type'] == 'entrance',
-                  isGift: data['type'] == 'gift',
-                  isEntrance: data['type'] == 'entrance',
-                  equippedFrameId: data['equippedFrameId'] as String? ?? '',
-                  equippedMicWaveId: data['equippedMicWaveId'] as String? ?? '',
-                  equippedVehicleId: data['equippedVehicleId'] as String? ?? '',
-                  equippedEntryId: data['equippedEntryId'] as String? ?? '',
-                  vipTier: ((data['vipTier'] as num?)?.toInt() ?? 0).clamp(
-                    0,
-                    8,
-                  ),
-                  svipTier: ((data['svipTier'] as num?)?.toInt() ?? 0).clamp(
-                    0,
-                    5,
-                  ),
-                  level: ((data['senderLevel'] as num?)?.toInt() ?? 1).clamp(
-                    1,
-                    100,
-                  ),
-                  avatarUrl: data['avatarUrl'] as String? ?? '',
-                  goldenId: data['goldenId'] == true,
-                  senderTags: data['senderTags'] is List
-                      ? (data['senderTags'] as List).map((e) => '$e').toList()
-                      : const [],
-                  senderZomeoId: data['senderZomeoId']?.toString() ?? '',
-                  recipientUid: data['recipientUid'] as String? ?? '',
-                  recipientName: data['recipientName'] as String? ?? '',
-                  giftName: data['giftName'] as String? ?? '',
-                  giftQuantity: ((data['giftQuantity'] as num?)?.toInt() ?? 0)
-                      .clamp(0, 100000),
-                  replyToId: data['replyToId'] as String? ?? '',
-                  replyToSender: data['replyToSender'] as String? ?? '',
-                  replyToText: data['replyToText'] as String? ?? '',
-                  isMe: data['senderUid'] == authUid,
-                  createdAt: created is Timestamp ? created.toDate() : null,
-                );
-              }).toList();
-              final ordered = dedupeEntrances(messages.reversed.toList());
-              final entrances = messages.reversed
-                  .where((m) => m.isEntrance)
-                  .toList();
-              // Baselines must come from the first server snapshot, not
-              // a cache snapshot: a cache snapshot can be empty or
-              // partial, and history arriving after it would then look
-              // like new live chat (or replay old entrances).
-              final fromServer = !snapshot.metadata.isFromCache;
-              if (fromServer && !_entranceBaselineDone) {
-                _entranceBaselineDone = true;
-                _seenEntranceIds = entrances.map((m) => m.id).toSet();
-                final selfEntrance = entrances
-                    .where((m) => m.senderUid == authUid)
-                    .toList();
-                if (selfEntrance.isNotEmpty) {
-                  final latest = selfEntrance.last;
-                  final age = latest.createdAt == null
-                      ? const Duration(days: 1)
-                      : DateTime.now().difference(latest.createdAt!);
-                  if (age.inSeconds < 30) {
-                    _seenEntranceIds.remove(latest.id);
-                  }
-                }
-              }
-              for (final entrance in entrances) {
-                if (!_entranceBaselineDone) break;
-                if (_seenEntranceIds.contains(entrance.id)) continue;
-                _seenEntranceIds.add(entrance.id);
-                // Parallel join writes can land twice within seconds;
-                // play once for those, but every real re-entry (later)
-                // plays again.
-                final queuedAt = _lastEntranceQueuedAt[entrance.senderUid];
-                if (queuedAt != null &&
-                    DateTime.now().difference(queuedAt).inSeconds < 5) {
-                  continue;
-                }
-                if (!entryEffectOn && entrance.equippedVehicleId.isEmpty) {
-                  continue;
-                }
-                _lastEntranceQueuedAt[entrance.senderUid] = DateTime.now();
-                lastEntranceName = entrance.sender;
-                lastEntranceVehicleId = entrance.equippedVehicleId;
-                lastEntranceMicWaveId = entrance.equippedMicWaveId;
-                lastEntranceFrameId = entrance.equippedFrameId;
-                lastEntranceAvatarUrl = entrance.avatarUrl;
-                lastEntranceEntryId = entrance.equippedEntryId;
-                entranceQueue.add(entrance);
-                entranceCounter++;
-              }
-              if (fromServer) {
-                _roomChatBaselineIds ??= ordered.map((m) => m.id).toSet();
-              }
-              final visible = visibleRoomChat(
-                ordered,
-                sessionStart: _roomChatSessionStart,
-                baselineIds: _roomChatBaselineIds,
-                alwaysShowIds: _localSentRoomMessageIds,
-              );
-              final visibleIds = visible.map((m) => m.id).toSet();
-              // Seat sending badges persist for this session only:
-              // remember gifts that arrived after entering, never
-              // the entry baseline (a previous visit's sending).
-              final baseline = _roomChatBaselineIds;
-              rememberSessionSeatGifts(
-                visible.where(
-                  (m) =>
-                      m.isGift &&
-                      (baseline == null ||
-                          !baseline.contains(m.id) ||
-                          _localSentRoomMessageIds.contains(m.id)),
-                ),
-              );
-              _pendingRoomChat.removeWhere((m) => visibleIds.contains(m.id));
-              roomChat = [
-                ChatMessage(
-                  sender: '',
-                  text: 'Welcome to ${room.title}. Be kind and keep it clean.',
-                  isSystem: true,
-                ),
-                ...visible,
-                ..._pendingRoomChat,
-              ];
-              final contributors = <String, int>{};
-              for (final message in visible.where((m) => m.isGift)) {
-                final parsed = parseGiftText(message.text);
-                if (parsed == null || message.senderUid.isEmpty) continue;
-                contributors[message.senderUid] =
-                    (contributors[message.senderUid] ?? 0) + parsed.$2;
-              }
-              roomContributors = contributors;
-              notifyListeners();
-            },
-            onError: (Object error) {
-              backendError = 'Room chat could not load.';
-              notifyListeners();
-            },
-          );
+      _subscribeRoomMessages(room, session);
       if (currentRoom?.id != room.id || session != _roomSession) {
         if (voiceService.roomId == room.id) await voiceService.stop();
         await roomService.leaveRoom(room.id, authUid!);
@@ -3403,6 +3471,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _stopPresenceHeartbeat();
     _membersSub?.cancel();
     _selfMemberSub?.cancel();
+    _messagesRetryTimer?.cancel();
+    _messagesGeneration++;
     _messagesSub?.cancel();
     _roomDocSub?.cancel();
     _roomMusicSub?.cancel();
