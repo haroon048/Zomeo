@@ -91,6 +91,10 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
   final Set<String> _tags = {};
   StoreItem? _selectedItem;
   bool _busy = false;
+  String? _sellerLoadKey;
+  String? _sellerLoadIntent;
+  String? _sellerRechargeKey;
+  String? _sellerRechargeIntent;
   String _role = 'agency';
   String _roleCountry = 'PK';
   static const _allTags = [
@@ -1577,6 +1581,12 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
             ? null
             : () async {
                 final amount = int.tryParse(_coinsCtrl.text.trim()) ?? 0;
+                final loadIntent = 'load|${_target!.uid}|$amount';
+                if (_sellerLoadIntent != loadIntent) {
+                  _sellerLoadIntent = loadIntent;
+                  _sellerLoadKey =
+                      'coin_seller_load_${manager.uid}_${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
+                }
                 final ok = await _confirm(
                   'Load Coin Seller wallet?',
                   '$amount coins will be loaded into the separate '
@@ -1586,11 +1596,16 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                 );
                 if (!ok || !mounted) return;
                 await _run(
-                  () => _service.loadCoinSellerWallet(
-                    manager: manager,
-                    target: _target!,
-                    amount: amount,
-                  ),
+                  () async {
+                    await _service.loadCoinSellerWallet(
+                      manager: manager,
+                      target: _target!,
+                      amount: amount,
+                      idempotencyKey: _sellerLoadKey,
+                    );
+                    _sellerLoadKey = null;
+                    _sellerLoadIntent = null;
+                  },
                   'Coin Seller wallet loaded with $amount coins.',
                 );
                 await _refreshTarget();
@@ -1844,6 +1859,12 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
         target == null || _busy || !valid
             ? null
             : () async {
+                final rechargeIntent = 'recharge|${target.uid}|$dollars';
+                if (_sellerRechargeIntent != rechargeIntent) {
+                  _sellerRechargeIntent = rechargeIntent;
+                  _sellerRechargeKey =
+                      'coin_seller_recharge_${manager.uid}_${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
+                }
                 final ok = await _confirm(
                   'Send \$$dollars recharge?',
                   '${_fmtCoins(coins)} coins will be added to the '
@@ -1858,7 +1879,10 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                     manager: manager,
                     target: target,
                     dollars: dollars,
+                    idempotencyKey: _sellerRechargeKey,
                   );
+                  _sellerRechargeKey = null;
+                  _sellerRechargeIntent = null;
                   return '\$$dollars recharge sent: '
                       '${_fmtCoins(result.coins)} coins added to the '
                       'Coin Seller wallet of ${target.nickname}.'

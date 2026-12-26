@@ -230,16 +230,35 @@ class CoinSellerService {
   Future<void> moveOwnCoins({
     required UserProfile seller,
     required int coins,
+    String? idempotencyKey,
   }) async {
     if (coins < 1 || coins > maxCustomCoins) {
       throw const CoinSellerException('Enter coins between 1 and 10,000,000.');
     }
-    final txId = 'coin_seller_move_${_newId()}';
+    // One confirm intent = one move. A timeout retry with the
+    // same key finds its ledger entry and does not move twice.
+    final txId = (idempotencyKey == null || idempotencyKey.isEmpty)
+        ? 'coin_seller_move_${_newId()}'
+        : idempotencyKey;
     final personalRef = firestore.collection('wallets').doc(seller.uid);
     final sellerWalletRef = firestore
         .collection('coinSellerWallets')
         .doc(seller.uid);
     await firestore.runTransaction((transaction) async {
+      final existingMove = await transaction.get(
+        firestore.collection('coinSellerWalletLedger').doc(txId),
+      );
+      if (existingMove.exists) {
+        final moved = _storedInt(existingMove.data(), 'amountCoins', 0);
+        if (moved != coins ||
+            _storedString(existingMove.data(), 'uid') != seller.uid) {
+          throw const CoinSellerException(
+            'This move was already completed with different details. '
+            'Please start a new move.',
+          );
+        }
+        return;
+      }
       final personal = await transaction.get(personalRef);
       final sellerWallet = await transaction.get(sellerWalletRef);
       if (!personal.exists) {
@@ -492,10 +511,24 @@ class CoinSellerService {
     await firestore.runTransaction((transaction) async {
       final existing = await transaction.get(saleRef);
       if (existing.exists) {
-        existingSale = CoinSellerSale.fromMap(
+        final found = CoinSellerSale.fromMap(
           saleId,
           existing.data() ?? const {},
         );
+        // Same key + same details = safe retry. Same key with a
+        // different recipient/amount must never silently report
+        // the old sale as the new transfer.
+        if (found.sellerUid != seller.uid ||
+            found.buyerUid != buyer.uid ||
+            found.totalCoins != totalCoins ||
+            found.vipTier != vipTier ||
+            found.kind != kind) {
+          throw const CoinSellerException(
+            'This transfer was already completed with different '
+            'details. Please start a new transfer.',
+          );
+        }
+        existingSale = found;
         return;
       }
       // Sequential reads: parallel transaction.get calls can race
@@ -570,9 +603,12 @@ class CoinSellerService {
           // "transfer failed" case for fresh IDs.
           transaction.set(buyerWalletRef, {
             'uid': buyer.uid,
-            'nickname': buyerName,
-            'country': _storedString(buyerData, 'country'),
-            'level': _storedInt(buyerData, 'level', 1),
+            // Wallet-create rules caps: nickname 80, country 40,
+            // level 0-100. Legacy values outside them denied the
+            // transfer to a fresh recipient.
+            'nickname': _clip(buyerName, 80),
+            'country': _clip(_storedString(buyerData, 'country'), 40),
+            'level': _storedInt(buyerData, 'level', 1).clamp(0, 100),
             'coins': 100000 + totalCoins,
             'beans': 0,
             'totalGiftSent': 0,
@@ -661,11 +697,12 @@ class CoinSellerService {
 
       transaction.set(saleRef, {
         'sellerUid': seller.uid,
-        'sellerName': sellerName,
-        'sellerZomeoId': sellerZomeoId,
+        // Sale rules cap names at 80 and IDs at 20.
+        'sellerName': _clip(sellerName, 80),
+        'sellerZomeoId': _clip(sellerZomeoId, 20),
         'buyerUid': buyer.uid,
-        'buyerName': buyerName,
-        'buyerZomeoId': buyerZomeoId,
+        'buyerName': _clip(buyerName, 80),
+        'buyerZomeoId': _clip(buyerZomeoId, 20),
         'depositUsd': depositUsd,
         'baseCoins': baseCoins,
         'commissionCoins': commissionCoins,

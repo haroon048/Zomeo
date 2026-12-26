@@ -41,6 +41,9 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
   bool _searching = false;
   bool _busy = false;
   String? _saleKey;
+  String? _saleIntent;
+  String? _moveKey;
+  String? _moveIntent;
   int _searchSeq = 0;
 
   set _message(String value) {
@@ -112,10 +115,29 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
     }
   }
 
-  Future<bool> _confirm(String title, String body) async {
+  Future<bool> _confirm(
+    String title,
+    String body, {
+    String? intent,
+    bool isMove = false,
+  }) async {
     if (_busy) return false;
-    _saleKey ??=
-        'coin_sale_${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
+    // Intent-bound idempotency: same details retry with the same
+    // key (no double deduct); changed buyer/amount/mode starts a
+    // new sale/move instead of returning the previous one.
+    if (intent == null) {
+      // Withdrawal review has its own request-id idempotency.
+    } else if (isMove) {
+      if (_moveIntent != intent) {
+        _moveIntent = intent;
+        _moveKey =
+            'coin_seller_move_${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
+      }
+    } else if (_saleIntent != intent) {
+      _saleIntent = intent;
+      _saleKey =
+          'coin_sale_${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
+    }
     setState(() => _busy = true);
     final ok = await showDialog<bool>(
       context: context,
@@ -165,6 +187,9 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
       '$summary\n\n${_num(_summaryCoins)} coins will be deducted from '
           'your Coin Seller wallet and credited to ID '
           '${buyer.zomeoId.isEmpty ? buyer.uid : buyer.zomeoId}.',
+      intent:
+          'recharge|${buyer.uid}|$_mode|$_packIndex|$_customAmount',
+      isMove: false,
     );
     if (!ok || !mounted) return;
     setState(() {
@@ -193,6 +218,7 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
         ),
       };
       _saleKey = null;
+      _saleIntent = null;
       if (!mounted) return;
       setState(() {
         _message =
@@ -230,6 +256,8 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
       '${_num(coins)} coins will move from your personal wallet '
           'into your separate Coin Seller wallet. Recharge and '
           'Transfer deduct only from the Coin Seller wallet.',
+      intent: 'move|$coins',
+      isMove: true,
     );
     if (!ok || !mounted) return;
     setState(() {
@@ -237,7 +265,13 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
       _message = '';
     });
     try {
-      await _service.moveOwnCoins(seller: seller, coins: coins);
+      await _service.moveOwnCoins(
+        seller: seller,
+        coins: coins,
+        idempotencyKey: _moveKey,
+      );
+      _moveKey = null;
+      _moveIntent = null;
       if (!mounted) return;
       setState(() {
         _message =
@@ -268,6 +302,8 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
       'VIP $_vipTier frame and tag will be applied to ID '
           '${buyer.zomeoId.isEmpty ? buyer.uid : buyer.zomeoId} '
           'for ${CoinSellerService.manualVipDays} days.',
+      intent: 'vip|${buyer.uid}|$_vipTier',
+      isMove: false,
     );
     if (!ok || !mounted) return;
     setState(() {
@@ -282,6 +318,7 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
         idempotencyKey: _saleKey,
       );
       _saleKey = null;
+      _saleIntent = null;
       if (!mounted) return;
       setState(
         () => _message = 'VIP $_vipTier has been applied to ${buyer.nickname}.',

@@ -76,7 +76,8 @@ class ManagerService {
           .collection('emailIndex')
           .doc(emailIndexId(q))
           .get();
-      final uid = index.data()?['uid'] as String? ?? '';
+      final uidValue = index.data()?['uid'];
+      final uid = uidValue is String ? uidValue : '';
       if (uid.isEmpty) return null;
       final snap = await _db.collection('users').doc(uid).get();
       if (!snap.exists) return null;
@@ -93,6 +94,18 @@ class ManagerService {
         .get();
     if (qs.docs.isNotEmpty)
       return UserProfile.fromMap(qs.docs.first.id, qs.docs.first.data());
+    // Legacy profiles stored zomeoId as a number: a string query
+    // never matches them, so the recipient looked "not found".
+    final numericId = int.tryParse(q);
+    if (numericId != null) {
+      qs = await _db
+          .collection('users')
+          .where('zomeoId', isEqualTo: numericId)
+          .limit(1)
+          .get();
+      if (qs.docs.isNotEmpty)
+        return UserProfile.fromMap(qs.docs.first.id, qs.docs.first.data());
+    }
     qs = await _db
         .collection('users')
         .where('nicknameLower', isEqualTo: q.toLowerCase())
@@ -1329,18 +1342,34 @@ class ManagerService {
     required AdminUser manager,
     required UserProfile target,
     required int amount,
+    String? idempotencyKey,
   }) async {
     _requireGlobal(manager, 'load a Coin Seller wallet');
     _scope(manager, target);
     if (amount < 1 || amount > 100000000) {
       throw Exception('Coins must be between 1 and 100,000,000.');
     }
-    final txId =
-        'coin_seller_load_${manager.uid}_${DateTime.now().millisecondsSinceEpoch}';
+    final txId = (idempotencyKey == null || idempotencyKey.isEmpty)
+        ? 'coin_seller_load_${manager.uid}_${DateTime.now().millisecondsSinceEpoch}'
+        : idempotencyKey;
     final profileRef = _db.collection('users').doc(target.uid);
     final walletRef = _db.collection('coinSellerWallets').doc(target.uid);
     final ledgerRef = _db.collection('coinSellerWalletLedger').doc(txId);
     await _db.runTransaction((transaction) async {
+      final existingLoad = await transaction.get(ledgerRef);
+      if (existingLoad.exists) {
+        final data = existingLoad.data() ?? const {};
+        final moved = data['amountCoins'] is num
+            ? (data['amountCoins'] as num).toInt()
+            : int.tryParse('${data['amountCoins']}') ?? 0;
+        if (moved != amount || data['uid'] != target.uid) {
+          throw Exception(
+            'This load was already completed with different details. '
+            'Please start a new load.',
+          );
+        }
+        return;
+      }
       final profile = await transaction.get(profileRef);
       final wallet = await transaction.get(walletRef);
       if (!profile.exists) throw Exception('User ID not found.');
@@ -1359,7 +1388,11 @@ class ManagerService {
           'updatedAt': FieldValue.serverTimestamp(),
         });
       }
-      int num_(String key) => (wallet.data()?[key] as num?)?.toInt() ?? 0;
+      int num_(String key) {
+        final value = wallet.data()?[key];
+        if (value is num) return value.toInt();
+        return int.tryParse('$value') ?? 0;
+      }
       final data = {
         'uid': target.uid,
         'coins': num_('coins') + amount,
@@ -1420,6 +1453,7 @@ class ManagerService {
     required AdminUser manager,
     required UserProfile target,
     required int dollars,
+    String? idempotencyKey,
   }) async {
     _requireGlobal(manager, 'send a Coin Seller recharge');
     _scope(manager, target);
@@ -1429,8 +1463,9 @@ class ManagerService {
       );
     }
     final coins = rechargeCoinsForDollars(dollars);
-    final txId =
-        'coin_seller_recharge_${manager.uid}_${DateTime.now().millisecondsSinceEpoch}';
+    final txId = (idempotencyKey == null || idempotencyKey.isEmpty)
+        ? 'coin_seller_recharge_${manager.uid}_${DateTime.now().millisecondsSinceEpoch}'
+        : idempotencyKey;
     final profileRef = _db.collection('users').doc(target.uid);
     final walletRef = _db.collection('coinSellerWallets').doc(target.uid);
     final ledgerRef = _db.collection('coinSellerWalletLedger').doc(txId);
@@ -1441,6 +1476,20 @@ class ManagerService {
         .doc(txId);
     var portalOpened = false;
     await _db.runTransaction((transaction) async {
+      final existingRecharge = await transaction.get(ledgerRef);
+      if (existingRecharge.exists) {
+        final data = existingRecharge.data() ?? const {};
+        final moved = data['amountCoins'] is num
+            ? (data['amountCoins'] as num).toInt()
+            : int.tryParse('${data['amountCoins']}') ?? 0;
+        if (moved != coins || data['uid'] != target.uid) {
+          throw Exception(
+            'This recharge was already completed with different '
+            'details. Please start a new recharge.',
+          );
+        }
+        return;
+      }
       // Sequential reads: parallel transaction.get calls can race
       // on the platform channel and abort the whole send.
       final profile = await transaction.get(profileRef);
@@ -1459,7 +1508,11 @@ class ManagerService {
           'updatedAt': FieldValue.serverTimestamp(),
         });
       }
-      int num_(String key) => (wallet.data()?[key] as num?)?.toInt() ?? 0;
+      int num_(String key) {
+        final value = wallet.data()?[key];
+        if (value is num) return value.toInt();
+        return int.tryParse('$value') ?? 0;
+      }
       final data = {
         'uid': target.uid,
         'coins': num_('coins') + coins,

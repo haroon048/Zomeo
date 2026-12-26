@@ -41,6 +41,7 @@ class _TransferCoinsScreenState extends State<TransferCoinsScreen> {
   bool _searching = false;
   bool _busy = false;
   String? _transferKey;
+  String? _transferIntent;
   int _searchSeq = 0;
 
   set _message(String value) {
@@ -133,9 +134,16 @@ class _TransferCoinsScreenState extends State<TransferCoinsScreen> {
     }
     final note = _noteController.text.trim();
     // Lock before the dialog opens: double-tap cannot open two
-    // confirms. Same key is reused on retry until success.
-    _transferKey ??=
-        'coin_sale_${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
+    // confirms. The key is bound to this exact intent: a retry
+    // of the same recipient/amount/note reuses it (no double
+    // deduct), but changing any detail starts a new transfer
+    // instead of silently returning the previous sale.
+    final intent = '${recipient.uid}|$_amount|$note';
+    if (_transferIntent != intent) {
+      _transferIntent = intent;
+      _transferKey =
+          'coin_sale_${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
+    }
     setState(() => _busy = true);
     final ok = await showDialog<bool>(
       context: context,
@@ -176,6 +184,7 @@ class _TransferCoinsScreenState extends State<TransferCoinsScreen> {
         idempotencyKey: _transferKey,
       );
       _transferKey = null;
+      _transferIntent = null;
       if (!mounted) return;
       setState(() {
         _message =
