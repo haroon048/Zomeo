@@ -206,11 +206,13 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
     setState(() => _busy = true);
     try {
       await fn();
-      if (mounted)
-        AppPopup.show(context, ok);
+      if (mounted) AppPopup.show(context, ok);
     } catch (e) {
       if (mounted) {
-        AppPopup.show(context, friendlyErrorText('Action could not complete', e));
+        AppPopup.show(
+          context,
+          friendlyErrorText('Action could not complete', e),
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -227,7 +229,10 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
       await _refreshTarget();
     } catch (e) {
       if (mounted) {
-        AppPopup.show(context, friendlyErrorText('Action could not complete', e));
+        AppPopup.show(
+          context,
+          friendlyErrorText('Action could not complete', e),
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -2054,6 +2059,18 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
         StreamBuilder<WalletModel?>(
           stream: state.economyService.walletStream(target.uid),
           builder: (context, snapshot) {
+            // Read-back must be the real saved level: while the
+            // wallet is loading, or if it cannot load, never show
+            // a guessed LV0 as the current level.
+            if (snapshot.hasError) {
+              return _note(
+                'Current level could not load. Please check your '
+                'internet connection and search the ID again.',
+              );
+            }
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return _note('Loading current level...');
+            }
             final wallet = snapshot.data;
             final currentSending = state.senderLevelForWallet(wallet);
             final currentReceiving = state.receiverLevelForWallet(wallet);
@@ -2170,18 +2187,24 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                               _assignSendingLevel = null;
                               _assignReceivingLevel = null;
                             });
-                            AppPopup.show(context, 'Level assigned: Sending LV$sending, '
-                                  'Receiving LV$receiving.');
+                            AppPopup.show(
+                              context,
+                              'Level assigned: Sending LV$sending, '
+                              'Receiving LV$receiving.',
+                            );
                           } catch (e) {
                             if (!mounted) return;
                             setState(() {
                               _assignSendingLevel = null;
                               _assignReceivingLevel = null;
                             });
-                            AppPopup.show(context, friendlyErrorText(
-                                    'Level could not be assigned',
-                                    e,
-                                  ));
+                            AppPopup.show(
+                              context,
+                              friendlyErrorText(
+                                'Level could not be assigned',
+                                e,
+                              ),
+                            );
                           } finally {
                             if (mounted) setState(() => _busy = false);
                           }
@@ -2988,17 +3011,20 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                 );
                 final valid =
                     coins != null &&
-                    coins >= 0 &&
+                    coins >= 1 &&
                     coins <= AppConfig.maxLevelThreshold &&
                     (_levelTier == 1
                         ? next == null || coins < next
                         : coins > (previous ?? 0) &&
                               (next == null || coins < next));
                 if (!valid) {
-                  AppPopup.show(context, _levelTier == 1
-                            ? 'Enter coins between 0 and ${next! - 1}.'
-                            : 'Enter coins between ${previous! + 1} and '
-                                  '${next == null ? AppConfig.maxLevelThreshold : next - 1}.');
+                  AppPopup.show(
+                    context,
+                    _levelTier == 1
+                        ? 'Enter coins between 1 and ${next! - 1}.'
+                        : 'Enter coins between ${previous! + 1} and '
+                              '${next == null ? AppConfig.maxLevelThreshold : next - 1}.',
+                  );
                   return;
                 }
                 await _run(
@@ -3074,7 +3100,10 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                 final id = _giftIdCtrl.text.trim();
                 final price = int.tryParse(_giftPriceCtrl.text.trim()) ?? 0;
                 if (EconomyCatalog.giftById(id) == null || price <= 0) {
-                  AppPopup.show(context, 'Select an existing gift and enter a valid price.');
+                  AppPopup.show(
+                    context,
+                    'Select an existing gift and enter a valid price.',
+                  );
                   return;
                 }
                 await _run(
@@ -3108,7 +3137,10 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                 final id = _packIdCtrl.text.trim();
                 final coins = int.tryParse(_packCoinsCtrl.text.trim()) ?? 0;
                 if (id.isEmpty || coins <= 0) {
-                  AppPopup.show(context, 'Enter a pack ID and a valid number of coins.');
+                  AppPopup.show(
+                    context,
+                    'Enter a pack ID and a valid number of coins.',
+                  );
                   return;
                 }
                 await _run(

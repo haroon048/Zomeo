@@ -368,8 +368,10 @@ class AppConfig {
           overrides[current] ??
           defaultLevelThreshold(receiving: receiving, level: current);
       // Strictly increasing: equal effective thresholds would let
-      // one coin total skip several levels at once.
-      final minimum = current == 1 ? 0 : threshold + 1;
+      // one coin total skip several levels at once. Level 1 needs
+      // at least 1 coin, so an assigned Level 0 (0 Exp) always
+      // reads back as Level 0, never Level 1.
+      final minimum = current == 1 ? 1 : threshold + 1;
       threshold = value > minimum ? value : minimum;
     }
     return threshold;

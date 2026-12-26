@@ -1527,9 +1527,21 @@ class ManagerService {
         final stored = profile.data() ?? const <String, dynamic>{};
         transaction.set(walletRef, {
           'uid': target.uid,
-          'nickname': stored['nickname'] is String ? stored['nickname'] : '',
-          'country': stored['country'] is String ? stored['country'] : '',
-          'level': stored['level'] is int ? stored['level'] : 1,
+          // Clamp legacy profile values to what the wallet rules
+          // accept, so a fresh ID assign never fails on them.
+          'nickname': stored['nickname'] is String
+              ? (stored['nickname'] as String).length > 80
+                    ? (stored['nickname'] as String).substring(0, 80)
+                    : stored['nickname']
+              : '',
+          'country': stored['country'] is String
+              ? (stored['country'] as String).length > 40
+                    ? (stored['country'] as String).substring(0, 40)
+                    : stored['country']
+              : '',
+          'level': stored['level'] is int
+              ? (stored['level'] as int).clamp(0, 100)
+              : 1,
           'coins': 100000,
           'beans': 0,
           'totalGiftSent': sentTotal,

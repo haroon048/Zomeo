@@ -50,13 +50,15 @@ void main() {
 
     final rules = File('firestore.rules').readAsStringSync();
     expect(rules, contains("'manager_level'"));
+    // Minified rules: Global-only wallet total update + ledger.
     expect(
       rules,
       contains(
-        "ak().hasOnly(['totalGiftSent','totalGiftReceived',"
-        "'lastTransactionId','updatedAt'])",
+        "allow update:if z26()&&ak().hasOnly(['totalGiftSent',"
+        "'totalGiftReceived','lastTransactionId','updatedAt'])",
       ),
     );
+    expect(rules, contains("nd().type=='manager_level'&&z26()"));
     final service = File(
       'lib/services/manager_service.dart',
     ).readAsStringSync();
@@ -91,9 +93,75 @@ void main() {
     expect(follows, contains('senderLevelForWallet(wallet)'));
     expect(room, contains('_liveProfileTags'));
     final rules = read('firestore.rules');
-    expect(
-      rules,
-      contains("hasProfileTag('Global Manager') && !hasProfileTag('Manager')"),
+    expect(rules, contains("z19('Global Manager')&&!z19('Manager')"));
+    // Panel read-back never guesses LV0 while loading or on error,
+    // and Apply is confirmed before the write.
+    expect(panel, contains('Loading current level...'));
+    expect(panel, contains('Current level could not load.'));
+    expect(panel, contains("'Assign level?'"));
+    expect(panel, contains('friendlyErrorText('));
+  });
+  test('every level 0-70 assigns and reads back exactly', () {
+    const config = AppConfig();
+    for (final receiving in [false, true]) {
+      for (var level = 0; level <= AppConfig.maxLevel; level++) {
+        final exp = ManagerService.expForAssignedLevel(
+          config,
+          receiving: receiving,
+          level: level,
+        );
+        expect(
+          config.levelForCoins(receiving: receiving, coins: exp),
+          level,
+          reason: 'receiving=$receiving level=$level exp=$exp',
+        );
+        expect(exp, lessThanOrEqualTo(AppConfig.maxLevelThreshold));
+      }
+    }
+  });
+
+  test('custom zero/equal thresholds still assign exact levels', () {
+    // Panel could save Level 1 = 0 or equal neighbours before;
+    // assigned LV0 must read back LV0 and LV1 must read back LV1.
+    const config = AppConfig(
+      senderLevelThresholds: {1: 0, 2: 0, 3: 100},
+      receiverLevelThresholds: {1: 0},
     );
+    for (final receiving in [false, true]) {
+      for (final level in [0, 1, 2, 3, 10, 70]) {
+        final exp = ManagerService.expForAssignedLevel(
+          config,
+          receiving: receiving,
+          level: level,
+        );
+        expect(
+          config.levelForCoins(receiving: receiving, coins: exp),
+          level,
+          reason: 'receiving=$receiving level=$level exp=$exp',
+        );
+      }
+    }
+    expect(config.levelForCoins(receiving: false, coins: 0), 0);
+  });
+
+  test('fresh ID wallet creation is clamped to wallet rules', () {
+    final service = File(
+      'lib/services/manager_service.dart',
+    ).readAsStringSync();
+    final assign = service.substring(
+      service.indexOf('Future<void> assignLevels'),
+      service.indexOf('Future<String> setUserRole'),
+    );
+    // Fresh wallet: welcome balance + assigned Exp, one transaction
+    // with the manager_level ledger the rules require.
+    expect(assign, contains("'coins': 100000"));
+    expect(assign, contains("'totalGiftSent': sentTotal"));
+    expect(assign, contains("'totalGiftReceived': receivedTotal"));
+    expect(assign, contains("'type': 'manager_level'"));
+    expect(assign, contains('.clamp(0, 100)'));
+    expect(assign, contains('substring(0, 80)'));
+    expect(assign, contains('substring(0, 40)'));
+    // Existing wallet: only totals + ledger change, coins untouched.
+    expect(assign, isNot(contains("'coins': coins")));
   });
 }
