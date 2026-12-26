@@ -24,7 +24,6 @@ class AdminUser {
     'csleader',
     'agency',
     'bd',
-    'manager',
   ];
 
   static const Map<String, String> roleLabels = {

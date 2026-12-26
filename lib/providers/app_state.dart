@@ -406,7 +406,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   void _repairGlobalManagerRole() {
     final uid = authUid;
     if (uid == null || uid.isEmpty || !adminLoaded) return;
-    if (!hasGlobalManagerTag || hasGlobalManagerRole) return;
+    if (!hasGlobalManagerTag || hasManagerTag || hasGlobalManagerRole) {
+      return;
+    }
     if (_gmRepairAttemptedFor == uid) return;
     _gmRepairAttemptedFor = uid;
     unawaited(
@@ -444,8 +446,15 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   // variants are not trusted for panel access.
   bool get hasGlobalManagerTag =>
       myProfile?.tags.any((t) => t.trim() == 'Global Manager') ?? false;
+  bool get hasManagerTag =>
+      myProfile?.tags.any((t) => t.trim() == 'Manager') ?? false;
   bool get hasGlobalManagerRole => adminUser?.isGlobalManager ?? false;
-  bool get isGlobalManager => hasGlobalManagerRole || hasGlobalManagerTag;
+  // Manager and Global Manager are separate: an ID carrying both
+  // tags (the old wrong grant) with a Manager role is a Manager,
+  // not a Global Manager. A real Global Manager role doc still
+  // counts on its own, so the owner's access never drops.
+  bool get isGlobalManager =>
+      hasGlobalManagerRole || (hasGlobalManagerTag && !hasManagerTag);
 
   /// The manager identity panel screens act with. When the tag is
   /// present but the adminUsers role doc is missing/overwritten,
@@ -455,7 +464,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   AdminUser? get effectiveAdminUser {
     final admin = adminUser;
     if (admin != null && admin.isGlobalManager) return admin;
-    if (!hasGlobalManagerTag) return admin;
+    if (!hasGlobalManagerTag || hasManagerTag) return admin;
     final uid = authUid ?? myProfile?.uid ?? admin?.uid ?? '';
     if (uid.isEmpty) return admin;
     return AdminUser(

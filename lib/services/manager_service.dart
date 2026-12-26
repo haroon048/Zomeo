@@ -583,6 +583,48 @@ class ManagerService {
     return clean;
   }
 
+  /// User Management role selection to panel role. Manager and
+  /// Global Manager are different roles: 'manager' must never map
+  /// to 'globalmanager' (that mapping put the Global Manager tag
+  /// and panel on IDs that were only given Manager).
+  static String? panelRoleForUserRole(String role) => switch (role) {
+    'owner' || 'globalmanager' => 'globalmanager',
+    'manager' => 'manager',
+    'superadmin' => 'superadmin',
+    'admin' => 'admin',
+    _ => null,
+  };
+
+  /// Tags after giving a panel role. Manager keeps only the
+  /// Manager tag (any Global Manager tag is removed) and Global
+  /// Manager keeps only the Global Manager tag (any Manager tag
+  /// is removed), so the two can never show together. Other tags
+  /// are preserved. This is also the correction for an ID that
+  /// already carries the wrong Global Manager tag: granting
+  /// Manager again cleans it.
+  static List<String> tagsForPanelRole(List<String> existing, String role) {
+    final cleanRole = AdminUser.normalizeRole(role);
+    if (cleanRole != 'manager' &&
+        cleanRole != 'globalmanager' &&
+        cleanRole != 'superadmin') {
+      return cleanTags(existing);
+    }
+    final wanted = switch (cleanRole) {
+      'manager' => 'Manager',
+      'globalmanager' => 'Global Manager',
+      _ => 'Super Admin',
+    };
+    final removed = switch (cleanRole) {
+      'manager' => 'global manager',
+      'globalmanager' => 'manager',
+      _ => '',
+    };
+    return cleanTags([
+      ...existing.where((t) => t.trim().toLowerCase() != removed),
+      wanted,
+    ]);
+  }
+
   Future<void> setTags({
     required AdminUser manager,
     required UserProfile target,
@@ -660,12 +702,22 @@ class ManagerService {
     // Agency/BD code text back in, so honour the untick over the
     // stale code. Host assignment is cleared by the Global
     // Manager, the only actor allowed to remove the Host tag.
+    // Manager and Global Manager tags are mutually exclusive:
+    // ticking one removes the other in the same write.
+    var effectiveTags = tags;
+    if (manager.isGlobalManager && hasGm) {
+      effectiveTags = tagsForPanelRole(tags, 'globalmanager');
+    } else if (manager.isGlobalManager && hasManager) {
+      effectiveTags = tagsForPanelRole(tags, 'manager');
+    }
     final removedTags = target.tags
         .map((t) => t.trim().toLowerCase())
         .toSet()
-        .difference(tags.map((t) => t.trim().toLowerCase()).toSet());
+        .difference(
+          effectiveTags.map((t) => t.trim().toLowerCase()).toSet(),
+        );
     await _db.collection('users').doc(target.uid).update({
-      'tags': cleanTags(tags),
+      'tags': cleanTags(effectiveTags),
       'agencyId': removedTags.contains('agency') ? '' : agencyId.trim(),
       'bdId': removedTags.contains('bd') ? '' : bdId.trim(),
       if (removedTags.contains('host') && manager.isGlobalManager)
@@ -683,6 +735,20 @@ class ManagerService {
           manager: manager,
           target: refreshed,
           role: 'globalmanager',
+          country: '',
+        );
+      }
+    }
+    if (hasManager && !hasGm && manager.isGlobalManager) {
+      // Ticking the Manager tag must also create the Manager
+      // panel role (and only that role), same as Global Manager
+      // and Super Admin above.
+      if (await _adminRoleOf(target.uid) != 'manager') {
+        final refreshed = await findUser(target.uid) ?? target;
+        await grantRole(
+          manager: manager,
+          target: refreshed,
+          role: 'manager',
           country: '',
         );
       }
@@ -1186,14 +1252,24 @@ class ManagerService {
         );
         return '${target.nickname} is now Super Admin. '
             'The Super Admin panel, tag and frame are applied.';
-      case 'manager':
+      case 'globalmanager':
         await grantRole(
           manager: manager,
           target: target,
           role: 'globalmanager',
           country: '',
         );
-        return '${target.nickname} is now Global Manager.';
+        return '${target.nickname} is now Global Manager. '
+            'The Global Manager tag and panel are applied.';
+      case 'manager':
+        await grantRole(
+          manager: manager,
+          target: target,
+          role: 'manager',
+          country: '',
+        );
+        return '${target.nickname} is now Manager. '
+            'The Manager tag and Manager Panel are applied.';
       case 'admin':
         await grantRole(
           manager: manager,
@@ -1449,27 +1525,16 @@ class ManagerService {
       'grantedBy': manager.uid,
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
-    if (cleanRole == 'globalmanager' &&
-        !target.tags.any((t) => t.toLowerCase() == 'global manager')) {
-      final tags = cleanTags([...target.tags, 'Global Manager']);
+    if (cleanRole == 'globalmanager' ||
+        cleanRole == 'manager' ||
+        cleanRole == 'superadmin') {
+      // Always rewrite the tags with the role, not only when the
+      // tag is missing: granting Manager to an ID that wrongly
+      // carries the Global Manager tag must remove that tag in
+      // the same batch as the role change, and granting Global
+      // Manager must remove the Manager tag.
       batch.update(_db.collection('users').doc(target.uid), {
-        'tags': tags,
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
-    }
-    if (cleanRole == 'manager' &&
-        !target.tags.any((t) => t.toLowerCase() == 'manager')) {
-      final tags = cleanTags([...target.tags, 'Manager']);
-      batch.update(_db.collection('users').doc(target.uid), {
-        'tags': tags,
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
-    }
-    if (cleanRole == 'superadmin' &&
-        !target.tags.any((t) => t.toLowerCase() == 'super admin')) {
-      final tags = cleanTags([...target.tags, 'Super Admin']);
-      batch.update(_db.collection('users').doc(target.uid), {
-        'tags': tags,
+        'tags': tagsForPanelRole(target.tags, cleanRole),
         'updatedAt': FieldValue.serverTimestamp(),
       });
     }
@@ -1483,6 +1548,27 @@ class ManagerService {
       'createdAt': FieldValue.serverTimestamp(),
     });
     await batch.commit();
+    if (cleanRole == 'manager') {
+      // A Manager must not keep the Global Manager frame either:
+      // expire it and unequip it if this ID owns it.
+      try {
+        final frameRef = _db
+            .collection('users')
+            .doc(target.uid)
+            .collection('inventory')
+            .doc('global-manager-frame');
+        if ((await frameRef.get()).exists ||
+            target.equippedFrameId == 'global-manager-frame') {
+          final frame = EconomyCatalog.storeItems.firstWhere(
+            (item) => item.id == 'global-manager-frame',
+          );
+          await revokeItem(manager: manager, target: target, item: frame);
+        }
+      } catch (_) {
+        // Role and tag are already corrected; a frame cleanup
+        // failure must not report the whole grant as failed.
+      }
+    }
     if (cleanRole == 'superadmin') {
       // Panel + tag + frame together: the Super Admin frame is
       // granted and equipped with the panel access.

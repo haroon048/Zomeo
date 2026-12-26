@@ -3152,9 +3152,16 @@ allow create, update: if isGlobalManager()
 == (nd().role in ['manager', 'superadmin', 'globalmanager'])
 && (nd().role in ['manager', 'superadmin', 'globalmanager']
 || nd().get('country', '').size() > 0)
+&& (nd().role != 'manager'
+|| ('Manager' in getAfter(/databases/$(database)/documents/users/$(uid)).data.get('tags', [])
+&& !('Global Manager' in getAfter(/databases/$(database)/documents/users/$(uid)).data.get('tags', []))))
+&& (nd().role != 'globalmanager'
+|| ('Global Manager' in getAfter(/databases/$(database)/documents/users/$(uid)).data.get('tags', [])
+&& !('Manager' in getAfter(/databases/$(database)/documents/users/$(uid)).data.get('tags', []))))
 && nd().get('grantedBy', '') == au();
 allow create, update: if isSelf(uid)
 && 'Global Manager' in get(/databases/$(database)/documents/users/$(uid)).data.get('tags', [])
+&& !('Manager' in get(/databases/$(database)/documents/users/$(uid)).data.get('tags', []))
 && kh([
 'role', 'country', 'global', 'email', 'nickname', 'grantedBy',
 'createdAt', 'updatedAt'

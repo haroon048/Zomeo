@@ -290,6 +290,10 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
           _tags.remove(tag);
         } else {
           _tags.add(tag);
+          // Manager and Global Manager are separate tags:
+          // ticking one unticks the other.
+          if (tag == 'Manager') _tags.remove('Global Manager');
+          if (tag == 'Global Manager') _tags.remove('Manager');
         }
       }),
       child: Container(
@@ -1454,6 +1458,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
         children: [
           for (final entry in const [
             ('owner', 'Owner'),
+            ('globalmanager', 'Global Manager'),
             ('manager', 'Manager'),
             ('superadmin', 'Super Admin'),
             ('admin', 'Admin'),
@@ -1467,6 +1472,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                   _target == null ||
                       _busy ||
                       ((entry.$1 == 'owner' ||
+                              entry.$1 == 'globalmanager' ||
                               entry.$1 == 'manager' ||
                               entry.$1 == 'superadmin') &&
                           !owner)
@@ -1490,7 +1496,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
       ),
       if (!owner)
         _note(
-          'Only the Global Manager can give the Owner, Manager or Super Admin role.',
+          'Only the Global Manager can give the Owner, Global Manager, Manager or Super Admin role.',
         ),
       const SizedBox(height: 12),
       _label('Mute / Unmute (1 day)'),
