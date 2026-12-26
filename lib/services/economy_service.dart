@@ -408,9 +408,6 @@ class EconomyService {
     final recipientWalletRef = _walletRef(recipientUid);
     final recipientProfileRef = firestore.collection('users').doc(recipientUid);
     final senderProfileRef = firestore.collection('users').doc(sender.uid);
-    final recipientAdminRef = firestore
-        .collection('adminUsers')
-        .doc(recipientUid);
     final commissionSettingsRef = firestore
         .collection('commissionSettings')
         .doc('global');
@@ -442,7 +439,6 @@ class EconomyService {
         transaction.get(recipientWalletRef),
         transaction.get(recipientProfileRef),
         transaction.get(senderProfileRef),
-        transaction.get(recipientAdminRef),
         transaction.get(commissionSettingsRef),
         if (roomRef != null) transaction.get(roomRef),
       ]);
@@ -452,7 +448,7 @@ class EconomyService {
       final recipientWallet = reads[2];
       final recipientProfile = reads[3];
       final senderProfile = reads[4];
-      final roomSnapshot = roomRef == null ? null : reads[7];
+      final roomSnapshot = roomRef == null ? null : reads[6];
       if (!senderWallet.exists) {
         throw const EconomyException('Your wallet is not ready yet.');
       }
@@ -521,122 +517,83 @@ class EconomyService {
       // Hierarchy commission (client spec Dec 26, 2026, superseding
       // Dec 25): Host 50%, Owner 18%, Agency 12%, Admin 6%,
       // Super Admin 5%, Manager 4%, Global Manager 3%, BD 2%.
-      // The chain is resolved from real parent links recorded at
-      // grant time (hierarchyParentUid), falling back to the older
-      // adminUsers.grantedBy and hostAgencyId links for old IDs.
-      // A missing parent share goes to the Owner wallet/pool with
-      // the reason in history; it never disappears.
-      final commissionSettings = CommissionSettings.fromMap(reads[6].data());
+      // The chain mirrors the Firestore rules exactly, because
+      // any difference permission-denies the whole gift: parent
+      // links are hierarchyParentUid, then hostAgencyId, read
+      // from the recipient upward; a person's role is their
+      // exact stored tag. A normal sender cannot read other
+      // users' admin role docs or commission wallets, so
+      // neither is read here. A missing parent share goes to
+      // the Owner wallet/pool with the reason in history; it
+      // never disappears and the split totals the gift coins.
+      final commissionSettings = CommissionSettings.fromMap(reads[5].data());
       final commissionAmounts = CommissionPlan.amountsFor(
         total,
         commissionSettings.percents,
       );
       final beans = commissionAmounts['host'] ?? 0;
-      bool uidLike(String value) =>
-          RegExp(r'^[A-Za-z0-9]{20,}$').hasMatch(value);
-      List<String> tagsOf(Map<String, dynamic> data) => data['tags'] is List
-          ? (data['tags'] as List)
-                .whereType<String>()
-                .map((t) => t.trim().toLowerCase())
-                .toList()
-          : const [];
-      String classify(
-        Map<String, dynamic> data,
-        Map<String, dynamic> adminData,
-      ) {
-        final tags = tagsOf(data);
-        final role = CommissionPlan.normalizeRole(
-          adminData['role'] is String ? adminData['role'] as String : '',
-        );
-        if (tags.contains('owner')) return 'owner';
-        if (role == 'globalmanager' ||
-            (tags.contains('global manager') && !tags.contains('manager'))) {
+      bool uidLike(String value) => value.length >= 20;
+      String classify(Map<String, dynamic> data) {
+        final tags = data['tags'] is List
+            ? (data['tags'] as List).whereType<String>().toList()
+            : const <String>[];
+        if (tags.contains('Owner')) return 'owner';
+        if (tags.contains('Global Manager') && !tags.contains('Manager')) {
           return 'globalmanager';
         }
-        if (role == 'manager' || tags.contains('manager')) return 'manager';
-        if (role == 'superadmin' || tags.contains('super admin')) {
-          return 'superadmin';
-        }
-        if (role == 'admin' || tags.contains('admin')) return 'admin';
-        if (role == 'bd' || tags.contains('bd')) return 'bd';
-        if (role == 'agency' || tags.contains('agency')) return 'agency';
-        if (tags.contains('host')) return 'host';
-        return role;
+        if (tags.contains('Manager')) return 'manager';
+        if (tags.contains('Super Admin')) return 'superadmin';
+        if (tags.contains('Admin')) return 'admin';
+        if (tags.contains('BD')) return 'bd';
+        if (tags.contains('Agency')) return 'agency';
+        if (tags.contains('Host')) return 'host';
+        return '';
       }
 
-      String parentOf(
-        Map<String, dynamic> data,
-        Map<String, dynamic> adminData,
-      ) {
+      String parentOf(Map<String, dynamic> data) {
         final hierarchyParent = storedString(data, 'hierarchyParentUid');
         if (uidLike(hierarchyParent)) return hierarchyParent;
-        final grantedBy = adminData['grantedBy'] is String
-            ? adminData['grantedBy'] as String
-            : '';
-        if (uidLike(grantedBy)) return grantedBy;
         final agencyParent = storedString(data, 'hostAgencyId');
         if (uidLike(agencyParent)) return agencyParent;
         return '';
       }
 
-      final recipientAdminData = reads[5].data() ?? {};
       final roleUids = <String, String>{'host': recipientUid};
-      final recipientRole = classify(recipientData, recipientAdminData);
-      if (uidLike(hostAgencyId) && hostAgencyId != recipientUid) {
-        roleUids['agency'] = hostAgencyId;
-      } else if (recipientRole == 'agency') {
+      if (uidLike(hostAgencyId)) {
+        // The agency share belongs to the recorded agency even
+        // when the host is their own agency. A stale link to a
+        // deleted agency falls back to the Owner pool instead.
+        if (hostAgencyId == recipientUid) {
+          roleUids['agency'] = hostAgencyId;
+        } else {
+          final agencySnap = await transaction.get(
+            firestore.collection('users').doc(hostAgencyId),
+          );
+          if (agencySnap.exists) roleUids['agency'] = hostAgencyId;
+        }
+      } else if (classify(recipientData) == 'agency') {
         roleUids['agency'] = recipientUid;
       }
-      var currentUid = roleUids['agency'] ?? recipientUid;
-      var currentData = currentUid == recipientUid
-          ? recipientData
-          : <String, dynamic>{};
-      var currentAdminData = currentUid == recipientUid
-          ? recipientAdminData
-          : <String, dynamic>{};
-      if (currentUid != recipientUid) {
-        final agencyReads = await Future.wait([
-          transaction.get(firestore.collection('users').doc(currentUid)),
-          transaction.get(firestore.collection('adminUsers').doc(currentUid)),
-        ]);
-        if (agencyReads[0].exists) {
-          currentData = agencyReads[0].data() ?? {};
-          currentAdminData = agencyReads[1].data() ?? {};
-          final agencyRole = classify(currentData, currentAdminData);
-          if (agencyRole.isNotEmpty &&
-              agencyRole != 'agency' &&
-              !roleUids.containsKey(agencyRole)) {
-            roleUids[agencyRole] = currentUid;
-          }
-        } else {
-          // Stale agency link: share falls back to Owner below.
-          roleUids.remove('agency');
-          currentUid = recipientUid;
-          currentData = recipientData;
-          currentAdminData = recipientAdminData;
-        }
-      }
-      final visited = <String>{recipientUid, currentUid};
+      var currentData = recipientData;
+      final visited = <String>{recipientUid};
       for (var step = 0; step < 8; step++) {
-        final parentUid = parentOf(currentData, currentAdminData);
+        final parentUid = parentOf(currentData);
         if (!uidLike(parentUid) || visited.contains(parentUid)) break;
         visited.add(parentUid);
-        final parentReads = await Future.wait([
-          transaction.get(firestore.collection('users').doc(parentUid)),
-          transaction.get(firestore.collection('adminUsers').doc(parentUid)),
-        ]);
-        if (!parentReads[0].exists) break;
-        currentUid = parentUid;
-        currentData = parentReads[0].data() ?? {};
-        currentAdminData = parentReads[1].data() ?? {};
-        final parentRole = classify(currentData, currentAdminData);
+        final parentSnap = await transaction.get(
+          firestore.collection('users').doc(parentUid),
+        );
+        if (!parentSnap.exists) break;
+        currentData = parentSnap.data() ?? {};
+        final parentRole = classify(currentData);
         if (parentRole.isNotEmpty && !roleUids.containsKey(parentRole)) {
           roleUids[parentRole] = parentUid;
         }
         if (parentRole == 'owner') break;
       }
-      final ownerUid = commissionSettings.ownerUid.trim().isNotEmpty
-          ? commissionSettings.ownerUid.trim()
+      final settingsOwnerUid = commissionSettings.ownerUid;
+      final ownerUid = settingsOwnerUid.length >= 5
+          ? settingsOwnerUid
           : (roleUids['owner'] ?? CommissionPlan.ownerPoolUid);
       roleUids['owner'] = ownerUid;
       final fallbackRoles = <String>[];
@@ -647,22 +604,6 @@ class EconomyService {
         }
       }
       final commissionMonthKey = DollarMath.monthKeyPkt(DateTime.now().toUtc());
-      final commissionWalletUids = <String>{
-        for (final role in CommissionPlan.commissionRoles)
-          if ((commissionAmounts[role] ?? 0) > 0) roleUids[role]!,
-      }.toList();
-      final commissionWalletRefs = {
-        for (final uid in commissionWalletUids)
-          uid: firestore.collection('commissionWallets').doc(uid),
-      };
-      final commissionWalletReads = await Future.wait(
-        commissionWalletRefs.values.map(transaction.get),
-      );
-      final commissionWallets =
-          <String, DocumentSnapshot<Map<String, dynamic>>>{
-            for (var i = 0; i < commissionWalletUids.length; i++)
-              commissionWalletUids[i]: commissionWalletReads[i],
-          };
       transaction.set(giftRef, {
         // Only written for an agency host: an empty field would
         // still break gift creation on older published rules that
@@ -773,28 +714,17 @@ class EconomyService {
         );
       }
       commissionByUid.forEach((uid, amount) {
-        final ref = commissionWalletRefs[uid]!;
-        final snap = commissionWallets[uid]!;
-        if (snap.exists) {
-          transaction.update(ref, {
-            'balanceCoins': _intValue(snap.data()?['balanceCoins']) + amount,
-            'totalEarnedCoins':
-                _intValue(snap.data()?['totalEarnedCoins']) + amount,
-            'totalClaimedCoins': _intValue(snap.data()?['totalClaimedCoins']),
-            'lastTransactionId': giftId,
-            'updatedAt': FieldValue.serverTimestamp(),
-          });
-        } else {
-          transaction.set(ref, {
-            'uid': uid,
-            'balanceCoins': amount,
-            'totalEarnedCoins': amount,
-            'totalClaimedCoins': 0,
-            'lastTransactionId': giftId,
-            'createdAt': FieldValue.serverTimestamp(),
-            'updatedAt': FieldValue.serverTimestamp(),
-          });
-        }
+        // Increment, never read: the sender cannot read another
+        // role's commission wallet, so reading it here would
+        // permission-deny the whole gift for a normal sender.
+        transaction.set(firestore.collection('commissionWallets').doc(uid), {
+          'uid': uid,
+          'balanceCoins': FieldValue.increment(amount),
+          'totalEarnedCoins': FieldValue.increment(amount),
+          'totalClaimedCoins': FieldValue.increment(0),
+          'lastTransactionId': giftId,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
       });
       if (roomRef != null && roomSnapshot != null) {
         final roomGiftTotal = _intValue(roomSnapshot.data()?['giftCoinsTotal']);

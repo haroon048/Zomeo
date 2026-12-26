@@ -73,6 +73,11 @@ class CommissionService {
     final ownerUid = settings.ownerUid.trim().isEmpty
         ? actor.uid
         : settings.ownerUid.trim();
+    if (ownerUid.length < 5 || ownerUid.length > 128) {
+      throw const CommissionException(
+        'Owner account UID must be a valid account ID.',
+      );
+    }
     await _settingsRef.set({
       ...settings.toMap(),
       'ownerUid': ownerUid,
@@ -122,12 +127,17 @@ class CommissionService {
   /// positive commission entries (gift shares + withdraw fees).
   static double monthUsdFromEntries(
     List<CommissionEntry> entries,
-    String monthKey,
-  ) {
+    String monthKey, {
+    bool asBeans = false,
+  }) {
     final coins = entries
         .where((e) => e.isEarning && e.monthKey == monthKey)
         .fold(0, (sum, e) => sum + e.amountCoins);
-    return DollarMath.usdForCoins(coins);
+    // Agency commission claims 1:1 to diamonds, so its dollar
+    // value is the diamond rate, not the coin rate.
+    return asBeans
+        ? DollarMath.usdForBeans(coins)
+        : DollarMath.usdForCoins(coins);
   }
 
   String get currentMonthKey => DollarMath.monthKeyPkt(DateTime.now().toUtc());
@@ -144,7 +154,7 @@ class CommissionService {
     final snap = await firestore
         .collection('giftTransactions')
         .where('recipientUid', isEqualTo: uid)
-        .limit(500)
+        .limit(1000)
         .get();
     var beans = 0;
     for (final doc in snap.docs) {
@@ -199,16 +209,19 @@ class CommissionService {
           'Your wallet is not ready yet. Open Wallet once, then try again.',
         );
       }
-      final balance =
-          (commission.data()?['balanceCoins'] as num?)?.toInt() ?? 0;
+      int stored(Map<String, dynamic>? data, String key) {
+        final value = data?[key];
+        if (value is num) return value.toInt();
+        return int.tryParse('$value') ?? 0;
+      }
+
+      final balance = stored(commission.data(), 'balanceCoins');
       if (balance <= 0) {
         throw const CommissionException('No commission to claim yet.');
       }
       claimed = balance;
-      final totalClaimed =
-          (commission.data()?['totalClaimedCoins'] as num?)?.toInt() ?? 0;
-      final totalEarned =
-          (commission.data()?['totalEarnedCoins'] as num?)?.toInt() ?? 0;
+      final totalClaimed = stored(commission.data(), 'totalClaimedCoins');
+      final totalEarned = stored(commission.data(), 'totalEarnedCoins');
       transaction.update(commissionRef, {
         'balanceCoins': 0,
         'totalEarnedCoins': totalEarned,
@@ -216,8 +229,8 @@ class CommissionService {
         'lastTransactionId': claimId,
         'updatedAt': FieldValue.serverTimestamp(),
       });
-      final coins = (wallet.data()?['coins'] as num?)?.toInt() ?? 0;
-      final beans = (wallet.data()?['beans'] as num?)?.toInt() ?? 0;
+      final coins = stored(wallet.data(), 'coins');
+      final beans = stored(wallet.data(), 'beans');
       transaction.update(walletRef, {
         'coins': asBeans ? coins : coins + balance,
         'beans': asBeans ? beans + balance : beans,

@@ -199,11 +199,21 @@ class AgencyService {
   /// host, so legacy 15% salary is only paid on older gifts and
   /// never double-counted.
   Future<
-    ({int walletBalance, Map<String, int> giftCoinsByHost, int monthCommission})
+    ({
+      int walletBalance,
+      Map<String, int> giftCoinsByHost,
+      int monthCommission,
+      bool entriesTruncated,
+    })
   >
   commissionSummary(String ownerUid) async {
     if (!isReady) {
-      return (walletBalance: 0, giftCoinsByHost: const <String, int>{}, monthCommission: 0);
+      return (
+        walletBalance: 0,
+        giftCoinsByHost: const <String, int>{},
+        monthCommission: 0,
+        entriesTruncated: false,
+      );
     }
     final walletSnap = await firestore
         .collection('commissionWallets')
@@ -239,11 +249,20 @@ class AgencyService {
       walletBalance: (walletSnap.data()?['balanceCoins'] as num?)?.toInt() ?? 0,
       giftCoinsByHost: giftCoinsByHost,
       monthCommission: monthCommission,
+      entriesTruncated: entriesSnap.docs.length >= 1000,
     );
   }
 
   Future<int> claimSalary(UserProfile profile, List<UserProfile> hosts) async {
     if (!isReady) throw const AgencyException('Agency is not ready yet.');
+    // Read the commission coverage first and fail closed: if it
+    // cannot be checked, legacy salary must not be paid on top
+    // of gifts already split into the commission wallet.
+    final summary = await commissionSummary(profile.uid).catchError(
+      (_) => throw const AgencyException(
+        'Salary could not be checked. Please try again in a moment.',
+      ),
+    );
     var totalClaimed = 0;
     // New 12% hierarchy commission wallet first.
     try {
@@ -256,17 +275,20 @@ class AgencyService {
     } on CommissionException {
       // No new commission yet; legacy salary below may still exist.
     }
-    var giftCoinsByHost = const <String, int>{};
-    try {
-      giftCoinsByHost = (await commissionSummary(profile.uid)).giftCoinsByHost;
-    } catch (_) {}
-    for (final host in hosts) {
-      final claimed = await _claimHostSalary(
-        profile,
-        host,
-        commissionGiftCoins: giftCoinsByHost[host.uid] ?? 0,
-      );
-      totalClaimed += claimed;
+    // With more entries than one page, the legacy exclusion is
+    // not provable, so only the commission wallet is claimed.
+    final giftCoinsByHost = summary.entriesTruncated
+        ? null
+        : summary.giftCoinsByHost;
+    if (giftCoinsByHost != null) {
+      for (final host in hosts) {
+        final claimed = await _claimHostSalary(
+          profile,
+          host,
+          commissionGiftCoins: giftCoinsByHost[host.uid] ?? 0,
+        );
+        totalClaimed += claimed;
+      }
     }
     if (totalClaimed <= 0) {
       throw const AgencyException(

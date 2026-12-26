@@ -94,14 +94,12 @@ void main() {
   test('rules distribute hierarchy commission, agency 12%', () {
     final rules = File('firestore.rules').readAsStringSync();
     expect(
-      rules.contains(
-        "nd().beansEarned == commissionAmount(nd().totalCoins, 'host')",
-      ),
+      rules.contains("nd().beansEarned==z66(nd().totalCoins,'host')"),
       isTrue,
     );
-    expect(rules.contains('validGiftCommission(nd())'), isTrue);
+    expect(rules.contains('z67(nd())'), isTrue);
     // Legacy agency cap stays 15% for pre-commission gifts only.
-    expect(rules.contains('return math.floor(total * 15 / 100);'), isTrue);
+    expect(rules.contains('math.floor(b*15 / 100)'), isTrue);
     final service = File('lib/services/agency_service.dart').readAsStringSync();
     expect(service.contains('hostMonthGiftBeans'), isTrue);
     expect(service.contains('claimSalary'), isTrue);

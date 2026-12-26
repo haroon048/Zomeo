@@ -144,7 +144,9 @@ class _CommissionScreenState extends State<CommissionScreen> {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    DollarMath.usdFromCoins(balance),
+                    asBeans
+                        ? DollarMath.usdFromBeans(balance)
+                        : DollarMath.usdFromCoins(balance),
                     style: AppTheme.body(
                       13,
                       weight: FontWeight.w800,
@@ -273,11 +275,14 @@ class _CommissionScreenState extends State<CommissionScreen> {
               builder: (context, snap) => progress(snap.data ?? 0),
             )
           : StreamBuilder<List<CommissionEntry>>(
-              stream: _service.entriesStream(uid),
+              // Target progress needs the whole month, not only
+              // the latest history page.
+              stream: _service.entriesStream(uid, limit: 1000),
               builder: (context, snap) => progress(
                 CommissionService.monthUsdFromEntries(
                   snap.data ?? const [],
                   _service.currentMonthKey,
+                  asBeans: role == 'agency',
                 ),
               ),
             ),

@@ -70,7 +70,7 @@ void main() {
 
   test('agency salary math is real commission of host gift income', () {
     expect(AgencyMath.hostBeansIncome(10000), 5000);
-    expect(AgencyMath.commissionEarnedBeans(10000), 1500);
+    expect(AgencyMath.commissionEarnedBeans(10000), 1200);
     expect(AgencyMath.commissionEarnedBeans(0), 0);
     final monday = AgencyMath.weekStartPkt(DateTime.utc(2026, 12, 24, 10));
     expect(monday, DateTime.utc(2026, 12, 20, 19));
@@ -94,16 +94,16 @@ void main() {
     expect(service.contains('You cannot add yourself'), isFalse);
     expect(service.contains('own Mini Voice Party ID is allowed'), isTrue);
     final rules = File('firestore.rules').readAsStringSync();
-    expect(rules.contains('their own ID'), isTrue);
+    expect(rules.contains("ng('hostAgencyId','')in['',au()]"), isTrue);
     for (final needle in [
-      'match /agencies/{ownerUid}',
-      'match /agencyEvents/{eventId}',
-      'match /agencyWeeklyClaims/{claimId}',
+      'match /agencies/{uc}',
+      'match /agencyEvents/{up}',
+      'match /agencyWeeklyClaims/{ur}',
       'agency_salary',
       'agency_exchange',
       'agency_reward_received',
       'agency_weekly_reward',
-      'agencyCommissionCap',
+      'function z37(a)',
     ]) {
       expect(rules.contains(needle), isTrue, reason: needle);
     }
@@ -127,6 +127,6 @@ void main() {
     expect(me.contains('Agency center'), isTrue);
     expect(me.contains('0xFF14B8A6'), isFalse);
     final rules = File('firestore.rules').readAsStringSync();
-    expect(rules.contains('isAgencyManagerOfHost'), isTrue);
+    expect(rules.contains('function z36(a)'), isTrue);
   });
 }

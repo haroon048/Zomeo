@@ -73,9 +73,14 @@ class CommissionPlan {
 
   static Map<String, int> cleanPercents(Object? raw) {
     final map = raw is Map ? raw : const {};
+    // Rules only accept a stored percent that is an integer;
+    // anything else falls back to the default there, so the
+    // app must read it the same way or every gift mismatches.
     return {
       for (final role in roles)
-        role: _intValue(map[role], defaultPercents[role] ?? 0),
+        role: map[role] is int
+            ? map[role] as int
+            : (defaultPercents[role] ?? 0),
     };
   }
 
@@ -172,7 +177,7 @@ class CommissionSettings {
       bonusUsd[CommissionPlan.normalizeRole(role)] ?? 0;
 
   String get effectiveOwnerUid =>
-      ownerUid.isEmpty ? CommissionPlan.ownerPoolUid : ownerUid;
+      ownerUid.length >= 5 ? ownerUid : CommissionPlan.ownerPoolUid;
 }
 
 class CommissionWallet {

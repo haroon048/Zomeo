@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:zomeo/models/agency_data.dart';
 import 'package:zomeo/models/commission_plan.dart';
 import 'package:zomeo/models/salary_plan.dart';
+import 'package:zomeo/services/commission_service.dart';
 import 'package:zomeo/services/diamond_exchange_service.dart';
 
 void main() {
@@ -98,13 +99,88 @@ void main() {
     expect(manager, contains('repairHierarchyLink'));
     expect(manager, contains("'hierarchyParentUid': manager.uid"));
     final rules = File('firestore.rules').readAsStringSync();
-    expect(rules, contains('match /commissionSettings/{configId}'));
-    expect(rules, contains('match /commissionWallets/{uid}'));
-    expect(rules, contains('match /commissionEntries/{entryId}'));
-    expect(rules, contains('validGiftCommission(nd())'));
-    expect(rules, contains('validCommissionSettings(nd())'));
-    expect(rules, contains('isOwnerActor()'));
+    expect(rules, contains('match /commissionSettings/{uw}'));
+    expect(rules, contains('match /commissionWallets/{u}'));
+    expect(rules, contains('match /commissionEntries/{um}'));
+    expect(rules, contains('z67(nd())'));
+    expect(rules, contains('z48(nd())'));
+    expect(rules, contains('function z38()'));
     // Lower roles cannot change settings: only Owner/Global.
-    expect(rules, contains("allow create, update: if configId == 'global'"));
+    expect(rules, contains("allow create,update:if uw=='global'&&z38()"));
+  });
+
+  test('gift chain mirrors rules and reads nothing unreadable', () {
+    final economy = File(
+      'lib/services/economy_service.dart',
+    ).readAsStringSync();
+    // A normal sender cannot read other users' admin role docs
+    // or commission wallets; reading either denied the gift.
+    expect(economy, isNot(contains("collection('adminUsers')")));
+    expect(economy, contains("'balanceCoins': FieldValue.increment(amount)"));
+    expect(economy, contains("tags.contains('Global Manager')"));
+    final rules = File('firestore.rules').readAsStringSync();
+    // Rules classify by exact tag and walk the same parents.
+    expect(rules, contains("function z51(a){let b=z50(a);"));
+    expect(rules, isNot(contains('function z49(')));
+    expect(rules, contains("get('hierarchyParentUid','')"));
+    // Stale agency link falls back to Owner, never denies gift.
+    expect(
+      rules,
+      contains(
+        "exists(/databases/\$(v)/documents/users/"
+        "\$(z113(c).get('hostAgencyId','')))",
+      ),
+    );
+    // Split totals the gift for every size, host beans included.
+    for (final gift in [1, 7, 99, 100, 999, 40000, 1314000]) {
+      final amounts = CommissionPlan.amountsFor(
+        gift,
+        CommissionPlan.defaultPercents,
+      );
+      expect(amounts.values.fold(0, (a, b) => a + b), gift);
+      expect(amounts['host'], gift * 50 ~/ 100);
+    }
+  });
+
+  test('settings percents and owner uid parse like rules', () {
+    final settings = CommissionSettings.fromMap({
+      'percents': {'host': '40', 'owner': 28.0, 'agency': 12},
+      'ownerUid': 'x1',
+    });
+    // Non-integer stored percents fall back to defaults in
+    // rules, so the app must not use them either.
+    expect(settings.percentFor('host'), 50);
+    expect(settings.percentFor('owner'), 18);
+    expect(settings.percentFor('agency'), 12);
+    expect(settings.effectiveOwnerUid, 'owner');
+  });
+
+  test('agency target dollars use diamond rate', () {
+    final entries = [
+      const CommissionEntry(
+        id: 'e1',
+        uid: 'a1',
+        role: 'agency',
+        type: 'gift_commission',
+        amountCoins: 20000,
+        monthKey: '2026-12',
+      ),
+    ];
+    expect(
+      CommissionService.monthUsdFromEntries(entries, '2026-12', asBeans: true),
+      1,
+    );
+    expect(CommissionService.monthUsdFromEntries(entries, '2026-12'), 0.5);
+    expect(
+      CommissionService.monthUsdFromEntries(entries, '2026-11', asBeans: true),
+      0,
+    );
+  });
+
+  test('legacy agency claim fails closed, never double counts', () {
+    final agency = File('lib/services/agency_service.dart').readAsStringSync();
+    expect(agency, contains('entriesTruncated'));
+    expect(agency, contains('Salary could not be checked'));
+    expect(agency, isNot(contains('catch (_) {}')));
   });
 }
