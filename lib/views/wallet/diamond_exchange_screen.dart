@@ -9,6 +9,7 @@ import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/pro_widgets.dart';
 import 'withdraw_screen.dart';
+import '../../widgets/app_popup.dart';
 
 /// Diamond Exchange, exact on the client design (Dec 26, 2026):
 /// red-gold screen, "2 Diamond = 1 Coin" pill, the user's
@@ -374,7 +375,7 @@ class _DiamondExchangeScreenState extends State<DiamondExchangeScreen> {
   }
 
   void _snack(String text) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    AppPopup.show(context, text);
   }
 }
 

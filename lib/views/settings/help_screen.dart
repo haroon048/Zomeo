@@ -5,6 +5,7 @@ import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/pro_widgets.dart';
 import '../../widgets/gold_button.dart';
+import '../../widgets/app_popup.dart';
 
 class HelpScreen extends StatefulWidget {
   const HelpScreen({super.key});
@@ -131,13 +132,7 @@ class _HelpScreenState extends State<HelpScreen> {
                             );
                             _msgCtrl.clear();
                             if (mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Message sent to the Mini Voice Party team.',
-                                  ),
-                                ),
-                              );
+                              AppPopup.show(context, 'Message sent to the Mini Voice Party team.');
                             }
                           } catch (error) {
                             if (mounted) {

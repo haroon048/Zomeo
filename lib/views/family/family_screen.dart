@@ -17,6 +17,7 @@ import '../../widgets/pro_widgets.dart';
 import '../../widgets/profile_badges.dart';
 import '../profile/user_profile_screen.dart';
 import '../rankings/family_ranking_screen.dart';
+import '../../widgets/app_popup.dart';
 
 class FamilyScreen extends StatefulWidget {
   const FamilyScreen({super.key});
@@ -421,16 +422,10 @@ class _FamilyScreenState extends State<FamilyScreen> {
                         );
                       } catch (error) {
                         if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                friendlyErrorText(
+                          AppPopup.show(context, friendlyErrorText(
                                   'Photo picker could not open',
                                   error,
-                                ),
-                              ),
-                            ),
-                          );
+                                ));
                         }
                         return;
                       }
@@ -615,7 +610,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
   }
 
   void _message(String text) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    AppPopup.show(context, text);
   }
 
   void _editAnnouncement(AppState state, FamilyModel family) {

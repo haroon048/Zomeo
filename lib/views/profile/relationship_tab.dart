@@ -10,6 +10,7 @@ import '../../services/relationship_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/relationship_banner.dart';
 import 'user_profile_screen.dart';
+import '../../widgets/app_popup.dart';
 
 class RelationshipTab extends StatefulWidget {
   final UserProfile profile;
@@ -360,19 +361,11 @@ class _RelationshipTabState extends State<RelationshipTab> {
     try {
       await action();
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(success)));
+        AppPopup.show(context, success);
       }
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              friendlyErrorText('Relationship update failed', error),
-            ),
-          ),
-        );
+        AppPopup.show(context, friendlyErrorText('Relationship update failed', error));
       }
     } finally {
       if (mounted) setState(() => _busy = false);

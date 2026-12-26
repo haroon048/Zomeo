@@ -24,6 +24,7 @@ import '../../widgets/decoration_frame.dart';
 import '../../widgets/entry_effect.dart';
 import '../../widgets/profile_badges.dart';
 import '../commission/commission_screen.dart';
+import '../../widgets/app_popup.dart';
 
 class ManagerPanelScreen extends StatefulWidget {
   const ManagerPanelScreen({super.key});
@@ -206,14 +207,10 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
     try {
       await fn();
       if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ok)));
+        AppPopup.show(context, ok);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(friendlyErrorText('Action could not complete', e)),
-          ),
-        );
+        AppPopup.show(context, friendlyErrorText('Action could not complete', e));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -225,18 +222,12 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
     try {
       final message = await fn();
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(message)));
+        AppPopup.show(context, message);
       }
       await _refreshTarget();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(friendlyErrorText('Action could not complete', e)),
-          ),
-        );
+        AppPopup.show(context, friendlyErrorText('Action could not complete', e));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -2041,9 +2032,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                 );
                 await _refreshTarget();
                 if (mounted) {
-                  ScaffoldMessenger.of(
-                    context,
-                  ).showSnackBar(SnackBar(content: Text(message)));
+                  AppPopup.show(context, message);
                 }
               }, 'Hierarchy link repaired.'),
       ),
@@ -2182,30 +2171,18 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                               _assignSendingLevel = null;
                               _assignReceivingLevel = null;
                             });
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  'Level assigned: Sending LV$sending, '
-                                  'Receiving LV$receiving.',
-                                ),
-                              ),
-                            );
+                            AppPopup.show(context, 'Level assigned: Sending LV$sending, '
+                                  'Receiving LV$receiving.');
                           } catch (e) {
                             if (!mounted) return;
                             setState(() {
                               _assignSendingLevel = null;
                               _assignReceivingLevel = null;
                             });
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  friendlyErrorText(
+                            AppPopup.show(context, friendlyErrorText(
                                     'Level could not be assigned',
                                     e,
-                                  ),
-                                ),
-                              ),
-                            );
+                                  ));
                           } finally {
                             if (mounted) setState(() => _busy = false);
                           }
@@ -2812,9 +2789,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
             : () async {
                 final price = int.tryParse(_priceCtrl.text.trim()) ?? 0;
                 if (price <= 0) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Enter a valid price.')),
-                  );
+                  AppPopup.show(context, 'Enter a valid price.');
                   return;
                 }
                 await _run(
@@ -3021,16 +2996,10 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                         : coins > (previous ?? 0) &&
                               (next == null || coins < next));
                 if (!valid) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        _levelTier == 1
+                  AppPopup.show(context, _levelTier == 1
                             ? 'Enter coins between 0 and ${next! - 1}.'
                             : 'Enter coins between ${previous! + 1} and '
-                                  '${next == null ? AppConfig.maxLevelThreshold : next - 1}.',
-                      ),
-                    ),
-                  );
+                                  '${next == null ? AppConfig.maxLevelThreshold : next - 1}.');
                   return;
                 }
                 await _run(
@@ -3106,13 +3075,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                 final id = _giftIdCtrl.text.trim();
                 final price = int.tryParse(_giftPriceCtrl.text.trim()) ?? 0;
                 if (EconomyCatalog.giftById(id) == null || price <= 0) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'Select an existing gift and enter a valid price.',
-                      ),
-                    ),
-                  );
+                  AppPopup.show(context, 'Select an existing gift and enter a valid price.');
                   return;
                 }
                 await _run(
@@ -3146,13 +3109,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                 final id = _packIdCtrl.text.trim();
                 final coins = int.tryParse(_packCoinsCtrl.text.trim()) ?? 0;
                 if (id.isEmpty || coins <= 0) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'Enter a pack ID and a valid number of coins.',
-                      ),
-                    ),
-                  );
+                  AppPopup.show(context, 'Enter a pack ID and a valid number of coins.');
                   return;
                 }
                 await _run(
@@ -3223,11 +3180,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                 }
                 await Clipboard.setData(ClipboardData(text: csv.toString()));
                 if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Earning report copied as CSV.'),
-                    ),
-                  );
+                  AppPopup.show(context, 'Earning report copied as CSV.');
                 }
               },
       ),

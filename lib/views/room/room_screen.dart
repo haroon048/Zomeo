@@ -43,6 +43,7 @@ import '../shell/maintenance_screen.dart';
 import 'edit_room_screen.dart';
 import 'gift_sheet.dart';
 import 'room_music_sheet.dart';
+import '../../widgets/app_popup.dart';
 
 class RoomScreen extends StatefulWidget {
   const RoomScreen({super.key});
@@ -2189,11 +2190,7 @@ class _RoomScreenState extends State<RoomScreen> {
   void _emojiSheet(BuildContext context) {
     final state = context.read<AppState>();
     if (state.micIndex < 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Take a mic seat first, then send a reaction.'),
-        ),
-      );
+      AppPopup.show(context, 'Take a mic seat first, then send a reaction.');
       return;
     }
     // Ayome panel: dark sheet, big animated emojis, Recently row
@@ -2475,13 +2472,7 @@ class _RoomScreenState extends State<RoomScreen> {
                         await state.inviteToSeat(member, seatIndex);
                         if (context.mounted) {
                           Navigator.of(context).pop();
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                'Invite sent to ${member.nickname}',
-                              ),
-                            ),
-                          );
+                          AppPopup.show(context, 'Invite sent to ${member.nickname}');
                         }
                       },
                       child: const Text('Invite'),
@@ -2729,9 +2720,7 @@ class _RoomScreenState extends State<RoomScreen> {
       onTap: () {
         final error = state.tapGiftCombo();
         if (error != null && context.mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(error)));
+          AppPopup.show(context, error);
         }
       },
       child: Container(
@@ -3179,35 +3168,23 @@ class _RoomScreenState extends State<RoomScreen> {
                           ? null
                           : () async {
                               setSheetState(() => busy = true);
-                              final messenger = ScaffoldMessenger.of(context);
                               final appliedMode = mode;
                               final appliedCount = effectiveCount;
                               final appliedBoss = bossSeat;
                               Navigator.of(sheetContext).pop();
-                              messenger.showSnackBar(
-                                const SnackBar(
-                                  content: Text('Applying room mode...'),
-                                  duration: Duration(seconds: 3),
-                                ),
-                              );
+                              AppPopup.show(context, 'Applying room mode...', duration: const Duration(seconds: 3));
                               final error = await state.changeRoomMode(
                                 roomMode: appliedMode,
                                 micSeatCount: appliedCount,
                                 bossSeat: appliedBoss,
                               );
-                              messenger.hideCurrentSnackBar();
-                              messenger.showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    error ??
+                              AppPopup.dismissCurrent();
+                              AppPopup.show(context, error ??
                                         (appliedMode == RoomModel.modeBirthday
                                             ? 'Birthday mode applied • '
                                                   '$appliedCount voice seats'
                                             : 'Chat mode applied • '
-                                                  '$appliedCount mic seats'),
-                                  ),
-                                ),
-                              );
+                                                  '$appliedCount mic seats'));
                             },
                       style: FilledButton.styleFrom(
                         backgroundColor: AppTheme.gold2,
@@ -3660,11 +3637,7 @@ class _RoomScreenState extends State<RoomScreen> {
       _closeInput();
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(friendlyErrorText('Image could not send', error)),
-        ),
-      );
+      AppPopup.show(context, friendlyErrorText('Image could not send', error));
     }
   }
 
@@ -4669,15 +4642,9 @@ class _RoomScreenState extends State<RoomScreen> {
     if (confirmed != true || !context.mounted) return;
     final cleared = await state.clearRoomChat();
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          cleared
+    AppPopup.show(context, cleared
               ? 'Chat cleared for everyone in the room'
-              : 'Only the host or a moderator can clear the chat',
-        ),
-      ),
-    );
+              : 'Only the host or a moderator can clear the chat');
   }
 
   void _toolAction(BuildContext context, AppState state, String label) {
@@ -4685,15 +4652,9 @@ class _RoomScreenState extends State<RoomScreen> {
     switch (label) {
       case 'Lucky bag':
         final claimed = state.claimLuckyBag();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              claimed
+        AppPopup.show(context, claimed
                   ? 'Lucky Bag opened'
-                  : 'Lucky Bag already opened in this room',
-            ),
-          ),
-        );
+                  : 'Lucky Bag already opened in this room');
       case 'Host data':
         Navigator.of(
           context,
@@ -4707,26 +4668,16 @@ class _RoomScreenState extends State<RoomScreen> {
         _roomModeSheet(context, state);
       case 'Mute':
         if (state.micIndex < 0) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Take a mic seat first, then mute works.'),
-            ),
-          );
+          AppPopup.show(context, 'Take a mic seat first, then mute works.');
         } else {
           state.toggleMic();
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(state.muted ? 'Muted' : 'Unmuted')),
-          );
+          AppPopup.show(context, state.muted ? 'Muted' : 'Unmuted');
         }
       case 'Play music':
         _playMusicSheet(context, state);
       case 'Speaker':
         state.toggleSpeaker();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(state.voiceSpeakerOn ? 'Speaker on' : 'Earpiece on'),
-          ),
-        );
+        AppPopup.show(context, state.voiceSpeakerOn ? 'Speaker on' : 'Earpiece on');
       case 'Gift record':
         _giftRecordSheet(context, state);
       case '777':
@@ -4735,22 +4686,10 @@ class _RoomScreenState extends State<RoomScreen> {
         _miniGameSheet(context, state, label);
       case 'Gift effect':
         state.setToggle('giftEffect', !state.giftEffectOn);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              state.giftEffectOn ? 'Gift effects on' : 'Gift effects off',
-            ),
-          ),
-        );
+        AppPopup.show(context, state.giftEffectOn ? 'Gift effects on' : 'Gift effects off');
       case 'Entry effect':
         state.setToggle('entryEffect', !state.entryEffectOn);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              state.entryEffectOn ? 'Entry effects on' : 'Entry effects off',
-            ),
-          ),
-        );
+        AppPopup.show(context, state.entryEffectOn ? 'Entry effects on' : 'Entry effects off');
     }
   }
 
@@ -4761,9 +4700,7 @@ class _RoomScreenState extends State<RoomScreen> {
   Future<void> _shareRoom(BuildContext context, String roomId) async {
     await Clipboard.setData(ClipboardData(text: 'https://zomeo.app/r/$roomId'));
     if (!context.mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Room link copied')));
+    AppPopup.show(context, 'Room link copied');
   }
 
   void _giftRecordSheet(BuildContext context, AppState state) {
@@ -5100,16 +5037,10 @@ class _RoomScreenState extends State<RoomScreen> {
                                   Navigator.of(sheetContext).pop();
                                 }
                                 if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        ok
+                                  AppPopup.show(context, ok
                                             ? 'PK started'
                                             : state.backendError ??
-                                                  'PK could not start',
-                                      ),
-                                    ),
-                                  );
+                                                  'PK could not start');
                                 }
                               }
                             : null,
@@ -5284,13 +5215,7 @@ class _RoomScreenState extends State<RoomScreen> {
                       action: () async {
                         state.takeSeat(i);
                         if (seatContext.mounted) {
-                          ScaffoldMessenger.of(seatContext).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'Taking the mic - allow microphone if asked',
-                              ),
-                            ),
-                          );
+                          AppPopup.show(seatContext, 'Taking the mic - allow microphone if asked');
                         }
                       },
                     ),
@@ -5375,9 +5300,7 @@ class _RoomScreenState extends State<RoomScreen> {
         child: InkWell(
           onTap: enabled
               ? onTap
-              : () => ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(SnackBar(content: Text(reason))),
+              : () => AppPopup.show(context, reason),
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 8),
             decoration: BoxDecoration(
@@ -5491,11 +5414,7 @@ class _RoomScreenState extends State<RoomScreen> {
                 onTap: () async {
                   Navigator.of(sheetContext).pop();
                   if (me == null || user.uid.isEmpty) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Open a real user profile to report.'),
-                      ),
-                    );
+                    AppPopup.show(context, 'Open a real user profile to report.');
                     return;
                   }
                   try {
@@ -5507,23 +5426,11 @@ class _RoomScreenState extends State<RoomScreen> {
                       reason: 'Inappropriate behavior',
                     );
                     if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'Report sent. Thanks for keeping Mini Voice Party safe.',
-                          ),
-                        ),
-                      );
+                      AppPopup.show(context, 'Report sent. Thanks for keeping Mini Voice Party safe.');
                     }
                   } catch (error) {
                     if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            friendlyErrorText('Report could not send', error),
-                          ),
-                        ),
-                      );
+                      AppPopup.show(context, friendlyErrorText('Report could not send', error));
                     }
                   }
                 },
@@ -5537,11 +5444,7 @@ class _RoomScreenState extends State<RoomScreen> {
                 onTap: () async {
                   Navigator.of(sheetContext).pop();
                   if (me == null || user.uid.isEmpty) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Open a real user profile to block.'),
-                      ),
-                    );
+                    AppPopup.show(context, 'Open a real user profile to block.');
                     return;
                   }
                   try {
@@ -5551,21 +5454,13 @@ class _RoomScreenState extends State<RoomScreen> {
                       await state.phase2Service.blockUser(me, target);
                     }
                     if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            blocked
+                      AppPopup.show(context, blocked
                                 ? '${user.name} unblocked'
-                                : '${user.name} blocked',
-                          ),
-                        ),
-                      );
+                                : '${user.name} blocked');
                     }
                   } catch (_) {
                     if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Block update failed.')),
-                      );
+                      AppPopup.show(context, 'Block update failed.');
                     }
                   }
                 },
@@ -5818,13 +5713,7 @@ class _RoomScreenState extends State<RoomScreen> {
                                       ClipboardData(text: liveDisplayId),
                                     );
                                     if (sheetContext.mounted) {
-                                      ScaffoldMessenger.of(
-                                        sheetContext,
-                                      ).showSnackBar(
-                                        const SnackBar(
-                                          content: Text('ID copied'),
-                                        ),
-                                      );
+                                      AppPopup.show(sheetContext, 'ID copied');
                                     }
                                   },
                                   borderRadius: BorderRadius.circular(999),
@@ -6054,18 +5943,10 @@ class _RoomScreenState extends State<RoomScreen> {
                                       targetTags: profile?.tags ?? const [],
                                     );
                                     if (!sheetContext.mounted) return;
-                                    ScaffoldMessenger.of(
-                                      sheetContext,
-                                    ).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          error ??
+                                    AppPopup.show(sheetContext, error ??
                                               (chatMuted
                                                   ? '${user.name} can chat again.'
-                                                  : '${user.name} is muted in room chat.'),
-                                        ),
-                                      ),
-                                    );
+                                                  : '${user.name} is muted in room chat.'));
                                     setSheetState(() {});
                                   },
                                   active: chatMuted,
@@ -6116,14 +5997,8 @@ class _RoomScreenState extends State<RoomScreen> {
                                     if (error == null) {
                                       Navigator.of(sheetContext).pop();
                                     }
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          error ??
-                                              '${user.name} has been removed from the room.',
-                                        ),
-                                      ),
-                                    );
+                                    AppPopup.show(context, error ??
+                                              '${user.name} has been removed from the room.');
                                   },
                                   divider: false,
                                 ),
@@ -6274,13 +6149,7 @@ class _RoomScreenState extends State<RoomScreen> {
                   onTap: () {
                     state.takeSeat(i);
                     Navigator.of(context).pop();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Taking the mic - allow microphone if asked',
-                        ),
-                      ),
-                    );
+                    AppPopup.show(context, 'Taking the mic - allow microphone if asked');
                   },
                 ),
                 if (isHost)
@@ -6429,9 +6298,7 @@ class _RoomScreenState extends State<RoomScreen> {
                     onTap: () {
                       state.kickFromSeat(i);
                       Navigator.of(context).pop();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Removed from mic')),
-                      );
+                      AppPopup.show(context, 'Removed from mic');
                     },
                   ),
               ],
@@ -6580,13 +6447,7 @@ class _RoomScreenState extends State<RoomScreen> {
                   onTap: () {
                     state.toggleRoomLock();
                     Navigator.of(context).pop();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          state.roomLocked ? 'Room locked' : 'Room unlocked',
-                        ),
-                      ),
-                    );
+                    AppPopup.show(context, state.roomLocked ? 'Room locked' : 'Room unlocked');
                   },
                 ),
               ListTile(
@@ -6633,23 +6494,11 @@ class _RoomScreenState extends State<RoomScreen> {
                       reason: 'Inappropriate room behavior',
                     );
                     if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'Report sent. Thanks for keeping Mini Voice Party safe.',
-                          ),
-                        ),
-                      );
+                      AppPopup.show(context, 'Report sent. Thanks for keeping Mini Voice Party safe.');
                     }
                   } catch (error) {
                     if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            friendlyErrorText('Report could not send', error),
-                          ),
-                        ),
-                      );
+                      AppPopup.show(context, friendlyErrorText('Report could not send', error));
                     }
                   }
                 },
@@ -6963,9 +6812,7 @@ class _RoomScreenState extends State<RoomScreen> {
                           announcement: ctrl.text.trim(),
                         );
                       }
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Announcement updated')),
-                      );
+                      AppPopup.show(context, 'Announcement updated');
                     }
                     Navigator.of(context).pop();
                   },
@@ -7779,9 +7626,7 @@ class _EmojiPanelState extends State<_EmojiPanel>
     setState(() {});
     future.then((error) {
       if (error != null && mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(error)));
+        AppPopup.show(context, error);
       }
     });
   }

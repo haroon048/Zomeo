@@ -14,6 +14,7 @@ import '../auth/login_screen.dart';
 import 'blocked_screen.dart';
 import 'help_screen.dart';
 import 'safety_screen.dart';
+import '../../widgets/app_popup.dart';
 
 const _teal = AppTheme.selection;
 
@@ -144,7 +145,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   'This deletes your login and profile. Some records may remain for safety and accounting. It cannot be undone.',
                   'Destroy',
                   () async {
-                    final messenger = ScaffoldMessenger.of(context);
                     final navigator = Navigator.of(context);
                     try {
                       await state.leaveRoom();
@@ -155,13 +155,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         MaterialPageRoute(builder: (_) => const LoginScreen()),
                         (_) => false,
                       );
-                      messenger.showSnackBar(
-                        const SnackBar(content: Text('Account destroyed')),
-                      );
+                      AppPopup.show(context, 'Account destroyed');
                     } catch (error) {
-                      messenger.showSnackBar(
-                        SnackBar(content: Text(AuthService.messageFor(error))),
-                      );
+                      AppPopup.show(context, AuthService.messageFor(error));
                     }
                   },
                 ),
@@ -426,9 +422,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   void _message(String text) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(text.tr)));
+    AppPopup.show(context, text.tr);
   }
 
   Future<void> _sheet(BuildContext context, Widget child) {
@@ -906,7 +900,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: FilledButton(
                   onPressed: () async {
                     Navigator.of(dialogContext).pop();
-                    final messenger = ScaffoldMessenger.of(context);
                     final navigator = Navigator.of(context);
                     try {
                       await state.leaveRoom();
@@ -918,9 +911,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         (_) => false,
                       );
                     } catch (error) {
-                      messenger.showSnackBar(
-                        SnackBar(content: Text(AuthService.messageFor(error))),
-                      );
+                      AppPopup.show(context, AuthService.messageFor(error));
                     }
                   },
                   style: FilledButton.styleFrom(
@@ -1195,11 +1186,7 @@ class _PrivacyPage extends StatelessWidget {
     final state = context.watch<AppState>();
     void svipToggle(String key, bool value) {
       if (value && state.vip <= 0) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('This is an SVIP feature. Join SVIP from Store.'.tr),
-          ),
-        );
+        AppPopup.show(context, 'This is an SVIP feature. Join SVIP from Store.'.tr);
         return;
       }
       state.setPrivacyToggle(key, value);
@@ -1334,9 +1321,7 @@ class _MediaPageState extends State<_MediaPage> {
           onPressed: () {
             state.setToggle('carAnimation', _carAnimation!);
             Navigator.of(context).pop();
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text('Media settings saved'.tr)));
+            AppPopup.show(context, 'Media settings saved'.tr);
           },
           child: Text(
             'Confirm'.tr,

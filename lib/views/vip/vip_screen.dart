@@ -10,6 +10,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/pro_widgets.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../widgets/vip_decor.dart';
+import '../../widgets/app_popup.dart';
 
 class _TierTheme {
   final List<Color> stage;
@@ -172,21 +173,11 @@ class _VipScreenState extends State<VipScreen>
   Future<void> _join(AppState state) async {
     final price = _price(state);
     if (_activeTier(state) >= _tier) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('$_label ${_activeTier(state)} is already active.'),
-        ),
-      );
+      AppPopup.show(context, '$_label ${_activeTier(state)} is already active.');
       return;
     }
     if (state.coins < price) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Not enough coins. You need ${state.formatNumber(price - state.coins)} more.',
-          ),
-        ),
-      );
+      AppPopup.show(context, 'Not enough coins. You need ${state.formatNumber(price - state.coins)} more.');
       return;
     }
     final ok = await showDialog<bool>(
@@ -218,18 +209,10 @@ class _VipScreenState extends State<VipScreen>
         await state.buyVip(_tier);
       }
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Welcome to $_label $_tier!')));
+      AppPopup.show(context, 'Welcome to $_label $_tier!');
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            friendlyErrorText('$_label could not be joined', error),
-          ),
-        ),
-      );
+      AppPopup.show(context, friendlyErrorText('$_label could not be joined', error));
     } finally {
       if (mounted) setState(() => _buying = false);
     }

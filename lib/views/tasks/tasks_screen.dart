@@ -7,6 +7,7 @@ import '../../data/economy_catalog.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/pro_widgets.dart';
 import '../../widgets/gold_button.dart';
+import '../../widgets/app_popup.dart';
 
 class TasksScreen extends StatelessWidget {
   const TasksScreen({super.key});
@@ -117,23 +118,13 @@ class TasksScreen extends StatelessWidget {
                           try {
                             await state.claimDailyReward();
                             if (!context.mounted) return;
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Daily reward claimed'),
-                              ),
-                            );
+                            AppPopup.show(context, 'Daily reward claimed');
                           } catch (error) {
                             if (!context.mounted) return;
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  friendlyErrorText(
+                            AppPopup.show(context, friendlyErrorText(
                                     'Daily reward could not be claimed',
                                     error,
-                                  ),
-                                ),
-                              ),
-                            );
+                                  ));
                           }
                         },
                       ),
@@ -188,13 +179,7 @@ class TasksScreen extends StatelessWidget {
                                   label: 'Claim',
                                   small: true,
                                   onPressed: () {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text(
-                                          'Mission rewards are not live yet.',
-                                        ),
-                                      ),
-                                    );
+                                    AppPopup.show(context, 'Mission rewards are not live yet.');
                                   },
                                 )
                               : GoldButton(
@@ -278,9 +263,7 @@ class TasksScreen extends StatelessWidget {
                               ClipboardData(text: inviteCode),
                             );
                             if (!context.mounted) return;
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Code copied')),
-                            );
+                            AppPopup.show(context, 'Code copied');
                           },
                         ),
                       ],

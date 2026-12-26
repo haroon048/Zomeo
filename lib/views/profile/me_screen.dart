@@ -40,6 +40,7 @@ import 'medal_gallery_screen.dart';
 import 'my_dress_screen.dart';
 import 'upload_room_theme_screen.dart';
 import 'user_profile_screen.dart';
+import '../../widgets/app_popup.dart';
 
 class MeScreen extends StatelessWidget {
   const MeScreen({super.key});
@@ -713,9 +714,7 @@ class MeScreen extends StatelessWidget {
         onTap: () async {
           await Clipboard.setData(ClipboardData(text: '$id'));
           if (context.mounted) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(const SnackBar(content: Text('ID copied')));
+            AppPopup.show(context, 'ID copied');
           }
         },
         borderRadius: BorderRadius.circular(999),
@@ -767,19 +766,11 @@ class MeScreen extends StatelessWidget {
                     try {
                       await state.removeProfilePhoto();
                       if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Profile photo removed'),
-                          ),
-                        );
+                        AppPopup.show(context, 'Profile photo removed');
                       }
                     } catch (_) {
                       if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Photo could not be removed.'),
-                          ),
-                        );
+                        AppPopup.show(context, 'Photo could not be removed.');
                       }
                     }
                   },
@@ -832,13 +823,7 @@ class MeScreen extends StatelessWidget {
       );
     } catch (error) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              friendlyErrorText('Photo picker could not open', error),
-            ),
-          ),
-        );
+        AppPopup.show(context, friendlyErrorText('Photo picker could not open', error));
       }
       return;
     }
@@ -878,23 +863,15 @@ class MeScreen extends StatelessWidget {
     try {
       await state.uploadProfilePhoto(file);
       if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Profile photo updated')));
+        AppPopup.show(context, 'Profile photo updated');
       }
     } on CloudinaryException catch (error) {
       if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(error.message)));
+        AppPopup.show(context, error.message);
       }
     } catch (_) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Profile photo could not save. Try again.'),
-          ),
-        );
+        AppPopup.show(context, 'Profile photo could not save. Try again.');
       }
     }
   }
@@ -933,11 +910,7 @@ class MeScreen extends StatelessWidget {
                           await state.saveAvatarPreset(AvatarPresets.ids[i]);
                         } catch (_) {
                           if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Avatar preset could not save.'),
-                              ),
-                            );
+                            AppPopup.show(context, 'Avatar preset could not save.');
                           }
                         }
                       },

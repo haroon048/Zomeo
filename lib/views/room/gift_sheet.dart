@@ -17,6 +17,7 @@ import '../../widgets/pro_widgets.dart';
 import '../../widgets/vip_decor.dart';
 import '../profile/my_dress_screen.dart';
 import '../wallet/recharge_screen.dart';
+import '../../widgets/app_popup.dart';
 
 const _panelBg = Color(0xFF0D1226);
 const _teal = AppTheme.selection;
@@ -1066,7 +1067,6 @@ class _GiftSheetState extends State<GiftSheet> {
               // only a failure comes back as a message (and the
               // optimistic gift rolls back in AppState).
               _sending = true;
-              final messenger = ScaffoldMessenger.of(context);
               final navigator = Navigator.of(context);
               final personal = widget.personal;
               final targetUid = widget.targetUid;
@@ -1085,24 +1085,12 @@ class _GiftSheetState extends State<GiftSheet> {
                       recipientName: targetName,
                       personal: true,
                     );
-                    messenger.showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          'Sent $giftName x$quantity to $targetName',
-                        ),
-                      ),
-                    );
+                    AppPopup.show(context, 'Sent $giftName x$quantity to $targetName');
                   } else {
                     await state.sendGiftToMultiple(targets);
                   }
                 } catch (error) {
-                  messenger.showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        friendlyErrorText('Gift could not be sent', error),
-                      ),
-                    ),
-                  );
+                  AppPopup.show(context, friendlyErrorText('Gift could not be sent', error));
                 }
               }();
             },

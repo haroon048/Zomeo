@@ -10,6 +10,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../widgets/gold_button.dart';
 import '../../widgets/pro_widgets.dart';
+import '../../widgets/app_popup.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
@@ -248,15 +249,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     try {
       await state.saveProfileDetails(_nameCtrl.text, _bioCtrl.text);
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Profile updated')));
+      AppPopup.show(context, 'Profile updated');
       Navigator.of(context).pop();
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Profile could not save. Try again.')),
-        );
+        AppPopup.show(context, 'Profile could not save. Try again.');
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -267,15 +264,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     try {
       await state.removeProfilePhoto();
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Profile photo removed')));
+        AppPopup.show(context, 'Profile photo removed');
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Photo could not be removed.')),
-        );
+        AppPopup.show(context, 'Photo could not be removed.');
       }
     }
   }
@@ -291,13 +284,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       );
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              friendlyErrorText('Photo picker could not open', error),
-            ),
-          ),
-        );
+        AppPopup.show(context, friendlyErrorText('Photo picker could not open', error));
       }
       return;
     }
@@ -341,23 +328,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     try {
       await state.uploadProfilePhoto(file);
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Profile photo updated')));
+        AppPopup.show(context, 'Profile photo updated');
       }
     } on CloudinaryException catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(error.message)));
+        AppPopup.show(context, error.message);
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Profile photo could not save. Try again.'),
-          ),
-        );
+        AppPopup.show(context, 'Profile photo could not save. Try again.');
       }
     }
   }

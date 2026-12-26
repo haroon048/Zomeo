@@ -16,6 +16,7 @@ import '../../widgets/gold_button.dart';
 import '../../widgets/pro_widgets.dart';
 import '../community/community_screen.dart';
 import '../profile/user_profile_screen.dart';
+import '../../widgets/app_popup.dart';
 
 class MomentsScreen extends StatelessWidget {
   const MomentsScreen({super.key});
@@ -369,7 +370,7 @@ class MomentsScreen extends StatelessWidget {
   }
 
   void _message(BuildContext context, String text) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    AppPopup.show(context, text);
   }
 
   Future<void> _sheet(BuildContext context, Widget child) {

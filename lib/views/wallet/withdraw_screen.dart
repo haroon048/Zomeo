@@ -13,6 +13,7 @@ import '../../services/diamond_exchange_service.dart';
 import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/pro_widgets.dart';
+import '../../widgets/app_popup.dart';
 
 /// Withdraw Diamonds, exact on the client design (Dec 26, 2026):
 /// golden title, "Rate: 1 Dollar = 20,000 Diamonds" pill, exact
@@ -450,7 +451,7 @@ class WithdrawScreen extends StatelessWidget {
   }
 
   void _snack(BuildContext context, String text) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    AppPopup.show(context, text);
   }
 }
 
@@ -745,17 +746,11 @@ class _CoinSellerConfirmSheetState extends State<_CoinSellerConfirmSheet> {
       );
       if (!mounted) return;
       Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Withdraw successful. '
+      AppPopup.show(context, 'Withdraw successful. '
             '${widget.state.formatNumber(widget.diamonds)} diamonds '
             'withdrawn via Coin Seller ${seller.nickname} after the '
             'Owner fee; ${widget.state.formatNumber(coins)} net coins '
-            'added to the Coin Seller wallet.',
-          ),
-        ),
-      );
+            'added to the Coin Seller wallet.');
     } catch (error) {
       if (!mounted) return;
       setState(

@@ -23,6 +23,7 @@ import '../rankings/rankings_screen.dart';
 import '../room/create_room_screen.dart';
 import '../search/search_screen.dart';
 import '../vip/vip_screen.dart';
+import '../../widgets/app_popup.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -707,9 +708,7 @@ class _HomeScreenState extends State<HomeScreen> {
               state.startBackendSync();
               await Future.delayed(const Duration(milliseconds: 600));
               if (mounted) {
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(const SnackBar(content: Text('Refreshed')));
+                AppPopup.show(context, 'Refreshed');
               }
             },
             child: CustomScrollView(

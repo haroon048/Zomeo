@@ -14,6 +14,7 @@ import '../../widgets/avatar_widget.dart';
 import '../profile/user_profile_screen.dart';
 import '../room/gift_sheet.dart';
 import '../room/room_screen.dart';
+import '../../widgets/app_popup.dart';
 
 /// Private chat in the supplied Mini Voice Party gold design:
 /// avatar header, pinned Track card, gold own bubbles, dark other
@@ -959,7 +960,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   void _snack(String text) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    AppPopup.show(context, text);
   }
 
   Future<void> _send(AppState state, UserProfile me) async {

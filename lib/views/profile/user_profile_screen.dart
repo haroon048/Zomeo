@@ -31,6 +31,7 @@ import 'follows_screen.dart';
 import 'medal_gallery_screen.dart';
 import 'my_dress_screen.dart';
 import 'relationship_tab.dart';
+import '../../widgets/app_popup.dart';
 
 class UserProfileScreen extends StatefulWidget {
   final int userId;
@@ -119,7 +120,6 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     final target = profile;
     if (target == null || _openingRoom) return;
     setState(() => _openingRoom = true);
-    final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     // Ayome-style entering transition: Diamond stage overlay while the
     // personal room is created/opened, held briefly so it reads as a
@@ -144,23 +144,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       overlayOpen = false;
       navigator.pop(); // entering overlay
       if (room == null) {
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              'A personal room has not been created for ${user.name} yet.',
-            ),
-          ),
-        );
+        AppPopup.show(context, 'A personal room has not been created for ${user.name} yet.');
         return;
       }
       if (room.locked && room.hostUid != state.authUid) {
-        messenger.showSnackBar(
-          const SnackBar(
-            content: Text(
-              'This room is locked; you need an invite from the host.',
-            ),
-          ),
-        );
+        AppPopup.show(context, 'This room is locked; you need an invite from the host.');
         return;
       }
       state.enterRoomModel(room);
@@ -179,18 +167,12 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           ),
         );
       } else {
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(state.backendError ?? 'Could not open the room.'),
-          ),
-        );
+        AppPopup.show(context, state.backendError ?? 'Could not open the room.');
       }
     } catch (_) {
       if (overlayOpen && mounted) navigator.pop();
       if (mounted) {
-        messenger.showSnackBar(
-          const SnackBar(content: Text('Could not open the room.')),
-        );
+        AppPopup.show(context, 'Could not open the room.');
       }
     } finally {
       if (mounted) setState(() => _openingRoom = false);
@@ -324,11 +306,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                                     ClipboardData(text: displayId),
                                   );
                                   if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text('ID copied'),
-                                      ),
-                                    );
+                                    AppPopup.show(context, 'ID copied');
                                   }
                                 },
                                 customBorder: const CircleBorder(),
@@ -479,29 +457,13 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                                   try {
                                     await state.toggleFollowUid(profile!.uid);
                                     if (context.mounted) {
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
-                                        SnackBar(
-                                          content: Text(
-                                            following
+                                      AppPopup.show(context, following
                                                 ? 'Unfollowed'
-                                                : 'Following ${user.name}',
-                                          ),
-                                        ),
-                                      );
+                                                : 'Following ${user.name}');
                                     }
                                   } catch (_) {
                                     if (context.mounted) {
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
-                                        const SnackBar(
-                                          content: Text(
-                                            'Follow update failed.',
-                                          ),
-                                        ),
-                                      );
+                                      AppPopup.show(context, 'Follow update failed.');
                                     }
                                   }
                                 },
@@ -1182,11 +1144,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               onTap: () async {
                 Navigator.of(context).pop();
                 if (me == null || target == null) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Open a real user profile to report.'),
-                    ),
-                  );
+                  AppPopup.show(context, 'Open a real user profile to report.');
                   return;
                 }
                 try {
@@ -1198,23 +1156,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     reason: 'Inappropriate behavior',
                   );
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Report sent. Thanks for keeping Mini Voice Party safe.',
-                        ),
-                      ),
-                    );
+                    AppPopup.show(context, 'Report sent. Thanks for keeping Mini Voice Party safe.');
                   }
                 } catch (error) {
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          friendlyErrorText('Report could not send', error),
-                        ),
-                      ),
-                    );
+                    AppPopup.show(context, friendlyErrorText('Report could not send', error));
                   }
                 }
               },
@@ -1225,26 +1171,18 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               onTap: () async {
                 Navigator.of(context).pop();
                 if (me == null || target == null) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Open a real user profile to block.'),
-                    ),
-                  );
+                  AppPopup.show(context, 'Open a real user profile to block.');
                   return;
                 }
                 try {
                   await state.phase2Service.blockUser(me, target);
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('${user.name} blocked')),
-                    );
+                    AppPopup.show(context, '${user.name} blocked');
                     Navigator.of(context).pop();
                   }
                 } catch (_) {
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Block failed.')),
-                    );
+                    AppPopup.show(context, 'Block failed.');
                   }
                 }
               },

@@ -8,6 +8,7 @@ import '../services/cloudinary_service.dart';
 import '../theme/app_theme.dart';
 import '../views/room/room_screen.dart';
 import 'pro_widgets.dart';
+import 'app_popup.dart';
 
 class RoomCard extends StatelessWidget {
   final RoomModel room;
@@ -17,39 +18,24 @@ class RoomCard extends StatelessWidget {
 
   Future<void> _togglePin(BuildContext context) async {
     final state = context.read<AppState>();
-    final messenger = ScaffoldMessenger.of(context);
     final globalPin = state.isGlobalManager;
     try {
       final pinned = await state.togglePinRoom(room.id);
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            globalPin
+      AppPopup.show(context, globalPin
                 ? (pinned
                       ? 'Room pinned for everyone. It will stay on top of every home list.'
                       : 'Room unpinned for everyone.')
                 : (pinned
                       ? 'Room pinned. It will stay on top of your home list.'
-                      : 'Room unpinned.'),
-          ),
-        ),
-      );
+                      : 'Room unpinned.'));
     } catch (_) {
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Could not save the pin. Check your internet connection and try again.',
-          ),
-        ),
-      );
+      AppPopup.show(context, 'Could not save the pin. Check your internet connection and try again.');
     }
   }
 
   void _join(BuildContext context, AppState state) {
     if (room.locked && room.hostUid != state.authUid) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Locked room: host invite is required.')),
-      );
+      AppPopup.show(context, 'Locked room: host invite is required.');
       return;
     }
     state.enterRoom(room.id);

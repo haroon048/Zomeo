@@ -6,6 +6,7 @@ import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/pro_widgets.dart';
 import '../../widgets/gold_button.dart';
+import '../../widgets/app_popup.dart';
 
 class TeamContactsScreen extends StatefulWidget {
   const TeamContactsScreen({super.key});
@@ -347,11 +348,7 @@ class _TeamContactsScreenState extends State<TeamContactsScreen> {
                   final profile = state.myProfile;
                   if (controller.text.trim().isEmpty) return;
                   if (profile == null) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Sign in to message support.'),
-                      ),
-                    );
+                    AppPopup.show(context, 'Sign in to message support.');
                     return;
                   }
                   try {
@@ -364,22 +361,14 @@ class _TeamContactsScreenState extends State<TeamContactsScreen> {
                     if (!sheetContext.mounted) return;
                     Navigator.of(sheetContext).pop();
                     if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Support message sent')),
-                      );
+                      AppPopup.show(context, 'Support message sent');
                     }
                   } catch (error) {
                     if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            friendlyErrorText(
+                      AppPopup.show(context, friendlyErrorText(
                               'Support message could not send',
                               error,
-                            ),
-                          ),
-                        ),
-                      );
+                            ));
                     }
                   }
                 },

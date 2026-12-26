@@ -12,6 +12,7 @@ import '../../widgets/decoration_frame.dart';
 import '../../widgets/pro_widgets.dart';
 import '../../widgets/profile_badges.dart';
 import '../../widgets/vip_decor.dart';
+import '../../widgets/app_popup.dart';
 
 /// Dedicated Super Admin panel. Only an account granted the Super
 /// Admin role (with its tag and frame) sees this panel. Inside it
@@ -46,9 +47,7 @@ class _ManagerRolePanelScreenState extends State<ManagerRolePanelScreen> {
     try {
       final message = await fn();
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(message)));
+        AppPopup.show(context, message);
       }
       if (_target != null) {
         final refreshed = await _service.findUser(_target!.uid);
@@ -58,11 +57,7 @@ class _ManagerRolePanelScreenState extends State<ManagerRolePanelScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(friendlyErrorText('Action could not complete', e)),
-          ),
-        );
+        AppPopup.show(context, friendlyErrorText('Action could not complete', e));
       }
     } finally {
       if (mounted) setState(() => _busy = false);

@@ -15,6 +15,7 @@ import '../../widgets/avatar_widget.dart';
 import '../../widgets/golden_id_badge.dart';
 import '../../widgets/room_card.dart';
 import '../profile/user_profile_screen.dart';
+import '../../widgets/app_popup.dart';
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
@@ -348,11 +349,7 @@ class _SearchScreenState extends State<SearchScreen> {
                         await state.toggleFollowUid(profile.uid);
                       } catch (_) {
                         if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Follow update failed.'),
-                            ),
-                          );
+                          AppPopup.show(context, 'Follow update failed.');
                         }
                       }
                     },

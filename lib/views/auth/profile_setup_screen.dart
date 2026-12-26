@@ -14,6 +14,7 @@ import '../../models/app_user.dart';
 import '../../models/user_profile.dart';
 import '../../widgets/gold_button.dart';
 import '../shell/app_shell.dart';
+import '../../widgets/app_popup.dart';
 
 class ProfileSetupScreen extends StatefulWidget {
   const ProfileSetupScreen({super.key});
@@ -335,13 +336,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       );
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              friendlyErrorText('Photo picker could not open', error),
-            ),
-          ),
-        );
+        AppPopup.show(context, friendlyErrorText('Photo picker could not open', error));
       }
       return;
     }
@@ -397,18 +392,14 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       );
       if (!mounted) return;
       context.read<AppState>().setAuthenticatedProfile(profile);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Welcome, $nick')));
+      AppPopup.show(context, 'Welcome, $nick');
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => const AppShell()),
         (_) => false,
       );
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AuthService.messageFor(error))));
+      AppPopup.show(context, AuthService.messageFor(error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

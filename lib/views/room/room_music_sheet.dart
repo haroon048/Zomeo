@@ -8,6 +8,7 @@ import '../../services/audio_picker_service.dart';
 import '../../services/error_text.dart';
 import '../../services/room_music_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_popup.dart';
 
 Future<void> showRoomMusicSheet(BuildContext context) {
   return showModalBottomSheet<void>(
@@ -103,13 +104,7 @@ class RoomMusicMiniPlayer extends StatelessWidget {
                     onClose?.call();
                   } catch (_) {
                     if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'Could not close the music. Please try again.',
-                          ),
-                        ),
-                      );
+                      AppPopup.show(context, 'Could not close the music. Please try again.');
                     }
                   }
                 },
@@ -191,9 +186,7 @@ class _RoomMusicSheetState extends State<RoomMusicSheet> {
   }
 
   void _show(String message) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    AppPopup.show(context, message);
   }
 
   Future<void> _run(Future<void> Function() action) async {

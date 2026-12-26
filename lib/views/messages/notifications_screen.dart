@@ -5,6 +5,7 @@ import '../../models/app_notification.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/pro_widgets.dart';
+import '../../widgets/app_popup.dart';
 
 class NotificationsScreen extends StatelessWidget {
   const NotificationsScreen({super.key});
@@ -69,15 +70,7 @@ class NotificationsScreen extends StatelessWidget {
                                         );
                                   } catch (_) {
                                     if (context.mounted) {
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
-                                        const SnackBar(
-                                          content: Text(
-                                            'Notifications could not update.',
-                                          ),
-                                        ),
-                                      );
+                                      AppPopup.show(context, 'Notifications could not update.');
                                     }
                                   }
                                 },

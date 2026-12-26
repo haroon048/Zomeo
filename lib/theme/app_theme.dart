@@ -258,7 +258,11 @@ class AppTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: card,
         elevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: BorderSide(color: selection.withValues(alpha: 0.55)),
+        ),
         titleTextStyle: const TextStyle(
           fontFamily: displayFont,
           fontSize: 19,

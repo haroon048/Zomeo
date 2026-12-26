@@ -11,6 +11,7 @@ import '../../widgets/decoration_frame.dart';
 import '../../widgets/gold_button.dart';
 import '../../widgets/pro_widgets.dart';
 import '../wallet/recharge_screen.dart';
+import '../../widgets/app_popup.dart';
 
 /// Royal red/gold store: header, category chips,
 /// Sell / Exhibits / Custom pills and a 3-column dark card grid with a
@@ -766,39 +767,28 @@ class _StoreScreenState extends State<StoreScreen> {
   }) async {
     if (_busy) return;
     final state = context.read<AppState>();
-    final messenger = ScaffoldMessenger.of(context);
     if (item.id == 'admin-dragon-frame' &&
         !state.isAdmin &&
         !state.ownedStoreItems.contains(item.id)) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('ADMIN Dragon is for admins only')),
-      );
+      AppPopup.show(context, 'ADMIN Dragon is for admins only');
       return;
     }
     setState(() => _busy = true);
     try {
       if (state.ownedStoreItems.contains(item.id)) {
         if (item.equipField.isEmpty) {
-          messenger.showSnackBar(
-            SnackBar(content: Text('${item.name} is already owned')),
-          );
+          AppPopup.show(context, '${item.name} is already owned');
           return;
         }
         if (state.isEquipped(item)) {
           await state.unequipStoreItem(item);
           onSuccess?.call();
-          messenger.showSnackBar(
-            SnackBar(content: Text('${item.name} removed')),
-          );
+          AppPopup.show(context, '${item.name} removed');
           return;
         }
         await state.equipStoreItem(item);
         onSuccess?.call();
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text('${item.name} equipped — previous one replaced'),
-          ),
-        );
+        AppPopup.show(context, '${item.name} equipped — previous one replaced');
         return;
       }
       await state.buyStoreItem(item);
@@ -807,33 +797,15 @@ class _StoreScreenState extends State<StoreScreen> {
           await state.equipStoreItem(item);
         } catch (_) {
           onSuccess?.call();
-          messenger.showSnackBar(
-            SnackBar(
-              content: Text(
-                '${item.name} has been purchased but could not be equipped. '
-                'Tap again to equip it.',
-              ),
-            ),
-          );
+          AppPopup.show(context, '${item.name} has been purchased but could not be equipped. '
+                'Tap again to equip it.');
           return;
         }
       }
       onSuccess?.call();
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            '${item.name} ${item.perDay ? 'rented for 7 days and equipped' : 'bought'}',
-          ),
-        ),
-      );
+      AppPopup.show(context, '${item.name} ${item.perDay ? 'rented for 7 days and equipped' : 'bought'}');
     } catch (error) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            friendlyErrorText('Purchase could not complete', error),
-          ),
-        ),
-      );
+      AppPopup.show(context, friendlyErrorText('Purchase could not complete', error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -1090,11 +1062,7 @@ class _StoreScreenState extends State<StoreScreen> {
                             );
                           });
                           Navigator.of(sheetContext).pop();
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Custom item request submitted'),
-                            ),
-                          );
+                          AppPopup.show(context, 'Custom item request submitted');
                         },
                       ),
                     ),

@@ -10,6 +10,7 @@ import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/pro_widgets.dart';
 import '../../widgets/gold_button.dart';
+import '../../widgets/app_popup.dart';
 
 /// Host-only room editing: room display picture (DP), room background
 /// (built-in theme or uploaded photo), name and announcement. Everything
@@ -37,7 +38,7 @@ class _EditRoomScreenState extends State<EditRoomScreen> {
 
   void _snack(String text) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    AppPopup.show(context, text);
   }
 
   Future<XFile?> _pick() async {

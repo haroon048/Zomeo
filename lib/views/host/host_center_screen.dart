@@ -11,6 +11,7 @@ import '../../widgets/pro_widgets.dart';
 import '../../widgets/week_chart.dart';
 import '../agency/agency_screen.dart';
 import '../room/create_room_screen.dart';
+import '../../widgets/app_popup.dart';
 
 class HostCenterScreen extends StatefulWidget {
   const HostCenterScreen({super.key});
@@ -226,15 +227,9 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
                               activeThumbColor: Colors.white,
                               onChanged: (v) {
                                 setState(() => _autoMsg = v);
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      v
+                                AppPopup.show(context, v
                                           ? 'Auto message enabled'
-                                          : 'Auto message disabled',
-                                    ),
-                                  ),
-                                );
+                                          : 'Auto message disabled');
                               },
                             ),
                           ],
@@ -323,11 +318,7 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
                           ),
                           TextButton(
                             onPressed: () =>
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Auto message saved'),
-                                  ),
-                                ),
+                                AppPopup.show(context, 'Auto message saved'),
                             child: Text(
                               'Save',
                               style: AppTheme.body(
@@ -712,11 +703,7 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
                           if (_nameError != null || _termsError != null) return;
                           final profile = state.myProfile;
                           if (profile == null) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Sign in to apply as host.'),
-                              ),
-                            );
+                            AppPopup.show(context, 'Sign in to apply as host.');
                             return;
                           }
                           state.setHostStatus('pending');
@@ -731,13 +718,7 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
                               .catchError((_) {
                                 state.setHostStatus('none');
                                 if (mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text(
-                                        'Application could not submit. Try again.',
-                                      ),
-                                    ),
-                                  );
+                                  AppPopup.show(context, 'Application could not submit. Try again.');
                                 }
                               });
                         },
@@ -958,9 +939,7 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
                 onTap: () async {
                   await Clipboard.setData(ClipboardData(text: value));
                   if (!mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Agent ID copied')),
-                  );
+                  AppPopup.show(context, 'Agent ID copied');
                 },
                 child: const Icon(Icons.copy, size: 16, color: AppTheme.violet),
               ),

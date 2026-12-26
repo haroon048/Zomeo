@@ -9,6 +9,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'services/push_service.dart';
 import 'theme/app_theme.dart';
 import 'views/splash/splash_screen.dart';
+import 'widgets/app_popup.dart';
 import 'widgets/ban_popup.dart';
 
 Future<void> main() async {
@@ -38,6 +39,7 @@ class ZomeoApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppPopup.navigatorKey = navigatorKey;
     return ChangeNotifierProvider(
       create: (_) => AppState(),
       child: Consumer<AppState>(

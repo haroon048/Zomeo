@@ -9,6 +9,7 @@ import '../../widgets/avatar_widget.dart';
 import '../../widgets/decoration_frame.dart';
 import '../../widgets/pro_widgets.dart';
 import '../store/store_screen.dart';
+import '../../widgets/app_popup.dart';
 
 class MyDressScreen extends StatefulWidget {
   const MyDressScreen({super.key});
@@ -141,24 +142,12 @@ class _MyDressScreenState extends State<MyDressScreen> {
                           await state.equipStoreItem(item);
                         }
                         if (!context.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              using
+                        AppPopup.show(context, using
                                   ? '${item.name} removed'
-                                  : 'Now using ${item.name}',
-                            ),
-                          ),
-                        );
+                                  : 'Now using ${item.name}');
                       } catch (error) {
                         if (!context.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              friendlyErrorText('Item could not update', error),
-                            ),
-                          ),
-                        );
+                        AppPopup.show(context, friendlyErrorText('Item could not update', error));
                       }
                     },
                     borderRadius: BorderRadius.circular(16),

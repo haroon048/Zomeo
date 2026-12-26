@@ -8,6 +8,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/pro_widgets.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../widgets/gold_button.dart';
+import '../../widgets/app_popup.dart';
 
 class BlockedScreen extends StatelessWidget {
   const BlockedScreen({super.key});
@@ -85,19 +86,11 @@ class BlockedScreen extends StatelessWidget {
                                     blocked.uid,
                                   );
                                   if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text('Unblocked'),
-                                      ),
-                                    );
+                                    AppPopup.show(context, 'Unblocked');
                                   }
                                 } catch (_) {
                                   if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text('Unblock failed.'),
-                                      ),
-                                    );
+                                    AppPopup.show(context, 'Unblock failed.');
                                   }
                                 }
                               },

@@ -7,6 +7,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/pro_widgets.dart';
 import 'bounty_football_screen.dart';
 import 'ludo_screen.dart';
+import '../../widgets/app_popup.dart';
 
 class GameCenterScreen extends StatefulWidget {
   const GameCenterScreen({super.key});
@@ -81,13 +82,7 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
                   ),
                   const Spacer(),
                   InkWell(
-                    onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Games are being prepared. Game rewards are not live yet.',
-                        ),
-                      ),
-                    ),
+                    onTap: () => AppPopup.show(context, 'Games are being prepared. Game rewards are not live yet.'),
                     child: Container(
                       width: 34,
                       height: 34,
@@ -125,11 +120,7 @@ class _GameCenterScreenState extends State<GameCenterScreen> {
                   const SizedBox(width: 8),
                   ElevatedButton.icon(
                     onPressed: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Game rewards are not live yet.'),
-                        ),
-                      );
+                      AppPopup.show(context, 'Game rewards are not live yet.');
                     },
                     icon: const Icon(Icons.inventory_2, size: 16),
                     label: const Text(

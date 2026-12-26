@@ -12,6 +12,7 @@ import '../../widgets/gold_button.dart';
 import '../../widgets/pro_widgets.dart';
 import '../shell/app_shell.dart';
 import 'profile_setup_screen.dart';
+import '../../widgets/app_popup.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -700,9 +701,7 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       await _auth.sendPasswordReset(email);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Password reset email sent.')),
-      );
+      AppPopup.show(context, 'Password reset email sent.');
     } catch (error) {
       if (mounted) _showError(error);
     } finally {
@@ -803,9 +802,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _showError(Object error) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(AuthService.messageFor(error))));
+    AppPopup.show(context, AuthService.messageFor(error));
   }
 }
 

@@ -8,6 +8,7 @@ import '../../services/commission_service.dart';
 import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/pro_widgets.dart';
+import '../../widgets/app_popup.dart';
 
 /// Commission wallet, history, monthly target and (Owner only)
 /// commission settings. Every role sees only its own wallet and
@@ -423,18 +424,10 @@ class _CommissionScreenState extends State<CommissionScreen> {
         canClaimOwnerPool: canClaimOwnerPool,
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('${state.formatNumber(claimed)} commission claimed.'),
-        ),
-      );
+      AppPopup.show(context, '${state.formatNumber(claimed)} commission claimed.');
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(friendlyErrorText('Commission claim failed', error)),
-        ),
-      );
+      AppPopup.show(context, friendlyErrorText('Commission claim failed', error));
     } finally {
       if (mounted) setState(() => _claiming = false);
     }

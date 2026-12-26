@@ -8,6 +8,7 @@ import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/gold_button.dart';
 import '../../widgets/pro_widgets.dart';
+import '../../widgets/app_popup.dart';
 
 class UploadRoomThemeScreen extends StatefulWidget {
   const UploadRoomThemeScreen({super.key});
@@ -149,22 +150,12 @@ class _UploadRoomThemeScreenState extends State<UploadRoomThemeScreen> {
                         );
                       } catch (_) {
                         if (!context.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Theme could not save. Only the room host can change it.',
-                            ),
-                          ),
-                        );
+                        AppPopup.show(context, 'Theme could not save. Only the room host can change it.');
                         return;
                       }
                     }
                     if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('${themes[_selected].name} theme saved'),
-                      ),
-                    );
+                    AppPopup.show(context, '${themes[_selected].name} theme saved');
                     Navigator.of(context).pop();
                   },
                 ),
@@ -181,11 +172,7 @@ class _UploadRoomThemeScreenState extends State<UploadRoomThemeScreen> {
     final room = state.currentRoom;
     final profile = state.myProfile;
     if (room == null || !room.isReal || profile == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Join your own room first, then upload a theme.'),
-        ),
-      );
+      AppPopup.show(context, 'Join your own room first, then upload a theme.');
       return;
     }
     XFile? picked;
@@ -197,13 +184,7 @@ class _UploadRoomThemeScreenState extends State<UploadRoomThemeScreen> {
       );
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              friendlyErrorText('Photo picker could not open', error),
-            ),
-          ),
-        );
+        AppPopup.show(context, friendlyErrorText('Photo picker could not open', error));
       }
       return;
     }
@@ -216,17 +197,11 @@ class _UploadRoomThemeScreenState extends State<UploadRoomThemeScreen> {
       );
       await state.roomService.updateRoomSettings(room.id, themeImageUrl: url);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Custom room theme applied')),
-      );
+      AppPopup.show(context, 'Custom room theme applied');
       Navigator.of(context).pop();
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(friendlyErrorText('Theme upload failed', error)),
-          ),
-        );
+        AppPopup.show(context, friendlyErrorText('Theme upload failed', error));
       }
     } finally {
       if (mounted) setState(() => _busy = false);

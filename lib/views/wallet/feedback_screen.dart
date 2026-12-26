@@ -8,6 +8,7 @@ import '../../services/error_text.dart';
 import '../../services/cloudinary_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/pro_widgets.dart';
+import '../../widgets/app_popup.dart';
 
 class FeedbackScreen extends StatefulWidget {
   const FeedbackScreen({super.key});
@@ -59,20 +60,14 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() => _uploading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(friendlyErrorText('Photo could not upload', error)),
-        ),
-      );
+      AppPopup.show(context, friendlyErrorText('Photo could not upload', error));
     }
   }
 
   Future<void> _submit(AppState state) async {
     final text = _controller.text.trim();
     if (text.isEmpty || state.myProfile == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please write your feedback first.')),
-      );
+      AppPopup.show(context, 'Please write your feedback first.');
       return;
     }
     setState(() => _sending = true);
@@ -95,17 +90,11 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
         _sending = false;
         _showHistory = true;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Feedback sent. Thank you!')),
-      );
+      AppPopup.show(context, 'Feedback sent. Thank you!');
     } catch (error) {
       if (!mounted) return;
       setState(() => _sending = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(friendlyErrorText('Feedback could not send', error)),
-        ),
-      );
+      AppPopup.show(context, friendlyErrorText('Feedback could not send', error));
     }
   }
 

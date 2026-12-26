@@ -19,6 +19,7 @@ import '../../widgets/profile_badges.dart';
 import '../profile/user_profile_screen.dart';
 import '../settings/settings_screen.dart';
 import '../wallet/wallet_screen.dart';
+import '../../widgets/app_popup.dart';
 
 /// Agency Center (client reference "My Agency"): agency header
 /// with the exact Agency badge, agency code and member count,
@@ -60,15 +61,11 @@ class _AgencyScreenState extends State<AgencyScreen> {
     try {
       await action();
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(success)));
+      AppPopup.show(context, success);
       _refresh();
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(friendlyErrorText(failure, error))),
-      );
+      AppPopup.show(context, friendlyErrorText(failure, error));
     } finally {
       if (mounted) {
         setState(() => _busy = false);
@@ -395,11 +392,7 @@ class _AgencyScreenState extends State<AgencyScreen> {
                       : () async {
                           await Clipboard.setData(ClipboardData(text: code));
                           if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Agency code copied'),
-                              ),
-                            );
+                            AppPopup.show(context, 'Agency code copied');
                           }
                         },
                   child: Row(
@@ -1154,9 +1147,7 @@ class _AgencyScreenState extends State<AgencyScreen> {
                     onPressed: () async {
                       await Clipboard.setData(ClipboardData(text: code));
                       if (sheetContext.mounted) {
-                        ScaffoldMessenger.of(sheetContext).showSnackBar(
-                          const SnackBar(content: Text('Agency code copied')),
-                        );
+                        AppPopup.show(sheetContext, 'Agency code copied');
                       }
                     },
                   ),
@@ -1348,9 +1339,7 @@ class _AgencyScreenState extends State<AgencyScreen> {
     List<UserProfile> hosts,
   ) {
     if (hosts.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Add a host first, then send a reward.')),
-      );
+      AppPopup.show(context, 'Add a host first, then send a reward.');
       return;
     }
     showModalBottomSheet<void>(

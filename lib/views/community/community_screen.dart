@@ -10,6 +10,7 @@ import '../../widgets/gold_button.dart';
 import '../../widgets/pro_widgets.dart';
 import '../family/family_screen.dart';
 import '../moments/moments_screen.dart';
+import '../../widgets/app_popup.dart';
 
 class CommunityScreen extends StatefulWidget {
   const CommunityScreen({super.key});
@@ -424,9 +425,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Community update failed.')),
-        );
+        AppPopup.show(context, 'Community update failed.');
       }
     } finally {
       if (mounted) setState(() => _busy.remove(community.id));
@@ -445,9 +444,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
       await state.phase2Service.toggleEventReminder(profile, event, reminded);
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Reminder update failed.')),
-        );
+        AppPopup.show(context, 'Reminder update failed.');
       }
     } finally {
       if (mounted) setState(() => _busy.remove(event['id']));

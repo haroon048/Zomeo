@@ -7,6 +7,7 @@ import '../services/auth_service.dart';
 import '../services/ban_appeal_service.dart';
 import '../theme/app_theme.dart';
 import '../views/auth/login_screen.dart';
+import 'app_popup.dart';
 
 /// Watches for a ban while the user is inside the app. As soon as
 /// the manager bans the ID, the ban popup shows over whatever screen
@@ -256,16 +257,9 @@ class _ContactManagerSheetState extends State<ContactManagerSheet> {
         message: _messageCtrl.text,
       );
       if (!mounted) return;
-      final messenger = ScaffoldMessenger.of(context);
       Navigator.of(context).pop();
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Your appeal has been sent to the manager. '
-            'Please wait for the review.',
-          ),
-        ),
-      );
+      AppPopup.show(context, 'Your appeal has been sent to the manager. '
+            'Please wait for the review.');
     } catch (error) {
       if (mounted) {
         setState(() {

@@ -8,6 +8,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/pro_widgets.dart';
 import '../../widgets/decoration_frame.dart';
 import '../../widgets/profile_badges.dart';
+import '../../widgets/app_popup.dart';
 
 /// Search an ID and create/remove hierarchy centers for it.
 /// Admin Center passes ['bd', 'agency']; BD Center passes
@@ -45,9 +46,7 @@ class _RoleBundleCreatorState extends State<RoleBundleCreator> {
     try {
       final message = await fn();
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(message)));
+        AppPopup.show(context, message);
       }
       if (_target != null) {
         final refreshed = await _service.findUser(_target!.uid);
@@ -57,11 +56,7 @@ class _RoleBundleCreatorState extends State<RoleBundleCreator> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(friendlyErrorText('Action could not complete', e)),
-          ),
-        );
+        AppPopup.show(context, friendlyErrorText('Action could not complete', e));
       }
     } finally {
       if (mounted) setState(() => _busy = false);

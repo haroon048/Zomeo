@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/pro_widgets.dart';
+import '../../widgets/app_popup.dart';
 
 class _Medal {
   final String name;
@@ -145,15 +146,9 @@ class MedalGalleryScreen extends StatelessWidget {
                         final m = medals[i];
                         final locked = !m.earned;
                         return InkWell(
-                          onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                locked
+                          onTap: () => AppPopup.show(context, locked
                                     ? '${m.name}: ${m.description}. ${m.progress}.'
-                                    : '${m.name} earned: ${m.description}. ${m.progress}.',
-                              ),
-                            ),
-                          ),
+                                    : '${m.name} earned: ${m.description}. ${m.progress}.'),
                           borderRadius: BorderRadius.circular(24),
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.start,

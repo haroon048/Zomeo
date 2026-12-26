@@ -14,6 +14,7 @@ import '../../widgets/golden_id_badge.dart';
 import '../../widgets/pro_widgets.dart';
 import '../../widgets/profile_badges.dart';
 import 'user_profile_screen.dart';
+import '../../widgets/app_popup.dart';
 
 /// Ayome-style profile stats list. Tapping Follow / Fans / Friends /
 /// Visitors on Me, or Follow / Fans / Sent / Received on a profile detail,
@@ -612,11 +613,7 @@ class _ProfileStatsScreenState extends State<ProfileStatsScreen> {
                 await state.toggleFollowUid(uid);
               } catch (_) {
                 if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Follow update failed. Try again.'),
-                    ),
-                  );
+                  AppPopup.show(context, 'Follow update failed. Try again.');
                 }
               } finally {
                 if (mounted) setState(() => _busyUids.remove(uid));

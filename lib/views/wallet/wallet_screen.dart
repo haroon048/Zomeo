@@ -13,6 +13,7 @@ import 'diamond_exchange_screen.dart';
 import 'feedback_screen.dart';
 import 'transactions_screen.dart';
 import 'withdraw_screen.dart';
+import '../../widgets/app_popup.dart';
 
 class WalletScreen extends StatefulWidget {
   final int initialTab;
@@ -42,13 +43,7 @@ class _WalletScreenState extends State<WalletScreen> {
         await context.read<AppState>().ensureWalletNow();
       } catch (error) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              friendlyErrorText('Testing coins could not be added', error),
-            ),
-          ),
-        );
+        AppPopup.show(context, friendlyErrorText('Testing coins could not be added', error));
       }
     });
   }
@@ -400,21 +395,13 @@ class _WalletScreenState extends State<WalletScreen> {
                 try {
                   await state.claimDailyReward();
                   if (!mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Daily reward claimed')),
-                  );
+                  AppPopup.show(context, 'Daily reward claimed');
                 } catch (error) {
                   if (!mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        friendlyErrorText(
+                  AppPopup.show(context, friendlyErrorText(
                           'Daily reward could not be claimed',
                           error,
-                        ),
-                      ),
-                    ),
-                  );
+                        ));
                 }
               },
       ),
