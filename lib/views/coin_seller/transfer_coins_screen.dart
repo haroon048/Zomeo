@@ -11,7 +11,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/pro_widgets.dart';
 
 /// Coin Seller Transfer Coins screen, built exactly on the design
-/// Haroon sent: crown header, My Coins Balance card with Available
+/// Haroon sent: golden coin header, My Coins Balance card with Available
 /// to Transfer, Recipient search by User ID with the found user
 /// card (DP, name, ID, VIP), Enter Coins Amount with 1,000 /
 /// 5,000 / 10,000 quick amounts, You will send + Transfer Fee
@@ -336,11 +336,8 @@ class _TransferCoinsScreenState extends State<TransferCoinsScreen> {
         Expanded(
           child: Column(
             children: [
-              const Icon(
-                Icons.workspace_premium_rounded,
-                size: 26,
-                color: AppTheme.selection,
-              ),
+              const CoinIcon(size: 30),
+              const SizedBox(height: 2),
               Text(
                 'Transfer Coins',
                 style: AppTheme.display(24, color: AppTheme.selection),
@@ -741,19 +738,7 @@ class _TransferCoinsScreenState extends State<TransferCoinsScreen> {
       decoration: _box(),
       child: Row(
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: AppTheme.goldGradient,
-            ),
-            child: const Icon(
-              Icons.workspace_premium_rounded,
-              size: 22,
-              color: AppTheme.darkText,
-            ),
-          ),
+          const CoinIcon(size: 40),
           const SizedBox(width: 12),
           Expanded(
             child: TextField(

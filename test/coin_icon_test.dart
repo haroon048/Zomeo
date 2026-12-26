@@ -31,4 +31,19 @@ void main() {
       expect(File(path).readAsStringSync(), contains('CoinIcon'), reason: path);
     }
   });
+
+  test('transfer header and amount box use the golden coin icon', () {
+    final screen = File(
+      'lib/views/coin_seller/transfer_coins_screen.dart',
+    ).readAsStringSync();
+    // Header coin above the title and amount-field coin, exact artwork.
+    expect(screen, contains('const CoinIcon(size: 30)'));
+    expect(screen, contains('const CoinIcon(size: 40)'));
+    // The medal/premium icon stays only on the recipient VIP label
+    // and VIP pill; it must not return to the header or amount box.
+    expect(
+      'Icons.workspace_premium_rounded'.allMatches(screen).length,
+      2,
+    );
+  });
 }
