@@ -1,18 +1,15 @@
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/app_user.dart';
 import '../../models/gift_model.dart';
-import '../../models/user_profile.dart';
 import '../../models/room_member.dart';
 import '../../providers/app_state.dart';
 import '../../services/cloudinary_service.dart';
 import '../../services/error_text.dart';
-import '../../services/relationship_service.dart';
 import '../../theme/app_theme.dart';
-import '../../widgets/avatar_widget.dart';
 import '../../widgets/gift_art.dart';
+import '../../widgets/live_identity.dart';
 import '../../widgets/pro_widgets.dart';
 import '../../widgets/vip_decor.dart';
 import '../profile/my_dress_screen.dart';
@@ -51,7 +48,6 @@ class _GiftSheetState extends State<GiftSheet> {
   String? _error;
   bool _sending = false;
   int? _expPopup;
-  final Map<String, Stream<UserProfile?>> _profileStreams = {};
 
   static const _tabs = ['Popular', 'Lucky', 'Couple', 'RelationShip'];
   static const _quantities = [1, 7, 10, 99, 520, 1314];
@@ -689,9 +685,6 @@ class _GiftSheetState extends State<GiftSheet> {
     return member?.avatarPreset ?? '';
   }
 
-  Stream<UserProfile?> _profileStream(String uid) => _profileStreams
-      .putIfAbsent(uid, () => RelationshipService().profileStream(uid));
-
   Widget _recipientAvatar({
     required String uid,
     required String name,
@@ -699,38 +692,36 @@ class _GiftSheetState extends State<GiftSheet> {
     required String avatarPreset,
     required String zomeoId,
   }) {
-    Widget avatar(String url, String preset) => AvatarWidget(
-      user: AppUser(
+    // Live profile avatar: equipped frame > SVIP > VIP and the
+    // real DP, following equip/unequip while the sheet is open.
+    // Member docs can carry an empty/stale DP/frame snapshot
+    // (the H chip in Haroon's photo), so the snapshot is only
+    // the loading fallback, never the final identity.
+    final state = context.read<AppState>();
+    final member = state.roomMembers.where((m) => m.uid == uid).firstOrNull;
+    final isSelf = uid.isNotEmpty && uid == state.authUid;
+    return LiveProfileAvatar(
+      uid: uid,
+      fallback: AppUser(
         id: int.tryParse(zomeoId) ?? 0,
         uid: uid,
         name: name.replaceAll(' (You)', ''),
         level: 1,
-        country: '',
+        country: member?.country ?? '',
         bio: '',
-        avatarUrl: url,
-        avatarPreset: preset,
+        avatarUrl: avatarUrl,
+        avatarPreset: avatarPreset,
+        equippedFrameId: isSelf
+            ? (state.myProfile?.equippedFrameId ?? '')
+            : (member?.equippedFrameId ?? ''),
+        vipTier: isSelf ? state.vipTier : (member?.vipTier ?? 0),
+        svipTier: isSelf ? state.svipTier : (member?.svipTier ?? 0),
         zomeoId: zomeoId,
       ),
       size: 42,
-    );
-    // Member docs can carry an empty/stale DP snapshot (the H chip in
-    // Haroon's photo) while the profile itself has the real DP.
-    // Only then, follow the live profile document for this recipient.
-    if (CloudinaryService.isValidAvatarUrl(avatarUrl) ||
-        avatarPreset.isNotEmpty ||
-        uid.isEmpty ||
-        Firebase.apps.isEmpty) {
-      return avatar(avatarUrl, avatarPreset);
-    }
-    return StreamBuilder<UserProfile?>(
-      stream: _profileStream(uid),
-      builder: (_, snapshot) {
-        final profile = snapshot.data;
-        return avatar(
-          profile?.avatarUrl ?? avatarUrl,
-          profile?.avatarPreset ?? avatarPreset,
-        );
-      },
+      framed: true,
+      vipTierFloor: isSelf ? state.vipTier : 0,
+      svipTierFloor: isSelf ? state.svipTier : 0,
     );
   }
 
@@ -1085,12 +1076,18 @@ class _GiftSheetState extends State<GiftSheet> {
                       recipientName: targetName,
                       personal: true,
                     );
-                    AppPopup.show(context, 'Sent $giftName x$quantity to $targetName');
+                    AppPopup.show(
+                      context,
+                      'Sent $giftName x$quantity to $targetName',
+                    );
                   } else {
                     await state.sendGiftToMultiple(targets);
                   }
                 } catch (error) {
-                  AppPopup.show(context, friendlyErrorText('Gift could not be sent', error));
+                  AppPopup.show(
+                    context,
+                    friendlyErrorText('Gift could not be sent', error),
+                  );
                 }
               }();
             },

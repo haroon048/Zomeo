@@ -24,6 +24,7 @@ import '../../services/voice_service.dart';
 import '../../theme/app_theme.dart';
 import 'room_information_screen.dart';
 import '../../widgets/avatar_widget.dart';
+import '../../widgets/live_identity.dart';
 import '../../widgets/decoration_frame.dart';
 import '../../widgets/car_entry_effect.dart';
 import '../../widgets/entry_effect.dart';
@@ -2002,8 +2003,13 @@ class _RoomScreenState extends State<RoomScreen> {
                   children: [
                     GestureDetector(
                       onTap: m.senderUid.isEmpty ? null : openProfile,
-                      child: AvatarWidget(
-                        user: AppUser(
+                      // Live profile frame/DP: a sender who left
+                      // the room (or equipped after sending) still
+                      // shows the current frame, not the snapshot
+                      // saved in the old message document.
+                      child: LiveProfileAvatar(
+                        uid: m.senderUid,
+                        fallback: AppUser(
                           id: int.tryParse(member?.zomeoId ?? '') ?? 0,
                           uid: m.senderUid,
                           name: displayName,
@@ -2013,13 +2019,14 @@ class _RoomScreenState extends State<RoomScreen> {
                           country: member?.country ?? 'PK',
                           bio: '',
                           avatarUrl: avatarUrl,
+                          equippedFrameId: frameId,
                           vipTier: vipTier,
                           svipTier: svipTier,
                         ),
                         size: 44,
                         framed: true,
-                        frameId: frameId,
-                        svipTier: svipTier,
+                        vipTierFloor: isSelfMsg ? state.vipTier : 0,
+                        svipTierFloor: isSelfMsg ? state.svipTier : 0,
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -3335,13 +3342,11 @@ class _RoomScreenState extends State<RoomScreen> {
       // else SVIP/VIP tier -- all in seat-crop mode. When an
       // equipped frame wins, a small CP heart badge on the seat
       // still shows the couple together (below).
-      final effectiveFrameId = user.equippedFrameId.isNotEmpty
-          ? user.equippedFrameId
-          : user.equippedSeatFrameId.isNotEmpty
-          ? user.equippedSeatFrameId
-          : cpTogether
-          ? 'cp-matching-frame'
-          : '';
+      final effectiveFrameId = AvatarWidget.resolveFrameId(
+        equippedFrameId: user.equippedFrameId,
+        equippedSeatFrameId: user.equippedSeatFrameId,
+        cpTogether: cpTogether,
+      );
       avatarCore = AvatarWidget(
         user: user,
         frameId: effectiveFrameId,
@@ -4978,12 +4983,21 @@ class _RoomScreenState extends State<RoomScreen> {
                   final user = member == null
                       ? state.me
                       : AppUser(
-                          id: 0,
+                          id: int.tryParse(member.zomeoId) ?? 0,
                           uid: member.uid,
                           name: member.nickname,
                           level: member.level,
                           country: member.country,
                           bio: '',
+                          avatarUrl: member.avatarUrl,
+                          avatarPreset: member.avatarPreset,
+                          equippedFrameId: member.equippedFrameId,
+                          equippedSeatFrameId: member.equippedSeatFrameId,
+                          vipTier: member.vipTier,
+                          svipTier: member.svipTier,
+                          goldenId: member.goldenId,
+                          zomeoId: member.zomeoId,
+                          tags: member.tags,
                         );
                   return ListTile(
                     leading: Row(
@@ -5000,7 +5014,12 @@ class _RoomScreenState extends State<RoomScreen> {
                             ),
                           ),
                         ),
-                        AvatarWidget(user: user, size: 38),
+                        LiveProfileAvatar(
+                          uid: user.uid,
+                          fallback: user,
+                          size: 38,
+                          framed: true,
+                        ),
                       ],
                     ),
                     title: Text(
@@ -5741,12 +5760,29 @@ class _RoomScreenState extends State<RoomScreen> {
               final liveCountry = (profile?.country ?? '').isNotEmpty
                   ? profile!.country
                   : user.country;
-              final liveVipTier = user.vipTier > 0
-                  ? user.vipTier
-                  : (profile?.vipTier ?? 0);
-              final liveSvipTier = user.svipTier > 0
-                  ? user.svipTier
-                  : (profile?.svipTier ?? 0);
+              // Live profile wins exactly, including a tier or
+              // frame removed back to 0/empty: picking the seat
+              // snapshot when it was non-zero kept removed
+              // VIP/SVIP/frames on the popup forever. Own tiers
+              // keep the inventory floor right after a purchase.
+              final liveVipTier = isSelf
+                  ? state.vipTier
+                  : profile != null
+                  ? profile.vipTier.clamp(0, 8)
+                  : user.vipTier;
+              final liveSvipTier = isSelf
+                  ? state.svipTier
+                  : profile != null
+                  ? profile.svipTier.clamp(0, 5)
+                  : user.svipTier;
+              final liveUser = profile == null
+                  ? user
+                  : LiveProfileAvatar.userForProfile(
+                      profile,
+                      user,
+                      vipTierFloor: isSelf ? state.vipTier : 0,
+                      svipTierFloor: isSelf ? state.svipTier : 0,
+                    );
               final familyName = profile?.familyId == 'sweet-family'
                   ? 'Sweet Family'
                   : '';
@@ -6117,7 +6153,7 @@ class _RoomScreenState extends State<RoomScreen> {
                     ),
                     Positioned(
                       top: 34,
-                      // One frame only around the DP (SVIP > equipped
+                      // One frame only around the DP (equipped > SVIP
                       // > VIP), never stacked; no added wings backdrop.
                       child: Container(
                         decoration: BoxDecoration(
@@ -6133,8 +6169,8 @@ class _RoomScreenState extends State<RoomScreen> {
                           ],
                         ),
                         child: AvatarWidget(
-                          user: user,
-                          frameId: user.equippedFrameId,
+                          user: liveUser,
+                          frameId: liveUser.equippedFrameId,
                           size: 100,
                           framed: true,
                         ),
@@ -6733,6 +6769,10 @@ class _RoomScreenState extends State<RoomScreen> {
                             equippedVehicleId: member.equippedVehicleId,
                             equippedEntryId: member.equippedEntryId,
                             vipTier: member.vipTier,
+                            svipTier: member.svipTier,
+                            goldenId: member.goldenId,
+                            zomeoId: member.zomeoId,
+                            tags: member.tags,
                             avatarUrl: member.avatarUrl,
                             avatarPreset: member.avatarPreset,
                           );

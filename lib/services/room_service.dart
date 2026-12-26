@@ -6,6 +6,7 @@ import 'dart:math' as math;
 
 import '../models/app_config.dart';
 import '../models/chat_message.dart';
+import '../models/equipped_id.dart';
 import '../models/room_member.dart';
 import '../models/room_model.dart';
 import '../data/economy_catalog.dart';
@@ -385,7 +386,11 @@ class RoomService {
   }
 
   static String safeEquippedId(String id) {
-    return EconomyCatalog.storeItemById(id) == null ? '' : id;
+    // A legacy stored value (name/underscore variant) mirrors as
+    // the catalog id, so the other phone renders the same frame
+    // instead of an empty member decor field.
+    final normalized = normalizeEquippedId(id);
+    return EconomyCatalog.storeItemById(normalized) == null ? '' : normalized;
   }
 
   Future<void> joinRoom(RoomModel room, UserProfile profile) {
@@ -1389,10 +1394,10 @@ class RoomService {
               text: data['text'] as String? ?? '',
               isSystem: data['type'] == 'system' || data['type'] == 'entrance',
               isEntrance: data['type'] == 'entrance',
-              equippedFrameId: data['equippedFrameId'] as String? ?? '',
-              equippedMicWaveId: data['equippedMicWaveId'] as String? ?? '',
-              equippedVehicleId: data['equippedVehicleId'] as String? ?? '',
-              equippedEntryId: data['equippedEntryId'] as String? ?? '',
+              equippedFrameId: normalizeEquippedId(data['equippedFrameId']),
+              equippedMicWaveId: normalizeEquippedId(data['equippedMicWaveId']),
+              equippedVehicleId: normalizeEquippedId(data['equippedVehicleId']),
+              equippedEntryId: normalizeEquippedId(data['equippedEntryId']),
               avatarUrl: data['avatarUrl'] as String? ?? '',
               imageUrl: data['imageUrl'] as String? ?? '',
               replyToId: data['replyToId'] as String? ?? '',

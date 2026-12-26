@@ -392,6 +392,10 @@ class _ProfileStatsScreenState extends State<ProfileStatsScreen> {
       avatarPreset: profile?.avatarPreset ?? '',
       equippedFrameId: profile?.equippedFrameId ?? '',
       vipTier: profile?.vipTier ?? 0,
+      svipTier: profile?.svipTier ?? 0,
+      goldenId: profile?.goldenId ?? false,
+      zomeoId: profile?.zomeoId ?? '',
+      tags: profile?.tags ?? const [],
     );
     final isMe = row.uid == state.authUid;
     final isFollowing = state.followingUids.contains(row.uid);

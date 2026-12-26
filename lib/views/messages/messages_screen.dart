@@ -6,7 +6,7 @@ import '../../models/private_chat.dart';
 import '../../models/user_profile.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
-import '../../widgets/avatar_widget.dart';
+import '../../widgets/live_identity.dart';
 import '../../widgets/pro_widgets.dart';
 import 'chat_screen.dart';
 import 'notifications_screen.dart';
@@ -359,7 +359,12 @@ class _MessagesScreenState extends State<MessagesScreen> {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
           child: Row(
             children: [
-              AvatarWidget(user: user, size: 56),
+              LiveProfileAvatar(
+                uid: chat.otherUid,
+                fallback: user,
+                size: 50,
+                framed: true,
+              ),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(

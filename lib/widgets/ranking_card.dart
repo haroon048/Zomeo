@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../core/app_localization.dart';
+import '../models/app_user.dart';
 import '../models/user_profile.dart';
 import '../services/relationship_service.dart';
 import '../theme/app_theme.dart';
+import 'live_identity.dart';
 
 class RankingEntry {
   final String name;
@@ -11,11 +13,17 @@ class RankingEntry {
   final String imageUrl;
   final List<String> uids;
 
+  /// Draw the user's equipped/SVIP/VIP frame around the DP in
+  /// the card hole. Room entries show the room cover instead,
+  /// so they pass false.
+  final bool showFrame;
+
   const RankingEntry({
     this.name = '',
     this.detail = '',
     this.imageUrl = '',
     this.uids = const [],
+    this.showFrame = true,
   });
 }
 
@@ -119,19 +127,41 @@ class RankingCard extends StatelessWidget {
       top: centerY - diameter / 2,
       width: diameter,
       height: diameter,
-      child: _ResolvedEntry(
-        entry: entry,
-        builder: (name, imageUrls) => ClipOval(
-          child: imageUrls.length > 1
-              ? Row(
-                  children: [
-                    Expanded(child: _photo(imageUrls[0], name)),
-                    Expanded(child: _photo(imageUrls[1], name)),
-                  ],
-                )
-              : _photo(imageUrls.firstOrNull ?? '', name),
-        ),
-      ),
+      child: entry.showFrame && entry.uids.length == 1
+          // Whole frame inside the artwork hole: DP sized so
+          // the frame box (1.62x) fits the hole exactly, never
+          // cropped by the card or overlapping neighbours.
+          ? Center(
+              child: LiveProfileAvatar(
+                uid: entry.uids.first,
+                fallback: AppUser(
+                  id: 0,
+                  uid: entry.uids.first,
+                  name: entry.name.isEmpty
+                      ? 'Mini Voice Party user'
+                      : entry.name,
+                  level: 1,
+                  country: 'PK',
+                  bio: '',
+                  avatarUrl: entry.imageUrl,
+                ),
+                size: diameter / 1.62,
+                framed: true,
+              ),
+            )
+          : _ResolvedEntry(
+              entry: entry,
+              builder: (name, imageUrls) => ClipOval(
+                child: imageUrls.length > 1
+                    ? Row(
+                        children: [
+                          Expanded(child: _photo(imageUrls[0], name)),
+                          Expanded(child: _photo(imageUrls[1], name)),
+                        ],
+                      )
+                    : _photo(imageUrls.firstOrNull ?? '', name),
+              ),
+            ),
     );
   }
 

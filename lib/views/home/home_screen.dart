@@ -434,6 +434,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       detail: '${state.formatNumber(room.coins)} coins',
                       imageUrl: room.coverUrl,
                       uids: [room.hostUid],
+                      showFrame: false,
                     ),
                   )
                   .toList(),

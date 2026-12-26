@@ -10,7 +10,8 @@ import '../../providers/app_state.dart';
 import '../../services/cloudinary_service.dart';
 import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
-import '../../widgets/avatar_widget.dart';
+import '../../services/relationship_service.dart';
+import '../../widgets/live_identity.dart';
 import '../profile/user_profile_screen.dart';
 import '../room/gift_sheet.dart';
 import '../room/room_screen.dart';
@@ -37,6 +38,15 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _tracking = false;
   int _emojiPage = 0;
   Stream<List<ChatMessage>>? _messagesStream;
+  Stream<UserProfile?>? _profileStream;
+  String? _profileStreamUid;
+  UserProfile? _liveProfile;
+
+  /// Live other-user profile: frame/DP/tier/name follow the
+  /// users document, so an equip/unequip or panel removal shows
+  /// in this chat at once instead of the snapshot the chat was
+  /// opened with.
+  UserProfile get _profile => _liveProfile ?? widget.profile;
   String? _messagesKey;
   int _markedReadCount = -1;
 
@@ -148,14 +158,21 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   AppUser get _otherUser => AppUser(
-    id: 0,
-    uid: widget.profile.uid,
-    name: widget.profile.nickname,
-    level: widget.profile.level,
-    country: widget.profile.country,
-    bio: widget.profile.bio,
-    avatarUrl: widget.profile.avatarUrl,
-    avatarPreset: widget.profile.avatarPreset,
+    id: int.tryParse(_profile.zomeoId) ?? 0,
+    uid: _profile.uid,
+    name: _profile.nickname,
+    level: _profile.level,
+    country: _profile.country,
+    bio: _profile.bio,
+    avatarUrl: _profile.avatarUrl,
+    avatarPreset: _profile.avatarPreset,
+    equippedFrameId: _profile.equippedFrameId,
+    equippedSeatFrameId: _profile.equippedSeatFrameId,
+    vipTier: _profile.vipTier,
+    svipTier: _profile.svipTier,
+    goldenId: _profile.goldenId,
+    zomeoId: _profile.zomeoId,
+    tags: _profile.tags,
   );
 
   static const _gold = Color(0xFFFFD66B);
@@ -170,47 +187,48 @@ class _ChatScreenState extends State<ChatScreen> {
   );
 
   Widget _chatAvatar(double size) {
-    final hasPhoto = CloudinaryService.isValidAvatarUrl(
-      widget.profile.avatarUrl,
-    );
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: const Color(0xFF571423),
-        border: Border.all(color: _gold, width: 2),
+    // Equipped frame first, then SVIP, then VIP — whole frame
+    // inside the header box, DP clear in its hole. The old
+    // clipped plain circle hid every frame in private chat.
+    return SizedBox(
+      width: size + 16,
+      height: size + 16,
+      child: Center(
+        child: LiveProfileAvatar(
+          uid: _profile.uid,
+          fallback: _otherUser,
+          size: size - 8,
+          framed: true,
+        ),
       ),
-      child: hasPhoto
-          ? ClipOval(
-              child: AvatarWidget(
-                user: _otherUser,
-                size: size - 4,
-                showTierFrame: false,
-              ),
-            )
-          : Center(
-              child: Text(
-                _otherUser.initials.toUpperCase(),
-                style: AppTheme.body(
-                  size * 0.34,
-                  weight: FontWeight.w800,
-                  color: _gold,
-                ),
-              ),
-            ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final uid = widget.profile.uid;
+    if (_profileStream == null || _profileStreamUid != uid) {
+      _profileStreamUid = uid;
+      _liveProfile = null;
+      _profileStream = RelationshipService().profileStream(uid);
+    }
+    return StreamBuilder<UserProfile?>(
+      stream: _profileStream,
+      builder: (context, snapshot) {
+        if (snapshot.data != null) _liveProfile = snapshot.data;
+        return _buildWithLiveProfile(context);
+      },
+    );
+  }
+
+  Widget _buildWithLiveProfile(BuildContext context) {
     final state = context.watch<AppState>();
     final me = state.myProfile;
-    final blocked = state.blockedUids.contains(widget.profile.uid);
-    final subtitle = widget.profile.familyId == 'sweet-family'
+    final blocked = state.blockedUids.contains(_profile.uid);
+    final subtitle = _profile.familyId == 'sweet-family'
         ? 'Sweet Family'
-        : widget.profile.zomeoId.isNotEmpty
-        ? 'ID: ${widget.profile.zomeoId}'
+        : _profile.zomeoId.isNotEmpty
+        ? 'ID: ${_profile.zomeoId}'
         : 'Mini Voice Party';
     return Scaffold(
       backgroundColor: const Color(0xFF200308),
@@ -228,8 +246,7 @@ class _ChatScreenState extends State<ChatScreen> {
         title: GestureDetector(
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute(
-              builder: (_) =>
-                  UserProfileScreen(userId: 0, profile: widget.profile),
+              builder: (_) => UserProfileScreen(userId: 0, profile: _profile),
             ),
           ),
           child: Row(
@@ -242,7 +259,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      widget.profile.nickname,
+                      _profile.nickname,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTheme.display(21).copyWith(color: _gold),
@@ -327,11 +344,11 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Widget _profileCard(BuildContext context, AppState state) {
-    final shortId = widget.profile.zomeoId.isNotEmpty
-        ? widget.profile.zomeoId
-        : widget.profile.uid.length > 8
-        ? widget.profile.uid.substring(0, 8)
-        : widget.profile.uid;
+    final shortId = _profile.zomeoId.isNotEmpty
+        ? _profile.zomeoId
+        : _profile.uid.length > 8
+        ? _profile.uid.substring(0, 8)
+        : _profile.uid;
     return Container(
       margin: const EdgeInsets.fromLTRB(14, 14, 14, 4),
       padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
@@ -411,10 +428,10 @@ class _ChatScreenState extends State<ChatScreen> {
   Future<void> _track(AppState state) async {
     setState(() => _tracking = true);
     try {
-      final room = await state.roomService.findUserRoom(widget.profile.uid);
+      final room = await state.roomService.findUserRoom(_profile.uid);
       if (!mounted) return;
       if (room == null) {
-        _snack('${widget.profile.nickname} is not in any room right now.');
+        _snack('${_profile.nickname} is not in any room right now.');
         return;
       }
       if (room.locked && room.hostUid != state.authUid) {
@@ -443,12 +460,12 @@ class _ChatScreenState extends State<ChatScreen> {
     // Cache the stream across rebuilds. A fresh stream on every build
     // (typing, sending, AppState notifications) resubscribes and the
     // loading indicator never clears.
-    final key = '${me.uid}_${widget.profile.uid}';
+    final key = '${me.uid}_${_profile.uid}';
     if (_messagesStream == null || _messagesKey != key) {
       _messagesKey = key;
       _messagesStream = state.phase2Service.privateMessagesStream(
         me.uid,
-        widget.profile.uid,
+        _profile.uid,
       );
     }
     return StreamBuilder<List<ChatMessage>>(
@@ -479,10 +496,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 messages.isNotEmpty &&
                 !messages.last.isMe) {
               _markedReadCount = messages.length;
-              state.phase2Service.markPrivateChatRead(
-                me.uid,
-                widget.profile.uid,
-              );
+              state.phase2Service.markPrivateChatRead(me.uid, _profile.uid);
             }
             if (_scroll.hasClients) {
               _scroll.jumpTo(_scroll.position.maxScrollExtent);
@@ -502,7 +516,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 const SizedBox(height: 12),
                 Text('Say hello', style: AppTheme.display(16)),
                 Text(
-                  'Start the conversation with ${widget.profile.nickname}.',
+                  'Start the conversation with ${_profile.nickname}.',
                   style: AppTheme.body(13, color: AppTheme.muted),
                 ),
               ],
@@ -565,16 +579,10 @@ class _ChatScreenState extends State<ChatScreen> {
   Widget _bubble(AppState state, UserProfile me, ChatMessage message) {
     final mine = message.isMe;
     final hasImage = CloudinaryService.isValidAvatarUrl(message.imageUrl);
-    final vipTier = message.vipTier > 0
-        ? message.vipTier
-        : mine
-        ? state.vipTier
-        : widget.profile.vipTier;
-    final svipTier = message.svipTier > 0
-        ? message.svipTier
-        : mine
-        ? state.svipTier
-        : widget.profile.svipTier;
+    // Live tier wins, including removal to 0: the snapshot saved
+    // in an old message must not keep a removed VIP/SVIP bubble.
+    final vipTier = mine ? state.vipTier : _profile.vipTier;
+    final svipTier = mine ? state.svipTier : _profile.svipTier;
     final radius = BorderRadius.only(
       topLeft: const Radius.circular(24),
       topRight: const Radius.circular(24),
@@ -921,10 +929,10 @@ class _ChatScreenState extends State<ChatScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => GiftSheet(
-        targetUid: widget.profile.uid,
-        targetName: widget.profile.nickname,
-        targetAvatarUrl: widget.profile.avatarUrl,
-        targetAvatarPreset: widget.profile.avatarPreset,
+        targetUid: _profile.uid,
+        targetName: _profile.nickname,
+        targetAvatarUrl: _profile.avatarUrl,
+        targetAvatarPreset: _profile.avatarPreset,
         personal: true,
       ),
     );
@@ -935,8 +943,8 @@ class _ChatScreenState extends State<ChatScreen> {
       await state.phase2Service.report(
         reporter: me,
         targetType: 'user',
-        targetUid: widget.profile.uid,
-        targetId: widget.profile.uid,
+        targetUid: _profile.uid,
+        targetId: _profile.uid,
         reason: 'Inappropriate behavior',
       );
       if (mounted) {
@@ -949,9 +957,9 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Future<void> _block(AppState state, UserProfile me) async {
     try {
-      await state.phase2Service.blockUser(me, widget.profile);
+      await state.phase2Service.blockUser(me, _profile);
       if (mounted) {
-        _snack('${widget.profile.nickname} blocked');
+        _snack('${_profile.nickname} blocked');
         Navigator.of(context).pop();
       }
     } catch (error) {
@@ -976,7 +984,7 @@ class _ChatScreenState extends State<ChatScreen> {
     try {
       await state.phase2Service.sendPrivateMessage(
         sender: me,
-        recipient: widget.profile,
+        recipient: _profile,
         text: text,
       );
       if (masked && mounted) _snack(AppConfig.badWordNotice);
@@ -1010,7 +1018,7 @@ class _ChatScreenState extends State<ChatScreen> {
       );
       await state.phase2Service.sendPrivateMessage(
         sender: me,
-        recipient: widget.profile,
+        recipient: _profile,
         text: '',
         imageUrl: url,
       );

@@ -56,7 +56,21 @@ class _MyDressScreenState extends State<MyDressScreen> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    final items = EconomyCatalog.storeItemsFor(_category(_tab));
+    // Grant-only frames (OFFICIAL, OWNER, role frames) never
+    // appear in the Store, but once granted/equipped they must
+    // show in My Dress with their original name so the owner
+    // can see and unequip them. Only owned/equipped ones join
+    // the list; unowned grant-only frames stay hidden.
+    final category = _category(_tab);
+    final items = [
+      ...EconomyCatalog.storeItemsFor(category),
+      for (final item in EconomyCatalog.storeItems)
+        if (item.category == category &&
+            !EconomyCatalog.storeItemsFor(category).contains(item) &&
+            (state.ownedStoreItems.contains(item.id) ||
+                _isEquipped(state, item)))
+          item,
+    ];
     return Scaffold(
       appBar: AppBar(title: const Text('My dress')),
       body: ProBackground(
@@ -142,12 +156,18 @@ class _MyDressScreenState extends State<MyDressScreen> {
                           await state.equipStoreItem(item);
                         }
                         if (!context.mounted) return;
-                        AppPopup.show(context, using
-                                  ? '${item.name} removed'
-                                  : 'Now using ${item.name}');
+                        AppPopup.show(
+                          context,
+                          using
+                              ? '${item.name} removed'
+                              : 'Now using ${item.name}',
+                        );
                       } catch (error) {
                         if (!context.mounted) return;
-                        AppPopup.show(context, friendlyErrorText('Item could not update', error));
+                        AppPopup.show(
+                          context,
+                          friendlyErrorText('Item could not update', error),
+                        );
                       }
                     },
                     borderRadius: BorderRadius.circular(16),

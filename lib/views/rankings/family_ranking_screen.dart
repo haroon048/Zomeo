@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../models/app_user.dart';
 import '../../models/family_model.dart';
 import '../../models/group_member.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/live_identity.dart';
 import '../../widgets/profile_badges.dart';
 
 class FamilyRankingScreen extends StatelessWidget {
@@ -336,9 +338,6 @@ class FamilyRankingScreen extends StatelessWidget {
     int index,
   ) {
     final isMe = member.uid == state.authUid;
-    final initial = member.nickname.trim().isEmpty
-        ? '?'
-        : member.nickname.trim().substring(0, 1).toUpperCase();
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
@@ -365,16 +364,21 @@ class FamilyRankingScreen extends StatelessWidget {
                   ),
                 ),
               ),
-              CircleAvatar(
-                backgroundColor: AppTheme.champagne,
-                child: Text(
-                  initial,
-                  style: AppTheme.body(
-                    14,
-                    weight: FontWeight.w800,
-                    color: AppTheme.darkGold,
-                  ),
+              // Real DP + equipped frame from the live profile,
+              // not an initial-only circle.
+              LiveProfileAvatar(
+                uid: member.uid,
+                fallback: AppUser(
+                  id: 0,
+                  uid: member.uid,
+                  name: member.nickname,
+                  level: member.level,
+                  country: member.country,
+                  bio: '',
+                  avatarUrl: member.avatarUrl,
                 ),
+                size: 40,
+                framed: true,
               ),
             ],
           ),
@@ -491,9 +495,19 @@ class FamilyRankingScreen extends StatelessWidget {
                       for (final member in results)
                         ListTile(
                           contentPadding: EdgeInsets.zero,
-                          leading: const CircleAvatar(
-                            backgroundColor: AppTheme.champagne,
-                            child: Icon(Icons.person, color: AppTheme.darkGold),
+                          leading: LiveProfileAvatar(
+                            uid: member.uid,
+                            fallback: AppUser(
+                              id: 0,
+                              uid: member.uid,
+                              name: member.nickname,
+                              level: member.level,
+                              country: member.country,
+                              bio: '',
+                              avatarUrl: member.avatarUrl,
+                            ),
+                            size: 40,
+                            framed: true,
                           ),
                           title: Text(
                             member.nickname,

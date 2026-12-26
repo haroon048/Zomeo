@@ -11,7 +11,7 @@ import '../../services/cloudinary_service.dart';
 import '../../services/error_text.dart';
 import '../../services/phase2_service.dart';
 import '../../theme/app_theme.dart';
-import '../../widgets/avatar_widget.dart';
+import '../../widgets/live_identity.dart';
 import '../../widgets/gold_button.dart';
 import '../../widgets/pro_widgets.dart';
 import '../../widgets/profile_badges.dart';
@@ -422,10 +422,13 @@ class _FamilyScreenState extends State<FamilyScreen> {
                         );
                       } catch (error) {
                         if (mounted) {
-                          AppPopup.show(context, friendlyErrorText(
-                                  'Photo picker could not open',
-                                  error,
-                                ));
+                          AppPopup.show(
+                            context,
+                            friendlyErrorText(
+                              'Photo picker could not open',
+                              error,
+                            ),
+                          );
                         }
                         return;
                       }
@@ -533,7 +536,12 @@ class _FamilyScreenState extends State<FamilyScreen> {
                     horizontal: 10,
                     vertical: 4,
                   ),
-                  leading: AvatarWidget(user: user, size: 44),
+                  leading: LiveProfileAvatar(
+                    uid: member.uid,
+                    fallback: user,
+                    size: 44,
+                    framed: true,
+                  ),
                   title: Text(
                     member.nickname,
                     maxLines: 1,

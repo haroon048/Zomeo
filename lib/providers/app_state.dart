@@ -13,6 +13,7 @@ import '../models/room_model.dart';
 import '../models/gift_model.dart';
 import '../models/global_gift_banner.dart';
 import '../models/chat_message.dart';
+import '../models/equipped_id.dart';
 import '../models/transaction_model.dart';
 import '../models/mission_model.dart';
 import '../models/user_profile.dart';
@@ -2831,10 +2832,14 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
                     data['type'] == 'system' || data['type'] == 'entrance',
                 isGift: data['type'] == 'gift',
                 isEntrance: data['type'] == 'entrance',
-                equippedFrameId: data['equippedFrameId'] as String? ?? '',
-                equippedMicWaveId: data['equippedMicWaveId'] as String? ?? '',
-                equippedVehicleId: data['equippedVehicleId'] as String? ?? '',
-                equippedEntryId: data['equippedEntryId'] as String? ?? '',
+                equippedFrameId: normalizeEquippedId(data['equippedFrameId']),
+                equippedMicWaveId: normalizeEquippedId(
+                  data['equippedMicWaveId'],
+                ),
+                equippedVehicleId: normalizeEquippedId(
+                  data['equippedVehicleId'],
+                ),
+                equippedEntryId: normalizeEquippedId(data['equippedEntryId']),
                 vipTier: ((data['vipTier'] as num?)?.toInt() ?? 0).clamp(0, 8),
                 svipTier: ((data['svipTier'] as num?)?.toInt() ?? 0).clamp(
                   0,

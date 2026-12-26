@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../data/emoji_reactions.dart';
+import 'equipped_id.dart';
 
 class RoomMember {
   final String uid;
@@ -103,31 +104,66 @@ class RoomMember {
   }
 
   factory RoomMember.fromMap(String uid, Map<String, dynamic> data) {
+    // Tolerant parsing: one legacy field with a wrong type (an
+    // equipped frame stored as a map, a level stored as a string)
+    // must not throw and kill the whole members stream — that
+    // left seats/frames frozen on every other phone.
+    String str(String key, [String fallback = '']) {
+      final v = data[key];
+      return v == null ? fallback : '$v';
+    }
+
+    int num_(String key, [int fallback = 0]) {
+      final v = data[key];
+      if (v is num) return v.toInt();
+      return int.tryParse('$v') ?? fallback;
+    }
+
     return RoomMember(
       uid: uid,
-      zomeoId: data['zomeoId']?.toString() ?? '',
-      nickname: data['nickname'] as String? ?? 'Mini Voice Party user',
-      country: data['country'] as String? ?? 'PK',
-      level: (data['level'] as num?)?.toInt() ?? 1,
-      role: data['role'] as String? ?? 'member',
-      seatIndex: (data['seatIndex'] as num?)?.toInt() ?? -1,
-      muted: (data['muted'] as bool? ?? true) || data['mutedByHost'] == true,
+      zomeoId: str('zomeoId'),
+      nickname: str('nickname', 'Mini Voice Party user'),
+      country: str('country', 'PK'),
+      level: num_('level', 1),
+      role: str('role', 'member'),
+      seatIndex: num_('seatIndex', -1),
+      muted: data['muted'] != false || data['mutedByHost'] == true,
       mutedByHost: data['mutedByHost'] == true,
-      chatMuted: data['chatMuted'] as bool? ?? false,
-      online: data['online'] as bool? ?? false,
-      equippedFrameId: data['equippedFrameId'] as String? ?? '',
-      equippedSeatFrameId: data['equippedSeatFrameId'] as String? ?? '',
-      equippedMicWaveId: data['equippedMicWaveId'] as String? ?? '',
-      equippedVehicleId: data['equippedVehicleId'] as String? ?? '',
-      equippedEntryId: data['equippedEntryId'] as String? ?? '',
-      avatarUrl: data['avatarUrl'] as String? ?? '',
-      avatarPreset: data['avatarPreset'] as String? ?? '',
+      chatMuted: data['chatMuted'] == true,
+      online: data['online'] == true,
+      equippedFrameId: equippedIdFromMap(data, const [
+        'equippedFrameId',
+        'equippedFrame',
+        'frameId',
+      ]),
+      equippedSeatFrameId: equippedIdFromMap(data, const [
+        'equippedSeatFrameId',
+        'equippedSeatFrame',
+        'seatFrameId',
+      ]),
+      equippedMicWaveId: equippedIdFromMap(data, const [
+        'equippedMicWaveId',
+        'equippedMicWave',
+        'micWaveId',
+      ]),
+      equippedVehicleId: equippedIdFromMap(data, const [
+        'equippedVehicleId',
+        'equippedVehicle',
+        'vehicleId',
+      ]),
+      equippedEntryId: equippedIdFromMap(data, const [
+        'equippedEntryId',
+        'equippedEntry',
+        'entryId',
+      ]),
+      avatarUrl: str('avatarUrl'),
+      avatarPreset: str('avatarPreset'),
       lastSeenAt: _date(data['lastSeenAt']) ?? _date(data['updatedAt']),
       seatSinceAt: _date(data['seatSinceAt']),
-      vipTier: ((data['vipTier'] as num?)?.toInt() ?? 0).clamp(0, 8),
+      vipTier: num_('vipTier').clamp(0, 8),
       goldenId: data['goldenId'] == true,
-      svipTier: ((data['svipTier'] as num?)?.toInt() ?? 0).clamp(0, 5),
-      reactionEmoji: data['reactionEmoji'] as String? ?? '',
+      svipTier: num_('svipTier').clamp(0, 5),
+      reactionEmoji: str('reactionEmoji'),
       reactionAt: _date(data['reactionAt']),
       speakingLevel: ((data['speakingLevel'] as num?)?.toDouble() ?? 0).clamp(
         0.0,
@@ -137,7 +173,7 @@ class RoomMember {
       tags: data['tags'] is List
           ? (data['tags'] as List).map((e) => '$e').toList()
           : const [],
-      familyId: data['familyId'] as String? ?? '',
+      familyId: str('familyId'),
     );
   }
 }

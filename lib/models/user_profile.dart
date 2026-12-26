@@ -1,3 +1,5 @@
+import 'equipped_id.dart';
+
 class UserProfile {
   final String uid;
   final String email;
@@ -224,11 +226,34 @@ class UserProfile {
       isAnonymous: data['isAnonymous'] == true,
       avatarUrl: str('avatarUrl'),
       familyId: str('familyId'),
-      equippedFrameId: str('equippedFrameId'),
-      equippedSeatFrameId: str('equippedSeatFrameId'),
-      equippedMicWaveId: str('equippedMicWaveId'),
-      equippedVehicleId: str('equippedVehicleId'),
-      equippedEntryId: str('equippedEntryId'),
+      // Legacy equipped values (map/list/asset path/name) and
+      // legacy field names resolve to the same catalog id, so
+      // the frame the owner sees is the frame everyone sees.
+      equippedFrameId: equippedIdFromMap(data, const [
+        'equippedFrameId',
+        'equippedFrame',
+        'frameId',
+      ]),
+      equippedSeatFrameId: equippedIdFromMap(data, const [
+        'equippedSeatFrameId',
+        'equippedSeatFrame',
+        'seatFrameId',
+      ]),
+      equippedMicWaveId: equippedIdFromMap(data, const [
+        'equippedMicWaveId',
+        'equippedMicWave',
+        'micWaveId',
+      ]),
+      equippedVehicleId: equippedIdFromMap(data, const [
+        'equippedVehicleId',
+        'equippedVehicle',
+        'vehicleId',
+      ]),
+      equippedEntryId: equippedIdFromMap(data, const [
+        'equippedEntryId',
+        'equippedEntry',
+        'entryId',
+      ]),
       avatarPreset: str('avatarPreset'),
       settings: data['settings'] is Map
           ? Map<String, dynamic>.from(data['settings'] as Map)

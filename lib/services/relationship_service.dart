@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 
@@ -100,12 +102,28 @@ class RelationshipService {
         });
   }
 
+  // One shared, replaying profile stream per uid for the real
+  // Firestore. Screens create RelationshipService() inside
+  // build(), so an uncached stream resubscribed on every rebuild
+  // and each row (rankings/family/moments/chat) paid its own
+  // listener; a frame equip/unequip then flickered or arrived
+  // late on the other phone. The last profile replays to a new
+  // listener at once, and the Firestore listener stops when the
+  // last row leaves, so quota is not held open.
+  static final Map<String, _CachedProfileStream> _profileStreams = {};
+
   Stream<UserProfile?> profileStream(String uid) {
     if (uid.isEmpty || !isReady) return Stream.value(null);
-    return firestore.collection('users').doc(uid).snapshots().map((doc) {
-      final data = doc.data();
-      return data == null ? null : UserProfile.fromMap(doc.id, data);
-    });
+    Stream<UserProfile?> source() =>
+        firestore.collection('users').doc(uid).snapshots().map((doc) {
+          final data = doc.data();
+          return data == null ? null : UserProfile.fromMap(doc.id, data);
+        });
+    // Injected (test) Firestore instances never share the cache.
+    if (_firestore != null) return source();
+    return _profileStreams
+        .putIfAbsent(uid, () => _CachedProfileStream(source))
+        .stream;
   }
 
   Future<void> request({
@@ -271,5 +289,53 @@ class RelationshipService {
             'createdAt': FieldValue.serverTimestamp(),
           });
     } catch (_) {}
+  }
+}
+
+class _CachedProfileStream {
+  _CachedProfileStream(this._source) {
+    _controller = StreamController<UserProfile?>.broadcast(
+      onListen: _start,
+      onCancel: _stop,
+    );
+  }
+
+  final Stream<UserProfile?> Function() _source;
+  late final StreamController<UserProfile?> _controller;
+  StreamSubscription<UserProfile?>? _subscription;
+  UserProfile? _last;
+  bool _hasValue = false;
+
+  Stream<UserProfile?> get stream => _controller.stream;
+
+  void _start() {
+    if (_hasValue) {
+      scheduleMicrotask(() {
+        if (_controller.hasListener) _controller.add(_last);
+      });
+    }
+    _subscription ??= _source().listen(
+      (profile) {
+        _last = profile;
+        _hasValue = true;
+        if (_controller.hasListener) _controller.add(profile);
+      },
+      onError: (Object error, StackTrace stack) {
+        // Drop the dead listener so the next row to listen
+        // retries instead of replaying this error forever.
+        _subscription?.cancel();
+        _subscription = null;
+        _hasValue = false;
+        _last = null;
+        if (_controller.hasListener) _controller.addError(error, stack);
+      },
+    );
+  }
+
+  void _stop() {
+    _subscription?.cancel();
+    _subscription = null;
+    _hasValue = false;
+    _last = null;
   }
 }

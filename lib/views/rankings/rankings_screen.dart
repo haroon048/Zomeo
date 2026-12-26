@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../models/app_user.dart';
 import '../../models/room_model.dart';
 import '../../models/wallet_model.dart';
 import '../../providers/app_state.dart';
@@ -10,6 +11,7 @@ import '../../models/relationship_model.dart';
 import '../../models/user_profile.dart';
 import '../../services/relationship_service.dart';
 import '../../widgets/golden_id_badge.dart';
+import '../../widgets/live_identity.dart';
 
 class RankingsScreen extends StatelessWidget {
   const RankingsScreen({super.key});
@@ -210,12 +212,8 @@ class RankingsScreen extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           _cpAvatar(couple.members.firstOrNull ?? ''),
-          Transform.translate(
-            offset: const Offset(-10, 0),
-            child: _cpAvatar(
-              couple.members.length > 1 ? couple.members[1] : '',
-            ),
-          ),
+          const SizedBox(width: 4),
+          _cpAvatar(couple.members.length > 1 ? couple.members[1] : ''),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -241,47 +239,31 @@ class RankingsScreen extends StatelessWidget {
     );
   }
 
-  Widget _cpAvatar(String uid) {
-    return StreamBuilder<UserProfile?>(
-      stream: RelationshipService().profileStream(uid),
-      builder: (context, snapshot) {
-        final profile = snapshot.data;
-        final url = profile?.avatarUrl ?? '';
-        final initial = profile?.nickname.trim().isNotEmpty == true
-            ? profile!.nickname.trim().substring(0, 1).toUpperCase()
-            : '?';
-        return Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: AppTheme.gold2, width: 2),
+  /// Ranking avatar with the user's real frame: equipped frame
+  /// first, then SVIP, then VIP, following the live profile so
+  /// an equip/unequip shows here on every phone. The box gives
+  /// the frame art its full space instead of cropping it into
+  /// the old plain 44px circle.
+  Widget _cpAvatar(String uid, {String? frameIdOverride}) {
+    return SizedBox(
+      width: 62,
+      height: 56,
+      child: Center(
+        child: LiveProfileAvatar(
+          uid: uid,
+          fallback: AppUser(
+            id: 0,
+            uid: uid,
+            name: 'Mini Voice Party user',
+            level: 1,
+            country: 'PK',
+            bio: '',
           ),
-          child: ClipOval(
-            child: url.isEmpty
-                ? Container(
-                    color: AppTheme.card2,
-                    alignment: Alignment.center,
-                    child: Text(
-                      initial,
-                      style: AppTheme.display(15, color: AppTheme.gold2),
-                    ),
-                  )
-                : Image.network(
-                    url,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => Container(
-                      color: AppTheme.card2,
-                      alignment: Alignment.center,
-                      child: Text(
-                        initial,
-                        style: AppTheme.display(15, color: AppTheme.gold2),
-                      ),
-                    ),
-                  ),
-          ),
-        );
-      },
+          size: 38,
+          framed: true,
+          frameIdOverride: frameIdOverride,
+        ),
+      ),
     );
   }
 

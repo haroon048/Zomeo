@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../data/avatar_presets.dart';
 import '../models/app_user.dart';
+import '../models/equipped_id.dart';
 import '../services/cloudinary_service.dart';
 import '../theme/app_theme.dart';
 import 'decoration_frame.dart';
@@ -19,6 +20,50 @@ class AvatarWidget extends StatelessWidget {
   final bool speaking;
   final bool muted;
   final double level;
+
+  /// One frame at a time, in this order everywhere: the frame
+  /// equipped on the ID, then an equipped seat frame, then the
+  /// CP matching frame (only when both CP partners are seated
+  /// together), then SVIP, then VIP (the tier frames are drawn
+  /// by [AvatarWidget] itself when this returns ''). An unknown
+  /// legacy id never blocks the tier frame below it.
+  static String resolveFrameId({
+    String equippedFrameId = '',
+    String equippedSeatFrameId = '',
+    bool cpTogether = false,
+  }) {
+    final equipped = normalizeEquippedId(equippedFrameId);
+    if (equipped.isNotEmpty &&
+        AnimatedDecorationFrame.isSuppliedFrame(equipped)) {
+      return equipped;
+    }
+    final seat = normalizeEquippedId(equippedSeatFrameId);
+    if (seat.isNotEmpty && AnimatedDecorationFrame.isSuppliedFrame(seat)) {
+      return seat;
+    }
+    if (cpTogether) return 'cp-matching-frame';
+    return '';
+  }
+
+  /// CP heart badge on a seat: shown when both partners are
+  /// seated together but an equipped/seat frame (higher priority
+  /// than CP) is the frame actually drawn, so the couple still
+  /// reads as CP. When the CP frame itself is drawn its own
+  /// heart art shows and no badge is stacked.
+  static bool showCpHeart({
+    String equippedFrameId = '',
+    String equippedSeatFrameId = '',
+    bool cpTogether = false,
+  }) {
+    if (!cpTogether) return false;
+    final resolved = resolveFrameId(
+      equippedFrameId: equippedFrameId,
+      equippedSeatFrameId: equippedSeatFrameId,
+      cpTogether: cpTogether,
+    );
+    return resolved.isNotEmpty && resolved != 'cp-matching-frame';
+  }
+
   const AvatarWidget({
     super.key,
     required this.user,
@@ -104,7 +149,9 @@ class AvatarWidget extends StatelessWidget {
             ),
           )
         : fallback;
-    final effectiveFrameId = frameId ?? user.equippedFrameId;
+    final effectiveFrameId = normalizeEquippedId(
+      frameId ?? user.equippedFrameId,
+    );
     final effectiveSvip = svipTier > 0 ? svipTier : user.svipTier;
     // One frame at a time, and the frame the user actually
     // equipped wins: SVIP used to override the equipped frame

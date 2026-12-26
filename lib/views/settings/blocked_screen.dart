@@ -6,7 +6,7 @@ import '../../models/blocked_user.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/pro_widgets.dart';
-import '../../widgets/avatar_widget.dart';
+import '../../widgets/live_identity.dart';
 import '../../widgets/gold_button.dart';
 import '../../widgets/app_popup.dart';
 
@@ -64,7 +64,12 @@ class BlockedScreen extends StatelessWidget {
                         child: Material(
                           color: Colors.transparent,
                           child: ListTile(
-                            leading: AvatarWidget(user: user, size: 40),
+                            leading: LiveProfileAvatar(
+                              uid: blocked.uid,
+                              fallback: user,
+                              size: 40,
+                              framed: true,
+                            ),
                             title: Text(
                               blocked.nickname,
                               maxLines: 1,

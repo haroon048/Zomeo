@@ -76,7 +76,8 @@ class _SearchScreenState extends State<SearchScreen> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'Search could not be completed. Please check your internet connection and try again.';
+        _error =
+            'Search could not be completed. Please check your internet connection and try again.';
       });
     }
   }
@@ -310,6 +311,10 @@ class _SearchScreenState extends State<SearchScreen> {
       avatarPreset: profile.avatarPreset,
       equippedFrameId: profile.equippedFrameId,
       vipTier: profile.vipTier,
+      svipTier: profile.svipTier,
+      goldenId: profile.goldenId,
+      zomeoId: profile.zomeoId,
+      tags: profile.tags,
     );
     return Container(
       margin: const EdgeInsets.only(bottom: 8),

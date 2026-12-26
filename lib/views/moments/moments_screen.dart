@@ -11,7 +11,7 @@ import '../../providers/app_state.dart';
 import '../../services/cloudinary_service.dart';
 import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
-import '../../widgets/avatar_widget.dart';
+import '../../widgets/live_identity.dart';
 import '../../widgets/gold_button.dart';
 import '../../widgets/pro_widgets.dart';
 import '../community/community_screen.dart';
@@ -173,7 +173,13 @@ class MomentsScreen extends StatelessWidget {
                   ),
                 ),
                 borderRadius: BorderRadius.circular(999),
-                child: AvatarWidget(user: user, size: 46, ring: true),
+                child: LiveProfileAvatar(
+                  uid: moment.authorUid,
+                  fallback: user,
+                  size: 46,
+                  ring: true,
+                  framed: true,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
