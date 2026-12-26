@@ -93,11 +93,18 @@ class EconomyService {
     required int totalGiftReceived,
     required String lastTransactionId,
   }) {
+    // Rules cap a created wallet at nickname 80 / country 40 /
+    // level 0-100. A legacy profile outside those caps (long
+    // nickname, level 999) made wallet creation - and therefore
+    // the gift to a fresh recipient - permission-denied. Clip to
+    // the caps; the profile document itself is untouched.
+    String clip(String value, int max) =>
+        value.length <= max ? value : value.substring(0, max);
     return {
       'uid': profile.uid,
-      'nickname': profile.nickname,
-      'country': profile.country,
-      'level': profile.level,
+      'nickname': clip(profile.nickname, 80),
+      'country': clip(profile.country, 40),
+      'level': profile.level.clamp(0, 100),
       'coins': coins,
       'beans': beans,
       'totalGiftSent': totalGiftSent,
@@ -532,7 +539,8 @@ class EconomyService {
         commissionSettings.percents,
       );
       final beans = commissionAmounts['host'] ?? 0;
-      bool uidLike(String value) => value.length >= 20;
+      bool uidLike(String value) =>
+          value.length >= 20 && value.length <= 128;
       String classify(Map<String, dynamic> data) {
         final tags = data['tags'] is List
             ? (data['tags'] as List).whereType<String>().toList()
@@ -592,7 +600,8 @@ class EconomyService {
         if (parentRole == 'owner') break;
       }
       final settingsOwnerUid = commissionSettings.ownerUid;
-      final ownerUid = settingsOwnerUid.length >= 5
+      final ownerUid =
+          settingsOwnerUid.length >= 5 && settingsOwnerUid.length <= 128
           ? settingsOwnerUid
           : (roleUids['owner'] ?? CommissionPlan.ownerPoolUid);
       roleUids['owner'] = ownerUid;
@@ -794,9 +803,18 @@ class EconomyService {
           'recipientName': recipientDisplayName,
           'giftName': gift.name,
           'giftQuantity': quantity,
-          'text': rebate > 0
-              ? 'sent ${gift.name} x$quantity to $recipientDisplayName (${total} coins) rebate $rebate'
-              : 'sent ${gift.name} x$quantity to $recipientDisplayName (${total} coins)',
+          // Message text is capped at 500 by rules: a very long
+          // legacy nickname in the line denied the whole gift.
+          // Only the chat line clips the name; recipientUid/name
+          // fields and the gift receipt keep the exact identity.
+          'text': () {
+            final name = recipientDisplayName.length <= 120
+                ? recipientDisplayName
+                : recipientDisplayName.substring(0, 120);
+            return rebate > 0
+                ? 'sent ${gift.name} x$quantity to $name (${total} coins) rebate $rebate'
+                : 'sent ${gift.name} x$quantity to $name (${total} coins)';
+          }(),
           'type': 'gift',
           'createdAt': FieldValue.serverTimestamp(),
         });

@@ -761,6 +761,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   /// already reserved by taps still in flight).
   String? tapGiftCombo() {
     if (!giftComboActive) return null;
+    final quotaBlockedUntil = _giftQuotaBlockedUntil;
+    if (quotaBlockedUntil != null &&
+        DateTime.now().isBefore(quotaBlockedUntil)) {
+      endGiftCombo();
+      return 'Gifts are unavailable right now. Today’s service limit '
+          'has been reached. Please try again later.';
+    }
     final cost = giftComboTapCost;
     final available = coins - _giftComboReservedCoins;
     if (cost > available) {
@@ -5199,19 +5206,35 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
             .collection('globalGiftBanners')
             .doc(key)
             .set({
+              // Banner rules cap names at 80, avatar at 500 and
+              // room name at 120: clip instead of silently losing
+              // the banner for a long legacy nickname/title.
               'senderUid': authUid ?? '',
-              'senderName': myProfile!.nickname,
-              'senderAvatarUrl': myProfile!.avatarUrl,
-              'senderZomeoId': myProfile!.zomeoId,
+              'senderName': myProfile!.nickname.length <= 80
+                  ? myProfile!.nickname
+                  : myProfile!.nickname.substring(0, 80),
+              'senderAvatarUrl': myProfile!.avatarUrl.length <= 500
+                  ? myProfile!.avatarUrl
+                  : '',
+              'senderZomeoId': myProfile!.zomeoId.length <= 20
+                  ? myProfile!.zomeoId
+                  : myProfile!.zomeoId.substring(0, 20),
               'recipientUid': recipientUid,
-              'recipientName': recipientName,
-              'recipientZomeoId': recipientMember?.zomeoId ?? '',
+              'recipientName': recipientName.length <= 80
+                  ? recipientName
+                  : recipientName.substring(0, 80),
+              'recipientZomeoId':
+                  (recipientMember?.zomeoId ?? '').length <= 20
+                  ? (recipientMember?.zomeoId ?? '')
+                  : (recipientMember?.zomeoId ?? '').substring(0, 20),
               'giftId': gift.id,
               'giftName': gift.name,
               'quantity': quantity,
               'coins': giftTotal,
               'roomId': room.id,
-              'roomName': room.title,
+              'roomName': room.title.length <= 120
+                  ? room.title
+                  : room.title.substring(0, 120),
               'roomNumber': room.roomNumber,
               'createdAt': FieldValue.serverTimestamp(),
             })
@@ -5341,6 +5364,22 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         quantity: capturedQuantity,
         token: token,
       );
+    }
+    // Balance for the WHOLE room first, like multi-select: a
+    // whole-room gift must never half-send and then fail on coins.
+    if (capturedGift != null) {
+      final wholeTotal =
+          capturedGift.price * capturedQuantity * recipients.length;
+      if (wholeTotal > coins) {
+        clearSeatSending(
+          recipients.map((m) => m.uid),
+          amountEach: capturedGift.price * capturedQuantity,
+        );
+        throw EconomyException(
+          'Not enough coins. You need '
+          '${formatNumber(wholeTotal - coins)} more.',
+        );
+      }
     }
     var sent = 0;
     try {
