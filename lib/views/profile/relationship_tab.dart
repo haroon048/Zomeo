@@ -6,12 +6,9 @@ import '../../models/relationship_model.dart';
 import '../../models/user_profile.dart';
 import '../../providers/app_state.dart';
 import '../../services/error_text.dart';
-import '../../services/profile_stats_service.dart';
 import '../../services/relationship_service.dart';
-import '../../services/social_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/relationship_banner.dart';
-import 'follows_screen.dart';
 import 'user_profile_screen.dart';
 
 class RelationshipTab extends StatefulWidget {
@@ -32,16 +29,12 @@ class _RelationshipTabState extends State<RelationshipTab> {
     final state = context.watch<AppState>();
     final me = state.myProfile;
     if (Firebase.apps.isEmpty) {
-      return _shell(
-        context,
-        state,
-        const Padding(
-          padding: EdgeInsets.symmetric(vertical: 36),
-          child: Text(
-            'The relationship system will be available after you log in.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Color(0xFFFFE6A3)),
-          ),
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 36),
+        child: Text(
+          'The relationship system will be available after you log in.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Color(0xFFFFE6A3)),
         ),
       );
     }
@@ -50,168 +43,27 @@ class _RelationshipTabState extends State<RelationshipTab> {
       builder: (context, ownerSnapshot) {
         final ownerRecords = ownerSnapshot.data ?? const [];
         if (me == null || me.uid == widget.profile.uid) {
-          return _shell(
-            context,
-            state,
-            _sections(
-              ownerRecords: ownerRecords,
-              viewerRecords: ownerRecords,
-              me: me,
-              loading: ownerSnapshot.connectionState == ConnectionState.waiting,
-              error: ownerSnapshot.hasError,
-            ),
+          return _sections(
+            ownerRecords: ownerRecords,
+            viewerRecords: ownerRecords,
+            me: me,
+            loading: ownerSnapshot.connectionState == ConnectionState.waiting,
+            error: ownerSnapshot.hasError,
           );
         }
         return StreamBuilder<List<RelationshipRecord>>(
           stream: _service.relationshipsStream(me.uid),
-          builder: (context, viewerSnapshot) => _shell(
-            context,
-            state,
-            _sections(
-              ownerRecords: ownerRecords,
-              viewerRecords: viewerSnapshot.data ?? const [],
-              me: me,
-              loading:
-                  ownerSnapshot.connectionState == ConnectionState.waiting ||
-                  viewerSnapshot.connectionState == ConnectionState.waiting,
-              error: ownerSnapshot.hasError || viewerSnapshot.hasError,
-            ),
+          builder: (context, viewerSnapshot) => _sections(
+            ownerRecords: ownerRecords,
+            viewerRecords: viewerSnapshot.data ?? const [],
+            me: me,
+            loading:
+                ownerSnapshot.connectionState == ConnectionState.waiting ||
+                viewerSnapshot.connectionState == ConnectionState.waiting,
+            error: ownerSnapshot.hasError || viewerSnapshot.hasError,
           ),
         );
       },
-    );
-  }
-
-  Widget _shell(BuildContext context, AppState state, Widget child) {
-    return Container(
-      color: const Color(0xFF211503),
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _stats(context),
-          const SizedBox(height: 20),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Honors',
-                  style: AppTheme.display(20, color: const Color(0xFFFFE6A3)),
-                ),
-              ),
-              const Icon(
-                Icons.edit_outlined,
-                color: Color(0xFFFFD66B),
-                size: 19,
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: _HonorBadge(level: widget.profile.level),
-          ),
-          const SizedBox(height: 20),
-          Container(
-            height: 38,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: const Color(0xFFC99A2E)),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Center(
-                    child: Text(
-                      'Profile',
-                      style: AppTheme.body(
-                        14,
-                        weight: FontWeight.w800,
-                        color: const Color(0xFFFFE6A3),
-                      ),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: Container(
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFFF2D59A), Color(0xFFE4BE78)],
-                      ),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      'Relationship',
-                      style: AppTheme.body(
-                        14,
-                        weight: FontWeight.w900,
-                        color: const Color(0xFF3A2708),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-          child,
-        ],
-      ),
-    );
-  }
-
-  Widget _stats(BuildContext context) {
-    final uid = widget.profile.uid;
-    Widget stat(Stream<int> stream, String label, String tab) {
-      return Expanded(
-        child: InkWell(
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => ProfileStatsScreen(
-                initialTab: tab,
-                uid: uid,
-                ownerName: widget.profile.nickname,
-              ),
-            ),
-          ),
-          borderRadius: BorderRadius.circular(12),
-          child: StreamBuilder<int>(
-            stream: Firebase.apps.isEmpty ? null : stream,
-            builder: (_, snapshot) => Column(
-              children: [
-                Text(
-                  snapshot.hasError ? '—' : '${snapshot.data ?? 0}',
-                  style: AppTheme.display(21, color: Colors.white),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  label,
-                  style: AppTheme.body(
-                    12.5,
-                    weight: FontWeight.w700,
-                    color: const Color(0xFFFFE6A3),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Row(
-      children: [
-        stat(
-          ProfileStatsService()
-              .visitorsStream(uid)
-              .map((items) => items.length),
-          'Visitors',
-          'Visitors',
-        ),
-        stat(SocialService().followingCountStream(uid), 'Following', 'Follow'),
-        stat(SocialService().followersCountStream(uid), 'Followers', 'Fans'),
-      ],
     );
   }
 
@@ -525,21 +377,5 @@ class _RelationshipTabState extends State<RelationshipTab> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
-  }
-}
-
-class _HonorBadge extends StatelessWidget {
-  final int level;
-
-  const _HonorBadge({required this.level});
-
-  @override
-  Widget build(BuildContext context) {
-    return Image.asset(
-      'assets/relationship/honors_badge.png',
-      width: 86,
-      height: 66,
-      fit: BoxFit.contain,
-    );
   }
 }

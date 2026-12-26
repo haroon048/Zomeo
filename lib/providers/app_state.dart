@@ -2940,6 +2940,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     int? seatIndex,
     bool? muted,
     bool? chatMuted,
+    String? equippedFrameId,
+    String? equippedSeatFrameId,
+    String? equippedMicWaveId,
+    String? equippedVehicleId,
+    String? equippedEntryId,
     String? avatarUrl,
     String? avatarPreset,
   }) {
@@ -2954,11 +2959,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       muted: muted ?? member.muted,
       chatMuted: chatMuted ?? member.chatMuted,
       online: member.online,
-      equippedFrameId: member.equippedFrameId,
-      equippedSeatFrameId: member.equippedSeatFrameId,
-      equippedMicWaveId: member.equippedMicWaveId,
-      equippedVehicleId: member.equippedVehicleId,
-      equippedEntryId: member.equippedEntryId,
+      equippedFrameId: equippedFrameId ?? member.equippedFrameId,
+      equippedSeatFrameId: equippedSeatFrameId ?? member.equippedSeatFrameId,
+      equippedMicWaveId: equippedMicWaveId ?? member.equippedMicWaveId,
+      equippedVehicleId: equippedVehicleId ?? member.equippedVehicleId,
+      equippedEntryId: equippedEntryId ?? member.equippedEntryId,
       vipTier: member.vipTier,
       svipTier: member.svipTier,
       goldenId: member.goldenId,
@@ -2968,7 +2973,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       seatSinceAt: member.seatSinceAt,
       reactionEmoji: member.reactionEmoji,
       reactionAt: member.reactionAt,
+      speakingLevel: member.speakingLevel,
+      speakingAt: member.speakingAt,
       tags: member.tags,
+      familyId: member.familyId,
     );
   }
 
@@ -3047,6 +3055,15 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
             (member) => member.uid == authUid
                 ? _copyMember(
                     member,
+                    // Own mic seat/chat frame is the live profile
+                    // frame, never the join-time member snapshot:
+                    // equipping in Store/My Dress must show on the
+                    // seat at once, even before decor sync lands.
+                    equippedFrameId: profile.equippedFrameId,
+                    equippedSeatFrameId: profile.equippedSeatFrameId,
+                    equippedMicWaveId: profile.equippedMicWaveId,
+                    equippedVehicleId: profile.equippedVehicleId,
+                    equippedEntryId: profile.equippedEntryId,
                     avatarUrl: profile.avatarUrl,
                     avatarPreset: profile.avatarPreset,
                   )
@@ -5269,7 +5286,46 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       avatarUrl: myProfile!.avatarUrl,
       vipTier: me.vipTier,
       svipTier: me.svipTier,
+      goldenId: me.goldenId,
+      zomeoId: me.zomeoId,
+      tags: me.tags,
     );
+    // Patch the live seat/member lists at once: the mic seat reads
+    // `seats`, not myProfile, so without this an equip/unequip only
+    // appeared after the member snapshot round-trip (or not at all
+    // when decor sync was denied), and the seat kept the old frame.
+    final uid = authUid;
+    if (uid != null && uid.isNotEmpty) {
+      seats = seats
+          .map(
+            (seat) => seat != null && seat.uid == uid
+                ? seat.copyWith(
+                    equippedFrameId: myProfile!.equippedFrameId,
+                    equippedSeatFrameId: myProfile!.equippedSeatFrameId,
+                    equippedMicWaveId: myProfile!.equippedMicWaveId,
+                    equippedVehicleId: myProfile!.equippedVehicleId,
+                    equippedEntryId: myProfile!.equippedEntryId,
+                  )
+                : seat,
+          )
+          .toList();
+      RoomMember patch(RoomMember member) => member.uid == uid
+          ? _copyMember(
+              member,
+              equippedFrameId: myProfile!.equippedFrameId,
+              equippedSeatFrameId: myProfile!.equippedSeatFrameId,
+              equippedMicWaveId: myProfile!.equippedMicWaveId,
+              equippedVehicleId: myProfile!.equippedVehicleId,
+              equippedEntryId: myProfile!.equippedEntryId,
+            )
+          : member;
+      roomMembers = roomMembers.map(patch).toList();
+      _lastRawMembers = _lastRawMembers.map(patch).toList();
+      final room = currentRoom;
+      if (room != null && room.isReal) {
+        unawaited(roomService.syncMemberDecor(room.id, myProfile!));
+      }
+    }
     notifyListeners();
   }
 

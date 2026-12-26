@@ -3245,6 +3245,7 @@ class _RoomScreenState extends State<RoomScreen> {
         user != null &&
         (cpUids.contains(user.uid) ||
             user.equippedFrameId.isNotEmpty ||
+            user.equippedSeatFrameId.isNotEmpty ||
             user.svipTier >= 1 ||
             user.vipTier >= 1);
     Widget avatarCore;
@@ -3258,12 +3259,20 @@ class _RoomScreenState extends State<RoomScreen> {
         height: seatBoxH + 8,
       );
     } else {
-      // One frame at a time on a seat: equipped frame first,
-      // else SVIP, else VIP -- all in seat-crop mode.
+      // One frame at a time on a seat: the frame actually
+      // equipped on the ID first (Store/official frame, then a
+      // seat frame), CP matching frame only when nothing is
+      // equipped, else SVIP/VIP tier -- all in seat-crop mode.
+      // CP used to override the equipped frame, so a CP user who
+      // equipped a frame never saw it on the mic seat.
       final isCp = cpUids.contains(user.uid);
-      final effectiveFrameId = isCp
+      final effectiveFrameId = user.equippedFrameId.isNotEmpty
+          ? user.equippedFrameId
+          : user.equippedSeatFrameId.isNotEmpty
+          ? user.equippedSeatFrameId
+          : isCp
           ? 'cp-matching-frame'
-          : user.equippedFrameId;
+          : '';
       avatarCore = AvatarWidget(
         user: user,
         frameId: effectiveFrameId,

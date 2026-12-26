@@ -107,6 +107,14 @@ class RelationshipBanner extends StatelessWidget {
           child: Stack(
             clipBehavior: Clip.none,
             children: [
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: Image.asset(d.asset, fit: BoxFit.fill),
+                ),
+              ),
+              // DPs above the card artwork so each ID's equipped
+              // frame shows whole around the DP, not hidden under
+              // the card art.
               _dp(owner, null, d.leftCx * width, d.cy * height, hole),
               _dp(
                 partner,
@@ -114,11 +122,6 @@ class RelationshipBanner extends StatelessWidget {
                 d.rightCx * width,
                 d.cy * height,
                 hole,
-              ),
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: Image.asset(d.asset, fit: BoxFit.fill),
-                ),
               ),
               _name(owner, d.leftCx * width, d.cy * height + hole / 2, width),
               _name(
@@ -142,7 +145,7 @@ class RelationshipBanner extends StatelessWidget {
     double cy,
     double hole,
   ) {
-    final size = hole * 1.04;
+    final size = hole;
     return Positioned(
       left: cx - size / 2,
       top: cy - size / 2,
@@ -164,7 +167,21 @@ class RelationshipBanner extends StatelessWidget {
                   size: size * 0.42,
                 ),
               )
-            : AvatarWidget(user: relationshipAppUser(profile), size: size),
+            // The equipped frame on each ID shows here too, around
+            // the DP inside the card's own circle. AvatarWidget
+            // size is the DP diameter; the OverflowBox gives the
+            // frame art its full 1.62x box so it is not shrunk
+            // into the hole. No frame equipped: plain DP / tier
+            // frame exactly as on the profile.
+            : OverflowBox(
+                maxWidth: size * 1.62,
+                maxHeight: size * 1.62,
+                child: AvatarWidget(
+                  user: relationshipAppUser(profile),
+                  size: size,
+                  framed: true,
+                ),
+              ),
       ),
     );
   }

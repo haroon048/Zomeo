@@ -10,7 +10,12 @@ import 'package:zomeo/models/user_profile.dart';
 import 'package:zomeo/services/relationship_service.dart';
 import 'package:zomeo/widgets/relationship_banner.dart';
 
-UserProfile profile(String uid, String name, String preset) => UserProfile(
+UserProfile profile(
+  String uid,
+  String name,
+  String preset, {
+  String equippedFrameId = '',
+}) => UserProfile(
   uid: uid,
   email: '',
   nickname: name,
@@ -20,6 +25,7 @@ UserProfile profile(String uid, String name, String preset) => UserProfile(
   bio: '',
   isAnonymous: false,
   avatarPreset: preset,
+  equippedFrameId: equippedFrameId,
 );
 
 void main() {
@@ -67,7 +73,12 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final key = GlobalKey();
-    final owner = profile('owner', 'Haroon', 'preset-1');
+    final owner = profile(
+      'owner',
+      'Haroon',
+      'preset-1',
+      equippedFrameId: 'joker-frame',
+    );
     await tester.pumpWidget(
       MaterialApp(
         home: RepaintBoundary(
@@ -147,7 +158,7 @@ void main() {
     await tester.runAsync(() async {
       await Future<void>.delayed(const Duration(milliseconds: 500));
     });
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('62'), findsOneWidget);
     final assets = tester
         .widgetList<Image>(find.byType(Image))
@@ -156,6 +167,22 @@ void main() {
     expect(assets, contains('assets/relationship/cp_panel.png'));
     expect(assets, contains('assets/relationship/brother_panel.png'));
     expect(assets, contains('assets/relationship/sister_panel.png'));
+    // Equipped ID frame shows on the relationship card DP.
+    expect(assets, contains('assets/frames/joker-frame.png'));
+    // Tab cleanup: no duplicate stats/Honors/fake toggle shell.
+    final tabSource = File(
+      'lib/views/profile/relationship_tab.dart',
+    ).readAsStringSync();
+    expect(tabSource, isNot(contains('_shell')));
+    expect(tabSource, isNot(contains('Honors')));
+    // Mic seat: equipped frame wins over CP matching frame.
+    final roomSource = File(
+      'lib/views/room/room_screen.dart',
+    ).readAsStringSync();
+    expect(
+      roomSource.indexOf('user.equippedFrameId.isNotEmpty'),
+      lessThan(roomSource.indexOf("'cp-matching-frame'")),
+    );
     expect(find.text('Days'), findsNWidgets(3));
     expect(find.text('Prince'), findsOneWidget);
     await tester.runAsync(() async {
