@@ -418,7 +418,7 @@ return (gift.commissionUids.get('owner', '') == uid ? gift.commissionAmounts.get
 }
 function commissionWalletPath(uid) { return /databases/$(database)/documents/commissionWallets/$(uid); }
 function commissionEntryPath(id) { return /databases/$(database)/documents/commissionEntries/$(id); }
-function validHierarchyLink(uid) {
+function validHierarchyLink() {
 return nd().get('hierarchyRole', '') is string
 && nd().get('hierarchyRole', '') in ['', 'owner','globalmanager','manager','superadmin','admin','bd','agency','host']
 && nd().get('hierarchyParentUid', '') is string
@@ -871,7 +871,7 @@ allow update: if isSelf(uid)
 && getAfter(/databases/$(database)/documents/zomeoIds/$(nd().zomeoId)).data.uid == uid;
 allow update: if canManageUser(uid)
 && ak().hasOnly(['tags','agencyId','bdId','hierarchyRole','hierarchyParentUid','hierarchyParentRole','updatedAt'])
-&& validHierarchyLink(uid)
+&& validHierarchyLink()
 && nd().get('tags',[]) is list
 && (isGlobalManager()
 || (('Global Manager' in od().get('tags', []))
@@ -918,14 +918,14 @@ allow update: if canManageUser(uid)
 == od().get('bdId','')));
 allow update: if isGlobalManager()
 && ak().hasOnly(['zomeoId','hostAgencyId','agencyId','bdId','tags','hierarchyRole','hierarchyParentUid','hierarchyParentRole','updatedAt'])
-&& validHierarchyLink(uid)
+&& validHierarchyLink()
 && (!ak().hasAny(['zomeoId'])
 || (nd().zomeoId.matches('^[1-9][0-9]{3,11}$')
 && existsAfter(/databases/$(database)/documents/zomeoIds/$(nd().zomeoId))
 && getAfter(/databases/$(database)/documents/zomeoIds/$(nd().zomeoId)).data.uid == uid));
 allow update: if isAgencyOwner()
 && ak().hasOnly(['hostAgencyId','tags','hierarchyRole','hierarchyParentUid','hierarchyParentRole','updatedAt'])
-&& validHierarchyLink(uid)
+&& validHierarchyLink()
 && (
 (
 isAgencyManagerOfHost(uid)
@@ -958,7 +958,7 @@ nd().get('hostAgencyId','') == ''
 );
 allow update: if signedIn() && uid != au()
 && ak().hasOnly(['hierarchyRole','hierarchyParentUid','hierarchyParentRole','updatedAt'])
-&& validHierarchyLink(uid)
+&& validHierarchyLink()
 && (isGlobalManager() || actorCanCreateRole(nd().get('hierarchyRole', ''))
 || nd().get('hierarchyRole', '') == '');
 allow update: if isGlobalManager()
