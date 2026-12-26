@@ -8,6 +8,12 @@ class WithdrawalRequest {
   final String accountTitle;
   final String status;
   final String adminNote;
+
+  /// Coin Seller account this withdrawal goes through
+  /// (20,000 Diamonds = $1). Empty on old requests.
+  final String coinSellerUid;
+  final String coinSellerName;
+  final String coinSellerZomeoId;
   final DateTime? createdAt;
 
   const WithdrawalRequest({
@@ -20,10 +26,18 @@ class WithdrawalRequest {
     required this.accountTitle,
     required this.status,
     this.adminNote = '',
+    this.coinSellerUid = '',
+    this.coinSellerName = '',
+    this.coinSellerZomeoId = '',
     this.createdAt,
   });
 
   static const int minimumBeans = 1000;
+
+  /// Withdraw rate: 20,000 Diamonds = $1.
+  static const int diamondsPerDollar = 20000;
+
+  double get usdValue => beansAmount / diamondsPerDollar;
   static const List<String> methods = ['Easypaisa', 'JazzCash', 'Bank'];
 
   static String? validate({
@@ -35,13 +49,13 @@ class WithdrawalRequest {
   }) {
     if (!methods.contains(method)) return 'Choose a payout method.';
     if (beansAmount < minimumBeans) {
-      return 'Minimum withdrawal request is $minimumBeans beans.';
+      return 'Minimum withdrawal request is $minimumBeans diamonds.';
     }
     if (beansAmount > availableBeans) {
-      return 'You do not have enough beans for this request.';
+      return 'You do not have enough diamonds for this request.';
     }
     final digits = accountLastDigits.trim();
-    if (digits.length != 4 || int.tryParse(digits) == null) {
+    if (!RegExp(r'^\d{4}$').hasMatch(digits)) {
       return 'Enter only the last 4 digits of the account.';
     }
     if (accountTitle.trim().length < 3) {
@@ -62,6 +76,9 @@ class WithdrawalRequest {
       accountTitle: data['accountTitle'] as String? ?? '',
       status: data['status'] as String? ?? 'pending',
       adminNote: data['adminNote'] as String? ?? '',
+      coinSellerUid: data['coinSellerUid'] as String? ?? '',
+      coinSellerName: data['coinSellerName'] as String? ?? '',
+      coinSellerZomeoId: '${data['coinSellerZomeoId'] ?? ''}',
       createdAt: created is DateTime ? created : null,
     );
   }

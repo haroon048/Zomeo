@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/salary_plan.dart';
+import '../../models/withdrawal_request.dart';
 import '../../models/user_profile.dart';
 import '../../providers/app_state.dart';
 import '../../services/coin_seller_service.dart';
@@ -460,6 +461,14 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
                   ],
                 ),
                 PanelCard(
+                  title: 'Withdrawal Requests',
+                  subtitle:
+                      '20,000 Diamond = \$1 • approve only after paying '
+                      'the user, reject returns the diamonds',
+                  icon: Icons.account_balance_wallet_outlined,
+                  children: [_withdrawalsList(state, profile?.uid ?? '')],
+                ),
+                PanelCard(
                   title: 'Recent Sales',
                   subtitle: 'Your latest coin recharges and VIP grants',
                   icon: Icons.receipt_long_outlined,
@@ -471,6 +480,173 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
         ),
       ),
     );
+  }
+
+  Widget _withdrawalsList(AppState state, String sellerUid) {
+    if (sellerUid.isEmpty) {
+      return Text(
+        'Sign in to see withdrawal requests.',
+        style: AppTheme.body(13, color: AppTheme.muted),
+      );
+    }
+    return StreamBuilder<List<WithdrawalRequest>>(
+      stream: state.phase5Service.coinSellerWithdrawalsStream(sellerUid),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Text(
+            'Withdrawal requests could not load. Publish the '
+            'latest Firestore rules.',
+            style: AppTheme.body(13, color: AppTheme.muted),
+          );
+        }
+        if (!snapshot.hasData) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppTheme.gold),
+          );
+        }
+        if (snapshot.data!.isEmpty) {
+          return Text(
+            'No withdrawal requests yet.',
+            style: AppTheme.body(13, color: AppTheme.muted),
+          );
+        }
+        return Column(
+          children: snapshot.data!.map((item) {
+            final pending = item.status == 'pending';
+            return Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppTheme.card2,
+                border: Border.all(color: AppTheme.line),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.diamond,
+                        size: 18,
+                        color: Color(0xFF64B5F6),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          '${_num(item.beansAmount)} diamonds • '
+                          '${DollarMath.usdFromBeans(item.beansAmount)}',
+                          style: AppTheme.body(14, weight: FontWeight.w900),
+                        ),
+                      ),
+                      Text(
+                        item.status,
+                        style: AppTheme.body(
+                          12,
+                          weight: FontWeight.w800,
+                          color: AppTheme.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${item.nickname} • ${item.method} '
+                    '••••${item.accountLastDigits} • ${item.accountTitle}',
+                    style: AppTheme.body(
+                      12.5,
+                      weight: FontWeight.w600,
+                      color: AppTheme.muted,
+                    ),
+                  ),
+                  if (pending) ...[
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: GoldButton(
+                            label: 'Approve',
+                            small: true,
+                            onPressed: _busy
+                                ? null
+                                : () => _reviewWithdrawal(
+                                    state,
+                                    item,
+                                    'approved',
+                                  ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: GoldButton(
+                            label: 'Reject',
+                            small: true,
+                            onPressed: _busy
+                                ? null
+                                : () => _reviewWithdrawal(
+                                    state,
+                                    item,
+                                    'rejected',
+                                  ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            );
+          }).toList(),
+        );
+      },
+    );
+  }
+
+  Future<void> _reviewWithdrawal(
+    AppState state,
+    WithdrawalRequest item,
+    String status,
+  ) async {
+    final ok = await _confirm(
+      status == 'approved' ? 'Approve withdrawal?' : 'Reject withdrawal?',
+      status == 'approved'
+          ? 'Approve only after you have paid ${item.nickname} '
+                '${DollarMath.usdFromBeans(item.beansAmount)} for '
+                '${_num(item.beansAmount)} diamonds. The app does '
+                'not send the money.'
+          : 'Rejecting returns ${_num(item.beansAmount)} diamonds '
+                'to ${item.nickname}.',
+    );
+    if (!ok || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await state.phase5Service.reviewWithdrawal(
+        requestId: item.id,
+        adminUid: state.myProfile?.uid ?? '',
+        status: status,
+        note: status == 'approved'
+            ? 'Paid by Coin Seller'
+            : 'Rejected by Coin Seller',
+        ownerUid: item.uid,
+        beansAmount: item.beansAmount,
+      );
+      if (!mounted) return;
+      setState(
+        () => _message = status == 'approved'
+            ? 'Withdrawal approved.'
+            : 'Withdrawal rejected, diamonds returned.',
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(
+        () => _message = friendlyErrorText(
+          'Withdrawal could not be updated',
+          error,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Widget _moveCoinsCard(AppState state) {

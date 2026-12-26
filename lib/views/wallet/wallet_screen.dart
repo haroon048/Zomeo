@@ -9,6 +9,7 @@ import '../../providers/app_state.dart';
 import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/pro_widgets.dart';
+import 'diamond_exchange_screen.dart';
 import 'feedback_screen.dart';
 import 'transactions_screen.dart';
 import 'withdraw_screen.dart';
@@ -31,7 +32,6 @@ class _WalletScreenState extends State<WalletScreen> {
     for (final r in DepositReward.sheet)
       (r.totalCoins, '\$${r.depositUsd} • ${r.vipReward}'),
   ];
-  static const _exchanges = <int>[50, 100, 500, 1000, 10000, 50000];
 
   @override
   void initState() {
@@ -425,43 +425,51 @@ class _WalletScreenState extends State<WalletScreen> {
 
   List<Widget> _diamondBody(AppState state) {
     return [
-      for (final amount in _exchanges) ...[
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      GestureDetector(
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const DiamondExchangeScreen()),
+        ),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
           decoration: BoxDecoration(
-            color: AppTheme.card,
+            gradient: const LinearGradient(
+              colors: [Color(0xFF3D060C), Color(0xFF7A0E18), Color(0xFF3D060C)],
+            ),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppTheme.gold.withValues(alpha: 0.45)),
+            border: Border.all(color: AppTheme.gold.withValues(alpha: 0.85)),
           ),
           child: Row(
             children: [
-              const Icon(Icons.diamond, color: Color(0xFF42A5F5), size: 24),
-              const SizedBox(width: 8),
+              const Icon(Icons.diamond, color: Color(0xFF64B5F6), size: 36),
+              const SizedBox(width: 12),
               Expanded(
-                child: Text(
-                  state.formatNumber(amount),
-                  style: AppTheme.body(18, weight: FontWeight.w900),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Diamond Exchange',
+                      style: AppTheme.display(19, color: AppTheme.gold2),
+                    ),
+                    Text(
+                      '2 Diamond = 1 Coin • coins add to your balance',
+                      style: AppTheme.body(
+                        12,
+                        weight: FontWeight.w600,
+                        color: AppTheme.muted,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              _exchangeButton(
-                state.formatNumber(amount),
-                const Color(0xFFE8A00C),
-                () => _exchange(state, amount),
-              ),
-              const SizedBox(width: 8),
-              _exchangeButton(
-                state.formatNumber((amount * 1.05).round()),
-                const Color(0xFFE65100),
-                () => _exchange(state, amount),
-              ),
+              const Icon(Icons.chevron_right, color: AppTheme.gold2),
             ],
           ),
         ),
-        const SizedBox(height: 10),
-      ],
+      ),
+      const SizedBox(height: 12),
       Text(
-        'Note: Diamond exchange will open when real recharge and payout '
-        'are live. Your diamonds stay safe in your wallet.',
+        'Withdraw rate: 20,000 Diamond = \$1, through a Coin Seller '
+        'account.',
         style: AppTheme.body(12, color: AppTheme.muted),
       ),
       const SizedBox(height: 12),
@@ -475,57 +483,6 @@ class _WalletScreenState extends State<WalletScreen> {
       const SizedBox(height: 10),
       _linksRow(state),
     ];
-  }
-
-  void _exchange(AppState state, int amount) {
-    if (state.beans < amount) {
-      _honest(
-        'Not enough diamonds',
-        'You have ${state.formatNumber(state.beans)} diamonds. '
-            'Receive gifts in rooms to earn more.',
-      );
-    } else {
-      _honest(
-        'Exchange is not live yet',
-        'Diamond to gold exchange will open with real recharge. '
-            'No diamonds were deducted.',
-      );
-    }
-  }
-
-  Widget _exchangeButton(String label, Color color, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const CoinIcon(size: 17),
-              const SizedBox(width: 2),
-              Text(label, style: AppTheme.body(14, weight: FontWeight.w800)),
-            ],
-          ),
-          const SizedBox(height: 3),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-            decoration: BoxDecoration(
-              color: const Color(0xFF5B9BD5),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Text(
-              'Recharge',
-              style: AppTheme.body(
-                10.5,
-                weight: FontWeight.w700,
-                color: Colors.white,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 
   Widget _serviceRow(IconData icon, String label, VoidCallback? onTap) {

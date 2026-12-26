@@ -1614,8 +1614,16 @@ existsAfter(giftPath(nd().relatedId))
 'follow', 'moment_like', 'moment_comment', 'private_message',
 'family_join', 'family_summon', 'gift_received', 'support_reply',
 'relationship_request', 'relationship_accepted', 'agency_reward',
-'coin_recharge'
+'coin_recharge', 'withdrawal_request'
 ]
+&& (
+nd().type != 'withdrawal_request'
+|| (existsAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().relatedId))
+&& getAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().relatedId)).data.uid
+== au()
+&& getAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().relatedId)).data.coinSellerUid
+== recipientUid)
+)
 && (
 nd().type != 'coin_recharge'
 || (existsAfter(coinSellerSalePath(nd().relatedId))
@@ -2303,6 +2311,30 @@ allow update: if signedIn()
 != od().get('lastTransactionId', '')
 && (
 isSelf(uid)
+&& ak().hasOnly([
+'coins', 'beans', 'lastTransactionId', 'updatedAt'
+])
+&& newLedger(nd().lastTransactionId)
+&& getAfter(ledgerPath(nd().lastTransactionId)).data.uid == uid
+&& getAfter(ledgerPath(nd().lastTransactionId)).data.type == 'diamond_exchange'
+&& getAfter(ledgerPath(nd().lastTransactionId)).data.amountBeans
+in [-1000, -2000, -5000, -10000, -20000, -50000, -100000, -200000, -500000, -1000000]
+&& getAfter(ledgerPath(nd().lastTransactionId)).data.amountCoins
+== -getAfter(ledgerPath(nd().lastTransactionId)).data.amountBeans / 2
+&& nd().coins == od().get('coins', 0)
++ getAfter(ledgerPath(nd().lastTransactionId)).data.amountCoins
+&& nd().beans == od().get('beans', 0)
++ getAfter(ledgerPath(nd().lastTransactionId)).data.amountBeans
+&& nd().beans >= 0
+);
+allow update: if signedIn()
+&& nd().get('uid', uid) == uid
+&& nd().get('createdAt', null)
+== od().get('createdAt', null)
+&& nd().lastTransactionId
+!= od().get('lastTransactionId', '')
+&& (
+isSelf(uid)
 && isAgencyOwner()
 && newLedger(nd().lastTransactionId)
 && getAfter(ledgerPath(nd().lastTransactionId)).data.uid == uid
@@ -2407,7 +2439,9 @@ allow update: if signedIn()
 && nd().lastTransactionId
 != od().get('lastTransactionId', '')
 && (
-isAdmin()
+(isAdmin()
+|| (isCoinSeller()
+&& getAfter(/databases/$(database)/documents/withdrawalRequests/$(getAfter(ledgerPath(nd().lastTransactionId)).data.relatedId)).data.get('coinSellerUid', '') == au()))
 && ak().hasOnly([
 'beans', 'lastTransactionId', 'updatedAt'
 ])
@@ -2624,6 +2658,23 @@ allow create: if signedIn()
 && nd().label.size() >= 1
 && nd().label.size() <= 140
 && (
+nd().type == 'diamond_exchange'
+&& isSelf(nd().uid)
+&& ledgerId == nd().relatedId
+&& nd().amountBeans
+in [-1000, -2000, -5000, -10000, -20000, -50000, -100000, -200000, -500000, -1000000]
+&& nd().amountCoins == -nd().amountBeans / 2
+&& getAfter(walletPath(nd().uid)).data.get('lastTransactionId', '') == ledgerId
+);
+allow create: if signedIn()
+&& kh([
+'uid', 'type', 'label', 'amountCoins', 'amountBeans',
+'relatedId', 'createdAt'
+])
+&& nd().label is string
+&& nd().label.size() >= 1
+&& nd().label.size() <= 140
+&& (
 nd().type == 'withdrawal_hold'
 && isSelf(nd().uid)
 && ledgerId == nd().relatedId
@@ -2677,7 +2728,9 @@ allow create: if signedIn()
 && nd().label.size() <= 140
 && (
 nd().type == 'withdrawal_refund'
-&& isAdmin()
+&& (isAdmin()
+|| (isCoinSeller()
+&& getAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().relatedId)).data.get('coinSellerUid', '') == au()))
 && ledgerId == nd().relatedId + '_refund'
 && nd().amountCoins == 0
 && nd().amountBeans >= 1000
@@ -3286,10 +3339,12 @@ allow delete: if false;
 }
 match /withdrawalRequests/{requestId} {
 allow get: if (signedIn()
-&& (resource == null || od().uid == au()))
+&& (resource == null || od().uid == au()
+|| od().get('coinSellerUid', '') == au()))
 || isAdmin()
 || (resource != null && isAgencyManagerOfHost(od().uid));
-allow list: if (signedIn() && od().uid == au())
+allow list: if (signedIn()
+&& (od().uid == au() || od().get('coinSellerUid', '') == au()))
 || isAdmin()
 || isAgencyManagerOfHost(od().uid);
 allow create: if notSuspended()
@@ -3297,7 +3352,8 @@ allow create: if notSuspended()
 && kh([
 'uid', 'nickname', 'beansAmount', 'method',
 'accountLastDigits', 'accountTitle', 'status', 'adminNote',
-'reviewedBy', 'createdAt', 'updatedAt'
+'reviewedBy', 'coinSellerUid', 'coinSellerName',
+'coinSellerZomeoId', 'createdAt', 'updatedAt'
 ])
 && nd().uid == au()
 && nd().nickname == profileData(au()).get('nickname', '')
@@ -3314,8 +3370,19 @@ allow create: if notSuspended()
 && nd().status == 'pending'
 && nd().adminNote == ''
 && nd().reviewedBy == ''
+&& nd().coinSellerUid is string
+&& nd().coinSellerUid != au()
+&& exists(/databases/$(database)/documents/users/$(nd().coinSellerUid))
+&& profileData(nd().coinSellerUid).get('tags', []) is list
+&& ('Coin Seller' in profileData(nd().coinSellerUid).get('tags', [])
+|| 'Coin Seller VIP' in profileData(nd().coinSellerUid).get('tags', []))
+&& nd().coinSellerName
+== storedText(profileData(nd().coinSellerUid), 'nickname')
+&& nd().coinSellerZomeoId
+== storedIdText(profileData(nd().coinSellerUid), 'zomeoId')
 && getAfter(walletPath(au())).data.lastTransactionId == requestId;
-allow update: if isAdmin()
+allow update: if (isAdmin()
+|| (isCoinSeller() && od().get('coinSellerUid', '') == au()))
 && od().status == 'pending'
 && ak().hasOnly([
 'status', 'adminNote', 'reviewedBy', 'reviewedAt', 'updatedAt'

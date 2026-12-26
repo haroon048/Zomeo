@@ -1,13 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/app_localization.dart';
 import '../../models/salary_plan.dart';
+import '../../models/user_profile.dart';
 import '../../models/withdrawal_request.dart';
 import '../../providers/app_state.dart';
+import '../../services/diamond_exchange_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/pro_widgets.dart';
 import '../../widgets/gold_button.dart';
 
+/// Withdraw diamonds through a Coin Seller account
+/// (client voice, Dec 26, 2026): rate 20,000 Diamond = $1,
+/// the Coin Seller accounts show inside Withdraw and the user
+/// selects one. Diamonds are held on submit; the Coin Seller
+/// approves after paying the user, or rejects and the diamonds
+/// return. In-app payout is not live yet.
 class WithdrawScreen extends StatefulWidget {
   const WithdrawScreen({super.key});
 
@@ -19,8 +29,12 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
   final _amountCtrl = TextEditingController();
   final _digitsCtrl = TextEditingController();
   final _titleCtrl = TextEditingController();
+  final _exchange = DiamondExchangeService();
   String _method = WithdrawalRequest.methods.first;
   bool _sending = false;
+  UserProfile? _coinSeller;
+  late final Future<List<UserProfile>> _sellersFuture = _exchange
+      .coinSellerAccounts();
 
   @override
   void dispose() {
@@ -29,6 +43,9 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
     _titleCtrl.dispose();
     super.dispose();
   }
+
+  int get _amount =>
+      int.tryParse(_amountCtrl.text.replaceAll(',', '').trim()) ?? 0;
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +56,7 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
         backgroundColor: AppTheme.bg,
         elevation: 0,
         foregroundColor: AppTheme.text,
-        title: Text('Withdraw', style: AppTheme.display(20)),
+        title: Text('Withdraw'.tr, style: AppTheme.display(20)),
       ),
       body: ProBackground(
         child: ListView(
@@ -50,25 +67,56 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
               decoration: BoxDecoration(
                 gradient: AppTheme.balanceGradient,
                 borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppTheme.gold.withValues(alpha: 0.7)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    '${state.formatNumber(state.beans)} beans • '
-                    '${DollarMath.usdFromBeans(state.beans)}',
-                    style: AppTheme.display(26).copyWith(color: Colors.white),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.diamond,
+                        color: Color(0xFF64B5F6),
+                        size: 26,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '${state.formatNumber(state.beans)} diamonds • '
+                          '${DollarMath.usdFromBeans(state.beans)}',
+                          style: AppTheme.display(
+                            24,
+                          ).copyWith(color: Colors.white),
+                        ),
+                      ),
+                    ],
                   ),
+                  const SizedBox(height: 6),
                   Text(
-                    'Withdrawal payout is not live yet. You can submit a '
-                    'request for review; no money is sent and beans are not '
-                    'deducted until trusted payout setup is complete.',
+                    '20,000 Diamond = \$1',
+                    style: AppTheme.body(
+                      15,
+                      weight: FontWeight.w900,
+                      color: AppTheme.gold2,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Select a Coin Seller account below. Your diamonds '
+                    'are held when you submit; the Coin Seller pays '
+                    'you and approves, or rejects and the diamonds '
+                    'return to your wallet. In-app payout is not live '
+                    'yet, so no money is sent inside the app.',
                     style: AppTheme.body(13, color: Colors.white70),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 16),
+            Text('Coin Seller'.tr, style: AppTheme.display(16)),
+            const SizedBox(height: 10),
+            _coinSellerAccounts(state),
+            const SizedBox(height: 18),
             Text('Request withdrawal', style: AppTheme.display(16)),
             const SizedBox(height: 10),
             Wrap(
@@ -86,15 +134,21 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
             TextField(
               controller: _amountCtrl,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Beans amount',
-                hintText: 'Minimum 1000 beans',
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: 'Diamonds amount',
+                hintText: 'Minimum ${WithdrawalRequest.minimumBeans} diamonds',
+                suffixText: _amount > 0
+                    ? '= ${DollarMath.usdFromBeans(_amount)}'
+                    : null,
               ),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: _digitsCtrl,
               keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               maxLength: 4,
               decoration: const InputDecoration(
                 labelText: 'Account last 4 digits only',
@@ -158,7 +212,11 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
                               children: [
                                 Expanded(
                                   child: Text(
-                                    '${item.beansAmount} beans • ${item.method} '
+                                    '${state.formatNumber(item.beansAmount)} '
+                                    'diamonds • '
+                                    '${DollarMath.usdFromBeans(item.beansAmount)}'
+                                    '${item.coinSellerName.isEmpty ? '' : ' • Coin Seller ${item.coinSellerName}'}'
+                                    '\n${item.method} '
                                     '••••${item.accountLastDigits}',
                                     style: AppTheme.body(
                                       13,
@@ -188,15 +246,115 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
     );
   }
 
+  Widget _coinSellerAccounts(AppState state) {
+    return FutureBuilder<List<UserProfile>>(
+      future: _sellersFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppTheme.gold),
+          );
+        }
+        final sellers = (snapshot.data ?? const <UserProfile>[])
+            .where((seller) => seller.uid != state.myProfile?.uid)
+            .toList();
+        if (snapshot.hasError || sellers.isEmpty) {
+          return Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppTheme.card,
+              border: Border.all(color: AppTheme.line),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Text(
+              'No Coin Seller account is available yet. A Coin '
+              'Seller account appears here when the Global Manager '
+              'gives an ID the Coin Seller tag.',
+              style: AppTheme.body(13, color: AppTheme.muted),
+            ),
+          );
+        }
+        return Column(
+          children: sellers.map((seller) {
+            final selected = _coinSeller?.uid == seller.uid;
+            return GestureDetector(
+              onTap: () => setState(() => _coinSeller = seller),
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: selected ? AppTheme.card2 : AppTheme.card,
+                  border: Border.all(
+                    color: selected ? AppTheme.selection : AppTheme.line,
+                    width: selected ? 1.6 : 1,
+                  ),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 22,
+                      backgroundColor: AppTheme.card2,
+                      backgroundImage: seller.avatarUrl.isEmpty
+                          ? null
+                          : NetworkImage(seller.avatarUrl),
+                      child: seller.avatarUrl.isEmpty
+                          ? const Icon(
+                              Icons.storefront_outlined,
+                              color: AppTheme.gold2,
+                            )
+                          : null,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            seller.nickname,
+                            style: AppTheme.body(14.5, weight: FontWeight.w800),
+                          ),
+                          Text(
+                            'Coin Seller'
+                            '${seller.zomeoId.isEmpty ? '' : ' • ID ${seller.zomeoId}'}',
+                            style: AppTheme.body(
+                              12,
+                              weight: FontWeight.w600,
+                              color: AppTheme.muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(
+                      selected
+                          ? Icons.check_circle
+                          : Icons.radio_button_unchecked,
+                      color: selected ? AppTheme.selection : AppTheme.muted,
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }).toList(),
+        );
+      },
+    );
+  }
+
   Future<void> _submit(AppState state) async {
     final profile = state.myProfile;
     if (profile == null) {
       _snack('Sign in first.');
       return;
     }
-    final amount = int.tryParse(_amountCtrl.text.trim()) ?? 0;
+    final seller = _coinSeller;
+    if (seller == null) {
+      _snack('Select a Coin Seller account first.');
+      return;
+    }
     final error = WithdrawalRequest.validate(
-      beansAmount: amount,
+      beansAmount: _amount,
       availableBeans: state.beans,
       method: _method,
       accountLastDigits: _digitsCtrl.text,
@@ -210,14 +368,18 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
     try {
       await state.phase5Service.createWithdrawal(
         profile: profile,
-        beansAmount: amount,
+        beansAmount: _amount,
         method: _method,
         accountLastDigits: _digitsCtrl.text,
         accountTitle: _titleCtrl.text,
+        coinSeller: seller,
       );
       _amountCtrl.clear();
       _digitsCtrl.clear();
-      _snack('Withdrawal request submitted for review. No payout sent yet.');
+      _snack(
+        'Withdrawal request sent to Coin Seller ${seller.nickname}. '
+        'Diamonds are held until the Coin Seller approves.',
+      );
     } catch (_) {
       _snack('Request could not send. Check internet and Firestore rules.');
     } finally {

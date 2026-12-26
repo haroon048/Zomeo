@@ -241,6 +241,35 @@ class Phase5Service {
         });
   }
 
+  /// Withdrawal requests sent to this Coin Seller account
+  /// (20,000 Diamonds = $1). The seller approves after paying
+  /// the user, or rejects and the diamonds return.
+  Stream<List<WithdrawalRequest>> coinSellerWithdrawalsStream(String uid) {
+    if (!isReady || uid.isEmpty) return Stream.value([]);
+    return firestore
+        .collection('withdrawalRequests')
+        .where('coinSellerUid', isEqualTo: uid)
+        .limit(50)
+        .snapshots()
+        .map((snapshot) {
+          final items = snapshot.docs
+              .map(
+                (doc) =>
+                    WithdrawalRequest.fromMap(doc.id, _withDates(doc.data())),
+              )
+              .toList();
+          items.sort((a, b) {
+            final aPending = a.status == 'pending' ? 0 : 1;
+            final bPending = b.status == 'pending' ? 0 : 1;
+            if (aPending != bPending) return aPending.compareTo(bPending);
+            final aTime = a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+            final bTime = b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+            return bTime.compareTo(aTime);
+          });
+          return items;
+        });
+  }
+
   /// Hosts assigned to an agency. A host's `hostAgencyId` holds
   /// either the agency code (`agencyId` on the agency owner's
   /// profile) or the agency owner's uid, depending on how the
@@ -346,10 +375,16 @@ class Phase5Service {
     required String method,
     required String accountLastDigits,
     required String accountTitle,
+    required UserProfile coinSeller,
   }) async {
     final requestRef = firestore.collection('withdrawalRequests').doc();
     final walletRef = firestore.collection('wallets').doc(profile.uid);
     final ledgerRef = firestore.collection('walletLedger').doc(requestRef.id);
+    final notificationRef = firestore
+        .collection('notifications')
+        .doc(coinSeller.uid)
+        .collection('items')
+        .doc(requestRef.id);
     await firestore.runTransaction((transaction) async {
       final wallet = await transaction.get(walletRef);
       if (!wallet.exists) {
@@ -367,7 +402,7 @@ class Phase5Service {
       transaction.set(ledgerRef, {
         'uid': profile.uid,
         'type': 'withdrawal_hold',
-        'label': 'Withdrawal hold',
+        'label': 'Withdrawal hold via Coin Seller',
         'amountCoins': 0,
         'amountBeans': -beansAmount,
         'relatedId': requestRef.id,
@@ -383,8 +418,24 @@ class Phase5Service {
         'status': 'pending',
         'adminNote': '',
         'reviewedBy': '',
+        'coinSellerUid': coinSeller.uid,
+        'coinSellerName': coinSeller.nickname,
+        'coinSellerZomeoId': coinSeller.zomeoId,
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
+      });
+      transaction.set(notificationRef, {
+        'recipientUid': coinSeller.uid,
+        'actorUid': profile.uid,
+        'actorName': profile.nickname,
+        'type': 'withdrawal_request',
+        'title': 'New withdrawal request',
+        'body':
+            '${profile.nickname} wants to withdraw $beansAmount '
+            'diamonds through your Coin Seller account.',
+        'relatedId': requestRef.id,
+        'read': false,
+        'createdAt': FieldValue.serverTimestamp(),
       });
     });
   }
