@@ -164,7 +164,7 @@ void main() {
         .widgetList<Image>(find.byType(Image))
         .map((image) => (image.image as AssetImage).assetName)
         .toList();
-    expect(assets, contains('assets/relationship/cp_panel.webp'));
+    expect(assets, contains('assets/relationship/cp_profile.webp'));
     expect(assets, contains('assets/relationship/brother_panel.webp'));
     expect(assets, contains('assets/relationship/sister_panel.webp'));
     // Supplied moving emblems glow/move in the card centre.
@@ -260,5 +260,99 @@ void main() {
     ).readAsStringSync();
     expect(profileSource, contains("'CP frame'"));
     expect(profileSource, contains("frameId: 'cp-matching-frame'"));
+  });
+
+  testWidgets('CP card is Brother-height in every state, caption clear', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final owner = profile(
+      'owner',
+      'Haroon',
+      'preset-1',
+      equippedFrameId: 'super-admin-frame',
+    );
+    Widget card(Key key, RelationshipBanner banner) =>
+        SizedBox(key: key, width: 320, child: banner);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                card(
+                  const Key('cp-active'),
+                  RelationshipBanner(
+                    type: RelationshipType.cp,
+                    owner: owner,
+                    partner: profile('partner', 'Farisa', 'preset-5'),
+                    days: 62,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                const Text('Send a CP request from a user profile.'),
+                card(
+                  const Key('cp-pending'),
+                  RelationshipBanner(
+                    type: RelationshipType.cp,
+                    owner: owner,
+                    partner: profile('partner', 'Farisa', 'preset-5'),
+                    pending: true,
+                  ),
+                ),
+                card(
+                  const Key('cp-empty'),
+                  RelationshipBanner(
+                    type: RelationshipType.cp,
+                    owner: owner,
+                    partner: null,
+                  ),
+                ),
+                card(
+                  const Key('brother'),
+                  RelationshipBanner(
+                    type: RelationshipType.brother,
+                    owner: owner,
+                    partner: null,
+                  ),
+                ),
+                card(
+                  const Key('sister'),
+                  RelationshipBanner(
+                    type: RelationshipType.sister,
+                    owner: owner,
+                    partner: null,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    final brotherHeight = tester
+        .getSize(find.byKey(const Key('brother')))
+        .height;
+    expect(brotherHeight, closeTo(320 * 264 / 560, 0.01));
+    for (final key in ['cp-active', 'cp-pending', 'cp-empty', 'sister']) {
+      expect(
+        tester.getSize(find.byKey(Key(key))).height,
+        closeTo(brotherHeight, 0.01),
+        reason: '$key must use the Brother card height',
+      );
+    }
+    final cardBottom = tester
+        .getBottomLeft(find.byKey(const Key('cp-active')))
+        .dy;
+    final captionTop = tester
+        .getTopLeft(find.text('Send a CP request from a user profile.'))
+        .dy;
+    expect(captionTop, greaterThanOrEqualTo(cardBottom + 10));
+    expect(tester.takeException(), isNull);
   });
 }

@@ -47,6 +47,7 @@ class RelationshipBanner extends StatelessWidget {
   ({
     String asset,
     double aspect,
+    double artAspect,
     double leftCx,
     double rightCx,
     double cy,
@@ -62,6 +63,7 @@ class RelationshipBanner extends StatelessWidget {
             ? (
                 asset: 'assets/relationship/cp_profile.webp',
                 aspect: 720 / 208,
+                artAspect: 720 / 208,
                 leftCx: 0.225,
                 rightCx: 0.775,
                 cy: 0.500,
@@ -71,19 +73,29 @@ class RelationshipBanner extends StatelessWidget {
                 movingAspect: 308 / 230,
               )
             : (
-                asset: 'assets/relationship/cp_panel.webp',
-                aspect: 560 / 140,
-                leftCx: 0.2214,
-                rightCx: 0.7786,
-                cy: 0.5429,
-                hole: 0.1625,
+                // Relationship tab: use the complete CP artwork
+                // (the old cp_panel strip cropped the golden
+                // circles) inside the same card height/aspect as
+                // Brother/Sister. The artwork itself is shown
+                // whole and centred, never stretched or cropped;
+                // the card background fills the extra height so
+                // the DP frames, emblem, Days and the caption
+                // below all stay inside their own space.
+                asset: 'assets/relationship/cp_profile.webp',
+                aspect: 560 / 264,
+                artAspect: 720 / 208,
+                leftCx: 0.225,
+                rightCx: 0.775,
+                cy: 0.500,
+                hole: 0.1819,
                 moving: 'assets/relationship/cp_moving.webp',
-                movingWidth: 0.34,
+                movingWidth: 0.30,
                 movingAspect: 308 / 230,
               ),
       RelationshipType.brother => (
         asset: 'assets/relationship/brother_panel.webp',
         aspect: 560 / 264,
+        artAspect: 560 / 264,
         leftCx: 0.2446,
         rightCx: 0.7554,
         cy: 0.4697,
@@ -95,6 +107,7 @@ class RelationshipBanner extends StatelessWidget {
       RelationshipType.sister => (
         asset: 'assets/relationship/sister_panel.webp',
         aspect: 560 / 264,
+        artAspect: 560 / 264,
         leftCx: 0.2446,
         rightCx: 0.7554,
         cy: 0.5152,
@@ -115,6 +128,7 @@ class RelationshipBanner extends StatelessWidget {
             ? constraints.maxWidth
             : 360.0;
         final height = width / d.aspect;
+        final artHeight = width / d.artAspect;
         final hole = width * d.hole;
         return SizedBox(
           width: width,
@@ -122,7 +136,30 @@ class RelationshipBanner extends StatelessWidget {
           child: Stack(
             clipBehavior: Clip.none,
             children: [
-              Positioned.fill(
+              if (artHeight < height)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: const Color(0xFF8A6414),
+                          width: 1.2,
+                        ),
+                        gradient: const LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0xFF3A1408), Color(0xFF1D0D03)],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              Positioned(
+                left: 0,
+                right: 0,
+                top: (height - artHeight) / 2,
+                height: artHeight,
                 child: IgnorePointer(
                   child: Image.asset(d.asset, fit: BoxFit.fill),
                 ),
@@ -279,7 +316,7 @@ class RelationshipBanner extends StatelessWidget {
 
   Widget _days(double width, double height) {
     final top = switch (type) {
-      RelationshipType.cp => height * (profileBanner ? 0.68 : 0.60),
+      RelationshipType.cp => height * (profileBanner ? 0.68 : 0.635),
       RelationshipType.brother => height * 0.74,
       RelationshipType.sister => height * 0.80,
     };
