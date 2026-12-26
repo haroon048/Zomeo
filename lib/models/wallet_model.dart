@@ -44,17 +44,27 @@ class WalletModel {
   }
 
   factory WalletModel.fromMap(String uid, Map<String, dynamic> data) {
+    // Legacy wallets may store amounts as strings; the exchange
+    // and withdraw services already parse those, so the balance
+    // shown here must parse them the same way or Diamond
+    // Exchange reports an insufficient balance the user has.
+    int amount(String key) {
+      final value = data[key];
+      if (value is num) return value.toInt();
+      return int.tryParse('$value') ?? 0;
+    }
+
     return WalletModel(
       uid: uid,
       nickname: data['nickname'] as String? ?? 'Mini Voice Party user',
       country: data['country'] as String? ?? 'PK',
-      level: (data['level'] as num?)?.toInt() ?? 1,
-      coins: (data['coins'] as num?)?.toInt() ?? 0,
-      beans: (data['beans'] as num?)?.toInt() ?? 0,
-      totalGiftSent: (data['totalGiftSent'] as num?)?.toInt() ?? 0,
-      totalGiftReceived: (data['totalGiftReceived'] as num?)?.toInt() ?? 0,
+      level: amount('level') == 0 ? 1 : amount('level'),
+      coins: amount('coins'),
+      beans: amount('beans'),
+      totalGiftSent: amount('totalGiftSent'),
+      totalGiftReceived: amount('totalGiftReceived'),
       lastDailyCheckInDate: data['lastDailyCheckInDate'] as String? ?? '',
-      vipTier: ((data['vipTier'] as num?)?.toInt() ?? 0).clamp(0, 8),
+      vipTier: amount('vipTier').clamp(0, 8),
     );
   }
 }
@@ -84,8 +94,12 @@ class LedgerEntry {
       id: id,
       type: data['type'] as String? ?? '',
       label: data['label'] as String? ?? 'Wallet activity',
-      amountCoins: (data['amountCoins'] as num?)?.toInt() ?? 0,
-      amountBeans: (data['amountBeans'] as num?)?.toInt() ?? 0,
+      amountCoins: data['amountCoins'] is num
+          ? (data['amountCoins'] as num).toInt()
+          : int.tryParse('${data['amountCoins']}') ?? 0,
+      amountBeans: data['amountBeans'] is num
+          ? (data['amountBeans'] as num).toInt()
+          : int.tryParse('${data['amountBeans']}') ?? 0,
       relatedId: data['relatedId'] as String? ?? '',
       createdAt: created is DateTime ? created : null,
     );

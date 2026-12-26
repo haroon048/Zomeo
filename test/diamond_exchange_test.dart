@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:zomeo/providers/app_state.dart';
 import 'package:zomeo/views/wallet/diamond_exchange_screen.dart';
 import 'package:zomeo/views/wallet/withdraw_screen.dart';
+import 'package:zomeo/models/wallet_model.dart';
 import 'package:zomeo/models/withdrawal_request.dart';
 import 'package:zomeo/services/diamond_exchange_service.dart';
 
@@ -88,13 +89,13 @@ void main() {
     expect(rules, contains("'withdrawal_coins'"));
     expect(
       rules,
-      contains('[80000, 100000, 200000, 400000, 1000000, 2000000]'),
+      contains('[80000,100000,200000,400000,1000000,2000000]'),
     );
     expect(DiamondExchangeService.feeDiamonds(80000), 4000);
     expect(DiamondExchangeService.netDiamonds(80000), 76000);
     expect(DiamondExchangeService.sellerCoinsForWithdraw(80000), 152000);
     expect(DiamondExchangeService.ownerFeeCoins(80000), 8000);
-    expect(rules, contains('commissionFeePercent()'));
+    expect(rules, contains("ng('feePercent',-1)==z43()"));
     expect(rules, contains("'ownerFeeCoins'"));
   });
 
@@ -126,12 +127,15 @@ void main() {
     expect(
       rules,
       contains(
-        '[-1000, -2000, -5000, -10000, -20000, -50000, '
-        '-100000, -200000, -500000, -1000000]',
+        '[-1000,-2000,-5000,-10000,-20000,-50000,-100000,'
+        '-200000,-500000,-1000000]',
       ),
     );
-    expect(rules, contains("'coinSellerUid', 'coinSellerName'"));
-    expect(rules, contains("'Coin Seller' in profileData(nd().coinSellerUid)"));
+    expect(rules, contains("'coinSellerUid','coinSellerName'"));
+    expect(
+      rules,
+      contains("'Coin Seller' in z113(nd().coinSellerUid).get('tags',[])"),
+    );
     expect(rules, contains("'withdrawal_request'"));
   });
 
@@ -164,5 +168,31 @@ void main() {
     expect(find.text('\$4'), findsOneWidget);
     expect(find.text('Withdraw'), findsWidgets);
     expect(tester.takeException(), isNull);
+  });
+
+  test('legacy string wallet amounts read as real balances', () {
+    final wallet = WalletModel.fromMap('u1', {
+      'coins': '12500',
+      'beans': '80000',
+      'totalGiftSent': '40000',
+      'totalGiftReceived': '160000',
+    });
+    expect(wallet.coins, 12500);
+    expect(wallet.beans, 80000);
+    expect(wallet.totalGiftSent, 40000);
+    expect(wallet.totalGiftReceived, 160000);
+    // The exchange the screen offers must match the balance the
+    // service will deduct from, never a false insufficient popup.
+    expect(DiamondExchangeService.exchangeError(50000, wallet.beans), isNull);
+    final rules = File('firestore.rules').readAsStringSync();
+    expect(
+      rules,
+      contains(
+        "ga(z122(lt())).type=='diamond_exchange'&&"
+        "ga(z122(lt())).amountBeans in[-1000,",
+      ),
+    );
+    expect(rules, contains("nd().coins==z22(od(),'coins',0)+ga(z122(lt()))"));
+    expect(rules, contains("nd().beans==z22(od(),'beans',0)+ga(z122(lt()))"));
   });
 }
