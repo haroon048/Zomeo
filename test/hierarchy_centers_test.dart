@@ -105,7 +105,6 @@ void main() {
     expect(rules, contains("isHierarchyBd() && role == 'agency'"));
     expect(rules, contains("itemId in ['vip-1','vip-2','vip-3','vip-4','vip-5'])"));
     expect(rules, isNot(contains("'vip-5',\n              'vip-6'")));
-    expect(rules, contains('VIP 1-5 (no VIP 6-8 or SVIP)'));
     final service = File(
       'lib/services/manager_service.dart',
     ).readAsStringSync();

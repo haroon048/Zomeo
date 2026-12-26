@@ -716,22 +716,30 @@ class SvipDecor {
       isValid(tier) ? _styles[tier - 1] : null;
   static List<Color>? nameColors(int tier) =>
       isValid(tier) ? _nameColors[tier - 1] : null;
-  static String frameAsset(int tier) => tier == 2
-      ? 'assets/svip/svip-2-frame.webp'
+  // Tiers with a supplied exact moving set (frame, tag, wave, entry,
+  // vehicle, badge, nameplate) extracted from the client's grid videos.
+  static const _movingSetTiers = {2, 4, 5};
+  static String frameAsset(int tier) => _movingSetTiers.contains(tier)
+      ? 'assets/svip/svip-$tier-frame.webp'
       : 'assets/svip/svip-$tier-frame.png';
-  static String tagAsset(int tier) => tier == 2
-      ? 'assets/svip/svip-2-tag.webp'
+  static String tagAsset(int tier) => _movingSetTiers.contains(tier)
+      ? 'assets/svip/svip-$tier-tag.webp'
       : 'assets/svip/svip-$tier-tag.png';
-  static String? waveAsset(int tier) =>
-      tier == 2 ? 'assets/svip/svip-2-wave.webp' : null;
-  static String? entryAsset(int tier) =>
-      tier == 2 ? 'assets/svip/svip-2-entry.webp' : null;
-  static String? vehicleAsset(int tier) =>
-      tier == 2 ? 'assets/svip/svip-2-vehicle.webp' : null;
-  static String? badgeAsset(int tier) =>
-      tier == 2 ? 'assets/svip/svip-2-badge.webp' : null;
-  static String? nameplateAsset(int tier) =>
-      tier == 2 ? 'assets/svip/svip-2-nameplate.webp' : null;
+  static String? waveAsset(int tier) => _movingSetTiers.contains(tier)
+      ? 'assets/svip/svip-$tier-wave.webp'
+      : null;
+  static String? entryAsset(int tier) => _movingSetTiers.contains(tier)
+      ? 'assets/svip/svip-$tier-entry.webp'
+      : null;
+  static String? vehicleAsset(int tier) => _movingSetTiers.contains(tier)
+      ? 'assets/svip/svip-$tier-vehicle.webp'
+      : null;
+  static String? badgeAsset(int tier) => _movingSetTiers.contains(tier)
+      ? 'assets/svip/svip-$tier-badge.webp'
+      : null;
+  static String? nameplateAsset(int tier) => _movingSetTiers.contains(tier)
+      ? 'assets/svip/svip-$tier-nameplate.webp'
+      : null;
   static String label(int tier) => 'SVIP $tier';
 
   /// Measured hole geometry per tier, same meaning as
