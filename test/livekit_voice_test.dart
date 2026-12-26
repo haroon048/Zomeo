@@ -179,6 +179,48 @@ void main() {
     });
   });
 
+  group('LiveKitVoiceService publication verification', () {
+    test('only an unmuted attached enabled mic publication verifies', () {
+      bool verify({
+        bool hasPublication = true,
+        bool hasTrack = true,
+        bool publicationMuted = false,
+        bool trackMuted = false,
+        bool microphoneEnabled = true,
+      }) => LiveKitVoiceService.isVerifiedMicPublication(
+        hasPublication: hasPublication,
+        hasTrack: hasTrack,
+        publicationMuted: publicationMuted,
+        trackMuted: trackMuted,
+        microphoneEnabled: microphoneEnabled,
+      );
+      expect(verify(), isTrue);
+      expect(verify(hasPublication: false), isFalse);
+      expect(verify(hasTrack: false), isFalse);
+      expect(verify(publicationMuted: true), isFalse);
+      expect(verify(trackMuted: true), isFalse);
+      expect(verify(microphoneEnabled: false), isFalse);
+    });
+
+    test('token refresh is scheduled five minutes before expiry', () {
+      final now = DateTime.utc(2026, 12, 26, 23);
+      expect(
+        LiveKitVoiceService.tokenRefreshDelay(
+          now.add(const Duration(hours: 1)),
+          now,
+        ),
+        const Duration(minutes: 55),
+      );
+      expect(
+        LiveKitVoiceService.tokenRefreshDelay(
+          now.add(const Duration(minutes: 1)),
+          now,
+        ),
+        const Duration(seconds: 5),
+      );
+    });
+  });
+
   group('HybridVoiceService', () {
     test('defaults to WebRTC when LiveKit is not configured', () {
       final hybrid = HybridVoiceService();

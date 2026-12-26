@@ -77,6 +77,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       voiceDiagnostic = voiceService.diagnostic;
       notifyListeners();
     };
+    voiceService.onDiagnostic = (diagnostic) {
+      if (_disposed || voiceDiagnostic == diagnostic) return;
+      voiceDiagnostic = diagnostic;
+      notifyListeners();
+    };
     voiceService.onSpeaking = (uids) {
       if (_disposed) return;
       if (uids.length == speakingUids.length &&
@@ -5893,6 +5898,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _roomTimer?.cancel();
     _liveHeartbeat?.cancel();
     voiceService.onStatus = null;
+    voiceService.onDiagnostic = null;
     voiceService.onSpeaking = null;
     roomMusicService.onCompleted = null;
     voiceService.dispose();

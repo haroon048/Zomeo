@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:developer' as developer;
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
@@ -45,6 +46,7 @@ class LiveKitVoiceService {
   void Function(VoiceStatus status, String? error)? onStatus;
   void Function(Set<String> speakingUids)? onSpeaking;
   void Function(Map<String, double> speakingLevels)? onSpeakingLevels;
+  void Function(String diagnostic)? onDiagnostic;
 
   lk.Room? _room;
   lk.EventsListener<lk.RoomEvent>? _listener;
@@ -65,9 +67,15 @@ class LiveKitVoiceService {
   Future<void> _syncChain = Future.value();
   Timer? _levelTimer;
   Timer? _publishRetryTimer;
+  Timer? _tokenRefreshTimer;
   int _publishRetryCount = 0;
   DateTime? _lastGrantAttemptAt;
   bool? _lastGrantAttemptSeated;
+  DateTime? _tokenExpiresAt;
+  String? _localMicPublicationSid;
+  bool _audioPlaybackPlaying = false;
+  String _audioRouteState = 'route not applied';
+  final List<String> _eventLog = [];
   final Map<String, double> _levels = {};
 
   VoiceStatus get status => _status;
@@ -86,14 +94,96 @@ class LiveKitVoiceService {
     final grant = _tokenCanPublish == true
         ? 'publish grant yes'
         : 'publish grant no';
-    final publish = _publishing ? 'publishing' : 'not publishing';
+    final localPublication = _localMicPublication();
+    final publish = _publishing && localPublication != null
+        ? 'mic publication verified ${_shortId(localPublication.sid)}'
+        : 'mic publication NOT verified';
     final permission = _permissionGranted
         ? 'mic permission granted'
         : 'mic permission NOT granted';
     final remote = _room?.remoteParticipants.length ?? 0;
+    var remoteMicPublished = 0;
+    var remoteMicSubscribed = 0;
+    var remoteMicUnmuted = 0;
+    for (final participant
+        in _room?.remoteParticipants.values ?? const <lk.RemoteParticipant>[]) {
+      for (final publication in participant.audioTrackPublications) {
+        if (publication.source != lk.TrackSource.microphone) continue;
+        remoteMicPublished++;
+        if (publication.subscribed && publication.track != null) {
+          remoteMicSubscribed++;
+          if (!publication.muted && !publication.track!.muted) {
+            remoteMicUnmuted++;
+          }
+        }
+      }
+    }
+    final playback = _audioPlaybackPlaying
+        ? 'audio playback playing'
+        : 'audio playback not confirmed';
+    final expiry = _tokenExpiresAt == null
+        ? 'token expiry unknown'
+        : 'token expires in '
+              '${_tokenExpiresAt!.difference(DateTime.now()).inMinutes} min';
+    final events = _eventLog.isEmpty
+        ? 'no voice events yet'
+        : 'events: ${_eventLog.join(' > ')}';
     return '${LiveKitConfig.buildDiagnostic}, $join, $seat, $mic, '
-        '$grant, $publish, $permission, $remote remote participants'
+        '$grant, $publish, $permission, $remote remote participants, '
+        'remote mic published $remoteMicPublished, '
+        'subscribed $remoteMicSubscribed, unmuted $remoteMicUnmuted, '
+        '$playback, $_audioRouteState, $expiry, $events'
         '${_lastError == null ? '' : ', last error $_lastError'}';
+  }
+
+  static bool isVerifiedMicPublication({
+    required bool hasPublication,
+    required bool hasTrack,
+    required bool publicationMuted,
+    required bool trackMuted,
+    required bool microphoneEnabled,
+  }) =>
+      hasPublication &&
+      hasTrack &&
+      !publicationMuted &&
+      !trackMuted &&
+      microphoneEnabled;
+
+  static Duration tokenRefreshDelay(DateTime expiresAt, DateTime now) {
+    final refreshAt = expiresAt.subtract(const Duration(minutes: 5));
+    final delay = refreshAt.difference(now);
+    return delay.isNegative ? const Duration(seconds: 5) : delay;
+  }
+
+  static String _shortId(String value) =>
+      value.length <= 6 ? value : '...${value.substring(value.length - 6)}';
+
+  void _logEvent(String event) {
+    final stamp = DateTime.now().toIso8601String().substring(11, 19);
+    final entry = '$stamp $event';
+    _eventLog.add(entry);
+    if (_eventLog.length > 14) {
+      _eventLog.removeRange(0, _eventLog.length - 14);
+    }
+    developer.log(entry, name: 'MiniVoicePartyVoice');
+    onDiagnostic?.call(diagnostic);
+  }
+
+  lk.LocalTrackPublication? _localMicPublication() {
+    final local = _room?.localParticipant;
+    if (local == null) return null;
+    final publication = local.getTrackPublicationBySource(
+      lk.TrackSource.microphone,
+    );
+    if (publication == null) return null;
+    final verified = isVerifiedMicPublication(
+      hasPublication: true,
+      hasTrack: publication.track != null,
+      publicationMuted: publication.muted,
+      trackMuted: publication.track?.muted ?? true,
+      microphoneEnabled: local.isMicrophoneEnabled(),
+    );
+    return verified ? publication : null;
   }
 
   /// Seated users who may publish. LiveKit handles all 20 mic
@@ -123,7 +213,9 @@ class LiveKitVoiceService {
       );
     } else if (_localMuted || !_localSeated) {
       _setStatus(VoiceStatus.muted);
-    } else if (_tokenCanPublish == true && _publishing) {
+    } else if (_tokenCanPublish == true &&
+        _publishing &&
+        _localMicPublication() != null) {
       _setStatus(VoiceStatus.connected);
     } else {
       // Seated + unmuted is not connected until the publish grant
@@ -141,7 +233,12 @@ class LiveKitVoiceService {
   /// token fetch failed, join rejected/timed out, SDK error) so the
   /// caller can fall back to WebRTC instead of leaving the room
   /// silent.
-  Future<bool> start(String roomId, String myUid) async {
+  Future<bool> start(
+    String roomId,
+    String myUid, {
+    bool initialSeated = false,
+    bool initialMuted = true,
+  }) async {
     if (!LiveKitConfig.isConfigured || roomId.isEmpty || myUid.isEmpty) {
       return false;
     }
@@ -150,7 +247,13 @@ class LiveKitVoiceService {
     final generation = ++_generation;
     _roomId = roomId;
     _myUid = myUid;
+    _localSeated = initialSeated;
+    _localMuted = initialMuted;
     _joining = true;
+    _logEvent(
+      'join start seat=$initialSeated muted=$initialMuted '
+      'room=${LiveKitConfig.roomNameFor(roomId)}',
+    );
     _setStatus(VoiceStatus.connecting);
     try {
       await _connectWithFreshToken(generation);
@@ -184,7 +287,9 @@ class LiveKitVoiceService {
     int generation, {
     _LiveKitGrant? prefetchedGrant,
   }) async {
-    final grant = prefetchedGrant ?? await _fetchTokenWithSeatRetry(generation);
+    final grant =
+        prefetchedGrant ??
+        await _fetchTokenWithSeatRetry(generation, publisher: _localSeated);
     if (generation != _generation) {
       throw StateError('Voice join superseded');
     }
@@ -197,29 +302,51 @@ class LiveKitVoiceService {
           echoCancellation: true,
           autoGainControl: true,
           highPassFilter: true,
+          // Keep the published mic track attached while seated and
+          // muted. Stopping capture on every mute made unmute depend
+          // on a native capture restart; the muted publication still
+          // sends no voice, and leaving the seat disconnects it.
+          stopAudioCaptureOnMute: false,
         ),
       ),
     );
     _room = room;
     _listener = room.createListener()
+      ..on<lk.RoomConnectedEvent>((event) {
+        _logEvent(
+          'room connected remote=${event.room.remoteParticipants.length}',
+        );
+      })
       ..on<lk.RoomReconnectingEvent>((_) {
+        _logEvent('room reconnecting');
         if (_joined) _setStatus(VoiceStatus.connecting);
       })
+      ..on<lk.RoomResumingEvent>((_) {
+        _logEvent('room resuming');
+        if (_joined) _setStatus(VoiceStatus.connecting);
+      })
+      ..on<lk.RoomAttemptReconnectEvent>((event) {
+        _logEvent(
+          'reconnect attempt ${event.attempt}/${event.maxAttemptsRetry}',
+        );
+      })
       ..on<lk.RoomReconnectedEvent>((_) {
+        _logEvent('room reconnected');
         if (!_joined) return;
         _lastError = null;
+        unawaited(_ensureRemoteMicSubscriptions());
         unawaited(_syncPublish());
         _refreshStatus();
       })
       ..on<lk.RoomDisconnectedEvent>((event) {
-        // Our own stop()/seat-change reconnect disconnects on
-        // purpose; anything else after a successful join is a real
-        // failure and HybridVoiceService falls back to WebRTC.
-        // Internet drops are handled by the SDK's own reconnect
-        // (RoomReconnectingEvent) before this ever fires.
+        _logEvent(
+          'room disconnected reason=${event.reason} '
+          'intentional=$_intentionalDisconnect',
+        );
         if (_intentionalDisconnect || !_joined) return;
         _joined = false;
         _publishing = false;
+        _audioPlaybackPlaying = false;
         _levels.clear();
         _emitSpeaking();
         _setStatus(
@@ -227,10 +354,124 @@ class LiveKitVoiceService {
           'Voice disconnected. Please tap Retry voice.',
         );
       })
+      ..on<lk.ParticipantConnectedEvent>((event) {
+        _logEvent(
+          'remote participant joined ${_shortId(event.participant.identity)}',
+        );
+        unawaited(_ensureRemoteMicSubscriptions());
+      })
       ..on<lk.ParticipantDisconnectedEvent>((event) {
+        _logEvent(
+          'remote participant left ${_shortId(event.participant.identity)}',
+        );
         if (_levels.remove(event.participant.identity) != null) {
           _emitSpeaking();
         }
+      })
+      ..on<lk.TrackPublishedEvent>((event) {
+        _logEvent(
+          'remote track published ${_shortId(event.participant.identity)} '
+          'source=${event.publication.source} '
+          'sid=${_shortId(event.publication.sid)} '
+          'muted=${event.publication.muted}',
+        );
+        unawaited(_ensureRemoteMicSubscriptions());
+      })
+      ..on<lk.TrackUnpublishedEvent>((event) {
+        _logEvent(
+          'remote track unpublished ${_shortId(event.participant.identity)} '
+          'source=${event.publication.source} '
+          'sid=${_shortId(event.publication.sid)}',
+        );
+      })
+      ..on<lk.LocalTrackPublishedEvent>((event) {
+        _localMicPublicationSid = event.publication.sid;
+        _logEvent(
+          'local track published source=${event.publication.source} '
+          'sid=${_shortId(event.publication.sid)} '
+          'muted=${event.publication.muted}',
+        );
+        _publishing = _localMicPublication() != null;
+        _refreshStatus();
+      })
+      ..on<lk.LocalTrackUnpublishedEvent>((event) {
+        _logEvent(
+          'local track unpublished source=${event.publication.source} '
+          'sid=${_shortId(event.publication.sid)}',
+        );
+        if (_localMicPublicationSid == event.publication.sid) {
+          _localMicPublicationSid = null;
+        }
+        _publishing = false;
+        _refreshStatus();
+      })
+      ..on<lk.TrackSubscribedEvent>((event) {
+        _logEvent(
+          'remote track subscribed ${_shortId(event.participant.identity)} '
+          'source=${event.publication.source} '
+          'sid=${_shortId(event.publication.sid)} '
+          'muted=${event.publication.muted} '
+          'stream=${event.publication.streamState}',
+        );
+        unawaited(_startRemoteMicPlayback(event.publication));
+      })
+      ..on<lk.TrackSubscriptionExceptionEvent>((event) {
+        _logEvent(
+          'remote subscription failed '
+          'participant=${event.participant == null ? 'unknown' : _shortId(event.participant!.identity)} '
+          'reason=${event.reason}',
+        );
+        _lastError = 'Remote voice subscription failed: ${event.reason}';
+      })
+      ..on<lk.TrackUnsubscribedEvent>((event) {
+        _logEvent(
+          'remote track unsubscribed ${_shortId(event.participant.identity)} '
+          'source=${event.publication.source} '
+          'sid=${_shortId(event.publication.sid)}',
+        );
+      })
+      ..on<lk.TrackMutedEvent>((event) {
+        _logEvent(
+          'track muted ${_shortId(event.participant.identity)} '
+          'source=${event.publication.source} '
+          'sid=${_shortId(event.publication.sid)}',
+        );
+        if (event.participant.identity == _myUid) {
+          _publishing = _localMicPublication() != null;
+          _refreshStatus();
+        }
+      })
+      ..on<lk.TrackUnmutedEvent>((event) {
+        _logEvent(
+          'track unmuted ${_shortId(event.participant.identity)} '
+          'source=${event.publication.source} '
+          'sid=${_shortId(event.publication.sid)}',
+        );
+        if (event.participant.identity == _myUid) {
+          _publishing = _localMicPublication() != null;
+          _refreshStatus();
+        } else {
+          unawaited(_ensureRemoteMicSubscriptions());
+        }
+      })
+      ..on<lk.TrackStreamStateUpdatedEvent>((event) {
+        _logEvent(
+          'remote stream ${_shortId(event.participant.identity)} '
+          'sid=${_shortId(event.publication.sid)} '
+          'state=${event.streamState}',
+        );
+      })
+      ..on<lk.AudioPlaybackStatusChanged>((event) {
+        _audioPlaybackPlaying = event.isPlaying;
+        _logEvent('audio playback playing=${event.isPlaying}');
+      })
+      ..on<lk.ParticipantPermissionsUpdatedEvent>((event) {
+        _logEvent(
+          'participant permissions updated '
+          '${_shortId(event.participant.identity)} '
+          'canPublish=${event.permissions.canPublish} '
+          'canSubscribe=${event.permissions.canSubscribe}',
+        );
       })
       ..on<lk.ActiveSpeakersChangedEvent>((_) => _pollLevels());
     await room
@@ -252,6 +493,125 @@ class LiveKitVoiceService {
       throw StateError('Voice join superseded');
     }
     _tokenCanPublish = grant.canPublish;
+    _tokenExpiresAt = grant.expiresAt;
+    _scheduleTokenRefresh(generation);
+    _logEvent(
+      'token grant canPublish=${grant.canPublish} '
+      'expiresAt=${grant.expiresAt?.toIso8601String() ?? 'unknown'}',
+    );
+    await _applySpeakerRoute();
+    try {
+      await room.startAudio();
+      _audioPlaybackPlaying = room.canPlaybackAudio;
+      _logEvent('audio playback start canPlayback=$_audioPlaybackPlaying');
+    } catch (error) {
+      _audioPlaybackPlaying = false;
+      _logEvent('audio playback start failed type=${error.runtimeType}');
+    }
+    await _ensureRemoteMicSubscriptions();
+  }
+
+  Future<void> _ensureRemoteMicSubscriptions() async {
+    final room = _room;
+    if (room == null) return;
+    for (final participant in room.remoteParticipants.values) {
+      for (final publication in participant.audioTrackPublications) {
+        if (publication.source != lk.TrackSource.microphone) continue;
+        try {
+          if (!publication.subscribed) {
+            _logEvent(
+              'remote mic subscribe requested '
+              '${_shortId(participant.identity)} '
+              'sid=${_shortId(publication.sid)}',
+            );
+            await publication.subscribe();
+          }
+          await publication.enable();
+          if (publication.subscribed && publication.track != null) {
+            await _startRemoteMicPlayback(publication);
+          }
+        } catch (error) {
+          _logEvent(
+            'remote mic subscribe failed ${_shortId(participant.identity)} '
+            'sid=${_shortId(publication.sid)} type=${error.runtimeType}',
+          );
+          _lastError = 'Remote voice subscription failed: $error';
+        }
+      }
+    }
+    onDiagnostic?.call(diagnostic);
+  }
+
+  Future<void> _startRemoteMicPlayback(
+    lk.RemoteTrackPublication publication,
+  ) async {
+    if (publication.source != lk.TrackSource.microphone) return;
+    final track = publication.track;
+    if (track == null) return;
+    try {
+      await publication.enable();
+      final started = await track.start();
+      await _applySpeakerRoute();
+      _logEvent(
+        'remote mic playback start sid=${_shortId(publication.sid)} '
+        'started=$started muted=${publication.muted} '
+        'trackMuted=${track.muted} stream=${publication.streamState}',
+      );
+    } catch (error) {
+      _logEvent(
+        'remote mic playback failed sid=${_shortId(publication.sid)} '
+        'type=${error.runtimeType}',
+      );
+      _lastError = 'Remote voice playback failed: $error';
+    }
+  }
+
+  void _scheduleTokenRefresh(int generation) {
+    _tokenRefreshTimer?.cancel();
+    final expiresAt = _tokenExpiresAt;
+    if (expiresAt == null) return;
+    final delay = tokenRefreshDelay(expiresAt, DateTime.now());
+    _logEvent('token refresh scheduled in ${delay.inMinutes} min');
+    _tokenRefreshTimer = Timer(delay, () {
+      if (generation != _generation || !_joined) return;
+      unawaited(_enqueueSync(() => _refreshTokenNow(generation)));
+    });
+  }
+
+  Future<void> _refreshTokenNow(int generation) async {
+    if (generation != _generation || !_joined || _room == null) return;
+    try {
+      _logEvent('token refresh start seat=$_localSeated');
+      final grant = await _fetchTokenWithSeatRetry(
+        generation,
+        publisher: _localSeated,
+      );
+      if (generation != _generation || !_joined) return;
+      await _setMicEnabled(false);
+      _intentionalDisconnect = true;
+      try {
+        await _room?.disconnect();
+        await _listener?.dispose();
+        _room = null;
+        _listener = null;
+        await _connectWithFreshToken(generation, prefetchedGrant: grant);
+      } finally {
+        _intentionalDisconnect = false;
+      }
+      if (generation != _generation) return;
+      await _syncPublishNow(forceGrantAttempt: true);
+      _logEvent('token refresh complete');
+    } catch (error) {
+      _logEvent('token refresh failed type=${error.runtimeType}');
+      _lastError = 'Voice token refresh failed: $error';
+      _tokenRefreshTimer?.cancel();
+      _tokenRefreshTimer = Timer(const Duration(minutes: 1), () {
+        if (generation == _generation && _joined) {
+          unawaited(_enqueueSync(() => _refreshTokenNow(generation)));
+        }
+      });
+      _schedulePublishRetry(error);
+    }
   }
 
   void _startLevelTimer() {
@@ -361,20 +721,29 @@ class LiveKitVoiceService {
     }
   }
 
-  Future<_LiveKitGrant> _fetchTokenWithSeatRetry(int generation) {
-    final seatedAtStart = _localSeated;
+  Future<_LiveKitGrant> _fetchTokenWithSeatRetry(
+    int generation, {
+    required bool publisher,
+  }) {
+    // A seat change during the fetch must not kill the whole join.
+    // The grant is for the seat state captured by the caller; after
+    // connecting, _syncPublishNow reconciles it with the latest
+    // seat state and reconnects only if the grant is stale.
     return retryOnSeatNotVisible(() async {
-      if (generation != _generation || _localSeated != seatedAtStart) {
+      if (generation != _generation) {
         throw StateError('Voice join superseded');
       }
-      return _fetchToken();
+      _logEvent('token fetch start publisher=$publisher');
+      final grant = await _fetchToken(publisher: publisher);
+      _logEvent('token fetch complete canPublish=${grant.canPublish}');
+      return grant;
     });
   }
 
   /// Short-lived LiveKit token + server URL from the secure
   /// endpoint. Throws with a readable message on any failure so
   /// start() can fall back instead of joining silently.
-  Future<_LiveKitGrant> _fetchToken() async {
+  Future<_LiveKitGrant> _fetchToken({required bool publisher}) async {
     final endpoint = LiveKitConfig.tokenEndpointUri;
     if (endpoint == null) {
       throw StateError('LiveKit token endpoint is not configured');
@@ -402,7 +771,7 @@ class LiveKitVoiceService {
           'identity': identity,
           // Publisher grant only while seated; the server re-checks
           // the Firestore seat before issuing it.
-          'role': _localSeated ? 'publisher' : 'subscriber',
+          'role': publisher ? 'publisher' : 'subscriber',
         }),
       ),
     );
@@ -422,11 +791,28 @@ class LiveKitVoiceService {
         decoded['roomName']?.toString() != roomName) {
       throw StateError('Voice token did not match this account/room');
     }
+    final expiresAtSeconds = (decoded['expiresAt'] as num?)?.toInt();
     return _LiveKitGrant(
       token: token,
       url: url,
       canPublish: decoded['role']?.toString() == 'publisher',
+      expiresAt: expiresAtSeconds == null
+          ? DateTime.now().add(const Duration(minutes: 55))
+          : DateTime.fromMillisecondsSinceEpoch(expiresAtSeconds * 1000),
     );
+  }
+
+  Future<bool> _refreshMicPermission({bool request = false}) async {
+    try {
+      final permission = request
+          ? await Permission.microphone.request()
+          : await Permission.microphone.status;
+      _logEvent('mic permission granted=${permission.isGranted}');
+      return permission.isGranted;
+    } catch (error) {
+      _logEvent('mic permission check failed type=${error.runtimeType}');
+      return false;
+    }
   }
 
   Future<bool> updateMembers(
@@ -440,15 +826,19 @@ class LiveKitVoiceService {
       _publishRetryCount = 0;
       _publishRetryTimer?.cancel();
     }
+    if (localSeated != _localSeated || localMuted != _localMuted) {
+      _logEvent(
+        'seat state seated=$localSeated muted=$localMuted joined=$_joined',
+      );
+    }
     _localSeated = localSeated;
     _localMuted = localMuted;
     if (requestPermission && localSeated && !localMuted) {
       // Request even while the join is still in flight: returning
       // early here meant unmute during join never asked, the UI
       // showed mic open, and publish later ran without permission.
-      final permission = await Permission.microphone.request();
-      _permissionGranted = permission.isGranted;
-      if (!permission.isGranted) {
+      _permissionGranted = await _refreshMicPermission(request: true);
+      if (!_permissionGranted) {
         _setStatus(
           VoiceStatus.permissionDenied,
           'Microphone access is turned off. Please allow microphone access in your phone settings to speak.',
@@ -457,8 +847,7 @@ class LiveKitVoiceService {
         return false;
       }
     } else if (localSeated && !localMuted) {
-      final permission = await Permission.microphone.status;
-      _permissionGranted = permission.isGranted;
+      _permissionGranted = await _refreshMicPermission();
     }
     if (!_joined) return true;
     await _syncPublish();
@@ -469,12 +858,16 @@ class LiveKitVoiceService {
   /// Serialized: heartbeat member updates, seat changes and mute
   /// toggles all call this; concurrent runs could race the
   /// seat-change reconnect against itself.
-  Future<void> _syncPublish({bool forceGrantAttempt = false}) {
-    final run = _syncChain.then(
-      (_) => _syncPublishNow(forceGrantAttempt: forceGrantAttempt),
-    );
+  Future<void> _enqueueSync(Future<void> Function() operation) {
+    final run = _syncChain.then((_) => operation());
     _syncChain = run.then((_) {}, onError: (Object _) {});
     return run;
+  }
+
+  Future<void> _syncPublish({bool forceGrantAttempt = false}) {
+    return _enqueueSync(
+      () => _syncPublishNow(forceGrantAttempt: forceGrantAttempt),
+    );
   }
 
   /// A transient publish-sync failure (seat write not visible to
@@ -503,8 +896,7 @@ class LiveKitVoiceService {
   Future<void> _syncPublishNow({bool forceGrantAttempt = false}) async {
     if (!_joined || _room == null) return;
     if (_localSeated && !_localMuted && !_permissionGranted) {
-      final permission = await Permission.microphone.status;
-      _permissionGranted = permission.isGranted;
+      _permissionGranted = await _refreshMicPermission();
     }
     try {
       if (_tokenCanPublish != null && _tokenCanPublish != _localSeated) {
@@ -539,7 +931,10 @@ class LiveKitVoiceService {
         _lastGrantAttemptAt = DateTime.now();
         _lastGrantAttemptSeated = _localSeated;
         final generation = _generation;
-        final grant = await _fetchTokenWithSeatRetry(generation);
+        final grant = await _fetchTokenWithSeatRetry(
+          generation,
+          publisher: _localSeated,
+        );
         if (generation != _generation) return;
         if (_tokenCanPublish == _localSeated) {
           // Seat flipped back while fetching; current grant is
@@ -573,8 +968,10 @@ class LiveKitVoiceService {
           !_localMuted &&
           _permissionGranted &&
           _tokenCanPublish == true;
-      await _setMicEnabled(shouldPublish);
-      _publishing = shouldPublish;
+      _publishing = await _setMicEnabled(shouldPublish);
+      if (shouldPublish && !_publishing) {
+        throw StateError('Microphone track was not published');
+      }
       _publishRetryCount = 0;
       _publishRetryTimer?.cancel();
       if (!shouldPublish && _myUid != null) {
@@ -588,11 +985,64 @@ class LiveKitVoiceService {
     }
   }
 
-  Future<void> _setMicEnabled(bool enabled) async {
+  Future<bool> _setMicEnabled(bool enabled) async {
     final local = _room?.localParticipant;
-    if (local == null) return;
-    if (local.isMicrophoneEnabled() == enabled) return;
-    await local.setMicrophoneEnabled(enabled);
+    if (local == null) {
+      _logEvent('mic enable skipped: no local participant');
+      return false;
+    }
+    if (!enabled) {
+      if (local.isMicrophoneEnabled()) {
+        await local.setMicrophoneEnabled(false);
+      }
+      _publishing = false;
+      _logEvent(
+        'mic disabled publication='
+        '${local.getTrackPublicationBySource(lk.TrackSource.microphone)?.sid == null ? 'none' : _shortId(local.getTrackPublicationBySource(lk.TrackSource.microphone)!.sid)}',
+      );
+      return false;
+    }
+
+    var publication = _localMicPublication();
+    if (publication != null) {
+      _localMicPublicationSid = publication.sid;
+      _logEvent(
+        'mic publication already verified sid=${_shortId(publication.sid)}',
+      );
+      return true;
+    }
+
+    // A stale enabled flag with a missing/muted publication is the
+    // silent-voice shape: reset it, then create/publish afresh and
+    // verify the returned publication instead of assuming success.
+    if (local.isMicrophoneEnabled()) {
+      _logEvent('mic enabled flag stale; resetting before publish');
+      await local.setMicrophoneEnabled(false);
+    }
+    final returned = await local.setMicrophoneEnabled(true);
+    publication =
+        _localMicPublication() ??
+        (returned != null &&
+                returned.source == lk.TrackSource.microphone &&
+                returned.track != null &&
+                !returned.muted &&
+                !returned.track!.muted &&
+                local.isMicrophoneEnabled()
+            ? returned
+            : null);
+    if (publication == null) {
+      _logEvent(
+        'mic publication NOT verified returned=${returned?.sid == null ? 'none' : _shortId(returned!.sid)} '
+        'enabled=${local.isMicrophoneEnabled()}',
+      );
+      return false;
+    }
+    _localMicPublicationSid = publication.sid;
+    _logEvent(
+      'mic publication verified sid=${_shortId(publication.sid)} '
+      'trackActive=${publication.track!.isActive}',
+    );
+    return true;
   }
 
   void setMuted(bool muted) {
@@ -606,9 +1056,15 @@ class LiveKitVoiceService {
   Future<void> _applySpeakerRoute() async {
     try {
       await lk.AudioManager.instance.setSpeakerOutputPreferred(_speakerOn);
-    } catch (_) {
-      // External headset routing is owned by the SDK/system; a
-      // failed speakerphone flip must not break the voice session.
+      final preferred = lk.AudioManager.instance.isSpeakerOutputPreferred;
+      _audioRouteState = _speakerOn
+          ? 'speaker route preferred=$preferred'
+          : 'earpiece route preferred=$preferred';
+      _logEvent('audio route applied speaker=$_speakerOn preferred=$preferred');
+    } catch (error) {
+      _audioRouteState = 'audio route failed ${error.runtimeType}';
+      _lastError = 'Audio route failed: $error';
+      _logEvent('audio route failed type=${error.runtimeType}');
     }
   }
 
@@ -623,6 +1079,8 @@ class LiveKitVoiceService {
     _levelTimer = null;
     _publishRetryTimer?.cancel();
     _publishRetryTimer = null;
+    _tokenRefreshTimer?.cancel();
+    _tokenRefreshTimer = null;
     _publishRetryCount = 0;
     _lastGrantAttemptAt = null;
     _lastGrantAttemptSeated = null;
@@ -634,6 +1092,9 @@ class LiveKitVoiceService {
     _localSeated = false;
     _localMuted = true;
     _tokenCanPublish = null;
+    _tokenExpiresAt = null;
+    _localMicPublicationSid = null;
+    _audioPlaybackPlaying = false;
     _levels.clear();
     final room = _room;
     final listener = _listener;
@@ -676,9 +1137,11 @@ class _LiveKitGrant {
     required this.token,
     required this.url,
     required this.canPublish,
+    required this.expiresAt,
   });
 
   final String token;
   final String url;
   final bool canPublish;
+  final DateTime? expiresAt;
 }

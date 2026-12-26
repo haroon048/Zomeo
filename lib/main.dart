@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:provider/provider.dart';
 import 'core/app_localization.dart';
 import 'providers/app_state.dart';
@@ -14,6 +15,15 @@ import 'widgets/ban_popup.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  try {
+    // SDK 2.15: initialize before any WebRTC API so Android creates
+    // its audio device module with communication attributes and
+    // LiveKit owns the audio session/focus/speaker routing.
+    await lk.LiveKitClient.initialize();
+  } catch (_) {
+    // Voice diagnostics will surface a join failure; never block
+    // the whole app on audio-engine initialization.
+  }
   try {
     await Firebase.initializeApp();
   } catch (_) {

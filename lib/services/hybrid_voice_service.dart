@@ -47,6 +47,9 @@ class HybridVoiceService {
     _livekit.onSpeakingLevels = (levels) {
       if (_usingLiveKit) onSpeakingLevels?.call(levels);
     };
+    _livekit.onDiagnostic = (diagnostic) {
+      if (_usingLiveKit || _preferLiveKit) onDiagnostic?.call(diagnostic);
+    };
   }
 
   final bool _preferLiveKit;
@@ -56,6 +59,7 @@ class HybridVoiceService {
   void Function(VoiceStatus status, String? error)? onStatus;
   void Function(Set<String> speakingUids)? onSpeaking;
   void Function(Map<String, double> speakingLevels)? onSpeakingLevels;
+  void Function(String diagnostic)? onDiagnostic;
 
   bool _usingLiveKit = false;
   String? _lastLiveKitError;
@@ -96,13 +100,22 @@ class HybridVoiceService {
     // over the microphone and voice went silent on the next join.
     // The seat/member state lives here and is replayed below, so
     // stopping both loses nothing.
+    // Route seat/mute updates to LiveKit from the first moment of
+    // start. Updates arriving while the engines stop used to go to
+    // the idle WebRTC engine, then replay had to repair the race.
+    _usingLiveKit = _preferLiveKit;
     await _webrtc.stop();
     await _livekit.stop();
     if (generation != _generation) return;
     if (_preferLiveKit) {
       _usingLiveKit = true;
       unawaited(_prewarmTokenServer());
-      final ok = await _livekit.start(roomId, myUid);
+      final ok = await _livekit.start(
+        roomId,
+        myUid,
+        initialSeated: _hasMemberUpdate && _lastSeated,
+        initialMuted: _hasMemberUpdate ? _lastMuted : true,
+      );
       if (generation != _generation) return;
       if (ok) {
         await _replayMembers();
@@ -185,7 +198,8 @@ class HybridVoiceService {
     _lastSeated = localSeated;
     _lastMuted = localMuted;
     _lastRequestPermission = requestPermission;
-    if (_usingLiveKit) {
+    if (_preferLiveKit) {
+      _usingLiveKit = true;
       return _livekit.updateMembers(
         members,
         localSeated: localSeated,
@@ -203,7 +217,7 @@ class HybridVoiceService {
 
   void setMuted(bool muted) {
     _lastMuted = muted;
-    if (_usingLiveKit) {
+    if (_preferLiveKit) {
       _livekit.setMuted(muted);
     } else {
       _webrtc.setMuted(muted);
@@ -211,7 +225,7 @@ class HybridVoiceService {
   }
 
   Future<void> setSpeakerphone(bool on) {
-    return _usingLiveKit
+    return _preferLiveKit
         ? _livekit.setSpeakerphone(on)
         : _webrtc.setSpeakerphone(on);
   }
