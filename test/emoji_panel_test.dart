@@ -48,8 +48,8 @@ void main() {
     // Seat: emoji fits the mic-seat DP circle (not wider than
     // the seat, frame ring stays visible), no white circle.
     expect(room, contains('size: circleD'));
-    expect(room, contains('fontSize: widget.size * 1.06'));
-    expect(room, contains('maxWidth: widget.size * 1.06'));
+    expect(room, contains('fontSize: widget.size * 1.10'));
+    expect(room, contains('maxWidth: widget.size * 1.10'));
     expect(room, isNot(contains('fontSize: widget.size * 1.5')));
 
     // Chat card: emoji-only message renders big.

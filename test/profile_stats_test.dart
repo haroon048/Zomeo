@@ -105,11 +105,16 @@ void main() {
       'lib/views/profile/follows_screen.dart',
     ).readAsStringSync();
     expect(source, contains('ProfileTags('));
-    expect(source, contains('state.senderLevelForWallet(wallet)'));
-    expect(source, contains('state.receiverLevelForWallet(wallet)'));
+    // Live wallet levels, placeholder until both are ready:
+    // never a guessed LV 0 / heart 0 row.
+    expect(source, contains('LiveWalletLevels('));
+    expect(source, contains('level: senderLevel ?? 0'));
+    expect(source, contains('charm: receiverLevel ?? 0'));
+    expect(source, contains('levelsReady: levelsReady'));
     expect(source, contains('label: profile.gender.trim()'));
     expect(source, isNot(contains('else if ((profile?.gender')));
-    expect(source, contains('earnedMedals: isMe'));
+    expect(source, contains('earnedMedals: !levelsReady'));
+    expect(source, contains('state.earnedMedalsForWallet('));
     expect(source, contains('tags: ['));
   });
 }

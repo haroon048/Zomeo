@@ -9,7 +9,7 @@ void main() {
     // Seat area is built in the Column; both gift banners live in
     // a Positioned overlay after it, so showing/hiding a banner
     // takes no Column space and cannot push the mic seats.
-    final seatAt = screen.indexOf('return _seatArea(context, state, cpUids);');
+    final seatAt = screen.indexOf('return _seatArea(context, state, cpPartners);');
     final overlayAt = screen.indexOf(
       '// Gift banners float as an overlay below the',
     );

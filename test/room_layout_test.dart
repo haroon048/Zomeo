@@ -65,7 +65,9 @@ void main() {
       contains('- assets/icons/'),
     );
     final bottomStart = room.indexOf('if (!keyboardOpen && !_showInput)');
-    final bottomEnd = room.indexOf('if (_showInput) _chatInputBar(state)');
+    final bottomEnd = room.indexOf(
+      '// Gift banners float as an overlay below the',
+    );
     final bottom = room.substring(bottomStart, bottomEnd);
     expect(bottom, isNot(contains('_glassIconBackground')));
     expect(bottom, isNot(contains('BoxDecoration')));

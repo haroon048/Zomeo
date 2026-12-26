@@ -12,12 +12,25 @@ void main() {
     expect(EntryEffectOverlay.isVideoEntry(''), isFalse);
   });
 
-  test('room overlay checks car before video/VIP entry', () {
+  test('room overlay order: VIP video, car, entry video, card', () {
     final room = File('lib/views/room/room_screen.dart').readAsStringSync();
-    final carAt = room.indexOf('if (CarEntryEffect.hasVehicle');
-    final videoAt = room.indexOf('else if (EntryEffectOverlay.isVideoEntry');
-    expect(carAt, greaterThan(0));
+    // Supplied VIP entry video first for everyone, then the
+    // equipped car, then a video entry, then the VIP/SVIP card:
+    // a stale entry id or tier never suppresses the car.
+    final vipVideoAt = room.indexOf(
+      'if (VipEntryEffect.hasVideoEntry(_entranceVipTier)',
+    );
+    final carAt = room.indexOf(
+      'CarEntryEffect.hasVehicle(_entranceVehicleId',
+    );
+    final videoAt = room.indexOf(
+      'else if (EntryEffectOverlay.isVideoEntry(',
+    );
+    final cardAt = room.indexOf('else if ((VipEntryEffect.hasEffect');
+    expect(vipVideoAt, greaterThan(0));
+    expect(carAt, greaterThan(vipVideoAt));
     expect(videoAt, greaterThan(carAt));
+    expect(cardAt, greaterThan(videoAt));
     // No duplicate tier badge by seat/chat/profile names: the
     // frame banner already reads VIP/SVIP.
     expect(room, isNot(contains('VipBadge(')));

@@ -12,7 +12,6 @@ void main() {
       'lib/views/admin/manager_panel_screen.dart',
       'lib/views/admin/manager_role_panel_screen.dart',
       'lib/views/admin/super_admin_panel_screen.dart',
-      'lib/views/coin_seller/coin_seller_panel_screen.dart',
       'lib/views/messages/team_contacts_screen.dart',
     ];
     for (final path in panelFiles) {
@@ -25,5 +24,14 @@ void main() {
     ).readAsStringSync();
     expect(host, contains('Coins Balance'));
     expect(host, contains('Gift coins received'));
+    // Coin Seller panel is the one exception: it approves
+    // diamond withdrawal requests (20,000 Diamond = \$1), it
+    // shows no salary/diamond earning system of its own.
+    final seller = File(
+      'lib/views/coin_seller/coin_seller_panel_screen.dart',
+    ).readAsStringSync();
+    expect(seller, contains('Withdrawal Requests'));
+    expect(seller, contains('20,000 Diamond = '));
+    expect(seller.toLowerCase(), isNot(contains('salarytargetscard')));
   });
 }
