@@ -39,6 +39,8 @@ class _TransferCoinsScreenState extends State<TransferCoinsScreen> {
   UserProfile? _recipient;
   bool _searching = false;
   bool _busy = false;
+  String? _transferKey;
+  int _searchSeq = 0;
   String _message = '';
   bool _messageOk = false;
   int _sellerCoins = 0;
@@ -73,13 +75,14 @@ class _TransferCoinsScreenState extends State<TransferCoinsScreen> {
       });
       return;
     }
+    final seq = ++_searchSeq;
     setState(() {
       _searching = true;
       _message = '';
     });
     try {
       final user = await _manager.findUser(query);
-      if (!mounted) return;
+      if (!mounted || seq != _searchSeq) return;
       setState(() {
         _recipient = user;
         _message = user == null
@@ -88,17 +91,20 @@ class _TransferCoinsScreenState extends State<TransferCoinsScreen> {
         _messageOk = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || seq != _searchSeq) return;
       setState(() {
         _message = friendlyErrorText('Recipient could not be found', e);
         _messageOk = false;
       });
     } finally {
-      if (mounted) setState(() => _searching = false);
+      if (mounted && seq == _searchSeq) {
+        setState(() => _searching = false);
+      }
     }
   }
 
   Future<void> _confirmTransfer() async {
+    if (_busy) return;
     final state = context.read<AppState>();
     final seller = state.myProfile;
     final recipient = _recipient;
@@ -126,6 +132,11 @@ class _TransferCoinsScreenState extends State<TransferCoinsScreen> {
       return;
     }
     final note = _noteController.text.trim();
+    // Lock before the dialog opens: double-tap cannot open two
+    // confirms. Same key is reused on retry until success.
+    _transferKey ??=
+        'coin_sale_${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
+    setState(() => _busy = true);
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -151,18 +162,20 @@ class _TransferCoinsScreenState extends State<TransferCoinsScreen> {
         ],
       ),
     );
-    if (ok != true || !mounted) return;
-    setState(() {
-      _busy = true;
-      _message = '';
-    });
+    if (ok != true || !mounted) {
+      if (mounted) setState(() => _busy = false);
+      return;
+    }
+    setState(() => _message = '');
     try {
       final sale = await _service.transferCoins(
         seller: seller,
         recipient: recipient,
         coins: _amount,
         note: note,
+        idempotencyKey: _transferKey,
       );
+      _transferKey = null;
       if (!mounted) return;
       setState(() {
         _message =
@@ -218,6 +231,19 @@ class _TransferCoinsScreenState extends State<TransferCoinsScreen> {
               StreamBuilder<CoinSellerWallet>(
                 stream: _service.sellerWalletStream(profile?.uid ?? ''),
                 builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return _balanceCard(
+                      _sellerCoins,
+                      error:
+                          'Coin Seller wallet could not load. '
+                          'Check connection / publish latest rules, '
+                          'then reopen.',
+                    );
+                  }
+                  if (snapshot.connectionState == ConnectionState.waiting &&
+                      !snapshot.hasData) {
+                    return _balanceCard(_sellerCoins, loading: true);
+                  }
                   _sellerCoins = snapshot.data?.coins ?? 0;
                   return _balanceCard(_sellerCoins);
                 },
@@ -371,7 +397,7 @@ class _TransferCoinsScreenState extends State<TransferCoinsScreen> {
     );
   }
 
-  Widget _balanceCard(int coins) {
+  Widget _balanceCard(int coins, {bool loading = false, String? error}) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -452,7 +478,10 @@ class _TransferCoinsScreenState extends State<TransferCoinsScreen> {
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        'Available to Transfer',
+                        error ??
+                            (loading
+                                ? 'Loading wallet...'
+                                : 'Available to Transfer'),
                         style: AppTheme.body(
                           11.5,
                           weight: FontWeight.w800,

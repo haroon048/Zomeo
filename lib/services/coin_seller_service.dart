@@ -324,6 +324,7 @@ class CoinSellerService {
     required UserProfile seller,
     required UserProfile buyer,
     required DepositReward pack,
+    String? idempotencyKey,
   }) {
     return _recharge(
       seller: seller,
@@ -333,6 +334,7 @@ class CoinSellerService {
       commissionCoins: pack.commissionCoins,
       vipTier: pack.vipTier,
       vipDays: pack.vipDays,
+      idempotencyKey: idempotencyKey,
     );
   }
 
@@ -341,6 +343,7 @@ class CoinSellerService {
     required UserProfile seller,
     required UserProfile buyer,
     required int dollars,
+    String? idempotencyKey,
   }) {
     if (dollars < 1 || dollars > maxCustomDollars) {
       throw const CoinSellerException(
@@ -355,6 +358,7 @@ class CoinSellerService {
       commissionCoins: 0,
       vipTier: 0,
       vipDays: 0,
+      idempotencyKey: idempotencyKey,
     );
   }
 
@@ -363,6 +367,7 @@ class CoinSellerService {
     required UserProfile seller,
     required UserProfile buyer,
     required int coins,
+    String? idempotencyKey,
   }) {
     if (coins < 1 || coins > maxCustomCoins) {
       throw const CoinSellerException('Enter coins between 1 and 10,000,000.');
@@ -375,6 +380,7 @@ class CoinSellerService {
       commissionCoins: 0,
       vipTier: 0,
       vipDays: 0,
+      idempotencyKey: idempotencyKey,
     );
   }
 
@@ -386,6 +392,7 @@ class CoinSellerService {
     required UserProfile recipient,
     required int coins,
     String note = '',
+    String? idempotencyKey,
   }) {
     if (coins < 1 || coins > maxCustomCoins) {
       throw const CoinSellerException('Enter coins between 1 and 10,000,000.');
@@ -405,6 +412,7 @@ class CoinSellerService {
       vipDays: 0,
       kind: 'transfer',
       note: note.trim(),
+      idempotencyKey: idempotencyKey,
     );
   }
 
@@ -413,6 +421,7 @@ class CoinSellerService {
     required UserProfile seller,
     required UserProfile buyer,
     required int tier,
+    String? idempotencyKey,
   }) {
     if (tier < 1 || tier > maxManualVipTier) {
       throw const CoinSellerException(
@@ -428,6 +437,7 @@ class CoinSellerService {
       vipTier: tier,
       vipDays: manualVipDays,
       kind: 'vip_grant',
+      idempotencyKey: idempotencyKey,
     );
   }
 
@@ -441,6 +451,7 @@ class CoinSellerService {
     required int vipDays,
     String kind = 'recharge',
     String note = '',
+    String? idempotencyKey,
   }) async {
     if (seller.uid.isEmpty || buyer.uid.isEmpty) {
       throw const CoinSellerException('Please log in again and try again.');
@@ -453,7 +464,12 @@ class CoinSellerService {
       );
     }
     final totalCoins = baseCoins + commissionCoins;
-    final saleId = _newId();
+    // Idempotency: one confirm intent = one sale document.
+    // Double-tap / timeout retry with the same key returns the
+    // existing sale instead of deducting twice.
+    final saleId = (idempotencyKey == null || idempotencyKey.isEmpty)
+        ? _newId()
+        : idempotencyKey;
     final saleRef = firestore.collection('coinSellerSales').doc(saleId);
     final sellerWalletRef = firestore
         .collection('coinSellerWallets')
@@ -472,7 +488,16 @@ class CoinSellerService {
 
     var saleBuyerName = buyer.nickname;
     var saleBuyerZomeoId = buyer.zomeoId;
+    CoinSellerSale? existingSale;
     await firestore.runTransaction((transaction) async {
+      final existing = await transaction.get(saleRef);
+      if (existing.exists) {
+        existingSale = CoinSellerSale.fromMap(
+          saleId,
+          existing.data() ?? const {},
+        );
+        return;
+      }
       // Sequential reads: parallel transaction.get calls can race
       // on the platform channel and abort the whole transfer.
       final sellerWallet = await transaction.get(sellerWalletRef);
@@ -545,9 +570,7 @@ class CoinSellerService {
             'uid': buyer.uid,
             'nickname': buyerName,
             'country': _storedString(buyerData, 'country'),
-            'level': buyerData?['level'] is int
-                ? buyerData!['level'] as int
-                : 1,
+            'level': _storedInt(buyerData, 'level', 1),
             'coins': 100000 + totalCoins,
             'beans': 0,
             'totalGiftSent': 0,
@@ -679,6 +702,7 @@ class CoinSellerService {
       });
     });
 
+    if (existingSale != null) return existingSale!;
     return CoinSellerSale(
       id: saleId,
       sellerUid: seller.uid,

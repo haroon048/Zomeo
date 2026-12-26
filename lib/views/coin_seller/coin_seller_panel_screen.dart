@@ -39,6 +39,8 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
   UserProfile? _buyer;
   bool _searching = false;
   bool _busy = false;
+  String? _saleKey;
+  int _searchSeq = 0;
   String _message = '';
   _RechargeMode _mode = _RechargeMode.pack;
   int _packIndex = 0;
@@ -77,13 +79,14 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
       setState(() => _message = 'Enter the buyer Mini Voice Party ID.');
       return;
     }
+    final seq = ++_searchSeq;
     setState(() {
       _searching = true;
       _message = '';
     });
     try {
       final buyer = await _manager.findUser(query);
-      if (!mounted) return;
+      if (!mounted || seq != _searchSeq) return;
       setState(() {
         _buyer = buyer;
         _message = buyer == null
@@ -91,16 +94,22 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
             : '';
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || seq != _searchSeq) return;
       setState(
         () => _message = friendlyErrorText('Buyer could not be found', e),
       );
     } finally {
-      if (mounted) setState(() => _searching = false);
+      if (mounted && seq == _searchSeq) {
+        setState(() => _searching = false);
+      }
     }
   }
 
   Future<bool> _confirm(String title, String body) async {
+    if (_busy) return false;
+    _saleKey ??=
+        'coin_sale_${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
+    setState(() => _busy = true);
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -120,6 +129,7 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
         ],
       ),
     );
+    if (ok != true && mounted) setState(() => _busy = false);
     return ok ?? false;
   }
 
@@ -160,18 +170,22 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
           seller: seller,
           buyer: buyer,
           pack: pack,
+          idempotencyKey: _saleKey,
         ),
         _RechargeMode.dollars => await _service.rechargeDollars(
           seller: seller,
           buyer: buyer,
           dollars: _customAmount,
+          idempotencyKey: _saleKey,
         ),
         _RechargeMode.coins => await _service.rechargeCoins(
           seller: seller,
           buyer: buyer,
           coins: _customAmount,
+          idempotencyKey: _saleKey,
         ),
       };
+      _saleKey = null;
       if (!mounted) return;
       setState(() {
         _message =
@@ -249,7 +263,13 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
       _message = '';
     });
     try {
-      await _service.grantVip(seller: seller, buyer: buyer, tier: _vipTier);
+      await _service.grantVip(
+        seller: seller,
+        buyer: buyer,
+        tier: _vipTier,
+        idempotencyKey: _saleKey,
+      );
+      _saleKey = null;
       if (!mounted) return;
       setState(
         () => _message = 'Done. VIP $_vipTier applied to ${buyer.nickname}.',
@@ -296,6 +316,21 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
               children: [
+                if (walletSnapshot.hasError) ...[
+                  ProCard(
+                    padding: const EdgeInsets.all(14),
+                    child: Text(
+                      'Coin Seller wallet could not load. Check '
+                      'connection / publish latest rules, then reopen.',
+                      style: AppTheme.body(
+                        13.5,
+                        weight: FontWeight.w700,
+                        color: AppTheme.champagne,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                ],
                 _sellerHeader(state, profile, sellerWallet),
                 const SizedBox(height: 14),
                 _moveCoinsCard(state),
@@ -359,6 +394,11 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
                             keyboardType: TextInputType.text,
                             textInputAction: TextInputAction.search,
                             onSubmitted: (_) => _findBuyer(),
+                            onChanged: (_) {
+                              if (_buyer != null) {
+                                setState(() => _buyer = null);
+                              }
+                            },
                             decoration: const InputDecoration(
                               hintText: 'Buyer ID',
                               prefixIcon: Icon(Icons.badge_outlined),
