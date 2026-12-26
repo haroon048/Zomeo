@@ -164,15 +164,15 @@ void main() {
         .widgetList<Image>(find.byType(Image))
         .map((image) => (image.image as AssetImage).assetName)
         .toList();
-    expect(assets, contains('assets/relationship/cp_panel.png'));
-    expect(assets, contains('assets/relationship/brother_panel.png'));
-    expect(assets, contains('assets/relationship/sister_panel.png'));
+    expect(assets, contains('assets/relationship/cp_panel.webp'));
+    expect(assets, contains('assets/relationship/brother_panel.webp'));
+    expect(assets, contains('assets/relationship/sister_panel.webp'));
     // Supplied moving emblems glow/move in the card centre.
     expect(assets, contains('assets/relationship/cp_moving.webp'));
     expect(assets, contains('assets/relationship/brother_moving.webp'));
     expect(assets, contains('assets/relationship/sister_moving.webp'));
     // Equipped ID frame shows on the relationship card DP.
-    expect(assets, contains('assets/frames/joker-frame.png'));
+    expect(assets, contains('assets/frames/joker-frame.webp'));
     // Tab cleanup: no duplicate stats/Honors/fake toggle shell.
     final tabSource = File(
       'lib/views/profile/relationship_tab.dart',

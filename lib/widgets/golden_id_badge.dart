@@ -12,7 +12,7 @@ class GoldenIdBadge extends StatelessWidget {
   final double scale;
   const GoldenIdBadge({super.key, required this.id, this.scale = 1});
 
-  static const asset = 'assets/id/golden-id-chip.png';
+  static const asset = 'assets/id/golden-id-chip.webp';
 
   static const _rainbow = [
     Color(0xFFFF2D2D),
@@ -120,7 +120,7 @@ class RoyalIdBadge extends StatelessWidget {
   final String id;
   final double? width;
   const RoyalIdBadge({super.key, required this.id, this.width});
-  static const asset = 'assets/id/id-badge-plate.png';
+  static const asset = 'assets/id/id-badge-plate.webp';
   @override
   Widget build(BuildContext context) {
     final digits = id.trim().isEmpty ? '—' : id.trim();

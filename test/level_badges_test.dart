@@ -25,7 +25,7 @@ void main() {
   test('exact sending receiving milestone artwork is installed', () {
     for (final side in ['sending', 'receiving']) {
       for (final lv in MilestoneLevelBadge.milestones) {
-        final file = File('assets/cards/$side-milestone-lv$lv.png');
+        final file = File('assets/cards/$side-milestone-lv$lv.webp');
         expect(file.existsSync(), isTrue, reason: file.path);
         expect(file.lengthSync(), greaterThan(30000), reason: file.path);
       }

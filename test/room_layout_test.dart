@@ -46,18 +46,19 @@ void main() {
       ),
     );
     for (final asset in [
-      'assets/icons/golden-chat.png',
-      'assets/icons/golden-inbox.png',
-      'assets/icons/golden-tools.png',
-      'assets/icons/golden-mic-off.png',
-      'assets/icons/golden-emoji.png',
-      'assets/icons/golden-games.png',
-      'assets/icons/golden-gift.png',
+      'assets/icons/golden-chat.webp',
+      'assets/icons/golden-inbox.webp',
+      'assets/icons/golden-tools.webp',
+      'assets/icons/golden-mic-off.webp',
+      'assets/icons/golden-emoji.webp',
+      'assets/icons/golden-games.webp',
+      'assets/icons/golden-gift.webp',
     ]) {
       expect(room, contains(asset));
       final bytes = File(asset).readAsBytesSync();
       expect(bytes.length, greaterThan(1000));
-      expect(bytes.sublist(0, 8), [137, 80, 78, 71, 13, 10, 26, 10]);
+      expect(bytes.sublist(0, 4), [82, 73, 70, 70]); // RIFF
+      expect(bytes.sublist(8, 12), [87, 69, 66, 80]); // WEBP
     }
     expect(
       File('pubspec.yaml').readAsStringSync(),
@@ -73,18 +74,18 @@ void main() {
     // Tools sheet uses the exact supplied 3D icons, sectioned
     // Games / Room / Settings as in the preview.
     for (final asset in [
-      'tools-lucky_bag.png',
-      'tools-777.png',
-      'tools-dice.png',
-      'tools-mora.png',
-      'tools-gift_record.png',
-      'tools-host_data.png',
-      'tools-share_room.png',
-      'tools-clear_chat.png',
-      'tools-mute.png',
-      'tools-play_music.png',
-      'tools-gift_effect.png',
-      'tools-entry_effect.png',
+      'tools-lucky_bag.webp',
+      'tools-777.webp',
+      'tools-dice.webp',
+      'tools-mora.webp',
+      'tools-gift_record.webp',
+      'tools-host_data.webp',
+      'tools-share_room.webp',
+      'tools-clear_chat.webp',
+      'tools-mute.webp',
+      'tools-play_music.webp',
+      'tools-gift_effect.webp',
+      'tools-entry_effect.webp',
     ]) {
       expect(room, contains(asset));
       expect(File('assets/icons/$asset').existsSync(), isTrue);

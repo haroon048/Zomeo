@@ -68,7 +68,7 @@ class MeScreen extends StatelessWidget {
                             state.vipTier > 0
                                 ? 'VIP ${state.vipTier} >'
                                 : 'Not active >',
-                            'assets/cards/vip-card.png',
+                            'assets/cards/vip-card.webp',
                             0.145,
                             0.765,
                             0.32,
@@ -85,7 +85,7 @@ class MeScreen extends StatelessWidget {
                             context,
                             'Balance',
                             '${state.formatNumber(state.coins)} >',
-                            'assets/cards/balance-card.png',
+                            'assets/cards/balance-card.webp',
                             0.175,
                             0.605,
                             0.29,
@@ -108,7 +108,7 @@ class MeScreen extends StatelessWidget {
                             state.svipTier > 0
                                 ? 'SVIP ${state.svipTier} >'
                                 : 'Not active >',
-                            'assets/cards/svip-card.png',
+                            'assets/cards/svip-card.webp',
                             0.175,
                             0.695,
                             0.29,
@@ -125,7 +125,7 @@ class MeScreen extends StatelessWidget {
                             context,
                             'Withdraw',
                             '${state.formatNumber(state.beans)} beans >',
-                            'assets/cards/withdraw-card.png',
+                            'assets/cards/withdraw-card.webp',
                             0.065,
                             0.625,
                             0.29,
@@ -374,7 +374,7 @@ class MeScreen extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Image.asset(
-                                'assets/tags/coin-seller-tag.png',
+                                'assets/tags/coin-seller-tag.webp',
                                 height: 26,
                                 fit: BoxFit.contain,
                                 errorBuilder: (_, _, _) =>

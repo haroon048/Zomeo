@@ -435,14 +435,14 @@ class AnimatedDecorationFrame extends StatelessWidget {
 
   static String assetFor(String id) => isMovingFrame(id)
       ? 'assets/frames/$id-moving.webp'
-      : 'assets/frames/$id.png';
+      : 'assets/frames/$id.webp';
 
   /// Still poster of the same supplied artwork, used when
   /// animations are off. Global Manager keeps its wide banner
   /// PNG for the role tag, so its poster has its own name.
   static String posterAssetFor(String id) => id == 'global-manager-frame'
-      ? 'assets/frames/global-manager-frame-poster.png'
-      : 'assets/frames/$id.png';
+      ? 'assets/frames/global-manager-frame-poster.webp'
+      : 'assets/frames/$id.webp';
 
   @override
   Widget build(BuildContext context) {
@@ -1013,7 +1013,7 @@ class _AnimatedCarPreview extends StatelessWidget {
                 Transform.translate(
                   offset: Offset(drive * 16, bounce),
                   child: Image.asset(
-                    'assets/cars/${item.id}-cut.png',
+                    'assets/cars/${item.id}-cut.webp',
                     width: 252,
                     height: 100,
                     fit: BoxFit.contain,

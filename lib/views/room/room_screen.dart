@@ -1286,7 +1286,7 @@ class _RoomScreenState extends State<RoomScreen> {
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
                               _bottomAction(
-                                'assets/icons/golden-chat.png',
+                                'assets/icons/golden-chat.webp',
                                 'Chat',
                                 0,
                                 () {
@@ -1295,19 +1295,19 @@ class _RoomScreenState extends State<RoomScreen> {
                                 },
                               ),
                               _bottomAction(
-                                'assets/icons/golden-inbox.png',
+                                'assets/icons/golden-inbox.webp',
                                 'Inbox',
                                 state.unreadNotifications,
                                 () => _inboxSheet(context, state),
                               ),
                               _bottomAction(
-                                'assets/icons/golden-tools.png',
+                                'assets/icons/golden-tools.webp',
                                 'Tools',
                                 0,
                                 () => _toolsSheet(context, state),
                               ),
                               _bottomAction(
-                                'assets/icons/golden-mic-off.png',
+                                'assets/icons/golden-mic-off.webp',
                                 state.micIndex >= 0 && state.muted
                                     ? 'Unmute'
                                     : 'Mute',
@@ -1316,13 +1316,13 @@ class _RoomScreenState extends State<RoomScreen> {
                                 active: state.micIndex >= 0 && !state.muted,
                               ),
                               _bottomAction(
-                                'assets/icons/golden-emoji.png',
+                                'assets/icons/golden-emoji.webp',
                                 'Emoji',
                                 0,
                                 () => _emojiSheet(context),
                               ),
                               _bottomAction(
-                                'assets/icons/golden-games.png',
+                                'assets/icons/golden-games.webp',
                                 'Games',
                                 0,
                                 () => Navigator.of(context).push(
@@ -1332,7 +1332,7 @@ class _RoomScreenState extends State<RoomScreen> {
                                 ),
                               ),
                               _bottomAction(
-                                'assets/icons/golden-gift.png',
+                                'assets/icons/golden-gift.webp',
                                 'Gift',
                                 0,
                                 () => showModalBottomSheet(
@@ -4383,29 +4383,29 @@ class _RoomScreenState extends State<RoomScreen> {
       (
         'Games',
         [
-          ('assets/icons/tools-lucky_bag.png', 'Lucky bag'),
-          ('assets/icons/tools-777.png', '777'),
-          ('assets/icons/tools-dice.png', 'Dice'),
-          ('assets/icons/tools-mora.png', 'Mora'),
+          ('assets/icons/tools-lucky_bag.webp', 'Lucky bag'),
+          ('assets/icons/tools-777.webp', '777'),
+          ('assets/icons/tools-dice.webp', 'Dice'),
+          ('assets/icons/tools-mora.webp', 'Mora'),
         ],
       ),
       (
         'Room',
         [
-          ('assets/icons/tools-gift_record.png', 'Gift record'),
-          ('assets/icons/tools-host_data.png', 'Host data'),
-          ('assets/icons/tools-share_room.png', 'Share room'),
+          ('assets/icons/tools-gift_record.webp', 'Gift record'),
+          ('assets/icons/tools-host_data.webp', 'Host data'),
+          ('assets/icons/tools-share_room.webp', 'Share room'),
           if (state.canClearRoomChat)
-            ('assets/icons/tools-clear_chat.png', 'Clear chat'),
+            ('assets/icons/tools-clear_chat.webp', 'Clear chat'),
         ],
       ),
       (
         'Settings',
         [
-          ('assets/icons/tools-mute.png', 'Mute'),
-          ('assets/icons/tools-play_music.png', 'Play music'),
-          ('assets/icons/tools-gift_effect.png', 'Gift effect'),
-          ('assets/icons/tools-entry_effect.png', 'Entry effect'),
+          ('assets/icons/tools-mute.webp', 'Mute'),
+          ('assets/icons/tools-play_music.webp', 'Play music'),
+          ('assets/icons/tools-gift_effect.webp', 'Gift effect'),
+          ('assets/icons/tools-entry_effect.webp', 'Entry effect'),
         ],
       ),
     ];
@@ -5794,7 +5794,7 @@ class _RoomScreenState extends State<RoomScreen> {
                             Row(
                               children: [
                                 _popupAction(
-                                  'assets/icons/profile-follow.png',
+                                  'assets/icons/profile-follow.webp',
                                   following ? 'Followed' : 'Follow',
                                   isSelf || user.uid.isEmpty
                                       ? null
@@ -5807,7 +5807,7 @@ class _RoomScreenState extends State<RoomScreen> {
                                   highlighted: following,
                                 ),
                                 _popupAction(
-                                  'assets/icons/profile-mention.png',
+                                  'assets/icons/profile-mention.webp',
                                   'Mention',
                                   () {
                                     Navigator.of(sheetContext).pop();
@@ -5826,7 +5826,7 @@ class _RoomScreenState extends State<RoomScreen> {
                                   },
                                 ),
                                 _popupAction(
-                                  'assets/icons/profile-chat.png',
+                                  'assets/icons/profile-chat.webp',
                                   'Chat',
                                   isSelf || user.uid.isEmpty
                                       ? null
@@ -5859,7 +5859,7 @@ class _RoomScreenState extends State<RoomScreen> {
                                         },
                                 ),
                                 _popupAction(
-                                  'assets/icons/profile-profile.png',
+                                  'assets/icons/profile-profile.webp',
                                   'Profile',
                                   () {
                                     Navigator.of(sheetContext).pop();
@@ -5894,7 +5894,7 @@ class _RoomScreenState extends State<RoomScreen> {
                                   },
                                 ),
                                 _popupAction(
-                                  'assets/icons/profile-gift.png',
+                                  'assets/icons/profile-gift.webp',
                                   'Gift',
                                   user.uid.isEmpty
                                       ? null
@@ -5923,7 +5923,7 @@ class _RoomScreenState extends State<RoomScreen> {
                               children: [
                                 _modBtn(
                                   context,
-                                  'assets/icons/profile-lock.png',
+                                  'assets/icons/profile-lock.webp',
                                   seat != null &&
                                           seat < state.seatLocked.length &&
                                           state.seatLocked[seat]
@@ -5946,7 +5946,7 @@ class _RoomScreenState extends State<RoomScreen> {
                                 ),
                                 _modBtn(
                                   context,
-                                  'assets/icons/profile-mic-off.png',
+                                  'assets/icons/profile-mic-off.webp',
                                   'Remove from seat',
                                   liveCanModerate && seat != null,
                                   seat == null
@@ -5959,7 +5959,7 @@ class _RoomScreenState extends State<RoomScreen> {
                                 ),
                                 _modBtn(
                                   context,
-                                  'assets/icons/profile-mute.png',
+                                  'assets/icons/profile-mute.webp',
                                   user.muted ? 'Unmute voice' : 'Mute voice',
                                   liveCanVoiceMute,
                                   seat == null
@@ -5977,7 +5977,7 @@ class _RoomScreenState extends State<RoomScreen> {
                                 ),
                                 _modBtn(
                                   context,
-                                  'assets/icons/profile-no-chat.png',
+                                  'assets/icons/profile-no-chat.webp',
                                   chatMuted ? 'Unmute chat' : 'Mute chat',
                                   liveCanModerate && liveMember != null,
                                   liveMember == null
@@ -6008,7 +6008,7 @@ class _RoomScreenState extends State<RoomScreen> {
                                 ),
                                 _modBtn(
                                   context,
-                                  'assets/icons/profile-kick.png',
+                                  'assets/icons/profile-kick.webp',
                                   'Kick',
                                   liveCanModerate && liveMember != null,
                                   liveMember == null

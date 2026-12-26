@@ -48,11 +48,11 @@ class BottomNav extends StatelessWidget {
           ),
           child: Row(
             children: [
-              _item(0, 'Home', 'assets/icons/nav-home.png'),
-              _item(1, 'Game', 'assets/icons/nav-game.png'),
-              _item(2, 'Create', 'assets/icons/nav-create.png', action: true),
-              _item(3, 'Message', 'assets/icons/nav-message.png'),
-              _item(4, 'Me', 'assets/icons/nav-me.png'),
+              _item(0, 'Home', 'assets/icons/nav-home.webp'),
+              _item(1, 'Game', 'assets/icons/nav-game.webp'),
+              _item(2, 'Create', 'assets/icons/nav-create.webp', action: true),
+              _item(3, 'Message', 'assets/icons/nav-message.webp'),
+              _item(4, 'Me', 'assets/icons/nav-me.webp'),
             ],
           ),
         ),

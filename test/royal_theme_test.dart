@@ -100,7 +100,7 @@ void main() {
             widget is Image &&
             widget.image is AssetImage &&
             (widget.image as AssetImage).assetName ==
-                'assets/frames/joker-frame.png',
+                'assets/frames/joker-frame.webp',
       ),
       findsOneWidget,
     );
@@ -162,7 +162,7 @@ void main() {
             widget is Image &&
             widget.image is AssetImage &&
             (widget.image as AssetImage).assetName ==
-                'assets/svip/svip-4-frame.png',
+                'assets/svip/svip-4-frame.webp',
       ),
       findsOneWidget,
     );

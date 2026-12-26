@@ -401,7 +401,7 @@ class MilestoneLevelBadge extends StatelessWidget {
       milestones.where((milestone) => level >= milestone).toList();
 
   static String assetFor({required bool receiving, required int milestone}) =>
-      'assets/cards/${receiving ? 'receiving' : 'sending'}-milestone-lv$milestone.png';
+      'assets/cards/${receiving ? 'receiving' : 'sending'}-milestone-lv$milestone.webp';
 
   /// Supplied moving badge videos, verified by opening every
   /// video: Sending LV70 and Receiving LV10/20/30/40/70 only.
@@ -525,7 +525,7 @@ class PremiumHonorsBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget art = Image.asset(
-      'assets/relationship/honors_badge.png',
+      'assets/relationship/honors_badge.webp',
       width: size,
       height: size * 0.78,
       fit: BoxFit.contain,
@@ -808,7 +808,7 @@ class LevelPill extends StatelessWidget {
       (level >= 57 && level <= 70);
 
   static String? assetFor(int level) =>
-      hasExactArtwork(level) ? 'assets/tags/sender-level-$level.png' : null;
+      hasExactArtwork(level) ? 'assets/tags/sender-level-$level.webp' : null;
 
   @override
   Widget build(BuildContext context) {
@@ -863,7 +863,7 @@ class CharmPill extends StatelessWidget {
       (level >= 47 && level <= 70);
 
   static String? assetFor(int level) =>
-      hasExactArtwork(level) ? 'assets/tags/receiver-level-$level.png' : null;
+      hasExactArtwork(level) ? 'assets/tags/receiver-level-$level.webp' : null;
 
   @override
   Widget build(BuildContext context) {
@@ -1015,7 +1015,7 @@ class GlobalManagerTag extends StatelessWidget {
     child: Semantics(
       label: 'Global Manager',
       child: Image.asset(
-        'assets/frames/global-manager-frame.png',
+        'assets/frames/global-manager-frame.webp',
         height: height,
         fit: BoxFit.contain,
         filterQuality: FilterQuality.high,
@@ -1043,27 +1043,27 @@ class ExactRoleTag extends StatelessWidget {
   });
 
   static const Map<String, String> assets = {
-    'owner': 'assets/tags/owner-tag.png',
-    'super admin': 'assets/tags/super-admin-tag.png',
-    'superadmin': 'assets/tags/super-admin-tag.png',
-    'agency': 'assets/tags/agency-tag.png',
-    'manager': 'assets/tags/manager-tag.png',
-    'host': 'assets/tags/host-tag.png',
-    'admin': 'assets/tags/admin-tag.png',
-    'bd': 'assets/tags/bd-tag.png',
-    'cs leader': 'assets/tags/cs-leader-tag.png',
-    'csleader': 'assets/tags/cs-leader-tag.png',
-    'cs': 'assets/tags/cs-tag.png',
-    'cs host': 'assets/tags/cs-host-tag.png',
-    'cshost': 'assets/tags/cs-host-tag.png',
-    'co-host': 'assets/tags/co-host-tag.png',
-    'co host': 'assets/tags/co-host-tag.png',
-    'cohost': 'assets/tags/co-host-tag.png',
-    'assistant': 'assets/tags/assistant-tag.png',
-    'coin seller': 'assets/tags/coin-seller-tag.png',
-    'coin seller vip': 'assets/tags/coin-seller-tag.png',
-    'coinseller': 'assets/tags/coin-seller-tag.png',
-    'official live voice': 'assets/tags/official-live-voice-tag.png',
+    'owner': 'assets/tags/owner-tag.webp',
+    'super admin': 'assets/tags/super-admin-tag.webp',
+    'superadmin': 'assets/tags/super-admin-tag.webp',
+    'agency': 'assets/tags/agency-tag.webp',
+    'manager': 'assets/tags/manager-tag.webp',
+    'host': 'assets/tags/host-tag.webp',
+    'admin': 'assets/tags/admin-tag.webp',
+    'bd': 'assets/tags/bd-tag.webp',
+    'cs leader': 'assets/tags/cs-leader-tag.webp',
+    'csleader': 'assets/tags/cs-leader-tag.webp',
+    'cs': 'assets/tags/cs-tag.webp',
+    'cs host': 'assets/tags/cs-host-tag.webp',
+    'cshost': 'assets/tags/cs-host-tag.webp',
+    'co-host': 'assets/tags/co-host-tag.webp',
+    'co host': 'assets/tags/co-host-tag.webp',
+    'cohost': 'assets/tags/co-host-tag.webp',
+    'assistant': 'assets/tags/assistant-tag.webp',
+    'coin seller': 'assets/tags/coin-seller-tag.webp',
+    'coin seller vip': 'assets/tags/coin-seller-tag.webp',
+    'coinseller': 'assets/tags/coin-seller-tag.webp',
+    'official live voice': 'assets/tags/official-live-voice-tag.webp',
   };
 
   @override

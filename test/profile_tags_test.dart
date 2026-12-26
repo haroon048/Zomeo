@@ -205,7 +205,8 @@ void main() {
 
   test('exact role tag assets exist and are premium size', () {
     for (final asset in ExactRoleTag.assets.values.toSet()) {
-      expect(File(asset).lengthSync(), greaterThan(100000), reason: asset);
+      // WebP q90 keeps the same dimensions at a fraction of the PNG size.
+      expect(File(asset).lengthSync(), greaterThan(50000), reason: asset);
     }
     final pubspec = File('pubspec.yaml').readAsStringSync();
     expect(pubspec, contains('assets/tags/'));
@@ -214,13 +215,13 @@ void main() {
   test('coin seller and official live voice tags in panel', () {
     expect(
       ExactRoleTag.assets['coin seller'],
-      'assets/tags/coin-seller-tag.png',
+      'assets/tags/coin-seller-tag.webp',
     );
     expect(
       ExactRoleTag.assets['official live voice'],
-      'assets/tags/official-live-voice-tag.png',
+      'assets/tags/official-live-voice-tag.webp',
     );
-    expect(ExactRoleTag.assets['assistant'], 'assets/tags/assistant-tag.png');
+    expect(ExactRoleTag.assets['assistant'], 'assets/tags/assistant-tag.webp');
     final panel = File(
       'lib/views/admin/manager_panel_screen.dart',
     ).readAsStringSync();
@@ -237,8 +238,8 @@ void main() {
       EconomyCatalog.storeItemById('coin-seller-frame')?.name,
       'COIN SELLER',
     );
-    expect(File('assets/frames/coin-seller-frame.png').existsSync(), isTrue);
-    expect(File('assets/frames/assistant-frame.png').existsSync(), isTrue);
+    expect(File('assets/frames/coin-seller-frame.webp').existsSync(), isTrue);
+    expect(File('assets/frames/assistant-frame.webp').existsSync(), isTrue);
     final rules = File('firestore.rules').readAsStringSync();
     expect(rules, contains("'coin-seller-frame': 0"));
     expect(rules, contains("'coin-seller-frame': 'COIN SELLER'"));
@@ -247,14 +248,14 @@ void main() {
   testWidgets('receiver level exact artwork mapping and fallback', (
     tester,
   ) async {
-    expect(CharmPill.assetFor(1), 'assets/tags/receiver-level-1.png');
-    expect(CharmPill.assetFor(9), 'assets/tags/receiver-level-9.png');
-    expect(CharmPill.assetFor(10), 'assets/tags/receiver-level-10.png');
-    expect(CharmPill.assetFor(35), 'assets/tags/receiver-level-35.png');
-    expect(CharmPill.assetFor(39), 'assets/tags/receiver-level-39.png');
-    expect(CharmPill.assetFor(45), 'assets/tags/receiver-level-45.png');
-    expect(CharmPill.assetFor(47), 'assets/tags/receiver-level-47.png');
-    expect(CharmPill.assetFor(70), 'assets/tags/receiver-level-70.png');
+    expect(CharmPill.assetFor(1), 'assets/tags/receiver-level-1.webp');
+    expect(CharmPill.assetFor(9), 'assets/tags/receiver-level-9.webp');
+    expect(CharmPill.assetFor(10), 'assets/tags/receiver-level-10.webp');
+    expect(CharmPill.assetFor(35), 'assets/tags/receiver-level-35.webp');
+    expect(CharmPill.assetFor(39), 'assets/tags/receiver-level-39.webp');
+    expect(CharmPill.assetFor(45), 'assets/tags/receiver-level-45.webp');
+    expect(CharmPill.assetFor(47), 'assets/tags/receiver-level-47.webp');
+    expect(CharmPill.assetFor(70), 'assets/tags/receiver-level-70.webp');
     // Not supplied: never show a wrong-number exact tag.
     for (final missing in [0, 36, 37, 38, 46, 71]) {
       expect(CharmPill.assetFor(missing), isNull, reason: '$missing');
@@ -280,15 +281,15 @@ void main() {
   });
   test('sender LV exact artwork mapping and missing levels', () {
     for (final lv in [1, 13, 15, 25, 31, 33, 55, 57, 64, 70]) {
-      expect(LevelPill.assetFor(lv), 'assets/tags/sender-level-$lv.png');
-      expect(File('assets/tags/sender-level-$lv.png').existsSync(), isTrue);
+      expect(LevelPill.assetFor(lv), 'assets/tags/sender-level-$lv.webp');
+      expect(File('assets/tags/sender-level-$lv.webp').existsSync(), isTrue);
     }
     // Not supplied: never show a wrong-number exact tag.
     for (final missing in [0, 14, 32, 56, 71]) {
       expect(LevelPill.assetFor(missing), isNull, reason: '$missing');
     }
     for (var lv = 1; lv <= 9; lv++) {
-      expect(File('assets/tags/receiver-level-$lv.png').existsSync(), isTrue);
+      expect(File('assets/tags/receiver-level-$lv.webp').existsSync(), isTrue);
     }
   });
 
@@ -304,7 +305,7 @@ void main() {
     ]) {
       expect(storeFrames, isNot(contains(id)), reason: id);
       expect(EconomyCatalog.storeItemById(id), isNotNull, reason: id);
-      expect(File('assets/frames/$id.png').existsSync(), isTrue, reason: id);
+      expect(File('assets/frames/$id.webp').existsSync(), isTrue, reason: id);
       expect(rules, contains("'$id': 0"), reason: id);
     }
   });

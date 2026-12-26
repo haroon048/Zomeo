@@ -26,19 +26,19 @@ class VipStyle {
   static int clampTier(int tier) => tier.clamp(0, 8);
   static VipStyle? of(int tier) =>
       tier >= 1 && tier <= 8 ? _styles[tier - 1] : null;
-  static String frameAsset(int tier) => 'assets/vip/vip-$tier-frame.png';
-  static String tagAsset(int tier) => 'assets/vip/vip-$tier-tag.png';
-  static String speakingAsset(int tier) => 'assets/vip/vip-$tier-speaking.png';
+  static String frameAsset(int tier) => 'assets/vip/vip-$tier-frame.webp';
+  static String tagAsset(int tier) => 'assets/vip/vip-$tier-tag.webp';
+  static String speakingAsset(int tier) => 'assets/vip/vip-$tier-speaking.webp';
   // Exact supplied VIP1-8 chat-bubble and mic-wave designs.
-  static String bubbleAsset(int tier) => 'assets/vip/vip-$tier-bubble.png';
+  static String bubbleAsset(int tier) => 'assets/vip/vip-$tier-bubble.webp';
   // Crown and VIP badge cut from the exact supplied bubble art,
   // so the live chat bubble carries the same design (the full
   // art has "Hello-!" baked in and cannot sit behind real text).
   static String bubbleCrownAsset(int tier) =>
-      'assets/vip/vip-$tier-bubble-crown.png';
+      'assets/vip/vip-$tier-bubble-crown.webp';
   static String bubbleBadgeAsset(int tier) =>
-      'assets/vip/vip-$tier-bubble-badge.png';
-  static String micWaveAsset(int tier) => 'assets/vip/vip-$tier-micwave.png';
+      'assets/vip/vip-$tier-bubble-badge.webp';
+  static String micWaveAsset(int tier) => 'assets/vip/vip-$tier-micwave.webp';
   static String label(int tier) => 'VIP $tier';
 
   /// Measured hole geometry per tier: (holeCx, holeCy, ringInnerD)
@@ -721,10 +721,10 @@ class SvipDecor {
   static const _movingSetTiers = {2, 4, 5};
   static String frameAsset(int tier) => _movingSetTiers.contains(tier)
       ? 'assets/svip/svip-$tier-frame.webp'
-      : 'assets/svip/svip-$tier-frame.png';
+      : 'assets/svip/svip-$tier-frame.webp';
   static String tagAsset(int tier) => _movingSetTiers.contains(tier)
       ? 'assets/svip/svip-$tier-tag.webp'
-      : 'assets/svip/svip-$tier-tag.png';
+      : 'assets/svip/svip-$tier-tag.webp';
   static String? waveAsset(int tier) => _movingSetTiers.contains(tier)
       ? 'assets/svip/svip-$tier-wave.webp'
       : null;

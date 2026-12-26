@@ -52,7 +52,7 @@ void main() {
       );
       expect(EconomyCatalog.storeItemById(id)?.price, price, reason: id);
       expect(AnimatedDecorationFrame.isSuppliedFrame(id), isTrue, reason: id);
-      expect(File('assets/frames/$id.png').lengthSync(), greaterThan(100000));
+      expect(File('assets/frames/$id.webp').lengthSync(), greaterThan(40000));
       expect(rulesText, contains("'$id': $price"), reason: id);
       expect(rulesText, contains("'$id': 'Frame'"), reason: id);
     }
@@ -71,7 +71,7 @@ void main() {
         reason: id,
       );
       expect(AnimatedDecorationFrame.isSuppliedFrame(id), isTrue, reason: id);
-      expect(File('assets/frames/$id.png').lengthSync(), greaterThan(100000));
+      expect(File('assets/frames/$id.webp').lengthSync(), greaterThan(40000));
     }
     final rules = File('firestore.rules').readAsStringSync();
     for (final id in [

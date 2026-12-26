@@ -60,7 +60,7 @@ class RelationshipBanner extends StatelessWidget {
       RelationshipType.cp =>
         profileBanner
             ? (
-                asset: 'assets/relationship/cp_profile.png',
+                asset: 'assets/relationship/cp_profile.webp',
                 aspect: 720 / 208,
                 leftCx: 0.225,
                 rightCx: 0.775,
@@ -71,7 +71,7 @@ class RelationshipBanner extends StatelessWidget {
                 movingAspect: 308 / 230,
               )
             : (
-                asset: 'assets/relationship/cp_panel.png',
+                asset: 'assets/relationship/cp_panel.webp',
                 aspect: 560 / 140,
                 leftCx: 0.2214,
                 rightCx: 0.7786,
@@ -82,7 +82,7 @@ class RelationshipBanner extends StatelessWidget {
                 movingAspect: 308 / 230,
               ),
       RelationshipType.brother => (
-        asset: 'assets/relationship/brother_panel.png',
+        asset: 'assets/relationship/brother_panel.webp',
         aspect: 560 / 264,
         leftCx: 0.2446,
         rightCx: 0.7554,
@@ -93,7 +93,7 @@ class RelationshipBanner extends StatelessWidget {
         movingAspect: 338 / 205,
       ),
       RelationshipType.sister => (
-        asset: 'assets/relationship/sister_panel.png',
+        asset: 'assets/relationship/sister_panel.webp',
         aspect: 560 / 264,
         leftCx: 0.2446,
         rightCx: 0.7554,

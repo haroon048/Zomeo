@@ -84,7 +84,7 @@ void main() {
     expect(screen, contains('Coins Recharge'));
     expect(screen, contains('VIP 1 to VIP 4'));
     expect(screen, contains('Recent Sales'));
-    expect(screen, contains('assets/tags/coin-seller-tag.png'));
+    expect(screen, contains('assets/tags/coin-seller-tag.webp'));
 
     final service = File(
       'lib/services/coin_seller_service.dart',

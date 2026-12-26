@@ -138,11 +138,11 @@ void main() {
 
   test('vip assets paths per tier', () {
     for (var t = 1; t <= 8; t++) {
-      expect(VipStyle.frameAsset(t), 'assets/vip/vip-$t-frame.png');
-      expect(VipStyle.tagAsset(t), 'assets/vip/vip-$t-tag.png');
-      expect(VipStyle.speakingAsset(t), 'assets/vip/vip-$t-speaking.png');
-      expect(VipStyle.bubbleAsset(t), 'assets/vip/vip-$t-bubble.png');
-      expect(VipStyle.micWaveAsset(t), 'assets/vip/vip-$t-micwave.png');
+      expect(VipStyle.frameAsset(t), 'assets/vip/vip-$t-frame.webp');
+      expect(VipStyle.tagAsset(t), 'assets/vip/vip-$t-tag.webp');
+      expect(VipStyle.speakingAsset(t), 'assets/vip/vip-$t-speaking.webp');
+      expect(VipStyle.bubbleAsset(t), 'assets/vip/vip-$t-bubble.webp');
+      expect(VipStyle.micWaveAsset(t), 'assets/vip/vip-$t-micwave.webp');
       expect(File(VipStyle.bubbleAsset(t)).existsSync(), isTrue);
       expect(File(VipStyle.micWaveAsset(t)).existsSync(), isTrue);
     }

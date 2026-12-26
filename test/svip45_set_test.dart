@@ -25,6 +25,6 @@ void main() {
     // wrong tier's moving set.
     expect(SvipDecor.waveAsset(1), isNull);
     expect(SvipDecor.waveAsset(3), isNull);
-    expect(SvipDecor.frameAsset(3), endsWith('.png'));
+    expect(SvipDecor.frameAsset(3), endsWith('.webp'));
   });
 }

@@ -189,7 +189,7 @@ void main() {
   test('car entry drives big, profile DP live-streamed', () {
     final car = File('lib/widgets/car_entry_effect.dart').readAsStringSync();
     expect(car, contains('final carW = width * 0.96;'));
-    expect(car, contains('-cut.png'));
+    expect(car, contains('-cut.webp'));
     expect(car, contains('enter 0-0.34 braking'));
     final profile = File(
       'lib/views/profile/user_profile_screen.dart',
@@ -247,17 +247,17 @@ void main() {
 
   test('exact VIP5/6, SVIP5 assets and golden panel wiring', () {
     for (final path in [
-      'assets/vip/vip-5-frame.png',
-      'assets/vip/vip-6-frame.png',
-      'assets/vip/vip-6-tag.png',
-      'assets/vip/vip-8-tag.png',
-      'assets/vip/vip-5-speaking.png',
-      'assets/vip/vip-6-speaking.png',
-      'assets/vip/vip-7-speaking.png',
-      'assets/svip/svip-5-frame.png',
-      'assets/svip/svip-5-tag.png',
+      'assets/vip/vip-5-frame.webp',
+      'assets/vip/vip-6-frame.webp',
+      'assets/vip/vip-6-tag.webp',
+      'assets/vip/vip-8-tag.webp',
+      'assets/vip/vip-5-speaking.webp',
+      'assets/vip/vip-6-speaking.webp',
+      'assets/vip/vip-7-speaking.webp',
+      'assets/svip/svip-5-frame.webp',
+      'assets/svip/svip-5-tag.webp',
     ]) {
-      expect(File(path).lengthSync(), greaterThan(100000), reason: path);
+      expect(File(path).lengthSync(), greaterThan(40000), reason: path);
     }
     final panel = File(
       'lib/views/admin/manager_panel_screen.dart',

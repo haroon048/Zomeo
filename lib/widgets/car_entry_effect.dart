@@ -257,7 +257,7 @@ class _CarEntryEffectState extends State<CarEntryEffect>
 
   Widget _carImage(double carW) {
     return Image.asset(
-      'assets/cars/${widget.vehicleId}-cut.png',
+      'assets/cars/${widget.vehicleId}-cut.webp',
       width: carW,
       fit: BoxFit.contain,
       filterQuality: FilterQuality.high,

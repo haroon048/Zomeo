@@ -709,7 +709,7 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
           Row(
             children: [
               Image.asset(
-                'assets/tags/coin-seller-tag.png',
+                'assets/tags/coin-seller-tag.webp',
                 height: 44,
                 fit: BoxFit.contain,
                 errorBuilder: (_, _, _) => const CoinIcon(size: 40),

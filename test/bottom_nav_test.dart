@@ -34,11 +34,11 @@ void main() {
           .map((image) => (image.image as AssetImage).assetName)
           .toList();
       expect(assets, [
-        'assets/icons/nav-home.png',
-        'assets/icons/nav-game.png',
-        'assets/icons/nav-create.png',
-        'assets/icons/nav-message.png',
-        'assets/icons/nav-me.png',
+        'assets/icons/nav-home.webp',
+        'assets/icons/nav-game.webp',
+        'assets/icons/nav-create.webp',
+        'assets/icons/nav-message.webp',
+        'assets/icons/nav-me.webp',
       ]);
       expect(tester.takeException(), isNull);
       final centers = [

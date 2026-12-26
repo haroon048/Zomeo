@@ -100,16 +100,16 @@ void main() {
     expect(find.text('Profile'), findsOneWidget);
     expect(find.text('Gift'), findsOneWidget);
     for (final asset in const [
-      'assets/icons/profile-follow.png',
-      'assets/icons/profile-mention.png',
-      'assets/icons/profile-chat.png',
-      'assets/icons/profile-profile.png',
-      'assets/icons/profile-gift.png',
-      'assets/icons/profile-lock.png',
-      'assets/icons/profile-mic-off.png',
-      'assets/icons/profile-mute.png',
-      'assets/icons/profile-no-chat.png',
-      'assets/icons/profile-kick.png',
+      'assets/icons/profile-follow.webp',
+      'assets/icons/profile-mention.webp',
+      'assets/icons/profile-chat.webp',
+      'assets/icons/profile-profile.webp',
+      'assets/icons/profile-gift.webp',
+      'assets/icons/profile-lock.webp',
+      'assets/icons/profile-mic-off.webp',
+      'assets/icons/profile-mute.webp',
+      'assets/icons/profile-no-chat.webp',
+      'assets/icons/profile-kick.webp',
     ]) {
       expect(
         find.byWidgetPredicate(

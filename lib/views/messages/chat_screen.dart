@@ -162,7 +162,7 @@ class _ChatScreenState extends State<ChatScreen> {
   static const _panel = Color(0xFF3D0E18);
 
   Widget _goldIcon(String name, double size) => Image.asset(
-    'assets/icons/chat-$name.png',
+    'assets/icons/chat-$name.webp',
     width: size,
     height: size,
     filterQuality: FilterQuality.high,
@@ -286,7 +286,7 @@ class _ChatScreenState extends State<ChatScreen> {
         fit: StackFit.expand,
         children: [
           Image.asset(
-            'assets/theme/chat_background.png',
+            'assets/theme/chat_background.webp',
             fit: BoxFit.cover,
             filterQuality: FilterQuality.high,
           ),

@@ -1687,10 +1687,10 @@ void main() {
     );
     // Exact Me card artwork with dynamic amount/level pills.
     for (final asset in [
-      'assets/cards/vip-card.png',
-      'assets/cards/balance-card.png',
-      'assets/cards/svip-card.png',
-      'assets/cards/withdraw-card.png',
+      'assets/cards/vip-card.webp',
+      'assets/cards/balance-card.webp',
+      'assets/cards/svip-card.webp',
+      'assets/cards/withdraw-card.webp',
     ]) {
       expect(
         find.byWidgetPredicate(

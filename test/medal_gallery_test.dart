@@ -25,19 +25,17 @@ const _medals = [
 void main() {
   test('exact supplied 12 premium medal artworks are installed', () {
     for (final name in _medals) {
-      final file = File('assets/cards/medal-$name.png');
+      final file = File('assets/cards/medal-$name.webp');
       expect(file.existsSync(), isTrue, reason: name);
-      expect(file.lengthSync(), greaterThan(100000), reason: name);
+      expect(file.lengthSync(), greaterThan(35000), reason: name);
       // Every medal shares one normalized canvas/centre so the gold
-      // frames align in the grid (PNG IHDR width/height at bytes 16-24).
+      // frames align in the grid (WebP VP8X canvas size at bytes 24-30,
+      // stored as width-1 / height-1, 24-bit little-endian).
       final bytes = file.readAsBytesSync();
-      int be32(int offset) =>
-          (bytes[offset] << 24) |
-          (bytes[offset + 1] << 16) |
-          (bytes[offset + 2] << 8) |
-          bytes[offset + 3];
-      expect(be32(16), 440, reason: '$name width');
-      expect(be32(20), 524, reason: '$name height');
+      int le24(int offset) =>
+          bytes[offset] | (bytes[offset + 1] << 8) | (bytes[offset + 2] << 16);
+      expect(le24(24) + 1, 440, reason: '$name width');
+      expect(le24(27) + 1, 524, reason: '$name height');
     }
   });
 
@@ -85,7 +83,7 @@ void main() {
         .toList();
     expect(
       assets,
-      _medals.map((name) => 'assets/cards/medal-$name.png').toList(),
+      _medals.map((name) => 'assets/cards/medal-$name.webp').toList(),
     );
     expect(find.byIcon(Icons.lock), findsNothing);
     expect(find.text('Locked'), findsNothing);

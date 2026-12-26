@@ -240,7 +240,7 @@ void main() {
       ),
     );
     await tester.runAsync(
-      () => rootBundle.load('assets/frames/ice-dragon-frame.png'),
+      () => rootBundle.load('assets/frames/ice-dragon-frame.webp'),
     );
     await tester.pump(const Duration(milliseconds: 300));
     await tester.runAsync(
