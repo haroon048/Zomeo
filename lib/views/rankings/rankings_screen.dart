@@ -211,9 +211,15 @@ class RankingsScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
-          _cpAvatar(couple.members.firstOrNull ?? ''),
+          _cpAvatar(
+            couple.members.firstOrNull ?? '',
+            frameIdOverride: 'cp-matching-frame',
+          ),
           const SizedBox(width: 4),
-          _cpAvatar(couple.members.length > 1 ? couple.members[1] : ''),
+          _cpAvatar(
+            couple.members.length > 1 ? couple.members[1] : '',
+            frameIdOverride: 'cp-matching-frame',
+          ),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

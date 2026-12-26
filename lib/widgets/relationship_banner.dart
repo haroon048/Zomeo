@@ -30,6 +30,11 @@ class RelationshipBanner extends StatelessWidget {
   final UserProfile? partner;
   final int days;
   final bool pending;
+
+  /// True only for an accepted/active relationship. An active
+  /// CP whose partner profile is still loading already shows
+  /// the CP frame on both DPs; pending/empty never does.
+  final bool active;
   final bool profileBanner;
   final VoidCallback? onPartnerTap;
 
@@ -40,6 +45,7 @@ class RelationshipBanner extends StatelessWidget {
     required this.partner,
     this.days = 0,
     this.pending = false,
+    this.active = false,
     this.profileBanner = false,
     this.onPartnerTap,
   });
@@ -228,7 +234,25 @@ class RelationshipBanner extends StatelessWidget {
       child: InkWell(
         onTap: profile == null ? null : onTap,
         customBorder: const CircleBorder(),
-        child: profile == null
+        child: profile == null && _cpFrame
+            ? OverflowBox(
+                maxWidth: size * 1.62,
+                maxHeight: size * 1.62,
+                child: AvatarWidget(
+                  user: AppUser(
+                    id: 0,
+                    uid: '',
+                    name: 'CP',
+                    level: 1,
+                    country: 'PK',
+                    bio: '',
+                  ),
+                  size: size,
+                  framed: true,
+                  frameId: 'cp-matching-frame',
+                ),
+              )
+            : profile == null
             ? Container(
                 alignment: Alignment.center,
                 decoration: const BoxDecoration(
@@ -262,15 +286,14 @@ class RelationshipBanner extends StatelessWidget {
                   // or empty slot keeps the equipped frame, and
                   // Brother/Sister keep their own equipped frame
                   // plus their exact centre emblem.
-                  frameId:
-                      type == RelationshipType.cp && partner != null && !pending
-                      ? 'cp-matching-frame'
-                      : null,
+                  frameId: _cpFrame ? 'cp-matching-frame' : null,
                 ),
               ),
       ),
     );
   }
+
+  bool get _cpFrame => type == RelationshipType.cp && active && !pending;
 
   Widget _name(
     UserProfile? profile,

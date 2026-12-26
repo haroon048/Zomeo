@@ -73,6 +73,7 @@ class _RoomScreenState extends State<RoomScreen> {
   int _entranceSvipTier = 0;
   Timer? _entranceTimer;
   Stream<Map<String, String>>? _cpPartnerStream;
+  String _cpPartnerStreamKey = '';
 
   // Order matches AppCatalog.roomThemes (Edit room background picker).
   static const List<List<Color>> _bgGradients = [
@@ -1331,8 +1332,7 @@ class _RoomScreenState extends State<RoomScreen> {
                         StreamBuilder<Map<String, String>>(
                           stream: Firebase.apps.isEmpty
                               ? null
-                              : (_cpPartnerStream ??= RelationshipService()
-                                    .activeCpPartnerStream()),
+                              : _cpStreamForSeated(state),
                           builder: (context, cpSnapshot) {
                             final cpPartners =
                                 cpSnapshot.data ?? const <String, String>{};
@@ -2779,6 +2779,26 @@ class _RoomScreenState extends State<RoomScreen> {
   /// central Boss seat (seat 1). The 15-seat chat grid keeps its
   /// exact Ayome-measured cell size; other modes reuse the same
   /// seat widget so frame/DP fit never changes.
+  /// CP partner stream scoped to the seated uids, recreated
+  /// only when the seated set changes (speaking/mute rebuilds
+  /// keep the same subscription). Partner seat-leave is
+  /// handled by the both-seated check on each seat; accept /
+  /// remove streams in through the relationship query.
+  Stream<Map<String, String>> _cpStreamForSeated(AppState state) {
+    final seated = state.seats
+        .map((seat) => seat?.uid ?? '')
+        .where((uid) => uid.isNotEmpty)
+        .toSet();
+    final key = (seated.toList()..sort()).join(',');
+    if (_cpPartnerStream == null || _cpPartnerStreamKey != key) {
+      _cpPartnerStreamKey = key;
+      _cpPartnerStream = RelationshipService().activeCpPartnerStreamForUids(
+        seated,
+      );
+    }
+    return _cpPartnerStream!;
+  }
+
   Widget _seatArea(
     BuildContext context,
     AppState state,
@@ -3526,8 +3546,11 @@ class _RoomScreenState extends State<RoomScreen> {
                 // matching frame itself is on, its own heart art
                 // already shows and no badge is stacked.
                 if (user != null &&
-                    cpTogether &&
-                    user.equippedFrameId.isNotEmpty)
+                    AvatarWidget.showCpHeart(
+                      equippedFrameId: user.equippedFrameId,
+                      equippedSeatFrameId: user.equippedSeatFrameId,
+                      cpTogether: cpTogether,
+                    ))
                   Positioned(
                     right: 0,
                     top: 0,

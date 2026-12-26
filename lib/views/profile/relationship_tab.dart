@@ -155,6 +155,7 @@ class _RelationshipTabState extends State<RelationshipTab> {
                   partner: partner,
                   days: ownerRecord.daysAt(DateTime.now()),
                   pending: ownerRecord.isPending,
+                  active: ownerRecord.isActive,
                   onPartnerTap: partner == null
                       ? null
                       : () => Navigator.of(context).push(
@@ -365,7 +366,10 @@ class _RelationshipTabState extends State<RelationshipTab> {
       }
     } catch (error) {
       if (mounted) {
-        AppPopup.show(context, friendlyErrorText('Relationship update failed', error));
+        AppPopup.show(
+          context,
+          friendlyErrorText('Relationship update failed', error),
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);

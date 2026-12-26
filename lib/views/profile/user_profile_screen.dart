@@ -586,6 +586,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               owner: owner,
               partner: partnerSnapshot.data,
               days: cp!.daysAt(DateTime.now()),
+              active: true,
               profileBanner: true,
             ),
           ),

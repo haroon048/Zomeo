@@ -112,6 +112,7 @@ void main() {
                   const SizedBox(height: 8),
                   RelationshipBanner(
                     type: RelationshipType.cp,
+                    active: true,
                     owner: owner,
                     partner: profile('partner', 'Farisa', 'preset-5'),
                     days: 62,
@@ -189,9 +190,13 @@ void main() {
     final roomSource = File(
       'lib/views/room/room_screen.dart',
     ).readAsStringSync();
+    expect(roomSource, contains('AvatarWidget.resolveFrameId'));
+    final avatarSource = File(
+      'lib/widgets/avatar_widget.dart',
+    ).readAsStringSync();
     expect(
-      roomSource.indexOf('user.equippedFrameId.isNotEmpty'),
-      lessThan(roomSource.indexOf("'cp-matching-frame'")),
+      avatarSource.indexOf('normalizeEquippedId(equippedFrameId)'),
+      lessThan(avatarSource.indexOf("'cp-matching-frame'")),
     );
     expect(find.text('Days'), findsNWidgets(3));
     expect(find.text('Prince'), findsOneWidget);
@@ -288,6 +293,7 @@ void main() {
                   const Key('cp-active'),
                   RelationshipBanner(
                     type: RelationshipType.cp,
+                    active: true,
                     owner: owner,
                     partner: profile('partner', 'Farisa', 'preset-5'),
                     days: 62,
@@ -299,6 +305,7 @@ void main() {
                   const Key('cp-pending'),
                   RelationshipBanner(
                     type: RelationshipType.cp,
+                    active: true,
                     owner: owner,
                     partner: profile('partner', 'Farisa', 'preset-5'),
                     pending: true,
@@ -308,6 +315,7 @@ void main() {
                   const Key('cp-empty'),
                   RelationshipBanner(
                     type: RelationshipType.cp,
+                    active: true,
                     owner: owner,
                     partner: null,
                   ),

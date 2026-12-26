@@ -127,7 +127,34 @@ class RankingCard extends StatelessWidget {
       top: centerY - diameter / 2,
       width: diameter,
       height: diameter,
-      child: entry.showFrame && entry.uids.length == 1
+      child: entry.showFrame && entry.uids.length > 1
+          // CP couple in one artwork hole: both DPs with the CP
+          // matching frame, each whole frame inside its half
+          // so neighbours are never cropped or overlapped.
+          ? Row(
+              children: [
+                for (final uid in entry.uids.take(2))
+                  Expanded(
+                    child: Center(
+                      child: LiveProfileAvatar(
+                        uid: uid,
+                        fallback: AppUser(
+                          id: 0,
+                          uid: uid,
+                          name: 'Mini Voice Party user',
+                          level: 1,
+                          country: 'PK',
+                          bio: '',
+                        ),
+                        size: diameter / 3.24,
+                        framed: true,
+                        frameIdOverride: 'cp-matching-frame',
+                      ),
+                    ),
+                  ),
+              ],
+            )
+          : entry.showFrame && entry.uids.length == 1
           // Whole frame inside the artwork hole: DP sized so
           // the frame box (1.62x) fits the hole exactly, never
           // cropped by the card or overlapping neighbours.

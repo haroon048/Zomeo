@@ -58,25 +58,90 @@ class RelationshipService {
         });
   }
 
-  /// Active CP partner for every CP member: uid -> partner uid.
-  /// The room uses this so the CP frame/heart shows only when
-  /// BOTH partners are seated on mic together, never for a CP
-  /// user sitting alone.
-  Stream<Map<String, String>> activeCpPartnerStream() {
-    return _relationships
-        .where('type', isEqualTo: 'cp')
-        .limit(200)
-        .snapshots()
-        .map((snapshot) {
-          final partners = <String, String>{};
-          for (final doc in snapshot.docs) {
-            final record = RelationshipRecord.fromMap(doc.id, doc.data());
-            if (!record.isActive || record.members.length < 2) continue;
-            partners[record.members[0]] = record.members[1];
-            partners[record.members[1]] = record.members[0];
-          }
-          return partners;
-        });
+  /// Active CP partner map from records: uid -> partner uid,
+  /// only for [uids] (the seated users). Pending/removed
+  /// records never produce a partner.
+  static Map<String, String> cpPartnersFromRecords(
+    Iterable<RelationshipRecord> records,
+    Set<String> uids,
+  ) {
+    final partners = <String, String>{};
+    for (final record in records) {
+      if (record.type != RelationshipType.cp ||
+          !record.isActive ||
+          record.members.length < 2) {
+        continue;
+      }
+      final a = record.members[0];
+      final b = record.members[1];
+      if (uids.contains(a)) partners[a] = b;
+      if (uids.contains(b)) partners[b] = a;
+    }
+    return partners;
+  }
+
+  /// Active CP partners for the seated [uids] only.
+  ///
+  /// The old query read the first 200 CP relationships in the
+  /// whole app: once more couples existed, a seated couple
+  /// could be missing on other phones and their CP frame never
+  /// showed. Querying by seated members (chunked for the
+  /// arrayContainsAny limit) always finds the couple in this
+  /// room, and accept/remove updates stream in at once.
+  Stream<Map<String, String>> activeCpPartnerStreamForUids(
+    Iterable<String> uids,
+  ) {
+    final seated = uids.where((uid) => uid.isNotEmpty).toSet();
+    if (!isReady || seated.isEmpty) {
+      return Stream.value(const <String, String>{});
+    }
+    final chunks = <List<String>>[];
+    final list = seated.toList()..sort();
+    for (var i = 0; i < list.length; i += 30) {
+      chunks.add(list.sublist(i, i + 30 > list.length ? list.length : i + 30));
+    }
+    late StreamController<Map<String, String>> controller;
+    final subs = <StreamSubscription<dynamic>>[];
+    final chunkMaps = <int, Map<String, String>>{};
+    controller = StreamController<Map<String, String>>(
+      onListen: () {
+        for (var i = 0; i < chunks.length; i++) {
+          final index = i;
+          subs.add(
+            _relationships
+                .where('members', arrayContainsAny: chunks[index])
+                .snapshots()
+                .listen(
+                  (snapshot) {
+                    chunkMaps[index] = cpPartnersFromRecords(
+                      snapshot.docs.map(
+                        (doc) => RelationshipRecord.fromMap(doc.id, doc.data()),
+                      ),
+                      seated,
+                    );
+                    if (!controller.isClosed) {
+                      controller.add({
+                        for (final map in chunkMaps.values) ...map,
+                      });
+                    }
+                  },
+                  onError: (Object error, StackTrace stack) {
+                    if (!controller.isClosed) {
+                      controller.addError(error, stack);
+                    }
+                  },
+                ),
+          );
+        }
+      },
+      onCancel: () async {
+        for (final sub in subs) {
+          await sub.cancel();
+        }
+        subs.clear();
+      },
+    );
+    return controller.stream;
   }
 
   Stream<List<RelationshipRecord>> cpRankingStream() {
