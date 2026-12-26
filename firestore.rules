@@ -2071,6 +2071,17 @@ allow update: if isGlobalManager()
 && getAfter(/databases/$(database)/documents/walletLedger/$(nd().lastTransactionId)).data.type == 'manager_grant'
 && getAfter(/databases/$(database)/documents/walletLedger/$(nd().lastTransactionId)).data.uid == uid
 && getAfter(/databases/$(database)/documents/walletLedger/$(nd().lastTransactionId)).data.amountCoins == nd().coins - od().get('coins',0);
+allow update: if isGlobalManager()
+&& ak().hasOnly(['totalGiftSent','totalGiftReceived','lastTransactionId','updatedAt'])
+&& nd().get('totalGiftSent',-1) is int
+&& nd().get('totalGiftSent',-1) >= 0
+&& nd().get('totalGiftSent',-1) <= 200000000000
+&& nd().get('totalGiftReceived',-1) is int
+&& nd().get('totalGiftReceived',-1) >= 0
+&& nd().get('totalGiftReceived',-1) <= 200000000000
+&& existsAfter(/databases/$(database)/documents/walletLedger/$(nd().lastTransactionId))
+&& getAfter(/databases/$(database)/documents/walletLedger/$(nd().lastTransactionId)).data.type == 'manager_level'
+&& getAfter(/databases/$(database)/documents/walletLedger/$(nd().lastTransactionId)).data.uid == uid;
 allow create: if signedIn()
 && exists(/databases/$(database)/documents/users/$(uid))
 && kh([
@@ -2119,6 +2130,20 @@ uid != au()
 && getAfter(coinSellerSalePath(getAfter(ledgerPath(nd().lastTransactionId)).data.relatedId)).data.buyerUid == uid
 && nd().coins == 100000
 + getAfter(coinSellerSalePath(getAfter(ledgerPath(nd().lastTransactionId)).data.relatedId)).data.totalCoins
+)
+|| (
+isGlobalManager()
+&& nd().coins == 100000
+&& nd().beans == 0
+&& nd().totalGiftSent is int
+&& nd().totalGiftSent >= 0
+&& nd().totalGiftSent <= 200000000000
+&& nd().totalGiftReceived is int
+&& nd().totalGiftReceived >= 0
+&& nd().totalGiftReceived <= 200000000000
+&& existsAfter(ledgerPath(nd().lastTransactionId))
+&& getAfter(ledgerPath(nd().lastTransactionId)).data.type == 'manager_level'
+&& getAfter(ledgerPath(nd().lastTransactionId)).data.uid == uid
 )
 );
 allow update: if signedIn()
@@ -2617,6 +2642,22 @@ nd().type == 'manager_grant'
 && ledgerId == nd().relatedId
 && nd().amountCoins >= 1
 && nd().amountCoins <= 10000000
+&& nd().amountBeans == 0
+&& getAfter(walletPath(nd().uid)).data.get('lastTransactionId', '') == ledgerId
+);
+allow create: if signedIn()
+&& kh([
+'uid', 'type', 'label', 'amountCoins', 'amountBeans',
+'relatedId', 'createdAt'
+])
+&& nd().label is string
+&& nd().label.size() >= 1
+&& nd().label.size() <= 140
+&& (
+nd().type == 'manager_level'
+&& isGlobalManager()
+&& ledgerId == nd().relatedId
+&& nd().amountCoins == 0
 && nd().amountBeans == 0
 && getAfter(walletPath(nd().uid)).data.get('lastTransactionId', '') == ledgerId
 );

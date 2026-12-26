@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import '../data/economy_catalog.dart';
 import '../models/admin_user.dart';
+import '../models/app_config.dart';
 import '../models/report_item.dart';
 import '../models/room_member.dart';
 import '../models/room_model.dart';
@@ -934,6 +935,99 @@ class ManagerService {
         'type': 'manager_load',
         'label': 'Coin Seller wallet loaded by Global Manager',
         'amountCoins': amount,
+        'relatedId': txId,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    });
+  }
+
+  /// Lifetime Exp total that puts an ID exactly on [level].
+  /// Level 0 clears the Exp back to zero, so the Global Manager
+  /// can move any ID up or down. Every level surface (profile,
+  /// Me, seat card, room chat, Fans) reads the wallet totals
+  /// through a live stream, so writing the totals is what makes
+  /// the assigned badge show on the ID in real time, and later
+  /// gifts keep adding Exp on top of the assigned level.
+  static int expForAssignedLevel(
+    AppConfig config, {
+    required bool receiving,
+    required int level,
+  }) {
+    if (level <= 0) return 0;
+    return config.levelThreshold(receiving: receiving, level: level);
+  }
+
+  /// Assign any Sending (LV) and Receiving (heart) level, 0-70,
+  /// to any ID. Global Manager only.
+  Future<void> assignLevels({
+    required AdminUser manager,
+    required UserProfile target,
+    required int sendingLevel,
+    required int receivingLevel,
+    required AppConfig config,
+  }) async {
+    _requireGlobal(manager, 'assign levels');
+    _scope(manager, target);
+    if (sendingLevel < 0 ||
+        sendingLevel > AppConfig.maxLevel ||
+        receivingLevel < 0 ||
+        receivingLevel > AppConfig.maxLevel) {
+      throw Exception('Level must be between 0 and ${AppConfig.maxLevel}.');
+    }
+    final sentTotal = expForAssignedLevel(
+      config,
+      receiving: false,
+      level: sendingLevel,
+    );
+    final receivedTotal = expForAssignedLevel(
+      config,
+      receiving: true,
+      level: receivingLevel,
+    );
+    final txId =
+        'manager_level_${manager.uid}_${DateTime.now().millisecondsSinceEpoch}';
+    final walletRef = _db.collection('wallets').doc(target.uid);
+    final profileRef = _db.collection('users').doc(target.uid);
+    final ledgerRef = _db.collection('walletLedger').doc(txId);
+    await _db.runTransaction((transaction) async {
+      final wallet = await transaction.get(walletRef);
+      final profile = await transaction.get(profileRef);
+      if (!profile.exists) throw Exception('User ID not found.');
+      if (wallet.exists) {
+        transaction.update(walletRef, {
+          'totalGiftSent': sentTotal,
+          'totalGiftReceived': receivedTotal,
+          'lastTransactionId': txId,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      } else {
+        // Fresh ID that never opened its wallet: create it with
+        // the welcome balance and the assigned Exp, mirroring the
+        // stored profile identity exactly as the rules compare it.
+        final stored = profile.data() ?? const <String, dynamic>{};
+        transaction.set(walletRef, {
+          'uid': target.uid,
+          'nickname': stored['nickname'] is String ? stored['nickname'] : '',
+          'country': stored['country'] is String ? stored['country'] : '',
+          'level': stored['level'] is int ? stored['level'] : 1,
+          'coins': 100000,
+          'beans': 0,
+          'totalGiftSent': sentTotal,
+          'totalGiftReceived': receivedTotal,
+          'lastDailyCheckInDate': '',
+          'lastTransactionId': txId,
+          'createdAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+      transaction.set(ledgerRef, {
+        'uid': target.uid,
+        'type': 'manager_level',
+        'label':
+            'Level assigned by Global Manager: '
+            'Sending LV$sendingLevel, Receiving LV$receivingLevel',
+        'amountCoins': 0,
+        'amountBeans': 0,
         'relatedId': txId,
         'createdAt': FieldValue.serverTimestamp(),
       });

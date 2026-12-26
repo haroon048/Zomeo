@@ -11,6 +11,7 @@ import '../../models/room_member.dart';
 import '../../models/room_model.dart';
 import '../../models/store_item.dart';
 import '../../models/user_profile.dart';
+import '../../models/wallet_model.dart';
 import '../../providers/app_state.dart';
 import '../../services/error_text.dart';
 import '../../services/ban_appeal_service.dart';
@@ -68,6 +69,8 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
   int _priceTier = 1;
   bool _levelReceiving = false;
   int _levelTier = 2;
+  int? _assignSendingLevel;
+  int? _assignReceivingLevel;
   bool _entryEnabled = true;
   bool _levelEntryEnabled = true;
   bool _bannerEnabled = true;
@@ -263,6 +266,8 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
     }
     setState(() {
       _target = user;
+      _assignSendingLevel = null;
+      _assignReceivingLevel = null;
       _tags
         ..clear()
         ..addAll(user.tags);
@@ -406,6 +411,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                 ],
               ]),
               _userActionsCard(manager),
+              if (manager.isGlobalManager) _assignLevelCard(manager, state),
               if (manager.isGlobalManager) _panelAccessCard(manager),
               _card('Tag & Frame Powers (All Tags + Frames)', [
                 // Exact supplied tag artwork tiles (Assistant, Coin
@@ -1580,6 +1586,180 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
         'Coin Seller wallet is separate from the personal wallet. '
         'Recharge and Transfer deduct only from the Coin Seller wallet.',
       ),
+    ]);
+  }
+
+  Widget _levelChip({
+    required String label,
+    required bool selected,
+    required bool current,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 46,
+        padding: const EdgeInsets.symmetric(vertical: 7),
+        decoration: BoxDecoration(
+          color: selected ? AppTheme.selection : AppTheme.card2,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: current && !selected
+                ? AppTheme.champagne
+                : selected
+                ? AppTheme.selection
+                : AppTheme.line,
+            width: current ? 2 : 1,
+          ),
+        ),
+        child: Text(
+          label,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: selected ? const Color(0xFF2A1503) : Colors.white,
+            fontSize: 12,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Assign any Sending (LV) / Receiving (heart) level to the
+  /// searched ID. All levels 0-70 are shown; tapping Apply sets
+  /// the ID's Exp to that level and the badge updates on the ID
+  /// in real time (profile, Me, seat, chat, Fans).
+  Widget _assignLevelCard(AdminUser manager, AppState state) {
+    final target = _target;
+    return _card('Assign Level to ID — Sending / Receiving', [
+      _note(
+        'Search for a user ID above first. Pick any Sending LV '
+        'and Receiving heart level from 0 to 70, then tap Apply. '
+        'The level badge on that ID changes in real time. '
+        'The outlined level is the ID\'s current level.',
+      ),
+      const SizedBox(height: 10),
+      if (target == null)
+        _note('No ID searched yet.')
+      else
+        StreamBuilder<WalletModel?>(
+          stream: state.economyService.walletStream(target.uid),
+          builder: (context, snapshot) {
+            final wallet = snapshot.data;
+            final currentSending = state.senderLevelForWallet(wallet);
+            final currentReceiving = state.receiverLevelForWallet(wallet);
+            final sending = (_assignSendingLevel ?? currentSending).clamp(
+              0,
+              AppConfig.maxLevel,
+            );
+            final receiving = (_assignReceivingLevel ?? currentReceiving).clamp(
+              0,
+              AppConfig.maxLevel,
+            );
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  '${target.nickname} • ID ${target.zomeoId.isEmpty ? target.uid : target.zomeoId}',
+                  style: AppTheme.body(
+                    14,
+                    color: AppTheme.champagne,
+                    weight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    LevelPill(level: currentSending),
+                    const SizedBox(width: 8),
+                    CharmPill(value: currentReceiving),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Current level (live)',
+                        style: AppTheme.body(12, color: Colors.white70),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                _label('Sending Level (LV) — pick any level'),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (var level = 0; level <= AppConfig.maxLevel; level++)
+                      _levelChip(
+                        label: 'LV $level',
+                        selected: sending == level,
+                        current: currentSending == level,
+                        onTap: () =>
+                            setState(() => _assignSendingLevel = level),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                _label('Receiving Level (heart) — pick any level'),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (var level = 0; level <= AppConfig.maxLevel; level++)
+                      _levelChip(
+                        label: '♥ $level',
+                        selected: receiving == level,
+                        current: currentReceiving == level,
+                        onTap: () =>
+                            setState(() => _assignReceivingLevel = level),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    LevelPill(level: sending),
+                    const SizedBox(width: 8),
+                    CharmPill(value: receiving),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Selected level to assign',
+                        style: AppTheme.body(12, color: Colors.white70),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                _goldButton(
+                  'Apply Level to ID',
+                  _busy
+                      ? null
+                      : () async {
+                          final ok = await _confirm(
+                            'Assign level?',
+                            '${target.nickname} (ID ${target.zomeoId}) '
+                                'will become Sending LV$sending and '
+                                'Receiving LV$receiving. The badges on '
+                                'the ID will change in real time.',
+                          );
+                          if (!ok || !mounted) return;
+                          await _run(
+                            () => _service.assignLevels(
+                              manager: manager,
+                              target: target,
+                              sendingLevel: sending,
+                              receivingLevel: receiving,
+                              config: state.appConfig,
+                            ),
+                            'Level assigned: Sending LV$sending, '
+                            'Receiving LV$receiving.',
+                          );
+                        },
+                ),
+              ],
+            );
+          },
+        ),
     ]);
   }
 
