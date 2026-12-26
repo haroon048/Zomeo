@@ -307,6 +307,10 @@ class DiamondExchangeService {
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       });
+      // Increment, never read: a normal user cannot read the
+      // Coin Seller portal wallet, so reading it here would
+      // permission-deny the whole withdrawal. The portal wallet
+      // is separate; personal coins are never touched.
       transaction.set(sellerWalletRef, {
         'uid': coinSeller.uid,
         'coins': FieldValue.increment(coins),
@@ -388,7 +392,17 @@ class DiamondExchangeService {
     if (!isReady) return const [];
     final snapshot = await firestore
         .collection('users')
-        .where('tags', arrayContainsAny: ['Coin Seller', 'Coin Seller VIP'])
+        .where(
+          'tags',
+          arrayContainsAny: [
+            'Coin Seller',
+            'coin seller',
+            'COIN SELLER',
+            'Coin Seller VIP',
+            'coin seller vip',
+            'COIN SELLER VIP',
+          ],
+        )
         .limit(30)
         .get();
     final sellers =

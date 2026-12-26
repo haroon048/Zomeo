@@ -87,10 +87,7 @@ void main() {
     expect(DiamondExchangeService.withdrawError(50000, 999999), isNotNull);
     final rules = File('firestore.rules').readAsStringSync();
     expect(rules, contains("'withdrawal_coins'"));
-    expect(
-      rules,
-      contains('[80000,100000,200000,400000,1000000,2000000]'),
-    );
+    expect(rules, contains('[80000,100000,200000,400000,1000000,2000000]'));
     expect(DiamondExchangeService.feeDiamonds(80000), 4000);
     expect(DiamondExchangeService.netDiamonds(80000), 76000);
     expect(DiamondExchangeService.sellerCoinsForWithdraw(80000), 152000);
@@ -194,5 +191,48 @@ void main() {
     );
     expect(rules, contains("nd().coins==z22(od(),'coins',0)+ga(z122(lt()))"));
     expect(rules, contains("nd().beans==z22(od(),'beans',0)+ga(z122(lt()))"));
+  });
+  test('withdraw gross fee net adds back for every package', () {
+    for (final diamonds in DiamondExchangeService.withdrawPackages) {
+      final fee = DiamondExchangeService.feeDiamonds(diamonds);
+      final net = DiamondExchangeService.netDiamonds(diamonds);
+      expect(fee, diamonds * 5 ~/ 100);
+      expect(net + fee, diamonds);
+      // Seller net coins + Owner fee coins = gross diamonds x2.
+      expect(
+        DiamondExchangeService.sellerCoinsForWithdraw(diamonds) +
+            DiamondExchangeService.ownerFeeCoins(diamonds),
+        diamonds * 2,
+      );
+      expect(
+        DiamondExchangeService.usdForWithdraw(diamonds),
+        diamonds ~/ 20000,
+      );
+    }
+    expect(DiamondExchangeService.withdrawError(80000, 79999), isNotNull);
+    // Tag variants the search accepts must also pass the rules,
+    // or a confirmed seller fails at Confirm Withdraw.
+    final rules = File('firestore.rules').readAsStringSync();
+    for (final tag in [
+      'Coin Seller',
+      'coin seller',
+      'COIN SELLER',
+      ' Coin Seller ',
+      'Coin Seller VIP',
+      'coin seller vip',
+      'COIN SELLER VIP',
+    ]) {
+      expect(rules, contains("'$tag' in z113(nd().coinSellerUid)"));
+    }
+    final service = File(
+      'lib/services/diamond_exchange_service.dart',
+    ).readAsStringSync();
+    // Increment, never read: a normal user cannot read the
+    // Coin Seller portal or Owner commission wallet, so a read
+    // here would permission-deny every withdrawal.
+    expect(service, contains("'coins': FieldValue.increment(coins)"));
+    expect(service, contains("'balanceCoins': FieldValue.increment(ownerFee)"));
+    expect(service, isNot(contains('transaction.get(sellerWalletRef)')));
+    expect(service, isNot(contains('transaction.get(ownerWalletRef)')));
   });
 }
