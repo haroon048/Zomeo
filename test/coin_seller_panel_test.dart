@@ -94,12 +94,12 @@ void main() {
     expect(service, contains('coinSellerSales'));
 
     final rules = File('firestore.rules').readAsStringSync();
-    expect(rules, contains('function isCoinSeller()'));
-    expect(rules, contains("hasProfileTag('Coin Seller')"));
-    expect(rules, contains('match /coinSellerSales/{saleId}'));
-    expect(rules, contains('validCoinSellerAmounts'));
-    expect(rules, contains('data.baseCoins == data.depositUsd * 40000'));
-    expect(rules, contains('data.vipTier >= 1 && data.vipTier <= 4'));
+    expect(rules, contains('function z75()'));
+    expect(rules, contains("z19('Coin Seller')"));
+    expect(rules, contains('match /coinSellerSales/{ue}{'));
+    expect(rules, contains('function z79(a)'));
+    expect(rules, contains('a.baseCoins==a.depositUsd*40000'));
+    expect(rules, contains('a.vipTier>=1&&a.vipTier<=4'));
     expect(rules, contains("'coin_seller_recharge'"));
     // Separate Coin Seller wallet: sale deducts there, never the
     // personal wallet; manager load + own move-in are the only
@@ -108,8 +108,8 @@ void main() {
     expect(service, contains('sellerWalletStream'));
     expect(service, contains('moveOwnCoins'));
     expect(service, contains("collection('coinSellerWalletLedger')"));
-    expect(rules, contains('match /coinSellerWallets/{uid}'));
-    expect(rules, contains('match /coinSellerWalletLedger/{ledgerId}'));
+    expect(rules, contains('match /coinSellerWallets/{u}{'));
+    expect(rules, contains('match /coinSellerWalletLedger/{x}{'));
     expect(rules, contains("'manager_load'"));
     expect(rules, contains("'own_move_in'"));
     final manager = File(
@@ -126,8 +126,8 @@ void main() {
     // Legacy numeric zomeoId / non-int level must not deny a sale:
     // app mirrors the ID as text, rules compare type-safely.
     expect(service, contains('_storedId'));
-    expect(rules, contains('storedIdText'));
-    expect(rules, contains('storedText'));
+    expect(rules, contains('function z21(a,b)'));
+    expect(rules, contains('function z20(a,b)'));
     expect(panel, contains('Load Coin Seller Wallet'));
     expect(panel, contains('CoinIcon'));
     // Transfer to a fresh ID creates the recipient wallet in the
@@ -143,11 +143,11 @@ void main() {
     expect(economy, contains('_walletStreams.putIfAbsent'));
     // Pack amounts in rules match the app sheet exactly.
     for (final pack in DepositReward.sheet) {
-      expect(rules, contains('data.depositUsd == ${pack.depositUsd}'));
-      expect(rules, contains('data.baseCoins == ${pack.baseCoins}'));
+      expect(rules, contains('a.depositUsd==${pack.depositUsd}'));
+      expect(rules, contains('a.baseCoins==${pack.baseCoins}'));
       expect(
         rules,
-        contains('data.commissionCoins == ${pack.commissionCoins}'),
+        contains('a.commissionCoins==${pack.commissionCoins}'),
       );
     }
   });
@@ -187,8 +187,8 @@ void main() {
     expect(panel, contains('TransferCoinsScreen'));
 
     final rules = File('firestore.rules').readAsStringSync();
-    expect(rules, contains("'kind', 'note', 'createdAt'"));
-    expect(rules, contains("in ['recharge', 'transfer', 'vip_grant']"));
-    expect(rules, contains(".get('note', '').size() <= 100"));
+    expect(rules, contains("'kind','note','createdAt'"));
+    expect(rules, contains("in['recharge','transfer','vip_grant']"));
+    expect(rules, contains("ng('note','').size()<=100"));
   });
 }

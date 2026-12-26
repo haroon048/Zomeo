@@ -9,10 +9,10 @@ void main() {
     final frames = EconomyCatalog.storeItemsFor('Frame');
     expect(frames.length, 17);
     for (final frame in frames) {
-      expect(rules, contains("'${frame.id}': ${frame.price}"));
-      expect(rules, contains("'${frame.id}': '${frame.name}'"));
-      expect(rules, contains("'${frame.id}': 'Frame'"));
-      expect(rules, contains("'${frame.id}': true"));
+      expect(rules, contains("'${frame.id}':${frame.price}"));
+      expect(rules, contains("'${frame.id}':'${frame.name}'"));
+      expect(rules, contains("'${frame.id}':'Frame'"));
+      expect(rules, contains("'${frame.id}':true"));
       expect(frame.equipField, 'equippedFrameId');
     }
   });
@@ -21,10 +21,10 @@ void main() {
     final rules = File('firestore.rules').readAsStringSync();
     expect(
       rules,
-      contains("field in data && data[field] is string ? data[field] : ''"),
+      contains("function z114(a,b){return b in a&&a[b]is string?a[b]:'';}"),
     );
-    expect(rules, contains("od().get('lastTransactionId', '')"));
-    expect(rules, contains("duration.value(1, 'd')"));
+    expect(rules, contains("og('lastTransactionId','')"));
+    expect(rules, contains("duration.value(1,'d')"));
     final service = File(
       'lib/services/economy_service.dart',
     ).readAsStringSync();
@@ -32,10 +32,10 @@ void main() {
     expect(service, contains('_invalidEquippedClears'));
     expect(service, contains('_requirePurchaseSession'));
     expect(service, contains("error.code != 'permission-denied'"));
-    expect(rules, contains("od().get('lastTransactionId', '')"));
+    expect(rules, contains("og('lastTransactionId','')"));
     expect(
       rules,
-      contains("!(od().get('expiresAt', null) is timestamp)"),
+      contains("!(og('expiresAt',null)is timestamp)"),
     );
     expect(service, contains("FieldValue.delete()"));
   });

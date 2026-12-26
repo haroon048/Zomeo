@@ -111,23 +111,23 @@ void main() {
 
   test('rules validate VIP/SVIP price against appConfig', () {
     final rules = File('firestore.rules').readAsStringSync();
-    expect(rules, contains('function effectiveStorePrice(itemId)'));
+    expect(rules, contains('function z99(a)'));
     expect(
       rules,
-      contains('nd().price == effectiveStorePrice(itemId)'),
+      contains('nd().price==z99('),
     );
     expect(
       rules,
       contains(
-        'nd().amountCoins == '
-        '-effectiveStorePrice(nd().relatedId)',
+        'nd().amountCoins=='
+        '-z99(nd().relatedId)',
       ),
     );
     expect(rules, contains("'vipEntryEnabled','svipEntryEnabled'"));
-    expect(rules, contains('allow create, update: if isGlobalManager()'));
-    expect(rules, contains('function validLevelThresholdMap(value)'));
-    expect(rules, contains("thresholdEntry(value, '70', 1)"));
-    expect(rules, contains('value[key] <= 200000000000'));
+    expect(rules, contains('allow create,update:if z26()'));
+    expect(rules, contains('function z110(a)'));
+    expect(rules, contains("z109(a,'70',1)"));
+    expect(rules, contains('a[b]<=200000000000'));
     expect(
       rules,
       contains("'senderLevelThresholds','receiverLevelThresholds'"),

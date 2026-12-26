@@ -100,10 +100,16 @@ void main() {
 
   test('rules enforce hierarchy and VIP 1-5 no VIP 6-8/SVIP for super admin', () {
     final rules = File('firestore.rules').readAsStringSync();
-    expect(rules, contains('function actorCanCreateRole(role)'));
-    expect(rules, contains("isHierarchyAdmin() && role in ['bd', 'agency']"));
-    expect(rules, contains("isHierarchyBd() && role == 'agency'"));
-    expect(rules, contains("itemId in ['vip-1','vip-2','vip-3','vip-4','vip-5'])"));
+    expect(rules, contains('function z31(a)'));
+    expect(rules, contains("z29()&&a in['bd','agency']"));
+    expect(rules, contains("z30()&&a=='agency'"));
+    expect(
+      rules,
+      contains(
+        "(!z27()||y in z34()||"
+        "y in['vip-1','vip-2','vip-3','vip-4','vip-5'])",
+      ),
+    );
     expect(rules, isNot(contains("'vip-5',\n              'vip-6'")));
     final service = File(
       'lib/services/manager_service.dart',

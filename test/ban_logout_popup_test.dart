@@ -100,8 +100,8 @@ void main() {
     expect(popup, contains('const LoginScreen()'));
     expect(popup, contains('showContactManagerSheet'));
     final rules = File('firestore.rules').readAsStringSync();
-    expect(rules, contains('match /banAppeals/{appealId}'));
-    expect(rules, contains("nd().status == 'open'"));
+    expect(rules, contains('match /banAppeals/{u7}{'));
+    expect(rules, contains("nd().status=='open'"));
     final panel = File(
       'lib/views/admin/manager_panel_screen.dart',
     ).readAsStringSync();

@@ -44,13 +44,18 @@ void main() {
   });
 
   test('rules enforce global-only exact-rate recharge', () {
-    expect(rules, contains("nd().type == 'manager_recharge'"));
-    expect(rules, contains('nd().amountCoins % 40000 == 0'));
+    expect(rules, contains("nd().type=='manager_recharge'"));
+    expect(rules, contains('nd().amountCoins%40000==0'));
     expect(rules, contains("'coin_seller_recharge'"));
-    final ledger = rules.substring(
-      rules.indexOf("nd().type == 'manager_recharge'"),
+    // Minified rules: the manager_recharge ledger branch itself
+    // requires the Global Manager check (z26) and exact rate.
+    expect(
+      rules,
+      contains(
+        "(nd().type=='manager_recharge'&&z26()&&"
+        'x==nd().relatedId&&nd().amountCoins%40000==0',
+      ),
     );
-    expect(ledger.substring(0, 220), contains('isGlobalManager()'));
   });
 
   test('panel card is global-only with dollar select and preview', () {

@@ -34,9 +34,9 @@ void main() {
     for (final item in entries) {
       expect(item.equipField, 'equippedEntryId');
       expect(item.price, greaterThan(0));
-      expect(rules, contains("'${item.id}': ${item.price}"));
-      expect(rules, contains("'${item.id}': '${item.name}'"));
-      expect(rules, contains("'${item.id}': 'Entry'"));
+      expect(rules, contains("'${item.id}':${item.price}"));
+      expect(rules, contains("'${item.id}':'${item.name}'"));
+      expect(rules, contains("'${item.id}':'Entry'"));
     }
     expect(rules, contains("'equippedEntryId'"));
   });
