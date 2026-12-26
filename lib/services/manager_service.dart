@@ -319,6 +319,7 @@ class ManagerService {
     bool syncSuperAdmin = true,
   }) async {
     _scope(manager, target);
+    await _requireNotProtectedTarget(manager, target, 'change items on');
     await _requireHierarchyItem(manager, item);
     if (item.id == 'global-manager-frame' && !manager.isGlobalManager) {
       throw Exception(
@@ -387,6 +388,7 @@ class ManagerService {
     bool syncSuperAdmin = true,
   }) async {
     _scope(manager, target);
+    await _requireNotProtectedTarget(manager, target, 'change items on');
     await _requireHierarchyItem(manager, item);
     if (item.id == 'global-manager-frame' && !manager.isGlobalManager) {
       throw Exception(
@@ -535,9 +537,7 @@ class ManagerService {
       });
       notes.add('The tag and frame have been applied to the profile');
     } catch (_) {
-      notes.add(
-        'The tag and frame will appear on the profile shortly',
-      );
+      notes.add('The tag and frame will appear on the profile shortly');
     }
     if (frameItem != null) {
       notes.add(
@@ -659,6 +659,105 @@ class ManagerService {
     ]);
   }
 
+  /// Canonical profile tag for every panel/center role.
+  static const Map<String, String> roleTags = {
+    'globalmanager': 'Global Manager',
+    'manager': 'Manager',
+    'superadmin': 'Super Admin',
+    'admin': 'Admin',
+    'bd': 'BD',
+    'agency': 'Agency',
+    'cs': 'CS',
+    'csleader': 'CS Leader',
+    'moderator': 'Moderator',
+  };
+
+  /// Tags after granting [role] as the ID's one panel/center role.
+  /// The new role's tag is added and every higher hierarchy tag is
+  /// removed in the same write, so a downgrade (for example Global
+  /// Manager to Super Admin, or Manager to Admin) can never leave
+  /// the old higher tag behind to keep the old panel open. Lower
+  /// tags are kept. The Owner tag only survives a Global Manager
+  /// grant. CS/CS Leader/Moderator are side roles: they only clear
+  /// Owner/Global Manager/Manager.
+  static List<String> tagsForRoleGrant(List<String> existing, String role) {
+    final cleanRole = AdminUser.normalizeRole(role);
+    final wanted = roleTags[cleanRole];
+    if (wanted == null) return cleanTags(existing);
+    const rank = <String, int>{
+      'global manager': 100,
+      'manager': 90,
+      'super admin': 80,
+      'admin': 70,
+      'bd': 50,
+      'agency': 40,
+    };
+    final newRank = switch (cleanRole) {
+      'globalmanager' => 100,
+      'manager' => 90,
+      'superadmin' => 80,
+      'admin' => 70,
+      'bd' => 50,
+      'agency' => 40,
+      _ => 95,
+    };
+    return cleanTags([
+      ...existing.where((t) {
+        final tag = t.trim().toLowerCase();
+        if (tag == 'owner') return cleanRole == 'globalmanager';
+        // Manager and Global Manager tags never show together.
+        if (tag == 'manager') return cleanRole == 'manager';
+        if (tag == 'global manager') {
+          return cleanRole == 'globalmanager';
+        }
+        final tagRank = rank[tag];
+        return tagRank == null || tagRank <= newRank;
+      }),
+      wanted,
+    ]);
+  }
+
+  /// The one panel role a tag set asks for, highest first. Ticking
+  /// Global Manager and Super Admin together is a Global Manager,
+  /// never a Super Admin role doc under a Global Manager tag.
+  static String? desiredPanelRoleForTags(List<String> tags) {
+    final lower = tags.map((t) => t.trim().toLowerCase()).toSet();
+    if (lower.contains('global manager') && !lower.contains('manager')) {
+      return 'globalmanager';
+    }
+    if (lower.contains('manager')) return 'manager';
+    if (lower.contains('super admin')) return 'superadmin';
+    return null;
+  }
+
+  /// True when [tags]/[role] mark an ID a lower panel must never
+  /// ban, mute or strip: Owner, Global Manager or Manager.
+  static bool isProtectedPanelTarget(List<String> tags, String role) {
+    final lower = tags.map((t) => t.trim().toLowerCase()).toSet();
+    return lower.contains('owner') ||
+        lower.contains('global manager') ||
+        lower.contains('manager') ||
+        const [
+          'globalmanager',
+          'manager',
+        ].contains(AdminUser.normalizeRole(role));
+  }
+
+  Future<void> _requireNotProtectedTarget(
+    AdminUser manager,
+    UserProfile target,
+    String what,
+  ) async {
+    if (manager.isGlobalManager) return;
+    final role = await _adminRoleOf(target.uid);
+    if (isProtectedPanelTarget(target.tags, role)) {
+      throw Exception(
+        'Only the Global Manager can $what this ID. '
+        'Please contact the Global Manager.',
+      );
+    }
+  }
+
   Future<void> setTags({
     required AdminUser manager,
     required UserProfile target,
@@ -752,6 +851,36 @@ class ManagerService {
         .map((t) => t.trim().toLowerCase())
         .toSet()
         .difference(target.tags.map((t) => t.trim().toLowerCase()).toSet());
+    // An ID can never downgrade itself from here: unticking your
+    // own Owner/Global Manager/Manager tag (or your own role tag)
+    // used to write the tags first and only then fail on the role
+    // sync, leaving the profile downgraded. Block it before any
+    // write. Cleaning a wrong extra Manager tag off a Global
+    // Manager ID (both ticked) still works.
+    if (target.uid == manager.uid) {
+      final ownRoleTag = roleTags[AdminUser.normalizeRole(manager.role)]
+          ?.toLowerCase();
+      final protectedRemoved = removedTags.intersection({
+        'owner',
+        'global manager',
+        'manager',
+        if (ownRoleTag != null) ownRoleTag,
+      });
+      if (protectedRemoved.isNotEmpty) {
+        throw Exception(
+          'Your own panel access cannot be changed from here. '
+          'Please ask another Global Manager to change it.',
+        );
+      }
+    }
+    if (!manager.isGlobalManager &&
+        removedTags.union(addedTags).isNotEmpty &&
+        (await _allowedBundleRoles(manager)).isEmpty) {
+      throw Exception(
+        'This center cannot change tags. '
+        'Please contact the Global Manager.',
+      );
+    }
     String? addedHierarchyRole;
     for (final tag in hierarchyTagRoles.keys) {
       if (addedTags.contains(tag)) {
@@ -763,6 +892,62 @@ class ManagerService {
         .where((e) => removedTags.contains(e.key))
         .map((e) => e.value)
         .contains(target.hierarchyRole);
+    // Repair older grants too: tag already present but the
+    // adminUsers panel role missing must still be created.
+    // Role sync runs BEFORE the tag write, as one desired panel
+    // role (highest tag wins). Before, tags were written first and
+    // Global Manager + Super Admin ticked together ended with a
+    // Super Admin role doc under a Global Manager tag, and a
+    // failed role write left a tag-only Global Manager behind.
+    final desiredRole = desiredPanelRoleForTags(effectiveTags);
+    final canSyncDesired =
+        desiredRole != null &&
+        (manager.isGlobalManager ||
+            (desiredRole == 'superadmin' && manager.isPanelManager));
+    var syncedRole = false;
+    if (syncRoles && syncSuperAdmin) {
+      final existingRole = await _adminRoleOf(target.uid);
+      if (canSyncDesired && existingRole != desiredRole) {
+        await grantRole(
+          manager: manager,
+          target: target,
+          role: desiredRole,
+          country: '',
+        );
+        syncedRole = true;
+      } else {
+        // A removed role tag must also close its panel/center,
+        // before the tag write, so the role doc never keeps the
+        // center open after the tag is gone.
+        final removedRoles = removedTags
+            .map(
+              (tag) => roleTags.entries
+                  .where((e) => e.value.toLowerCase() == tag)
+                  .map((e) => e.key)
+                  .firstOrNull,
+            )
+            .whereType<String>()
+            .toSet();
+        if (removedRoles.contains(existingRole)) {
+          final allowedSync = manager.isGlobalManager
+              ? removedRoles
+              : await _allowedBundleRoles(manager);
+          if (allowedSync.contains(existingRole)) {
+            await revokeRole(
+              manager: manager,
+              targetUid: target.uid,
+              targetNickname: target.nickname,
+            );
+            syncedRole = true;
+          }
+        }
+      }
+    }
+    final panelTagChanged = addedTags.union(removedTags).intersection({
+      'global manager',
+      'manager',
+      'super admin',
+    }).isNotEmpty;
     await _db.collection('users').doc(target.uid).update({
       'tags': cleanTags(effectiveTags),
       'agencyId': removedTags.contains('agency') ? '' : agencyId.trim(),
@@ -770,9 +955,14 @@ class ManagerService {
       if (removedTags.contains('host') && manager.isGlobalManager)
         'hostAgencyId': '',
       // Commission parent link: whoever grants the role tag is
-      // the parent commission flows up to. Removing that role
-      // clears only its own link; access itself is unchanged.
-      if (addedHierarchyRole != null) ...{
+      // the parent commission flows up to. A panel-role change
+      // points the link at that role; removing the hierarchy
+      // role clears only its own link.
+      if (panelTagChanged && desiredRole != null && syncedRole) ...{
+        'hierarchyRole': desiredRole,
+        'hierarchyParentUid': manager.uid,
+        'hierarchyParentRole': hierarchyActorRole(manager),
+      } else if (addedHierarchyRole != null && !panelTagChanged) ...{
         'hierarchyRole': addedHierarchyRole,
         'hierarchyParentUid': manager.uid,
         'hierarchyParentRole': hierarchyActorRole(manager),
@@ -783,79 +973,6 @@ class ManagerService {
       },
       'updatedAt': FieldValue.serverTimestamp(),
     });
-    if (!syncRoles || !syncSuperAdmin) return;
-    if (hasGm && manager.isGlobalManager) {
-      // Same repair as Super Admin below: ticking the Global
-      // Manager tag in Tag & Frame Powers must also create the
-      // adminUsers role, or the panel row never shows for that ID.
-      if (await _adminRoleOf(target.uid) != 'globalmanager') {
-        final refreshed = await findUser(target.uid) ?? target;
-        await grantRole(
-          manager: manager,
-          target: refreshed,
-          role: 'globalmanager',
-          country: '',
-        );
-      }
-    }
-    if (hasManager && !hasGm && manager.isGlobalManager) {
-      // Ticking the Manager tag must also create the Manager
-      // panel role (and only that role), same as Global Manager
-      // and Super Admin above.
-      if (await _adminRoleOf(target.uid) != 'manager') {
-        final refreshed = await findUser(target.uid) ?? target;
-        await grantRole(
-          manager: manager,
-          target: refreshed,
-          role: 'manager',
-          country: '',
-        );
-      }
-    }
-    if (hasSuperAdmin && (manager.isGlobalManager || manager.isPanelManager)) {
-      // Repair older grants too: tag already present but the
-      // adminUsers panel role missing must still be created.
-      if (await _adminRoleOf(target.uid) != 'superadmin') {
-        final refreshed = await findUser(target.uid) ?? target;
-        await grantRole(
-          manager: manager,
-          target: refreshed,
-          role: 'superadmin',
-          country: '',
-        );
-      }
-    }
-    // A removed role tag must also close its panel/center.
-    // Otherwise the role doc keeps the center open and Me keeps
-    // deriving the Global Manager / Super Admin tag from it.
-    const tagRoles = <String, String>{
-      'global manager': 'globalmanager',
-      'manager': 'manager',
-      'super admin': 'superadmin',
-      'admin': 'admin',
-      'bd': 'bd',
-      'agency': 'agency',
-      'cs': 'cs',
-      'cs leader': 'csleader',
-      'moderator': 'moderator',
-    };
-    final removedRoles = removedTags
-        .map((tag) => tagRoles[tag])
-        .whereType<String>()
-        .toSet();
-    if (removedRoles.isEmpty) return;
-    final existingRole = await _adminRoleOf(target.uid);
-    if (!removedRoles.contains(existingRole)) return;
-    final allowedSync = manager.isGlobalManager
-        ? removedRoles
-        : await _allowedBundleRoles(manager);
-    if (allowedSync.contains(existingRole)) {
-      await revokeRole(
-        manager: manager,
-        targetUid: target.uid,
-        targetNickname: target.nickname,
-      );
-    }
   }
 
   /// Give or remove one hierarchy tag+frame bundle. Admin opens
@@ -975,6 +1092,7 @@ class ManagerService {
     if (target.uid == manager.uid) {
       throw Exception('You cannot ban your own ID.');
     }
+    await _requireNotProtectedTarget(manager, target, 'ban');
     _scope(manager, target);
     if (days != 0 && days != 3 && days != 7) {
       throw Exception('Ban must be 3 days, 7 days or permanent.');
@@ -998,6 +1116,13 @@ class ManagerService {
     required bool muted,
     int days = 1,
   }) async {
+    if (!manager.isGlobalManager && !manager.isPanelManager) {
+      throw Exception(
+        'Only a Global Manager or Manager can mute an ID. '
+        'Please contact the Global Manager.',
+      );
+    }
+    await _requireNotProtectedTarget(manager, target, 'mute');
     _scope(manager, target);
     final ref = _db.collection('moderation').doc(target.uid);
     final snap = await ref.get();
@@ -1435,6 +1560,12 @@ class ManagerService {
     required String role,
   }) async {
     _scope(manager, target);
+    if (target.uid == manager.uid && role != 'host' && role != 'cohost') {
+      throw Exception(
+        'Your own panel access cannot be changed from here. '
+        'Please ask another Global Manager to change it.',
+      );
+    }
     switch (role) {
       case 'owner':
         await grantRole(
@@ -1442,6 +1573,16 @@ class ManagerService {
           target: target,
           role: 'globalmanager',
           country: '',
+        );
+        // Owner is Global Manager plus the Owner tag; the grant
+        // alone only applied the Global Manager tag.
+        final refreshed = await findUser(target.uid) ?? target;
+        await setTags(
+          manager: manager,
+          target: refreshed,
+          tags: cleanTags([...refreshed.tags, 'Owner']),
+          agencyId: refreshed.agencyId,
+          bdId: refreshed.bdId,
         );
         return '${target.nickname} is now Owner (Global Manager).';
       case 'superadmin':
@@ -1495,22 +1636,88 @@ class ManagerService {
         );
         return 'The $tag tag has been applied to ${target.nickname}.';
       case 'none':
-        final tags = target.tags
-            .where((t) => t != 'Host' && t != 'Co-Host')
-            .toList();
-        await setTags(
-          manager: manager,
-          target: target,
-          tags: tags,
-          agencyId: target.agencyId,
-          bdId: target.bdId,
-        );
-        if (manager.isGlobalManager && target.uid != manager.uid) {
+        if (!manager.isGlobalManager) {
+          throw Exception(
+            'Only the Global Manager can remove a role completely. '
+            'Please contact the Global Manager.',
+          );
+        }
+        // Remove the role doc first (it also removes its tag and
+        // role frame), then every remaining panel/hierarchy tag,
+        // so no tag is left behind to reopen a panel. Coin Seller,
+        // Official and Assistant tags are not roles and stay.
+        if ((await _adminRoleOf(target.uid)).isNotEmpty) {
           await revokeRole(
             manager: manager,
             targetUid: target.uid,
             targetNickname: target.nickname,
           );
+        }
+        final refreshed = await findUser(target.uid) ?? target;
+        const roleTagNames = {
+          'owner',
+          'global manager',
+          'manager',
+          'super admin',
+          'admin',
+          'bd',
+          'agency',
+          'cs',
+          'cs leader',
+          'moderator',
+          'host',
+          'co-host',
+        };
+        await setTags(
+          manager: manager,
+          target: refreshed,
+          tags: refreshed.tags
+              .where((t) => !roleTagNames.contains(t.trim().toLowerCase()))
+              .toList(),
+          agencyId: '',
+          bdId: '',
+        );
+        final after = await findUser(target.uid) ?? refreshed;
+        if (after.hierarchyRole.isNotEmpty) {
+          await _db.collection('users').doc(target.uid).update({
+            'hierarchyRole': '',
+            'hierarchyParentUid': '',
+            'hierarchyParentRole': '',
+            'hostAgencyId': '',
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+        }
+        // Role frames go with the role, when the ID owns them.
+        for (final frameId in const [
+          'global-manager-frame',
+          'super-admin-frame',
+          'admin-frame',
+          'bd-frame',
+          'agency-frame',
+          'host-frame',
+          'owner-frame',
+        ]) {
+          try {
+            final frameRef = _db
+                .collection('users')
+                .doc(target.uid)
+                .collection('inventory')
+                .doc(frameId);
+            if ((await frameRef.get()).exists ||
+                after.equippedFrameId == frameId) {
+              final frame = EconomyCatalog.storeItems.firstWhere(
+                (item) => item.id == frameId,
+              );
+              await revokeItem(
+                manager: manager,
+                target: after,
+                item: frame,
+                syncSuperAdmin: false,
+              );
+            }
+          } catch (_) {
+            // Role and tags are already removed.
+          }
         }
         return 'The role/tag has been removed from ${target.nickname}.';
       default:
@@ -1525,6 +1732,7 @@ class ManagerService {
     if (!manager.isGlobalManager && !manager.isPanelManager) {
       throw Exception('Only a Global Manager or Manager can unban an ID.');
     }
+    await _requireNotProtectedTarget(manager, target, 'unban');
     _scope(manager, target);
     await _db.collection('moderation').doc(target.uid).set({
       'uid': target.uid,
@@ -1693,6 +1901,7 @@ class ManagerService {
       }
       final targetTags = target.tags.map((t) => t.trim().toLowerCase()).toSet();
       final protectedTags = <String>{
+        'owner',
         'global manager',
         'manager',
         if (!allowed.contains('superadmin')) 'super admin',
@@ -1728,14 +1937,13 @@ class ManagerService {
     }, SetOptions(merge: true));
     // Always record the commission parent link with the role:
     // whoever created this center is who commission flows up to.
-    // Panel roles also rewrite tags in the same batch, so
-    // granting Manager to an ID that wrongly carries the Global
-    // Manager tag removes that tag with the role change.
+    // Every role also rewrites tags in the same batch: the new
+    // role's tag is added and higher hierarchy tags are removed,
+    // so granting Manager to an ID that wrongly carries the
+    // Global Manager tag cleans it, and a downgrade to Super
+    // Admin/Admin/BD/Agency never leaves a higher tag behind.
     batch.update(_db.collection('users').doc(target.uid), {
-      if (cleanRole == 'globalmanager' ||
-          cleanRole == 'manager' ||
-          cleanRole == 'superadmin')
-        'tags': tagsForPanelRole(target.tags, cleanRole),
+      'tags': tagsForRoleGrant(target.tags, cleanRole),
       'hierarchyRole': cleanRole,
       'hierarchyParentUid': manager.uid,
       'hierarchyParentRole': hierarchyActorRole(manager),
@@ -1751,21 +1959,33 @@ class ManagerService {
       'createdAt': FieldValue.serverTimestamp(),
     });
     await batch.commit();
-    if (cleanRole == 'manager') {
-      // A Manager must not keep the Global Manager frame either:
-      // expire it and unequip it if this ID owns it.
+    // A downgrade must not keep the higher role frame either:
+    // expire and unequip the Global Manager frame on any role
+    // below Global Manager, and the Super Admin frame on any
+    // role below Super Admin, when this ID owns them.
+    for (final frameId in [
+      if (cleanRole != 'globalmanager') 'global-manager-frame',
+      if (cleanRole != 'superadmin' &&
+          (manager.isGlobalManager || manager.isPanelManager))
+        'super-admin-frame',
+    ]) {
       try {
         final frameRef = _db
             .collection('users')
             .doc(target.uid)
             .collection('inventory')
-            .doc('global-manager-frame');
+            .doc(frameId);
         if ((await frameRef.get()).exists ||
-            target.equippedFrameId == 'global-manager-frame') {
+            target.equippedFrameId == frameId) {
           final frame = EconomyCatalog.storeItems.firstWhere(
-            (item) => item.id == 'global-manager-frame',
+            (item) => item.id == frameId,
           );
-          await revokeItem(manager: manager, target: target, item: frame);
+          await revokeItem(
+            manager: manager,
+            target: target,
+            item: frame,
+            syncSuperAdmin: false,
+          );
         }
       } catch (_) {
         // Role and tag are already corrected; a frame cleanup
@@ -1823,17 +2043,6 @@ class ManagerService {
     // (and agency/BD code). Before, only Manager and Super Admin
     // tags were cleaned, so a removed Admin/BD/Agency/Global
     // Manager tag kept showing on the profile.
-    const roleTags = <String, String>{
-      'globalmanager': 'Global Manager',
-      'manager': 'Manager',
-      'superadmin': 'Super Admin',
-      'admin': 'Admin',
-      'bd': 'BD',
-      'agency': 'Agency',
-      'cs': 'CS',
-      'csleader': 'CS Leader',
-      'moderator': 'Moderator',
-    };
     final roleTag = roleTags[existingRole];
     final target = await findUser(targetUid);
     if (target != null && roleTag != null) {
@@ -1849,20 +2058,44 @@ class ManagerService {
         syncRoles: false,
       );
     }
-    if (existingRole == 'superadmin' &&
-        (manager.isGlobalManager || manager.isPanelManager) &&
-        target != null) {
-      // Removing the panel also removes the Super Admin frame.
-      final refreshed = await findUser(targetUid) ?? target;
-      final frame = EconomyCatalog.storeItems.firstWhere(
-        (item) => item.id == 'super-admin-frame',
-      );
-      await revokeItem(
-        manager: manager,
-        target: refreshed,
-        item: frame,
-        syncSuperAdmin: false,
-      );
+    if (target != null && target.hierarchyRole == existingRole) {
+      // The commission link for the removed role goes too, even
+      // when the tag was already missing from the profile.
+      try {
+        await _db.collection('users').doc(targetUid).update({
+          'hierarchyRole': '',
+          'hierarchyParentUid': '',
+          'hierarchyParentRole': '',
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      } catch (_) {
+        // Access and tag are already removed.
+      }
+    }
+    // Removing the panel also removes its role frame, so a
+    // removed Global Manager/Super Admin frame cannot stay
+    // equipped on the profile.
+    final frameId = switch (existingRole) {
+      'globalmanager' when manager.isGlobalManager => 'global-manager-frame',
+      'superadmin' when manager.isGlobalManager || manager.isPanelManager =>
+        'super-admin-frame',
+      _ => null,
+    };
+    if (frameId != null && target != null) {
+      try {
+        final refreshed = await findUser(targetUid) ?? target;
+        final frame = EconomyCatalog.storeItems.firstWhere(
+          (item) => item.id == frameId,
+        );
+        await revokeItem(
+          manager: manager,
+          target: refreshed,
+          item: frame,
+          syncSuperAdmin: false,
+        );
+      } catch (_) {
+        // Access and tag are already removed.
+      }
     }
   }
 

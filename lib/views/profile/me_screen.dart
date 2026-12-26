@@ -307,7 +307,12 @@ class MeScreen extends StatelessWidget {
                         'Avatar preset',
                         () => _avatarPresetSheet(context, state),
                       ),
-                      if (state.isSuperAdmin)
+                      // A Manager ID that also carries the Super
+                      // Admin tag uses the Manager Panel below;
+                      // the Super Admin panel would only show a
+                      // dead access message for that ID.
+                      if (state.isSuperAdmin &&
+                          !(state.adminUser?.isPanelManager ?? false))
                         _menuRow(
                           context,
                           Icons.admin_panel_settings,
@@ -823,7 +828,10 @@ class MeScreen extends StatelessWidget {
       );
     } catch (error) {
       if (context.mounted) {
-        AppPopup.show(context, friendlyErrorText('Photo picker could not open', error));
+        AppPopup.show(
+          context,
+          friendlyErrorText('Photo picker could not open', error),
+        );
       }
       return;
     }
@@ -910,7 +918,10 @@ class MeScreen extends StatelessWidget {
                           await state.saveAvatarPreset(AvatarPresets.ids[i]);
                         } catch (_) {
                           if (context.mounted) {
-                            AppPopup.show(context, 'Avatar preset could not save.');
+                            AppPopup.show(
+                              context,
+                              'Avatar preset could not save.',
+                            );
                           }
                         }
                       },
