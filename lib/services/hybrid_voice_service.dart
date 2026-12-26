@@ -1,14 +1,22 @@
 import 'dart:async';
 
+import 'package:http/http.dart' as http;
+
 import '../core/livekit_config.dart';
 import '../models/room_member.dart';
 import 'voice_service.dart';
 import 'livekit_voice_service.dart';
 
 /// Voice engine router: LiveKit Cloud when configured (see
-/// [LiveKitConfig]), otherwise the free WebRTC mesh. If LiveKit join
-/// or connection fails mid-room, it falls back to WebRTC for that
-/// room instead of leaving the room silent.
+/// [LiveKitConfig]), otherwise the free WebRTC mesh.
+///
+/// Split-brain guard: when LiveKit is configured, a LiveKit
+/// failure must NOT silently drop this phone to WebRTC while the
+/// other phone stays on LiveKit — that left both sides silent
+/// with no error shown. Instead the failure surfaces as a clear
+/// voice error with a Retry voice action that re-joins LiveKit.
+/// WebRTC is only used when LiveKit is not configured in the
+/// build at all, so every phone in the room uses one engine.
 class HybridVoiceService {
   HybridVoiceService({bool? preferLiveKit})
     : _preferLiveKit = preferLiveKit ?? LiveKitConfig.isConfigured {
@@ -25,10 +33,12 @@ class HybridVoiceService {
       if (!_usingLiveKit) return;
       if (status == VoiceStatus.error) {
         _lastLiveKitError = error;
-        // During the initial start() the return value already
-        // drives the WebRTC fallback. Falling back here too raced
-        // two WebRTC starts against each other and left peers 0.
-        if (_livekitLive) unawaited(_fallbackToWebRtc());
+        onStatus?.call(
+          VoiceStatus.error,
+          'Voice could not connect. Tap Retry voice. '
+                  '${error ?? ''}'
+              .trim(),
+        );
         return;
       }
       onStatus?.call(status, error);
@@ -50,7 +60,6 @@ class HybridVoiceService {
   void Function(Map<String, double> speakingLevels)? onSpeakingLevels;
 
   bool _usingLiveKit = false;
-  bool _livekitLive = false;
   String? _lastLiveKitError;
   bool _fellBack = false;
   int _generation = 0;
@@ -73,7 +82,7 @@ class HybridVoiceService {
           : '${_livekit.diagnostic}; earlier LiveKit error $_lastLiveKitError';
     }
     final livekitNote = _lastLiveKitError != null
-        ? 'LiveKit failed ($_lastLiveKitError), WebRTC fallback'
+        ? 'LiveKit failed ($_lastLiveKitError), retry voice needed'
         : LiveKitConfig.buildDiagnostic;
     return '$livekitNote; ${_webrtc.diagnostic}';
   }
@@ -94,16 +103,23 @@ class HybridVoiceService {
     if (generation != _generation) return;
     if (_preferLiveKit) {
       _usingLiveKit = true;
-      _livekitLive = false;
+      unawaited(_prewarmTokenServer());
       final ok = await _livekit.start(roomId, myUid);
       if (generation != _generation) return;
       if (ok) {
-        _livekitLive = true;
         await _replayMembers();
         return;
       }
-      _usingLiveKit = false;
+      // No silent WebRTC fallback: the other phone is on LiveKit,
+      // so WebRTC here would be silent both ways with no error.
       _fellBack = true;
+      onStatus?.call(
+        VoiceStatus.error,
+        'Voice could not connect. Tap Retry voice. '
+                '${_lastLiveKitError ?? ''}'
+            .trim(),
+      );
+      return;
     }
     if (generation != _generation) return;
     await _webrtc.start(roomId, myUid);
@@ -139,17 +155,28 @@ class HybridVoiceService {
     }
   }
 
-  Future<void> _fallbackToWebRtc() async {
-    if (!_usingLiveKit || _fellBack || _roomId == null || _myUid == null) {
-      return;
-    }
-    _fellBack = true;
-    _usingLiveKit = false;
-    _livekitLive = false;
-    await _livekit.stop();
-    await _webrtc.start(_roomId!, _myUid!);
-    await _replayMembers();
+  /// Wake a sleeping free token server before the first token
+  /// request, so cold start overlaps the join instead of adding
+  /// to it. Fire-and-forget; the token retry still covers a slow
+  /// wake.
+  Future<void> _prewarmTokenServer() async {
+    final uri = LiveKitConfig.healthUri;
+    if (uri == null) return;
+    try {
+      await http.get(uri).timeout(const Duration(seconds: 20));
+    } catch (_) {}
   }
+
+  /// User-tapped recovery after a LiveKit failure: re-join the
+  /// same room on LiveKit and replay seat/member state.
+  Future<void> retryVoice() async {
+    final roomId = _roomId;
+    final myUid = _myUid;
+    if (roomId == null || myUid == null) return;
+    await start(roomId, myUid);
+  }
+
+  bool get liveKitFailed => _preferLiveKit && _fellBack;
 
   Future<bool> updateMembers(
     List<RoomMember> members, {
@@ -202,7 +229,6 @@ class HybridVoiceService {
     _lastSeated = false;
     _lastMuted = true;
     _usingLiveKit = false;
-    _livekitLive = false;
     // Stop both: a start may still be in flight on the other engine,
     // and a leaked native session/mic track silences the next join.
     await _livekit.stop();

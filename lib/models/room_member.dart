@@ -11,6 +11,7 @@ class RoomMember {
   final String role;
   final int seatIndex;
   final bool muted;
+  final bool mutedByHost;
   final bool chatMuted;
   final bool online;
   final String equippedFrameId;
@@ -48,6 +49,7 @@ class RoomMember {
     required this.role,
     required this.seatIndex,
     required this.muted,
+    this.mutedByHost = false,
     this.chatMuted = false,
     required this.online,
     this.equippedFrameId = '',
@@ -109,7 +111,8 @@ class RoomMember {
       level: (data['level'] as num?)?.toInt() ?? 1,
       role: data['role'] as String? ?? 'member',
       seatIndex: (data['seatIndex'] as num?)?.toInt() ?? -1,
-      muted: data['muted'] as bool? ?? true,
+      muted: (data['muted'] as bool? ?? true) || data['mutedByHost'] == true,
+      mutedByHost: data['mutedByHost'] == true,
       chatMuted: data['chatMuted'] as bool? ?? false,
       online: data['online'] as bool? ?? false,
       equippedFrameId: data['equippedFrameId'] as String? ?? '',

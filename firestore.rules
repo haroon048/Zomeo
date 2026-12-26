@@ -1379,7 +1379,7 @@ allow read: if signedIn();
 allow create: if isSelf(uid) && notSuspended()
 && notKickedFromRoom(roomId, uid)
 && kh([
-'uid', 'zomeoId', 'nickname', 'country', 'level', 'role', 'seatIndex', 'muted',
+'uid', 'zomeoId', 'nickname', 'country', 'level', 'role', 'seatIndex', 'muted', 'mutedByHost',
 'online', 'joinedAt', 'lastSeenAt', 'seatSinceAt', 'equippedFrameId',
 'equippedSeatFrameId', 'equippedMicWaveId', 'equippedVehicleId',
 'equippedEntryId', 'vipTier', 'svipTier', 'goldenId', 'tags', 'familyId', 'avatarUrl', 'avatarPreset', 'seatRequestIndex',
@@ -1408,7 +1408,7 @@ isSelf(uid)
 && (nd().online == false
 || notKickedFromRoom(roomId, uid))
 && ak().hasOnly([
-'uid', 'zomeoId', 'nickname', 'country', 'level', 'role', 'seatIndex', 'muted', 'online',
+'uid', 'zomeoId', 'nickname', 'country', 'level', 'role', 'seatIndex', 'muted', 'mutedByHost', 'online',
 'joinedAt', 'lastSeenAt', 'seatSinceAt', 'equippedFrameId',
 'equippedSeatFrameId', 'equippedMicWaveId', 'equippedVehicleId',
 'equippedEntryId', 'vipTier', 'svipTier', 'goldenId', 'tags', 'familyId', 'avatarUrl', 'avatarPreset', 'seatRequestIndex',
@@ -1417,6 +1417,8 @@ isSelf(uid)
 'updatedAt'
 ])
 && nd().get('role', 'member') == od().get('role', nd().get('role', 'member'))
+&& nd().get('mutedByHost', false) == od().get('mutedByHost', false)
+&& (od().get('mutedByHost', false) != true || nd().muted == true)
 && nd().seatIndex is int
 && nd().seatIndex >= -1
 && nd().seatIndex < roomModeSeatCount(roomData(roomId))
@@ -1464,7 +1466,7 @@ memberString(nd(), 'seatInviteFromUid') == ''
 canModerateRoomMember(
 roomId, uid, od().get('role', 'member'))
 && ak().hasOnly([
-'seatIndex', 'muted', 'chatMuted', 'online', 'seatSinceAt',
+'seatIndex', 'muted', 'mutedByHost', 'chatMuted', 'online', 'seatSinceAt',
 'seatRequestIndex', 'seatInviteIndex', 'seatInviteFromUid',
 'reactionEmoji', 'reactionAt', 'updatedAt'
 ])
@@ -1472,6 +1474,7 @@ roomId, uid, od().get('role', 'member'))
 && nd().seatIndex >= -1
 && nd().seatIndex < roomModeSeatCount(roomData(roomId))
 && nd().muted is bool
+&& nd().get('mutedByHost', false) is bool
 && nd().get('chatMuted', false) is bool
 && validSeatFieldsOrUnchanged(roomId, nd(), od())
 && (!ak().hasAny(['tags']) || nd().get('tags', []) == profileData(uid).get('tags', []))

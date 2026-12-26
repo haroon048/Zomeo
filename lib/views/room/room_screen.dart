@@ -1044,15 +1044,45 @@ class _RoomScreenState extends State<RoomScreen> {
                               message: VoiceService.statusLabel(
                                 state.voiceStatus,
                               ),
-                              child: Icon(
-                                state.voiceStatus == VoiceStatus.muted
-                                    ? Icons.mic_off
-                                    : Icons.graphic_eq,
-                                size: 19,
-                                color:
-                                    state.voiceStatus == VoiceStatus.connected
-                                    ? const Color(0xFFFFD54F)
-                                    : const Color(0xFFFFD54F),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    state.voiceStatus == VoiceStatus.muted ||
+                                            state.mutedByHost
+                                        ? Icons.mic_off
+                                        : Icons.graphic_eq,
+                                    size: 19,
+                                    color:
+                                        state.voiceStatus ==
+                                            VoiceStatus.connected
+                                        ? const Color(0xFF69F0AE)
+                                        : state.voiceStatus == VoiceStatus.error
+                                        ? const Color(0xFFEF9A9A)
+                                        : const Color(0xFFFFD54F),
+                                  ),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    state.mutedByHost
+                                        ? 'Muted by host'
+                                        : state.voiceStatus ==
+                                              VoiceStatus.connected
+                                        ? 'Voice on'
+                                        : state.voiceStatus ==
+                                              VoiceStatus.connecting
+                                        ? 'Voice connecting...'
+                                        : state.voiceStatus == VoiceStatus.error
+                                        ? 'Voice error'
+                                        : state.voiceStatus == VoiceStatus.muted
+                                        ? 'Muted'
+                                        : 'Voice',
+                                    style: AppTheme.body(
+                                      10.5,
+                                      weight: FontWeight.w800,
+                                      color: Colors.white70,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                             IconButton(
@@ -1099,15 +1129,49 @@ class _RoomScreenState extends State<RoomScreen> {
                                 borderRadius: BorderRadius.circular(999),
                                 border: Border.all(color: AppTheme.err),
                               ),
-                              child: Text(
-                                state.voiceError!,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTheme.body(
-                                  11,
-                                  weight: FontWeight.w700,
-                                  color: Colors.white,
-                                ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      state.voiceError!,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTheme.body(
+                                        11,
+                                        weight: FontWeight.w700,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                  if (state.voiceStatus ==
+                                      VoiceStatus.error) ...[
+                                    const SizedBox(width: 8),
+                                    GestureDetector(
+                                      onTap: () => state.retryVoice(),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          gradient: AppTheme.goldGradient,
+                                          borderRadius: BorderRadius.circular(
+                                            999,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          'Retry voice',
+                                          style: AppTheme.body(
+                                            11,
+                                            weight: FontWeight.w900,
+                                            color: AppTheme.darkText,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
                               ),
                             ),
                           ),

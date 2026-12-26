@@ -65,7 +65,15 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     voiceService.onStatus = (status, error) {
       if (_disposed) return;
       voiceStatus = status;
-      voiceError = error;
+      // Keep the real failure visible until voice actually
+      // connects; a later connecting/muted status used to clear
+      // it and the room showed no reason at all.
+      if (error != null) {
+        voiceError = error;
+      } else if (status == VoiceStatus.connected ||
+          status == VoiceStatus.muted) {
+        voiceError = null;
+      }
       voiceDiagnostic = voiceService.diagnostic;
       notifyListeners();
     };
@@ -556,6 +564,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Set<String> speakingUids = {};
   Map<String, double> speakingLevels = {};
   bool voiceSpeakerOn = true;
+  bool mutedByHost = false;
   Map<String, int> seatRequestByUid = {};
   Map<String, int> seatInviteByUid = {};
   Map<String, String> seatInviteFromByUid = {};
@@ -3128,6 +3137,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     RoomMember member, {
     int? seatIndex,
     bool? muted,
+    bool? mutedByHost,
     bool? chatMuted,
     String? equippedFrameId,
     String? equippedSeatFrameId,
@@ -3146,6 +3156,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       role: member.role,
       seatIndex: seatIndex ?? member.seatIndex,
       muted: muted ?? member.muted,
+      mutedByHost: mutedByHost ?? member.mutedByHost,
       chatMuted: chatMuted ?? member.chatMuted,
       online: member.online,
       equippedFrameId: equippedFrameId ?? member.equippedFrameId,
@@ -3337,6 +3348,15 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       backendError = 'That seat was just taken.';
       _syncSeat(-1, true);
     } else if (self != null) {
+      // Host mute always wins immediately: seat intent must never
+      // keep the mic open against a host mute for 15 seconds.
+      mutedByHost = self.mutedByHost;
+      if (self.mutedByHost) {
+        muted = true;
+        me.muted = true;
+        _seatIntentMuted = true;
+        voiceService.setMuted(true);
+      }
       final intentAt = _seatIntentAt;
       final intentFresh =
           !force &&
@@ -3352,7 +3372,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
                   ? _copyMember(
                       member,
                       seatIndex: _seatIntentIndex,
-                      muted: _seatIntentMuted,
+                      muted: self.mutedByHost ? true : _seatIntentMuted,
                     )
                   : member,
             )
@@ -3670,7 +3690,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
-  void _syncSeat(int seatIndex, bool isMuted, {String? uid}) {
+  void _syncSeat(
+    int seatIndex,
+    bool isMuted, {
+    String? uid,
+    bool? mutedByHost,
+  }) {
     final room = currentRoom;
     final targetUid = uid ?? authUid;
     if (room == null ||
@@ -3686,6 +3711,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           uid: targetUid,
           seatIndex: seatIndex,
           muted: isMuted,
+          mutedByHost: mutedByHost,
         );
         _clearStaleJoinError();
         // Re-mirror frame/VIP/tags on every seat/mute change: join-time
@@ -3707,6 +3733,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
               uid: targetUid,
               seatIndex: seatIndex,
               muted: isMuted,
+              mutedByHost: mutedByHost,
             );
             _clearStaleJoinError();
             return;
@@ -4115,6 +4142,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       return;
     }
     final seat = micIndex;
+    if (muted && mutedByHost) {
+      backendError =
+          'The host muted your mic. You can unmute when the host '
+          'removes the mute.';
+      notifyListeners();
+      return;
+    }
     if (!muted) {
       muted = true;
       me.muted = true;
@@ -4234,7 +4268,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       return;
     }
     u.muted = !u.muted;
-    if (u.uid.isNotEmpty) _syncSeat(index, u.muted, uid: u.uid);
+    if (u.uid.isNotEmpty) {
+      // Moderator mute writes the enforced mutedByHost field;
+      // moderator unmute clears it. Self mute never touches it.
+      _syncSeat(index, u.muted, uid: u.uid, mutedByHost: u.muted);
+    }
     notifyListeners();
   }
 
@@ -4261,6 +4299,20 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       _syncSeat(-1, true, uid: occupant.uid);
     }
     notifyListeners();
+  }
+
+  Future<void> retryVoice() async {
+    voiceError = null;
+    voiceStatus = VoiceStatus.connecting;
+    notifyListeners();
+    await voiceService.retryVoice();
+    if (micIndex >= 0) {
+      await _updateVoice(
+        localSeated: true,
+        localMuted: muted || mutedByHost,
+        requestPermission: !muted && !mutedByHost,
+      );
+    }
   }
 
   Future<void> toggleSpeaker() async {

@@ -188,18 +188,28 @@ void main() {
       hybrid.dispose();
     });
 
-    test('LiveKit failure falls back with seat/mic state replayed', () async {
+    test('LiveKit failure shows error, no split-brain WebRTC fallback', () async {
       final hybrid = HybridVoiceService(preferLiveKit: true);
       await hybrid.updateMembers(
         [member('user1', 0, muted: false), member('user2', 1, muted: false)],
         localSeated: true,
         localMuted: false,
       );
+      VoiceStatus? lastStatus;
+      String? lastError;
+      hybrid.onStatus = (status, error) {
+        lastStatus = status;
+        lastError = error;
+      };
       await hybrid.start('room1', 'user1');
-      expect(hybrid.usingLiveKit, isFalse);
+      // Configured LiveKit failure stays on LiveKit with a clear
+      // retry error; dropping to WebRTC while the other phone is
+      // on LiveKit was silent both ways.
+      expect(hybrid.usingLiveKit, isTrue);
+      expect(hybrid.liveKitFailed, isTrue);
+      expect(lastStatus, VoiceStatus.error);
+      expect(lastError, contains('Retry voice'));
       expect(hybrid.diagnostic, contains('LiveKit'));
-      expect(hybrid.diagnostic, contains('seat yes'));
-      expect(hybrid.diagnostic, contains('mic open'));
       await hybrid.stop();
       hybrid.dispose();
     });

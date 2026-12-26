@@ -120,8 +120,17 @@ class LiveKitVoiceService {
       _setStatus(VoiceStatus.permissionDenied, 'Microphone permission denied');
     } else if (_localMuted || !_localSeated) {
       _setStatus(VoiceStatus.muted);
-    } else {
+    } else if (_tokenCanPublish == true && _publishing) {
       _setStatus(VoiceStatus.connected);
+    } else {
+      // Seated + unmuted is not connected until the publish grant
+      // landed and the mic track is actually publishing. Showing
+      // connected here made the mic look open while no voice went
+      // out.
+      _setStatus(
+        VoiceStatus.connecting,
+        'Voice connecting: mic seat is being confirmed...',
+      );
     }
   }
 
@@ -223,6 +232,17 @@ class LiveKitVoiceService {
           connectOptions: const lk.ConnectOptions(autoSubscribe: true),
         )
         .timeout(const Duration(seconds: 20));
+    if (generation != _generation) {
+      // Superseded while connecting (stop/room switch): do not
+      // leak a ghost participant into the room.
+      try {
+        await room.disconnect();
+      } catch (_) {}
+      try {
+        await room.dispose();
+      } catch (_) {}
+      throw StateError('Voice join superseded');
+    }
     _tokenCanPublish = grant.canPublish;
   }
 
@@ -324,7 +344,10 @@ class LiveKitVoiceService {
       try {
         return await attempt();
       } on LiveKitTokenRequestException catch (error) {
-        if (error.statusCode != 403 || i >= delays.length) rethrow;
+        if ((error.statusCode != 403 && error.statusCode != 429) ||
+            i >= delays.length) {
+          rethrow;
+        }
         await Future<void>.delayed(delays[i]);
       }
     }
@@ -490,8 +513,7 @@ class LiveKitVoiceService {
             !forceGrantAttempt &&
             lastAttempt != null &&
             _lastGrantAttemptSeated == _localSeated &&
-            DateTime.now().difference(lastAttempt) <
-                const Duration(seconds: 8);
+            DateTime.now().difference(lastAttempt) < const Duration(seconds: 8);
         if (coolingDown) {
           // Heartbeat/member snapshots call this constantly; do
           // not hammer the token server (or disconnect-loop) while
@@ -524,10 +546,7 @@ class LiveKitVoiceService {
             await _listener?.dispose();
             _room = null;
             _listener = null;
-            await _connectWithFreshToken(
-              generation,
-              prefetchedGrant: grant,
-            );
+            await _connectWithFreshToken(generation, prefetchedGrant: grant);
           } finally {
             _intentionalDisconnect = false;
           }
@@ -551,6 +570,7 @@ class LiveKitVoiceService {
         _levels[_myUid!] = 0;
         _emitSpeaking();
       }
+      _refreshStatus();
     } catch (error) {
       _publishing = false;
       _schedulePublishRetry(error);

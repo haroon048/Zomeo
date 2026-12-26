@@ -433,6 +433,7 @@ class RoomService {
     'role',
     'seatIndex',
     'muted',
+    'mutedByHost',
     'online',
     'joinedAt',
     'lastSeenAt',
@@ -1165,10 +1166,15 @@ class RoomService {
   static Map<String, dynamic> seatUpdatePayload({
     required int seatIndex,
     required bool muted,
+    bool? mutedByHost,
     bool includeUpdatedAt = true,
   }) => {
     'seatIndex': seatIndex.clamp(-1, RoomModel.maxSeatCount - 1),
     'muted': muted,
+    // Host mute is a separate enforced field: only a moderator
+    // write sets it, the member's own seat sync never touches it,
+    // so self-unmute cannot clear a host mute.
+    if (mutedByHost != null) 'mutedByHost': mutedByHost,
     // Taking a seat must also flip presence back online: stale
     // cleanup may have set online=false, and membersStream/voice
     // only see online members, so the seat (and voice peer) never
@@ -1188,6 +1194,7 @@ class RoomService {
     required String uid,
     required int seatIndex,
     required bool muted,
+    bool? mutedByHost,
   }) async {
     final ref = _rooms.doc(roomId).collection('members').doc(uid);
     // Core fields first: published self-update allows exactly these.
@@ -1195,7 +1202,13 @@ class RoomService {
     // permission-denied, so the seat never reached Firestore and the
     // other phone never built a voice peer for this user.
     try {
-      await ref.update(seatUpdatePayload(seatIndex: seatIndex, muted: muted));
+      await ref.update(
+        seatUpdatePayload(
+          seatIndex: seatIndex,
+          muted: muted,
+          mutedByHost: mutedByHost,
+        ),
+      );
     } on FirebaseException catch (error) {
       if (error.code != 'permission-denied' && error.code != 'not-found') {
         rethrow;
@@ -1205,6 +1218,7 @@ class RoomService {
           seatUpdatePayload(
             seatIndex: seatIndex,
             muted: muted,
+            mutedByHost: mutedByHost,
             includeUpdatedAt: false,
           ),
         );

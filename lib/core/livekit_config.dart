@@ -40,6 +40,14 @@ class LiveKitConfig {
 
   static bool get isConfigured => voiceEnabled && tokenEndpointUri != null;
 
+  /// Token-server health URL, pinged when entering a room so a
+  /// sleeping free host wakes before the first token request.
+  static Uri? get healthUri {
+    final uri = tokenEndpointUri;
+    if (uri == null) return null;
+    return uri.replace(path: '/healthz', query: null);
+  }
+
   static String get buildDiagnostic => isConfigured
       ? 'LiveKit configured (secure token server '
             '${tokenEndpointUri!.host})'

@@ -401,9 +401,27 @@ function createTokenServer(options = {}) {
     }
     if (role === 'publisher') {
       const seatIndex = Number(member.fields.seatIndex);
-      if (!Number.isInteger(seatIndex) || seatIndex < 0 || seatIndex > 19) {
+      const roomFields = room.fields || {};
+      const seatCount =
+        roomFields.roomMode === 'birthday'
+          ? roomFields.bossSeat === true
+            ? 16
+            : 15
+          : [5, 9, 15, 20].includes(Number(roomFields.micSeatCount))
+            ? Number(roomFields.micSeatCount)
+            : 15;
+      if (
+        !Number.isInteger(seatIndex) ||
+        seatIndex < 0 ||
+        seatIndex >= seatCount
+      ) {
         return sendJson(res, 403, {
           error: 'Take a mic seat before publishing voice',
+        });
+      }
+      if (member.fields.mutedByHost === true) {
+        return sendJson(res, 403, {
+          error: 'The host muted your mic',
         });
       }
     }
@@ -433,6 +451,8 @@ function createTokenServer(options = {}) {
         ok: configured,
         configured,
         service: 'mini-voice-party-livekit-token',
+        livekitConfigured: Boolean(config.livekitUrl),
+        firebaseProjectConfigured: Boolean(config.firebaseProjectId),
       });
     }
     if (url.pathname === '/livekitToken') {

@@ -117,8 +117,17 @@ exports.livekitToken = onRequest(
     }
     if (role === 'publisher') {
       const seatIndex = Number(member.seatIndex);
-      if (!Number.isInteger(seatIndex) || seatIndex < 0 || seatIndex > 19) {
+      const roomData = roomSnap.data() || {};
+      const seatCount = roomData.roomMode === 'birthday'
+        ? (roomData.bossSeat === true ? 16 : 15)
+        : ([5, 9, 15, 20].includes(Number(roomData.micSeatCount))
+          ? Number(roomData.micSeatCount) : 15);
+      if (!Number.isInteger(seatIndex) || seatIndex < 0 ||
+          seatIndex >= seatCount) {
         return sendError(res, 403, 'Take a mic seat before publishing voice');
+      }
+      if (member.mutedByHost === true) {
+        return sendError(res, 403, 'The host muted your mic');
       }
     }
 
