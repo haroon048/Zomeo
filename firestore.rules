@@ -125,7 +125,15 @@ return data.get(key, '') is string ? data.get(key, '') : '';
 }
 function storedIdText(data, key) {
 return data.get(key, '') is string ? data.get(key, '')
-: (data.get(key, '') is int ? string(data.get(key, '')) : '');
+: (data.get(key, '') is int ? string(data.get(key, ''))
+: (data.get(key, '') is float ? string(int(data.get(key, ''))) : ''));
+}
+function storedInt(data, key, fallback) {
+return data.get(key, fallback) is int ? data.get(key, fallback)
+: (data.get(key, fallback) is float ? int(data.get(key, fallback))
+: (data.get(key, fallback) is string
+&& data.get(key, fallback).matches('^-?[0-9]+$')
+? int(data.get(key, fallback)) : fallback));
 }
 function isAdmin() {
 return (signedIn()
@@ -226,12 +234,15 @@ return percents is map && percents.get(role, commissionDefaultPercent(role)) is 
 : commissionDefaultPercent(role);
 }
 function commissionFeePercent() {
-let fee = commissionSettingsData().get('withdrawFeePercent', 5);
-return fee is int && fee >= 0 && fee <= 20 ? fee : 5;
+let fee = storedInt(commissionSettingsData(), 'withdrawFeePercent', 5);
+return fee >= 0 && fee <= 20 ? fee : 5;
 }
 function commissionSettingsOwnerUid() {
-let uid = commissionSettingsData().get('ownerUid', '');
-return uid is string ? uid : '';
+return storedText(commissionSettingsData(), 'ownerUid');
+}
+function withdrawOwnerUid() {
+return commissionSettingsOwnerUid() != ''
+? commissionSettingsOwnerUid() : 'owner';
 }
 function validCommissionPercentMap(m) {
 return m is map
@@ -444,7 +455,9 @@ return /databases/$(database)/documents/agencyEvents/$(eventId);
 function isCoinSeller() {
 return isGlobalManager()
 || hasProfileTag('Coin Seller')
+|| hasProfileTag('coin seller')
 || hasProfileTag('Coin Seller VIP')
+|| hasProfileTag('coin seller vip')
 || (signedIn()
 && exists(/databases/$(database)/documents/users/$(request.auth.uid))
 && profileData(au()).get('equippedFrameId', '')
@@ -2359,7 +2372,7 @@ allow create: if signedIn()
 && nd().uid == uid
 && nd().nickname == (profileData(uid).get('nickname', '') is string ? profileData(uid).get('nickname', '') : '')
 && nd().country == (profileData(uid).get('country', '') is string ? profileData(uid).get('country', '') : '')
-&& nd().level == (profileData(uid).get('level', 1) is int ? profileData(uid).get('level', 1) : 1)
+&& nd().level == storedInt(profileData(uid), 'level', 1)
 && nd().lastDailyCheckInDate == ''
 && (
 (
@@ -2541,13 +2554,13 @@ allow update: if signedIn()
 && (
 isSelf(uid)
 && ak().hasOnly([
-'beans', 'lastTransactionId', 'updatedAt'
+'uid', 'beans', 'lastTransactionId', 'updatedAt'
 ])
 && newLedger(nd().lastTransactionId)
 && getAfter(ledgerPath(nd().lastTransactionId)).data.uid == uid
 && getAfter(ledgerPath(nd().lastTransactionId)).data.type == 'withdrawal_hold'
 && getAfter(ledgerPath(nd().lastTransactionId)).data.amountBeans <= -1000
-&& nd().beans == od().get('beans', 0)
+&& nd().beans == storedInt(od(), 'beans', 0)
 + getAfter(ledgerPath(nd().lastTransactionId)).data.amountBeans
 && nd().beans >= 0
 && existsAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().lastTransactionId))
@@ -2676,12 +2689,12 @@ allow update: if signedIn()
 uid != au()
 && isCoinSeller()
 && ak().hasOnly([
-'coins', 'lastTransactionId', 'updatedAt'
+'uid', 'coins', 'lastTransactionId', 'updatedAt'
 ])
 && newLedger(nd().lastTransactionId)
 && getAfter(ledgerPath(nd().lastTransactionId)).data.uid == uid
 && getAfter(ledgerPath(nd().lastTransactionId)).data.type == 'coin_recharge'
-&& nd().coins == od().get('coins', 0)
+&& nd().coins == storedInt(od(), 'coins', 0)
 + getAfter(ledgerPath(nd().lastTransactionId)).data.amountCoins
 && existsAfter(coinSellerSalePath(getAfter(ledgerPath(nd().lastTransactionId)).data.relatedId))
 && getAfter(coinSellerSalePath(getAfter(ledgerPath(nd().lastTransactionId)).data.relatedId)).data.sellerUid
@@ -2968,7 +2981,7 @@ nd().type == 'withdrawal_hold'
 || (getAfter(/databases/$(database)/documents/withdrawalRequests/$(ledgerId)).data.status == 'completed'
 && nd().amountBeans in [-80000, -100000, -200000, -400000, -1000000, -2000000]
 && getAfter(/databases/$(database)/documents/withdrawalRequests/$(ledgerId)).data.get('coinsAmount', 0)
-== -nd().amountBeans * 2))
+== getAfter(/databases/$(database)/documents/withdrawalRequests/$(ledgerId)).data.get('netDiamonds', 0) * 2))
 );
 allow create: if signedIn()
 && kh([
@@ -3251,10 +3264,10 @@ allow update: if signedIn()
 && (
 (isSelf(uid) && isCoinSeller()
 && getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.type == 'coin_seller_sale'
-&& nd().coins == od().get('coins', 0) + getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins
+&& nd().coins == storedInt(od(), 'coins', 0) + getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins
 && getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins <= -1
-&& nd().totalLoaded == od().get('totalLoaded', 0)
-&& nd().totalSold == od().get('totalSold', 0) - getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins
+&& nd().totalLoaded == storedInt(od(), 'totalLoaded', 0)
+&& nd().totalSold == storedInt(od(), 'totalSold', 0) - getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins
 && existsAfter(coinSellerSalePath(getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.relatedId))
 && getAfter(coinSellerSalePath(getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.relatedId)).data.sellerUid == uid
 && getAfter(coinSellerSalePath(getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.relatedId)).data.totalCoins == -getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins)
@@ -3282,10 +3295,10 @@ allow update: if signedIn()
 && nd().totalLoaded == od().get('totalLoaded', 0) + getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins
 && nd().totalSold == od().get('totalSold', 0))
 || (getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.type == 'withdrawal_coins'
-&& nd().coins == od().get('coins', 0) + getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins
+&& nd().coins == storedInt(od(), 'coins', 0) + getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins
 && getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins >= 1
-&& nd().totalLoaded == od().get('totalLoaded', 0) + getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins
-&& nd().totalSold == od().get('totalSold', 0)
+&& nd().totalLoaded == storedInt(od(), 'totalLoaded', 0) + getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins
+&& nd().totalSold == storedInt(od(), 'totalSold', 0)
 && existsAfter(/databases/$(database)/documents/withdrawalRequests/$(getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.relatedId))
 && getAfter(/databases/$(database)/documents/withdrawalRequests/$(getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.relatedId)).data.uid == au()
 && getAfter(/databases/$(database)/documents/withdrawalRequests/$(getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.relatedId)).data.coinSellerUid == uid
@@ -3336,6 +3349,7 @@ allow create: if signedIn()
 allow update, delete: if false;
 }
 match /coinSellerSales/{saleId} {
+allow get: if signedIn() && resource == null;
 allow get, list: if isGlobalManager()
 || (signedIn()
 && (od().sellerUid == au()
@@ -3707,11 +3721,11 @@ allow create: if notSuspended()
 'coinSellerZomeoId', 'createdAt', 'updatedAt'
 ])
 && nd().uid == au()
-&& nd().nickname == profileData(au()).get('nickname', '')
+&& nd().nickname == storedText(profileData(au()), 'nickname')
 && nd().beansAmount is int
 && nd().beansAmount >= 1000
 && exists(/databases/$(database)/documents/wallets/$(request.auth.uid))
-&& nd().beansAmount <= get(/databases/$(database)/documents/wallets/$(request.auth.uid)).data.beans
+&& nd().beansAmount <= storedInt(get(/databases/$(database)/documents/wallets/$(request.auth.uid)).data, 'beans', 0)
 && ((nd().status == 'pending'
 && nd().method in ['Easypaisa', 'JazzCash', 'Bank']
 && nd().accountLastDigits is string
@@ -3726,7 +3740,7 @@ allow create: if notSuspended()
 && nd().get('feeDiamonds', -1) == math.floor(nd().beansAmount * commissionFeePercent() / 100)
 && nd().get('netDiamonds', -1) == nd().beansAmount - nd().get('feeDiamonds', 0)
 && nd().get('ownerFeeCoins', -1) == nd().get('feeDiamonds', 0) * 2
-&& nd().get('ownerUid', '') == effectiveOwnerUid(au())
+&& nd().get('ownerUid', '') == withdrawOwnerUid()
 && nd().get('coinsAmount', 0) == nd().get('netDiamonds', 0) * 2
 && (nd().get('ownerFeeCoins', 0) == 0
 || (existsAfter(commissionWalletPath(nd().ownerUid))
@@ -3749,7 +3763,9 @@ allow create: if notSuspended()
 && exists(/databases/$(database)/documents/users/$(nd().coinSellerUid))
 && profileData(nd().coinSellerUid).get('tags', []) is list
 && ('Coin Seller' in profileData(nd().coinSellerUid).get('tags', [])
-|| 'Coin Seller VIP' in profileData(nd().coinSellerUid).get('tags', []))
+|| 'coin seller' in profileData(nd().coinSellerUid).get('tags', [])
+|| 'Coin Seller VIP' in profileData(nd().coinSellerUid).get('tags', [])
+|| 'coin seller vip' in profileData(nd().coinSellerUid).get('tags', []))
 && nd().coinSellerName
 == storedText(profileData(nd().coinSellerUid), 'nickname')
 && nd().coinSellerZomeoId
@@ -3948,7 +3964,7 @@ allow create: if signedIn()
 && nd().uid == uid
 && nd().balanceCoins is int && nd().balanceCoins >= 1
 && nd().totalEarnedCoins == nd().balanceCoins
-&& nd().totalClaimedCoins == 0
+&& nd().get('totalClaimedCoins', 0) == 0
 && (
 (newGift(nd().lastTransactionId)
 && getAfter(giftPath(nd().lastTransactionId)).data.senderUid == au()
@@ -3959,7 +3975,7 @@ allow create: if signedIn()
 && getAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().lastTransactionId)).data.get('ownerFeeCoins', 0) == nd().balanceCoins)
 );
 allow update: if signedIn()
-&& ak().hasOnly(['balanceCoins','totalEarnedCoins','totalClaimedCoins','lastTransactionId','updatedAt'])
+&& ak().hasOnly(['uid','balanceCoins','totalEarnedCoins','totalClaimedCoins','lastTransactionId','updatedAt'])
 && nd().get('uid', uid) == uid
 && nd().lastTransactionId != od().get('lastTransactionId', '')
 && (
@@ -3975,11 +3991,11 @@ allow update: if signedIn()
 && getAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().lastTransactionId)).data.uid == au()
 && getAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().lastTransactionId)).data.get('ownerUid', '') == uid
 && getAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().lastTransactionId)).data.get('ownerFeeCoins', 0) >= 1
-&& nd().balanceCoins == od().get('balanceCoins', 0)
+&& nd().balanceCoins == storedInt(od(), 'balanceCoins', 0)
 + getAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().lastTransactionId)).data.ownerFeeCoins
-&& nd().totalEarnedCoins == od().get('totalEarnedCoins', 0)
+&& nd().totalEarnedCoins == storedInt(od(), 'totalEarnedCoins', 0)
 + getAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().lastTransactionId)).data.ownerFeeCoins
-&& nd().totalClaimedCoins == od().get('totalClaimedCoins', 0))
+&& nd().get('totalClaimedCoins', 0) == storedInt(od(), 'totalClaimedCoins', 0))
 || ((isSelf(uid) || (uid == 'owner' && isOwnerActor()))
 && od().get('balanceCoins', 0) >= 1
 && nd().balanceCoins == 0

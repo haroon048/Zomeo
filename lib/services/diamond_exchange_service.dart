@@ -125,9 +125,29 @@ class DiamondExchangeService {
     return null;
   }
 
-  static bool isCoinSellerProfile(UserProfile profile) =>
-      profile.tags.contains('Coin Seller') ||
-      profile.tags.contains('Coin Seller VIP');
+  static bool isCoinSellerProfile(UserProfile profile) => profile.tags.any(
+    (tag) =>
+        tag.trim().toLowerCase() == 'coin seller' ||
+        tag.trim().toLowerCase() == 'coin seller vip',
+  );
+
+  static String _storedText(Map<String, dynamic>? data, String key) {
+    final value = data?[key];
+    return value is String ? value : '';
+  }
+
+  static String _storedId(Map<String, dynamic>? data, String key) {
+    final value = data?[key];
+    if (value is String) return value;
+    if (value is num) return '${value.toInt()}';
+    return '';
+  }
+
+  static int _storedInt(Map<String, dynamic>? data, String key) {
+    final value = data?[key];
+    if (value is num) return value.toInt();
+    return int.tryParse('$value') ?? 0;
+  }
 
   /// Find a Coin Seller by Mini Voice Party ID for withdraw
   /// confirmation. Legacy profiles may store the ID as a number,
@@ -201,7 +221,6 @@ class DiamondExchangeService {
       final sellerProfile = await transaction.get(
         firestore.collection('users').doc(coinSeller.uid),
       );
-      final sellerWallet = await transaction.get(sellerWalletRef);
       final settingsSnap = await transaction.get(
         firestore.collection('commissionSettings').doc('global'),
       );
@@ -215,9 +234,6 @@ class DiamondExchangeService {
       final ownerWalletRef = firestore
           .collection('commissionWallets')
           .doc(ownerUid);
-      final ownerWallet = ownerFee > 0
-          ? await transaction.get(ownerWalletRef)
-          : null;
       if (!wallet.exists) {
         throw const DiamondExchangeException('Your wallet is not ready yet.');
       }
@@ -227,26 +243,33 @@ class DiamondExchangeService {
       final sellerTags = sellerProfile.data()?['tags'];
       final sellerIsCoinSeller =
           sellerTags is List &&
-          (sellerTags.contains('Coin Seller') ||
-              sellerTags.contains('Coin Seller VIP'));
+          sellerTags.any(
+            (tag) =>
+                '$tag'.trim().toLowerCase() == 'coin seller' ||
+                '$tag'.trim().toLowerCase() == 'coin seller vip',
+          );
       if (!sellerIsCoinSeller) {
         throw const DiamondExchangeException(
           'This ID is not a Coin Seller account.',
         );
       }
-      final beans = (wallet.data()?['beans'] as num?)?.toInt() ?? 0;
+      final beans = _storedInt(wallet.data(), 'beans');
       if (diamonds > beans) {
         throw DiamondExchangeException(
           'Insufficient diamond balance. You have $beans '
           'diamonds, this package needs $diamonds diamonds.',
         );
       }
-      final ownName = '${ownProfile.data()?['nickname'] ?? profile.nickname}';
-      final sellerName =
-          '${sellerProfile.data()?['nickname'] ?? coinSeller.nickname}';
-      final sellerZomeoId =
-          '${sellerProfile.data()?['zomeoId'] ?? coinSeller.zomeoId}';
+      final ownName = _storedText(ownProfile.data(), 'nickname');
+      final ownDisplay = ownName.trim().isNotEmpty
+          ? ownName
+          : profile.nickname.trim().isNotEmpty
+          ? profile.nickname
+          : 'Mini Voice Party User';
+      final sellerName = _storedText(sellerProfile.data(), 'nickname');
+      final sellerZomeoId = _storedId(sellerProfile.data(), 'zomeoId');
       transaction.update(walletRef, {
+        'uid': profile.uid,
         'beans': beans - diamonds,
         'lastTransactionId': requestRef.id,
         'updatedAt': FieldValue.serverTimestamp(),
@@ -284,68 +307,31 @@ class DiamondExchangeService {
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       });
-      if (sellerWallet.exists) {
-        final sellerCoins =
-            (sellerWallet.data()?['coins'] as num?)?.toInt() ?? 0;
-        final totalLoaded =
-            (sellerWallet.data()?['totalLoaded'] as num?)?.toInt() ?? 0;
-        final totalSold =
-            (sellerWallet.data()?['totalSold'] as num?)?.toInt() ?? 0;
-        transaction.update(sellerWalletRef, {
-          'uid': coinSeller.uid,
-          'coins': sellerCoins + coins,
-          'totalLoaded': totalLoaded + coins,
-          'totalSold': totalSold,
-          'lastTransactionId': '${requestRef.id}_seller',
-          'updatedAt': FieldValue.serverTimestamp(),
-        });
-      } else {
-        transaction.set(sellerWalletRef, {
-          'uid': coinSeller.uid,
-          'coins': coins,
-          'totalLoaded': coins,
-          'totalSold': 0,
-          'lastTransactionId': '${requestRef.id}_seller',
-          'createdAt': FieldValue.serverTimestamp(),
-          'updatedAt': FieldValue.serverTimestamp(),
-        });
-      }
+      transaction.set(sellerWalletRef, {
+        'uid': coinSeller.uid,
+        'coins': FieldValue.increment(coins),
+        'totalLoaded': FieldValue.increment(coins),
+        'totalSold': FieldValue.increment(0),
+        'lastTransactionId': '${requestRef.id}_seller',
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
       transaction.set(sellerLedgerRef, {
         'uid': coinSeller.uid,
         'type': 'withdrawal_coins',
         'label':
-            'Withdraw coins from ${ownName.length > 100 ? ownName.substring(0, 100) : ownName}',
+            'Withdraw coins from ${ownDisplay.length > 100 ? ownDisplay.substring(0, 100) : ownDisplay}',
         'amountCoins': coins,
         'relatedId': requestRef.id,
         'createdAt': FieldValue.serverTimestamp(),
       });
-      if (ownerFee > 0 && ownerWallet != null) {
-        if (ownerWallet.exists) {
-          transaction.update(ownerWalletRef, {
-            'balanceCoins':
-                ((ownerWallet.data()?['balanceCoins'] as num?)?.toInt() ?? 0) +
-                ownerFee,
-            'totalEarnedCoins':
-                ((ownerWallet.data()?['totalEarnedCoins'] as num?)?.toInt() ??
-                    0) +
-                ownerFee,
-            'totalClaimedCoins':
-                (ownerWallet.data()?['totalClaimedCoins'] as num?)?.toInt() ??
-                0,
-            'lastTransactionId': requestRef.id,
-            'updatedAt': FieldValue.serverTimestamp(),
-          });
-        } else {
-          transaction.set(ownerWalletRef, {
-            'uid': ownerUid,
-            'balanceCoins': ownerFee,
-            'totalEarnedCoins': ownerFee,
-            'totalClaimedCoins': 0,
-            'lastTransactionId': requestRef.id,
-            'createdAt': FieldValue.serverTimestamp(),
-            'updatedAt': FieldValue.serverTimestamp(),
-          });
-        }
+      if (ownerFee > 0) {
+        transaction.set(ownerWalletRef, {
+          'uid': ownerUid,
+          'balanceCoins': FieldValue.increment(ownerFee),
+          'totalEarnedCoins': FieldValue.increment(ownerFee),
+          'lastTransactionId': requestRef.id,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
         transaction.set(
           firestore
               .collection('commissionEntries')
@@ -361,7 +347,7 @@ class DiamondExchangeService {
             'senderUid': profile.uid,
             'hostUid': '',
             'sourceRoleUid': coinSeller.uid,
-            'fallbackReason': settings.ownerUid.trim().isEmpty
+            'fallbackReason': ownerUid == CommissionPlan.ownerPoolUid
                 ? 'Owner account not set in commission settings; '
                       'fee kept in Owner pool.'
                 : '',
@@ -373,9 +359,9 @@ class DiamondExchangeService {
           },
         );
       }
-      final actorName = ownName.length > 40
-          ? ownName.substring(0, 40)
-          : ownName;
+      final actorName = ownDisplay.length > 40
+          ? ownDisplay.substring(0, 40)
+          : ownDisplay;
       var body =
           '$actorName withdrew $diamonds diamonds through your '
           'Coin Seller account. After the $feePercent% Owner fee, '
@@ -433,8 +419,8 @@ class DiamondExchangeService {
       if (!wallet.exists) {
         throw const DiamondExchangeException('Your wallet is not ready yet.');
       }
-      final balanceCoins = (wallet.data()?['coins'] as num?)?.toInt() ?? 0;
-      final balanceBeans = (wallet.data()?['beans'] as num?)?.toInt() ?? 0;
+      final balanceCoins = _storedInt(wallet.data(), 'coins');
+      final balanceBeans = _storedInt(wallet.data(), 'beans');
       if (diamonds > balanceBeans) {
         throw DiamondExchangeException(
           'You have $balanceBeans diamonds. This exchange needs '

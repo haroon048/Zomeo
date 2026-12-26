@@ -8,8 +8,13 @@ String friendlyErrorText(String action, Object error) {
   if (error is FirebaseException) {
     return switch (error.code) {
       'permission-denied' =>
-        '$action. Please try again in a little while; '
-            'if it still does not work, please send a screenshot.',
+        '$action. Permission was denied by the server rules. '
+            'Please publish the latest Firestore rules, then try '
+            'again; if it still does not work, please send a '
+            'screenshot.',
+      'invalid-argument' =>
+        '$action. Some saved account data is not in the correct '
+            'format. Please send a screenshot so it can be fixed.',
       'unavailable' || 'deadline-exceeded' =>
         '$action. Check your internet connection and try again.',
       'unauthenticated' => '$action. Please log in again and try again.',
@@ -32,7 +37,12 @@ String friendlyErrorText(String action, Object error) {
   var stripped = true;
   while (stripped) {
     stripped = false;
-    for (final prefix in ['EconomyException: ', 'Exception: ']) {
+    for (final prefix in [
+      'EconomyException: ',
+      'CoinSellerException: ',
+      'DiamondExchangeException: ',
+      'Exception: ',
+    ]) {
       if (text.startsWith(prefix)) {
         text = text.substring(prefix.length);
         stripped = true;
@@ -58,8 +68,14 @@ String friendlyErrorText(String action, Object error) {
       text.contains('PERMISSION_DENIED') ||
       text.contains('permission-denied') ||
       text.contains('FirebaseException')) {
-    return '$action. Please try again in a little while; '
-        'if it still does not work, please send a screenshot.';
+    return '$action. Permission was denied by the server rules. '
+        'Please publish the latest Firestore rules, then try '
+        'again; if it still does not work, please send a '
+        'screenshot.';
+  }
+  if (text.contains('invalid-argument') || text.contains('INVALID_ARGUMENT')) {
+    return '$action. Some saved account data is not in the correct '
+        'format. Please send a screenshot so it can be fixed.';
   }
   if (text.length > 30) return text;
   return '$action ($text)';

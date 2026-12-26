@@ -548,6 +548,7 @@ class CoinSellerService {
           );
         }
         transaction.update(sellerWalletRef, {
+          'uid': seller.uid,
           'coins': sellerBalance.coins - totalCoins,
           'totalLoaded': sellerBalance.totalLoaded,
           'totalSold': sellerBalance.totalSold + totalCoins,
@@ -557,6 +558,7 @@ class CoinSellerService {
         if (buyerWallet != null && buyerWallet.exists) {
           final buyerCoins = _storedInt(buyerWallet.data(), 'coins', 0);
           transaction.update(buyerWalletRef, {
+            'uid': buyer.uid,
             'coins': buyerCoins + totalCoins,
             'lastTransactionId': '${saleId}_buyer',
             'updatedAt': FieldValue.serverTimestamp(),

@@ -142,12 +142,13 @@ class CommissionSettings {
   factory CommissionSettings.fromMap(Map<String, dynamic>? data) {
     if (data == null) return const CommissionSettings();
     final fee = data['withdrawFeePercent'];
+    final feeValue = fee is num ? fee.toInt() : int.tryParse('${fee ?? ''}');
     return CommissionSettings(
       percents: CommissionPlan.cleanPercents(data['percents']),
       bonusUsd: CommissionPlan.cleanBonusUsd(data['bonusUsd']),
       ownerUid: data['ownerUid'] is String ? data['ownerUid'] as String : '',
-      withdrawFeePercent: fee is num
-          ? fee.toInt().clamp(0, 20)
+      withdrawFeePercent: feeValue != null && feeValue >= 0 && feeValue <= 20
+          ? feeValue
           : CommissionPlan.defaultWithdrawFeePercent,
       updatedBy: data['updatedBy'] is String ? data['updatedBy'] as String : '',
     );
@@ -171,7 +172,7 @@ class CommissionSettings {
       bonusUsd[CommissionPlan.normalizeRole(role)] ?? 0;
 
   String get effectiveOwnerUid =>
-      ownerUid.trim().isEmpty ? CommissionPlan.ownerPoolUid : ownerUid.trim();
+      ownerUid.isEmpty ? CommissionPlan.ownerPoolUid : ownerUid;
 }
 
 class CommissionWallet {
