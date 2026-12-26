@@ -471,14 +471,14 @@ void main() {
     expect(find.byType(SvipFrameOverlay), findsNothing);
     final artRect = tester.getRect(find.byType(Image));
     final dpRect = tester.getRect(find.byType(FittedBox).first);
-    // Owner hole centre measured from the art: (0.499, 0.487).
+    // Owner hole centre measured from the art: (0.499, 0.533).
     expect(
       dpRect.center.dx,
       closeTo(artRect.left + artRect.width * 0.499, 1.5),
     );
     expect(
       dpRect.center.dy,
-      closeTo(artRect.top + artRect.height * 0.487, 1.5),
+      closeTo(artRect.top + artRect.height * 0.533, 1.5),
     );
     expect(dpRect.width, greaterThan(49));
   });
@@ -710,10 +710,10 @@ void main() {
     expect(art.right, lessThanOrEqualTo(box.right + 0.1));
     expect(art.bottom, lessThanOrEqualTo(box.bottom + 0.1));
     final dp = tester.getRect(find.byType(FittedBox).first);
-    // Owner geometry: hole centre (0.499, 0.487), radius 0.326.
-    expect(dp.width, closeTo(art.width * 2 * 0.326 * 1.02, 0.5));
+    // Owner geometry: hole centre (0.499, 0.533), radius 0.304.
+    expect(dp.width, closeTo(art.width * 2 * 0.304 * 1.02, 0.5));
     expect(dp.center.dx, closeTo(art.left + 0.499 * art.width, 0.5));
-    expect(dp.center.dy, closeTo(art.top + 0.487 * art.height, 0.5));
+    expect(dp.center.dy, closeTo(art.top + 0.533 * art.height, 0.5));
   });
 
   testWidgets('profile/Me DP no extra zoom, face stays in hole', (

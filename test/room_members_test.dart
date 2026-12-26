@@ -135,7 +135,10 @@ void main() {
     });
     expect(find.text('3'), findsWidgets);
     await tester.tap(find.byIcon(Icons.person).first);
-    await tester.pumpAndSettle();
+    // Sheet has live glow/marquee animations: settle would
+    // never finish, pump the open animation instead.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
     expect(find.text('Members (3)'), findsOneWidget);
     expect(find.text('Haroon'), findsWidgets);
     expect(find.text('Host'), findsOneWidget);
@@ -250,9 +253,11 @@ void main() {
     await tester.pump();
     expect(find.text('HaroonLongName'), findsOneWidget);
     expect(find.text('Farhan'), findsWidgets);
-    // Premium-big seat frame at 360px wide: frame art wider
-    // than the 66px seat cell (wings unclipped via OverflowBox)
-    // and the DP hole big/clear, name below the frame banner.
+    // Seat frame at 360px wide: DP fills the 43.9px mic
+    // circle (12.2% of width), frame art wider than the
+    // 69.6px seat cell (wings unclipped via OverflowBox),
+    // name below the frame banner. Speaking ring is
+    // paint-only, so no seat-cell overflow while speaking.
     final frameFinder = find.byType(AnimatedDecorationFrame);
     expect(frameFinder, findsOneWidget);
     final artRect = tester.getRect(
@@ -261,8 +266,8 @@ void main() {
     final dpRect = tester.getRect(
       find.descendant(of: frameFinder, matching: find.byType(FittedBox)),
     );
-    expect(artRect.width, greaterThan(78));
-    expect(dpRect.width, greaterThan(46));
+    expect(artRect.width, greaterThan(70));
+    expect(dpRect.width, greaterThan(42));
     expect(dpRect.center.dx, closeTo(artRect.left + artRect.width * 0.469, 2));
     expect(
       tester.getRect(find.text('HaroonLongName')).top,

@@ -304,11 +304,18 @@ void main() {
       'room_screen.dart',
       'app_shell.dart',
       'splash_screen.dart',
+      // Private chat: plain dark-red surface for message
+      // readability, no picture behind the bubbles.
+      'chat_screen.dart',
     };
     final files = Directory('lib/views')
         .listSync(recursive: true)
         .whereType<File>()
         .where((f) => f.path.endsWith('.dart'));
+    final chat = File(
+      'lib/views/messages/chat_screen.dart',
+    ).readAsStringSync();
+    expect(chat, contains('backgroundColor: const Color(0xFF200308)'));
     for (final file in files) {
       final source = file.readAsStringSync();
       expect(

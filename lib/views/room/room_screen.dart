@@ -7720,39 +7720,50 @@ class _SpeakingRingState extends State<_SpeakingRing>
       alignment: Alignment.center,
       // Glow ring sits OUTSIDE the frame border, Ayome-style,
       // so it must paint past the seat box while speaking.
+      // Positioned + OverflowBox: the ring is paint-only and
+      // never sizes the seat column (a layout-sized ring pushed
+      // the name down and overflowed the seat cell).
       clipBehavior: Clip.none,
       children: [
-        AnimatedBuilder(
-          animation: _ctrl,
-          builder: (_, _) {
-            final level = widget.level.clamp(0.0, 1.0);
-            final t = (_ctrl.value * 0.45 + level * 0.55).clamp(0.0, 1.0);
-            final size = widget.size * (0.92 + t * 0.14);
-            return Container(
-              width: size,
-              height: size,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: Color.lerp(
-                    const Color(0xFFFFC107),
-                    const Color(0xFFFFE082),
-                    t,
-                  )!.withValues(alpha: 0.75 + t * 0.25),
-                  width: 3.2 + t * 1.4,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(
-                      0xFFFFB300,
-                    ).withValues(alpha: 0.55 + t * 0.35),
-                    blurRadius: 14 + t * 10,
-                    spreadRadius: 1.5 + t * 1.5,
-                  ),
-                ],
+        Positioned.fill(
+          child: OverflowBox(
+            maxWidth: widget.size * 1.2,
+            maxHeight: widget.size * 1.2,
+            child: Center(
+              child: AnimatedBuilder(
+                animation: _ctrl,
+                builder: (_, _) {
+                  final level = widget.level.clamp(0.0, 1.0);
+                  final t = (_ctrl.value * 0.45 + level * 0.55).clamp(0.0, 1.0);
+                  final size = widget.size * (0.92 + t * 0.14);
+                  return Container(
+                    width: size,
+                    height: size,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: Color.lerp(
+                          const Color(0xFFFFC107),
+                          const Color(0xFFFFE082),
+                          t,
+                        )!.withValues(alpha: 0.75 + t * 0.25),
+                        width: 3.2 + t * 1.4,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(
+                            0xFFFFB300,
+                          ).withValues(alpha: 0.55 + t * 0.35),
+                          blurRadius: 14 + t * 10,
+                          spreadRadius: 1.5 + t * 1.5,
+                        ),
+                      ],
+                    ),
+                  );
+                },
               ),
-            );
-          },
+            ),
+          ),
         ),
         widget.child,
       ],
