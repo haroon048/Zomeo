@@ -79,4 +79,33 @@ void main() {
     expect(rules, contains('function isPanelManager()'));
     expect(rules, contains("'vip-6'"));
   });
+  test('Manager reward packages coins VIP duration within limits', () {
+    final packages = ManagerService.rewardPackages;
+    expect(packages.length, 6);
+    for (final package in packages) {
+      expect(package.coins, inInclusiveRange(1, 10000000));
+      expect(package.vipTier, inInclusiveRange(1, 6));
+      expect(package.days, greaterThan(0));
+      expect(package.durationLabel, '${package.days} days');
+    }
+    expect(packages.first.coins, 100000);
+    expect(packages.last.vipTier, 6);
+    final screen = File(
+      'lib/views/admin/manager_role_panel_screen.dart',
+    ).readAsStringSync();
+    expect(screen, contains('Reward Packages — Coins + VIP'));
+    expect(screen, contains('sendRewardPackage'));
+    final service = File(
+      'lib/services/manager_service.dart',
+    ).readAsStringSync();
+    expect(service, contains('Future<String> sendRewardPackage'));
+    expect(service, contains('runTransaction'));
+    final rules = File('firestore.rules').readAsStringSync();
+    expect(
+      rules,
+      contains(
+        "nd().type == 'manager_grant'\n&& (isGlobalManager() || isPanelManager())",
+      ),
+    );
+  });
 }

@@ -2063,7 +2063,7 @@ allow update: if isSelf(uid)
 && (nd().vipTier == 0
 || (exists(/databases/$(database)/documents/users/$(uid)/inventory/$('vip-' + string(nd().vipTier)))
 && get(/databases/$(database)/documents/users/$(uid)/inventory/$('vip-' + string(nd().vipTier))).data.get('expiresAt', request.time) > request.time));
-allow update: if isGlobalManager()
+allow update: if (isGlobalManager() || isPanelManager())
 && ak().hasOnly(['coins','lastTransactionId','updatedAt'])
 && nd().coins > od().get('coins',0)
 && nd().coins <= od().get('coins',0) + 10000000
@@ -2638,7 +2638,7 @@ allow create: if signedIn()
 && nd().label.size() <= 140
 && (
 nd().type == 'manager_grant'
-&& isGlobalManager()
+&& (isGlobalManager() || isPanelManager())
 && ledgerId == nd().relatedId
 && nd().amountCoins >= 1
 && nd().amountCoins <= 10000000

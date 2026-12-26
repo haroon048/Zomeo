@@ -48,6 +48,22 @@ class EarningReport {
   });
 }
 
+/// One Manager Panel reward package: coins plus a VIP tier for a
+/// fixed duration, sent to a searched ID in a single transaction.
+class RewardPackage {
+  final String name;
+  final int coins;
+  final int vipTier;
+  final int days;
+  const RewardPackage({
+    required this.name,
+    required this.coins,
+    required this.vipTier,
+    required this.days,
+  });
+  String get durationLabel => days <= 0 ? 'Permanent' : '$days days';
+}
+
 class ManagerService {
   FirebaseFirestore get _db => FirebaseFirestore.instance;
 
@@ -107,6 +123,18 @@ class ManagerService {
     'bd': ('BD', 'bd-frame'),
     'agency': ('Agency', 'agency-frame'),
   };
+
+  /// Reward packages a Manager (or Global Manager) can send from
+  /// the Manager Panel. VIP stays within the Manager limit of
+  /// VIP 1 to VIP 6 and coins within the rules cap of 10,000,000.
+  static const List<RewardPackage> rewardPackages = [
+    RewardPackage(name: 'Starter Reward', coins: 100000, vipTier: 1, days: 7),
+    RewardPackage(name: 'Silver Reward', coins: 250000, vipTier: 2, days: 30),
+    RewardPackage(name: 'Gold Reward', coins: 500000, vipTier: 3, days: 30),
+    RewardPackage(name: 'Royal Reward', coins: 1000000, vipTier: 4, days: 30),
+    RewardPackage(name: 'Crown Reward', coins: 2500000, vipTier: 5, days: 90),
+    RewardPackage(name: 'Legend Reward', coins: 5000000, vipTier: 6, days: 90),
+  ];
 
   static const Map<String, (String, String)> hierarchyBundles = {
     ...managerBundles,
@@ -270,8 +298,11 @@ class ManagerService {
     }
     if (item.category == 'VIP' &&
         !manager.isGlobalManager &&
+        !manager.isPanelManager &&
         !manager.isSuperAdmin) {
-      throw Exception('Only global manager can grant VIP.');
+      throw Exception(
+        'Only a Global Manager, Manager or Super Admin can grant VIP.',
+      );
     }
     final effectiveDays = item.perDay ? days : 0;
     final ref = _db
@@ -853,6 +884,103 @@ class ManagerService {
       'mutedBy': muted ? manager.uid : '',
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
+  }
+
+  /// Send a reward package (coins + VIP tier + duration) to the
+  /// searched ID. Wallet credit, wallet ledger, VIP inventory and
+  /// the profile VIP tier are written in ONE transaction, so the
+  /// package either lands completely or not at all. A longer or
+  /// permanent VIP the ID already holds is never shortened, and a
+  /// higher VIP tier already on the profile is never lowered.
+  Future<String> sendRewardPackage({
+    required AdminUser manager,
+    required UserProfile target,
+    required RewardPackage package,
+  }) async {
+    if (!manager.isGlobalManager && !manager.isPanelManager) {
+      throw Exception(
+        'Only a Global Manager or Manager can send reward packages.',
+      );
+    }
+    _scope(manager, target);
+    if (package.vipTier < 1 || package.vipTier > 6) {
+      throw Exception('Reward package VIP must be between 1 and 6.');
+    }
+    if (package.coins < 1 || package.coins > 10000000) {
+      throw Exception('Reward package coins must be between 1 and 10,000,000.');
+    }
+    if (package.days < 0) {
+      throw Exception('Reward package duration is not valid.');
+    }
+    final item = EconomyCatalog.vipItem(package.vipTier);
+    final txId =
+        'manager_reward_${manager.uid}_${DateTime.now().millisecondsSinceEpoch}';
+    final walletRef = _db.collection('wallets').doc(target.uid);
+    final ledgerRef = _db.collection('walletLedger').doc(txId);
+    final profileRef = _db.collection('users').doc(target.uid);
+    final inventoryRef = profileRef.collection('inventory').doc(item.id);
+    await _db.runTransaction((transaction) async {
+      final wallet = await transaction.get(walletRef);
+      final profile = await transaction.get(profileRef);
+      final inventory = await transaction.get(inventoryRef);
+      if (!profile.exists) throw Exception('User ID not found.');
+      if (!wallet.exists) {
+        throw Exception(
+          'The user wallet is not ready yet. Please ask the user to open the app first.',
+        );
+      }
+      final coins = (wallet.data()?['coins'] as num?)?.toInt() ?? 0;
+      transaction.update(walletRef, {
+        'coins': coins + package.coins,
+        'lastTransactionId': txId,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      transaction.set(ledgerRef, {
+        'uid': target.uid,
+        'type': 'manager_grant',
+        'label':
+            'Reward package: ${package.coins} coins + '
+            'VIP ${package.vipTier} (${package.durationLabel})',
+        'amountCoins': package.coins,
+        'amountBeans': 0,
+        'relatedId': txId,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      final existingExpiry = inventory.data()?['expiresAt'];
+      final newExpiry = package.days <= 0
+          ? null
+          : Timestamp.fromDate(
+              DateTime.now().add(Duration(days: package.days)),
+            );
+      final keepExisting =
+          inventory.exists &&
+          (existingExpiry == null ||
+              (existingExpiry is Timestamp &&
+                  newExpiry != null &&
+                  existingExpiry.toDate().isAfter(newExpiry.toDate())));
+      transaction.set(inventoryRef, {
+        'itemId': item.id,
+        'name': item.name,
+        'category': item.category,
+        'price': item.price,
+        'perDay': item.perDay,
+        'lastTransactionId': txId,
+        'acquiredAt': FieldValue.serverTimestamp(),
+        'expiresAt': keepExisting ? existingExpiry : newExpiry,
+        'grantedBy': manager.uid,
+        'grantSource': 'manager_panel',
+      }, SetOptions(merge: true));
+      final currentTier = (profile.data()?['vipTier'] as num?)?.toInt() ?? 0;
+      transaction.update(profileRef, {
+        'vipTier': currentTier > package.vipTier
+            ? currentTier
+            : package.vipTier,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    });
+    return '${package.name} sent to ${target.nickname}: '
+        '${package.coins} coins + VIP ${package.vipTier} '
+        '(${package.durationLabel}).';
   }
 
   Future<void> grantFreeCoins({

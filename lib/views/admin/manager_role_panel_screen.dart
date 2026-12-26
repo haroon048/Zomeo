@@ -32,6 +32,7 @@ class _ManagerRolePanelScreenState extends State<ManagerRolePanelScreen> {
   StoreItem? _selectedFrame;
   int _vipTier = 1;
   int _vipDays = 30;
+  RewardPackage _rewardPackage = ManagerService.rewardPackages.first;
   bool _busy = false;
 
   @override
@@ -118,6 +119,11 @@ class _ManagerRolePanelScreenState extends State<ManagerRolePanelScreen> {
     child: Text(label, style: const TextStyle(fontWeight: FontWeight.w800)),
   );
 
+  String _coinsLabel(int coins) => coins.toString().replaceAllMapped(
+    RegExp(r'\B(?=(\d{3})+(?!\d))'),
+    (_) => ',',
+  );
+
   Widget _note(String text) => Text(
     text,
     style: AppTheme.body(12, weight: FontWeight.w600, color: AppTheme.muted),
@@ -132,7 +138,7 @@ class _ManagerRolePanelScreenState extends State<ManagerRolePanelScreen> {
       return Scaffold(
         appBar: const PanelAppBar(
           title: 'Manager Panel',
-          subtitle: 'Roles, frames, VIP 1 to 6 and ID ban',
+          subtitle: 'Roles, frames, VIP, reward packages and ID ban',
           icon: Icons.admin_panel_settings_outlined,
         ),
         body: const ProBackground(
@@ -152,7 +158,7 @@ class _ManagerRolePanelScreenState extends State<ManagerRolePanelScreen> {
       backgroundColor: AppTheme.bg,
       appBar: const PanelAppBar(
         title: 'Manager Panel',
-        subtitle: 'Roles, frames, VIP 1 to 6 and ID ban',
+        subtitle: 'Roles, frames, VIP, reward packages and ID ban',
         icon: Icons.admin_panel_settings_outlined,
       ),
       body: ProBackground(
@@ -521,6 +527,102 @@ class _ManagerRolePanelScreenState extends State<ManagerRolePanelScreen> {
                       ),
                     ),
                   ],
+                ),
+              ]),
+              _card('Reward Packages — Coins + VIP', [
+                _note(
+                  'Select a package and send it to the searched ID. '
+                  'Coins, VIP level and duration are applied together '
+                  'in one send. VIP stays within VIP 1 to VIP 6.',
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    for (final package in ManagerService.rewardPackages)
+                      GestureDetector(
+                        onTap: () => setState(() => _rewardPackage = package),
+                        child: Container(
+                          width: 150,
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: AppTheme.bg,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: _rewardPackage.name == package.name
+                                  ? AppTheme.selection
+                                  : Colors.white24,
+                              width: 2,
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                package.name,
+                                style: const TextStyle(
+                                  color: AppTheme.champagne,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Row(
+                                children: [
+                                  const CoinIcon(size: 18),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    '${_coinsLabel(package.coins)} coins',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'VIP ${package.vipTier} • '
+                                '${package.durationLabel}',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                _goldButton(
+                  _target == null
+                      ? 'Search for a user ID first'
+                      : 'Send ${_rewardPackage.name} to '
+                            '${_target!.nickname}',
+                  _target == null || _busy
+                      ? null
+                      : () async {
+                          final ok = await _confirm(
+                            'Send ${_rewardPackage.name}?',
+                            '${_coinsLabel(_rewardPackage.coins)} coins '
+                                'and VIP ${_rewardPackage.vipTier} '
+                                '(${_rewardPackage.durationLabel}) will '
+                                'be sent to ${_target!.nickname}.',
+                          );
+                          if (!ok || !mounted) return;
+                          await _run(
+                            () => _service.sendRewardPackage(
+                              manager: manager,
+                              target: _target!,
+                              package: _rewardPackage,
+                            ),
+                          );
+                        },
                 ),
               ]),
               _card('ID Ban / Unban', [
