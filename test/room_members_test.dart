@@ -11,6 +11,7 @@ import 'package:zomeo/models/chat_message.dart';
 import 'package:zomeo/models/room_member.dart';
 import 'package:zomeo/models/room_model.dart';
 import 'package:zomeo/providers/app_state.dart';
+import 'package:zomeo/services/room_service.dart';
 import 'package:zomeo/theme/app_theme.dart';
 import 'package:zomeo/views/room/room_screen.dart';
 import 'package:zomeo/widgets/decoration_frame.dart';
@@ -315,5 +316,76 @@ void main() {
       'speakingLevel': 0.7,
     });
     expect(parsed.speakingLevel, 0.7);
+  });
+
+  test('duplicate seat keeps earlier seat time, stable tie-break', () {
+    RoomMember m(String uid, int seat) => RoomMember(
+      uid: uid,
+      nickname: uid,
+      country: 'PK',
+      level: 1,
+      role: 'member',
+      seatIndex: seat,
+      muted: true,
+      online: true,
+    );
+    final t = DateTime(2026, 12, 27, 2);
+    expect(
+      AppState.duplicateSeatLosers(
+        [m('late', 3), m('early', 3), m('solo', 4)],
+        {'late': t.add(const Duration(seconds: 5)), 'early': t, 'solo': t},
+        15,
+      ),
+      {'late'},
+    );
+    // Missing seat time loses to a known one; both missing breaks
+    // the tie by uid so every phone picks the same winner.
+    expect(AppState.duplicateSeatLosers([m('a', 1), m('b', 1)], {'b': t}, 15), {
+      'a',
+    });
+    expect(AppState.duplicateSeatLosers([m('b', 1), m('a', 1)], const {}, 15), {
+      'b',
+    });
+  });
+
+  test('seat write is one combined payload, moderator-safe', () {
+    final self = RoomService.seatUpdatePayload(
+      seatIndex: 2,
+      muted: false,
+      combined: true,
+    );
+    expect(self['seatIndex'], 2);
+    expect(self['online'], isTrue);
+    expect(self.containsKey('seatSinceAt'), isTrue);
+    expect(self.containsKey('lastSeenAt'), isTrue);
+    final moderator = RoomService.seatUpdatePayload(
+      seatIndex: -1,
+      muted: true,
+      mutedByHost: true,
+      combined: true,
+      moderator: true,
+    );
+    expect(moderator['seatSinceAt'], isNull);
+    // Rules: a moderator write may not touch lastSeenAt.
+    expect(moderator.containsKey('lastSeenAt'), isFalse);
+    final core = RoomService.seatUpdatePayload(seatIndex: 0, muted: true);
+    expect(core.containsKey('seatSinceAt'), isFalse);
+  });
+
+  test('room doc, self member and music listeners self-heal', () {
+    final state = File('lib/providers/app_state.dart').readAsStringSync();
+    expect(state, contains('void _subscribeRoomDoc'));
+    expect(state, contains('_subscribeRoomDoc(room, session);'));
+    expect(state, contains('void _subscribeSelfMember'));
+    expect(state, contains('_subscribeSelfMember(room, session);'));
+    expect(state, contains('void _subscribeRoomMusic'));
+    expect(state, contains('_subscribeRoomMusic(room, session);'));
+    // Stale voice-start callbacks sync current mute state only.
+    expect(state, contains('_syncSeat(index, muted || mutedByHost);'));
+    expect(state, contains('_syncSeat(seat, muted || mutedByHost);'));
+    expect(
+      state,
+      isNot(contains('_syncSeat(index, startMuted);\n      } else')),
+    );
   });
 }

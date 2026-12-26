@@ -175,7 +175,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _presenceHeartbeat = null;
   }
 
-  DateTime? _lastPresenceRepairAt;
+  final Map<String, DateTime> _lastPresenceRepairAt = {};
 
   /// A join banner must never stay over a user who is in the room:
   /// once presence/seat/member sync succeeds, the stale transient
@@ -195,14 +195,23 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     final profile = myProfile;
     if (room == null || !room.isReal || profile == null || !inRoom) return;
     final now = DateTime.now();
-    final last = _lastPresenceRepairAt;
+    final last = _lastPresenceRepairAt[room.id];
     if (last != null && now.difference(last) < const Duration(seconds: 10)) {
       return;
     }
-    _lastPresenceRepairAt = now;
+    _lastPresenceRepairAt[room.id] = now;
+    final session = _roomSession;
     () async {
       try {
         await roomService.joinRoom(room, profile);
+        if (session != _roomSession || currentRoom?.id != room.id) {
+          // Switched/left while repairing: do not leave a ghost
+          // presence (and seat) behind in the old room.
+          try {
+            await roomService.leaveRoom(room.id, profile.uid);
+          } catch (_) {}
+          return;
+        }
         if (micIndex >= 0) {
           await roomService.updateSeat(
             roomId: room.id,
@@ -603,6 +612,21 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Timer? _membersRetryTimer;
   int _membersRetryAttempt = 0;
   int _membersGeneration = 0;
+  Timer? _roomDocRetryTimer;
+  int _roomDocRetryAttempt = 0;
+  int _roomDocGeneration = 0;
+  Timer? _selfMemberRetryTimer;
+  int _selfMemberRetryAttempt = 0;
+  int _selfMemberGeneration = 0;
+  Timer? _roomMusicRetryTimer;
+  int _roomMusicRetryAttempt = 0;
+  int _roomMusicGeneration = 0;
+  // First time this session saw each member on their current seat:
+  // stable duplicate-seat ordering when seatSinceAt is missing
+  // (older published rules), instead of heartbeat times that move.
+  final Map<String, ({int seatIndex, DateTime at})> _memberSeatFirstSeen = {};
+  String _lastDecorSyncKey = '';
+  DateTime? _lastDecorSyncAt;
   final Set<String> _localSentRoomMessageIds = {};
   final List<ChatMessage> _pendingRoomChat = [];
   // Optimistic seat sending boxes: shown the moment Send is tapped,
@@ -2162,7 +2186,15 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
                     previous.vipTier != profile.vipTier ||
                     previous.svipTier != profile.svipTier ||
                     previous.familyId != profile.familyId ||
-                    previous.avatarUrl != profile.avatarUrl)) {
+                    previous.avatarUrl != profile.avatarUrl ||
+                    previous.avatarPreset != profile.avatarPreset ||
+                    previous.nickname != profile.nickname ||
+                    previous.level != profile.level ||
+                    previous.zomeoId != profile.zomeoId ||
+                    previous.goldenId != profile.goldenId ||
+                    previous.equippedMicWaveId != profile.equippedMicWaveId ||
+                    previous.equippedVehicleId != profile.equippedVehicleId ||
+                    previous.equippedEntryId != profile.equippedEntryId)) {
               unawaited(roomService.syncMemberDecor(room.id, profile));
             }
             me = AppUser(
@@ -2346,8 +2378,15 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _messagesGeneration++;
     _membersRetryTimer?.cancel();
     _membersGeneration++;
+    _roomDocRetryTimer?.cancel();
+    _roomDocGeneration++;
+    _selfMemberRetryTimer?.cancel();
+    _selfMemberGeneration++;
+    _roomMusicRetryTimer?.cancel();
+    _roomMusicGeneration++;
     _messagesSub?.cancel();
     _roomDocSub?.cancel();
+    _roomMusicSub?.cancel();
     _seatIntentTimer?.cancel();
     _stopPresenceHeartbeat();
     if (inRoom) leaveRoom(silent: true);
@@ -2372,6 +2411,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _selfMemberSub = null;
     _messagesSub = null;
     _roomDocSub = null;
+    _roomMusicSub = null;
   }
 
   Future<void> toggleFollowUid(String targetUid) async {
@@ -2572,6 +2612,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _roomChatBaselineIds = null;
     _messagesRetryAttempt = 0;
     _membersRetryAttempt = 0;
+    _roomDocRetryAttempt = 0;
+    _selfMemberRetryAttempt = 0;
+    _roomMusicRetryAttempt = 0;
+    _memberSeatFirstSeen.clear();
     _localSentRoomMessageIds.clear();
     _pendingRoomChat.clear();
     currentRoom = room;
@@ -2707,10 +2751,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
                   (data['seatInviteIndex'] as num?)?.toInt() ?? -1;
               seatInviteFromByUid[doc.id] =
                   data['seatInviteFromUid'] as String? ?? '';
-              final seen =
-                  data['seatSinceAt'] ??
-                  data['lastSeenAt'] ??
-                  data['updatedAt'];
+              // Only the real seat time: heartbeat fields move
+              // every 90s and made duplicate-seat winners flip.
+              final seen = data['seatSinceAt'];
               _memberSeatSince[doc.id] = seen is Timestamp
                   ? seen.toDate()
                   : null;
@@ -2968,6 +3011,267 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         );
   }
 
+  /// Room doc listener (seat locks, room mode, announcement, pin
+  /// fields) with self-healing resubscribe.
+  void _subscribeRoomDoc(RoomModel room, int session) {
+    final roomRef = FirebaseFirestore.instance.collection('rooms').doc(room.id);
+    _roomDocRetryTimer?.cancel();
+    final generation = ++_roomDocGeneration;
+    _roomDocSub?.cancel();
+    _roomDocSub = roomRef.snapshots().listen(
+      (snapshot) {
+        if (generation != _roomDocGeneration ||
+            currentRoom?.id != room.id ||
+            session != _roomSession) {
+          return;
+        }
+        _roomDocRetryAttempt = 0;
+        if (backendError != null &&
+            backendError!.startsWith('Room details could not')) {
+          backendError = null;
+        }
+        final data = snapshot.data();
+        if (data == null) return;
+        announcement = data['announcement'] as String? ?? '';
+        roomLocked = data['isLocked'] as bool? ?? roomLocked;
+        // Host edits (room DP, background theme/photo, title) apply
+        // live for everyone already sitting in the room.
+        final liveRoom = currentRoom;
+        if (liveRoom != null && liveRoom.id == room.id) {
+          currentRoom = liveRoom.copyWith(
+            roomNumber: data['roomNumber']?.toString() ?? liveRoom.roomNumber,
+            hostZomeoId:
+                data['hostZomeoId']?.toString() ?? liveRoom.hostZomeoId,
+            online: (data['onlineCount'] as num?)?.toInt() ?? liveRoom.online,
+            coins: (data['giftCoinsTotal'] as num?)?.toInt() ?? liveRoom.coins,
+            title: data['title'] as String? ?? liveRoom.title,
+            themeIndex:
+                (data['themeIndex'] as num?)?.toInt() ?? liveRoom.themeIndex,
+            themeImageUrl:
+                data['themeImageUrl'] as String? ?? liveRoom.themeImageUrl,
+            coverUrl: data['coverUrl'] as String? ?? liveRoom.coverUrl,
+            announcement: announcement,
+            locked: roomLocked,
+            roomMode: RoomModel.normalizeMode(
+              data['roomMode'] ?? liveRoom.roomMode,
+            ),
+            micSeatCount: (data['micSeatCount'] as num?)?.toInt(),
+            bossSeat: data['bossSeat'] == true,
+          );
+          roomBg = currentRoom!.themeIndex;
+        }
+        final locks = data['seatLocks'];
+        final liveSeatCount = currentRoom?.seatCount ?? 15;
+        if (seats.length != liveSeatCount) {
+          seats = List<AppUser?>.generate(
+            liveSeatCount,
+            (index) => index < seats.length ? seats[index] : null,
+          );
+        }
+        seatLocked = List<bool>.generate(
+          liveSeatCount,
+          (index) =>
+              locks is List && index < locks.length && locks[index] == true,
+        );
+        if (micIndex >= liveSeatCount) {
+          _forceLeaveSeat(
+            'The room mode changed, so that mic seat was removed.',
+          );
+        }
+        final started = data['pkStartedAt'];
+        final newStarted = started is Timestamp ? started.toDate() : null;
+        if (newStarted != pkStartedAt) _pkEndWritten = false;
+        pkStatus = data['pkStatus'] as String? ?? 'idle';
+        pkAuid = data['pkAuid'] as String? ?? '';
+        pkAName = data['pkAName'] as String? ?? '';
+        pkBuid = data['pkBuid'] as String? ?? '';
+        pkBName = data['pkBName'] as String? ?? '';
+        pkStartedAt = newStarted;
+        final ends = data['pkEndsAt'];
+        pkEndsAt = ends is Timestamp ? ends.toDate() : null;
+        if (micIndex >= 0 &&
+            micIndex < seatLocked.length &&
+            seatLocked[micIndex]) {
+          _forceLeaveSeat('That seat was locked by the host.');
+        }
+        notifyListeners();
+      },
+      onError: (Object error) {
+        if (generation != _roomDocGeneration ||
+            currentRoom?.id != room.id ||
+            session != _roomSession) {
+          return;
+        }
+        // Seat locks / room mode / pin live on this doc: a dead
+        // listener meant lock and mode changes from the other
+        // phone never showed here again. Resubscribe with backoff.
+        _roomDocSub = null;
+        final code = error is FirebaseException ? error.code : '';
+        backendError = code == 'resource-exhausted'
+            ? 'Room details could not be loaded. Today’s service limit has been reached. Please try again later.'
+            : 'Room details could not load. Reconnecting...';
+        if (code == 'permission-denied') _repairPresence();
+        final delay = roomChatRetryDelay(_roomDocRetryAttempt, code: code);
+        _roomDocRetryAttempt++;
+        _roomDocRetryTimer?.cancel();
+        _roomDocRetryTimer = Timer(delay, () {
+          if (currentRoom?.id != room.id ||
+              session != _roomSession ||
+              !inRoom) {
+            return;
+          }
+          _subscribeRoomDoc(room, session);
+        });
+        notifyListeners();
+      },
+    );
+  }
+
+  /// Room music listener with self-healing resubscribe.
+  void _subscribeRoomMusic(RoomModel room, int session) {
+    _roomMusicRetryTimer?.cancel();
+    final generation = ++_roomMusicGeneration;
+    _roomMusicSub?.cancel();
+    _roomMusicSub = roomMusicService
+        .watch(room.id)
+        .listen(
+          (music) async {
+            if (generation != _roomMusicGeneration ||
+                currentRoom?.id != room.id ||
+                session != _roomSession) {
+              return;
+            }
+            _roomMusicRetryAttempt = 0;
+            roomMusic = music;
+            roomMusicError = null;
+            notifyListeners();
+            // While a song uploads, the owner already hears it locally;
+            // a null broadcast must not stop that preview.
+            if (music == null && _localMusicPreview) return;
+            try {
+              await roomMusicService.setVolume(roomMusicVolume);
+              await roomMusicService.sync(music);
+              // Music uses Android's media stream; re-assert the
+              // LiveKit communication session/route so voice is
+              // not left silent behind the song.
+              unawaited(voiceService.refreshAudioRoute());
+            } catch (_) {
+              if (currentRoom?.id != room.id || session != _roomSession) {
+                return;
+              }
+              roomMusicError =
+                  'Could not play the music. Check your internet connection and try again.';
+              notifyListeners();
+            }
+          },
+          onError: (Object error) {
+            if (generation != _roomMusicGeneration ||
+                currentRoom?.id != room.id ||
+                session != _roomSession) {
+              return;
+            }
+            // Song bar must recover on its own after a listener
+            // error, not stay dead until re-entry.
+            _roomMusicSub = null;
+            roomMusicError = 'Could not load the room music. Reconnecting...';
+            final code = error is FirebaseException ? error.code : '';
+            if (code == 'permission-denied') _repairPresence();
+            final delay = roomChatRetryDelay(
+              _roomMusicRetryAttempt,
+              code: code,
+            );
+            _roomMusicRetryAttempt++;
+            _roomMusicRetryTimer?.cancel();
+            _roomMusicRetryTimer = Timer(delay, () {
+              if (currentRoom?.id != room.id ||
+                  session != _roomSession ||
+                  !inRoom) {
+                return;
+              }
+              _subscribeRoomMusic(room, session);
+            });
+            notifyListeners();
+          },
+        );
+  }
+
+  /// Own member doc listener (chat mute, kick) with self-healing
+  /// resubscribe.
+  void _subscribeSelfMember(RoomModel room, int session) {
+    final roomRef = FirebaseFirestore.instance.collection('rooms').doc(room.id);
+    _selfMemberRetryTimer?.cancel();
+    final generation = ++_selfMemberGeneration;
+    _selfMemberSub?.cancel();
+    _selfMemberSub = roomRef
+        .collection('members')
+        .doc(authUid)
+        .snapshots()
+        .listen(
+          (snapshot) {
+            if (generation != _selfMemberGeneration ||
+                currentRoom?.id != room.id ||
+                session != _roomSession) {
+              return;
+            }
+            _selfMemberRetryAttempt = 0;
+            final data = snapshot.data();
+            if (data == null) return;
+            roomChatMuted = data['chatMuted'] == true;
+            if (data['online'] == false) {
+              // A moderator kicked us: presence repair must not pull
+              // us straight back in. Check the kick block, then leave.
+              () async {
+                try {
+                  final kicked = await roomRef
+                      .collection('kickedUsers')
+                      .doc(authUid)
+                      .get();
+                  final until = kicked.data()?['kickedUntil'];
+                  if (until is Timestamp &&
+                      until.toDate().isAfter(DateTime.now()) &&
+                      currentRoom?.id == room.id &&
+                      session == _roomSession) {
+                    _kickedFromRoomId = room.id;
+                    final message = RoomModeration.kickBlockMessage(
+                      until.toDate(),
+                    );
+                    await leaveRoom(silent: true);
+                    backendError = message;
+                    notifyListeners();
+                  }
+                } catch (_) {}
+              }();
+            }
+          },
+          onError: (Object error) {
+            if (generation != _selfMemberGeneration ||
+                currentRoom?.id != room.id ||
+                session != _roomSession) {
+              return;
+            }
+            // Chat-mute/kick state lives here: never leave this
+            // listener dead after an error.
+            _selfMemberSub = null;
+            final code = error is FirebaseException ? error.code : '';
+            if (code == 'permission-denied') _repairPresence();
+            final delay = roomChatRetryDelay(
+              _selfMemberRetryAttempt,
+              code: code,
+            );
+            _selfMemberRetryAttempt++;
+            _selfMemberRetryTimer?.cancel();
+            _selfMemberRetryTimer = Timer(delay, () {
+              if (currentRoom?.id != room.id ||
+                  session != _roomSession ||
+                  !inRoom) {
+                return;
+              }
+              _subscribeSelfMember(room, session);
+            });
+          },
+        );
+  }
+
   Future<void> _joinRealRoom(RoomModel room) async {
     if (!room.isReal || myProfile == null || Firebase.apps.isEmpty) return;
     final session = _roomSession;
@@ -3026,161 +3330,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       // Subscribe to members/chat history before starting voice, so a
       // slow or failed voice start never blocks previous room chat from
       // loading when re-entering a room.
-      final roomRef = FirebaseFirestore.instance
-          .collection('rooms')
-          .doc(room.id);
-      _roomDocSub?.cancel();
-      _roomDocSub = roomRef.snapshots().listen(
-        (snapshot) {
-          if (currentRoom?.id != room.id || session != _roomSession) return;
-          final data = snapshot.data();
-          if (data == null) return;
-          announcement = data['announcement'] as String? ?? '';
-          roomLocked = data['isLocked'] as bool? ?? roomLocked;
-          // Host edits (room DP, background theme/photo, title) apply
-          // live for everyone already sitting in the room.
-          final liveRoom = currentRoom;
-          if (liveRoom != null && liveRoom.id == room.id) {
-            currentRoom = liveRoom.copyWith(
-              roomNumber: data['roomNumber']?.toString() ?? liveRoom.roomNumber,
-              hostZomeoId:
-                  data['hostZomeoId']?.toString() ?? liveRoom.hostZomeoId,
-              online: (data['onlineCount'] as num?)?.toInt() ?? liveRoom.online,
-              coins:
-                  (data['giftCoinsTotal'] as num?)?.toInt() ?? liveRoom.coins,
-              title: data['title'] as String? ?? liveRoom.title,
-              themeIndex:
-                  (data['themeIndex'] as num?)?.toInt() ?? liveRoom.themeIndex,
-              themeImageUrl:
-                  data['themeImageUrl'] as String? ?? liveRoom.themeImageUrl,
-              coverUrl: data['coverUrl'] as String? ?? liveRoom.coverUrl,
-              announcement: announcement,
-              locked: roomLocked,
-              roomMode: RoomModel.normalizeMode(
-                data['roomMode'] ?? liveRoom.roomMode,
-              ),
-              micSeatCount: (data['micSeatCount'] as num?)?.toInt(),
-              bossSeat: data['bossSeat'] == true,
-            );
-            roomBg = currentRoom!.themeIndex;
-          }
-          final locks = data['seatLocks'];
-          final liveSeatCount = currentRoom?.seatCount ?? 15;
-          if (seats.length != liveSeatCount) {
-            seats = List<AppUser?>.generate(
-              liveSeatCount,
-              (index) => index < seats.length ? seats[index] : null,
-            );
-          }
-          seatLocked = List<bool>.generate(
-            liveSeatCount,
-            (index) =>
-                locks is List && index < locks.length && locks[index] == true,
-          );
-          if (micIndex >= liveSeatCount) {
-            _forceLeaveSeat(
-              'The room mode changed, so that mic seat was removed.',
-            );
-          }
-          final started = data['pkStartedAt'];
-          final newStarted = started is Timestamp ? started.toDate() : null;
-          if (newStarted != pkStartedAt) _pkEndWritten = false;
-          pkStatus = data['pkStatus'] as String? ?? 'idle';
-          pkAuid = data['pkAuid'] as String? ?? '';
-          pkAName = data['pkAName'] as String? ?? '';
-          pkBuid = data['pkBuid'] as String? ?? '';
-          pkBName = data['pkBName'] as String? ?? '';
-          pkStartedAt = newStarted;
-          final ends = data['pkEndsAt'];
-          pkEndsAt = ends is Timestamp ? ends.toDate() : null;
-          if (micIndex >= 0 &&
-              micIndex < seatLocked.length &&
-              seatLocked[micIndex]) {
-            _forceLeaveSeat('That seat was locked by the host.');
-          }
-          notifyListeners();
-        },
-        onError: (Object error) {
-          backendError = 'Room details could not load.';
-          notifyListeners();
-        },
-      );
-      _roomMusicSub?.cancel();
-      _roomMusicSub = roomMusicService
-          .watch(room.id)
-          .listen(
-            (music) async {
-              if (currentRoom?.id != room.id || session != _roomSession) {
-                return;
-              }
-              roomMusic = music;
-              roomMusicError = null;
-              notifyListeners();
-              // While a song uploads, the owner already hears it locally;
-              // a null broadcast must not stop that preview.
-              if (music == null && _localMusicPreview) return;
-              try {
-                await roomMusicService.setVolume(roomMusicVolume);
-                await roomMusicService.sync(music);
-                // Music uses Android's media stream; re-assert the
-                // LiveKit communication session/route so voice is
-                // not left silent behind the song.
-                unawaited(voiceService.refreshAudioRoute());
-              } catch (_) {
-                if (currentRoom?.id != room.id || session != _roomSession) {
-                  return;
-                }
-                roomMusicError =
-                    'Could not play the music. Check your internet connection and try again.';
-                notifyListeners();
-              }
-            },
-            onError: (Object error) {
-              if (currentRoom?.id != room.id || session != _roomSession) {
-                return;
-              }
-              roomMusicError = 'Could not load the room music.';
-              notifyListeners();
-            },
-          );
-      _selfMemberSub?.cancel();
-      _selfMemberSub = roomRef
-          .collection('members')
-          .doc(authUid)
-          .snapshots()
-          .listen((snapshot) {
-            if (currentRoom?.id != room.id || session != _roomSession) {
-              return;
-            }
-            final data = snapshot.data();
-            if (data == null) return;
-            roomChatMuted = data['chatMuted'] == true;
-            if (data['online'] == false) {
-              // A moderator kicked us: presence repair must not pull
-              // us straight back in. Check the kick block, then leave.
-              () async {
-                try {
-                  final kicked = await roomRef
-                      .collection('kickedUsers')
-                      .doc(authUid)
-                      .get();
-                  final until = kicked.data()?['kickedUntil'];
-                  if (until is Timestamp &&
-                      until.toDate().isAfter(DateTime.now()) &&
-                      currentRoom?.id == room.id &&
-                      session == _roomSession) {
-                    _kickedFromRoomId = room.id;
-                    final message = RoomModeration.kickBlockMessage(
-                      until.toDate(),
-                    );
-                    await leaveRoom(silent: true);
-                    backendError = message;
-                    notifyListeners();
-                  }
-                } catch (_) {}
-              }();
-            }
-          }, onError: (_) {});
+      _subscribeRoomDoc(room, session);
+      _subscribeRoomMusic(room, session);
+      _subscribeSelfMember(room, session);
       _membersSub?.cancel();
       _messagesSub?.cancel();
       _subscribeRoomMembers(room, session);
@@ -3280,6 +3432,37 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       tags: member.tags,
       familyId: member.familyId,
     );
+  }
+
+  /// Duplicate-seat losers: two members claiming one seat, the
+  /// earlier seat time keeps it (uid breaks exact ties), everyone
+  /// else is shown unseated on every phone the same way.
+  static Set<String> duplicateSeatLosers(
+    List<RoomMember> members,
+    Map<String, DateTime?> seatSince,
+    int seatCount,
+  ) {
+    final bySeat = <int, List<RoomMember>>{};
+    for (final member in members) {
+      if (member.seatIndex >= 0 && member.seatIndex < seatCount) {
+        bySeat.putIfAbsent(member.seatIndex, () => []).add(member);
+      }
+    }
+    final losers = <String>{};
+    for (final group in bySeat.values) {
+      if (group.length < 2) continue;
+      group.sort((a, b) {
+        final aAt = seatSince[a.uid];
+        final bAt = seatSince[b.uid];
+        if (aAt == null && bAt == null) return a.uid.compareTo(b.uid);
+        if (aAt == null) return 1;
+        if (bAt == null) return -1;
+        final byTime = aAt.compareTo(bAt);
+        return byTime != 0 ? byTime : a.uid.compareTo(b.uid);
+      });
+      losers.addAll(group.skip(1).map((member) => member.uid));
+    }
+    return losers;
   }
 
   void _applyRoomMembers(
@@ -3405,23 +3588,31 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         (key, _) => !key.startsWith('name:') && !currentUids.contains(key),
       );
     }
-    final bySeat = <int, List<RoomMember>>{};
+    // Stable seat times: server seatSinceAt when present, else the
+    // first time this session saw the member on that seat. The old
+    // heartbeat fallback moved every 90s, so the duplicate-seat
+    // winner could flip between snapshots on the same phone.
+    final seatSince = <String, DateTime?>{};
+    final presentUids = rawMembers.map((m) => m.uid).toSet();
+    _memberSeatFirstSeen.removeWhere((uid, _) => !presentUids.contains(uid));
     for (final member in rawMembers) {
-      if (member.seatIndex >= 0 && member.seatIndex < seatCount) {
-        bySeat.putIfAbsent(member.seatIndex, () => []).add(member);
+      if (member.seatIndex < 0) {
+        _memberSeatFirstSeen.remove(member.uid);
+        continue;
       }
+      final seen = _memberSeatFirstSeen[member.uid];
+      if (seen == null || seen.seatIndex != member.seatIndex) {
+        _memberSeatFirstSeen[member.uid] = (
+          seatIndex: member.seatIndex,
+          at: now,
+        );
+      }
+      seatSince[member.uid] =
+          member.seatSinceAt ??
+          _memberSeatSince[member.uid] ??
+          _memberSeatFirstSeen[member.uid]?.at;
     }
-    final loserUids = <String>{};
-    for (final group in bySeat.values) {
-      if (group.length < 2) continue;
-      group.sort((a, b) {
-        final aAt = _memberSeatSince[a.uid] ?? DateTime.now();
-        final bAt = _memberSeatSince[b.uid] ?? DateTime.now();
-        final byTime = aAt.compareTo(bAt);
-        return byTime != 0 ? byTime : a.uid.compareTo(b.uid);
-      });
-      loserUids.addAll(group.skip(1).map((member) => member.uid));
-    }
+    final loserUids = duplicateSeatLosers(rawMembers, seatSince, seatCount);
     var members = rawMembers
         .map(
           (member) => loserUids.contains(member.uid)
@@ -3480,8 +3671,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
             )
             .toList();
         _seatIntentTimer?.cancel();
+        final intentSession = _roomSession;
         _seatIntentTimer = Timer(const Duration(milliseconds: 15100), () {
-          if (currentRoom?.id == room.id) {
+          // Same room re-entered is a new session: a stale timer
+          // must not force-apply over the fresh seat intent.
+          if (currentRoom?.id == room.id && intentSession == _roomSession) {
             _applyRoomMembers(room, _lastRawMembers, force: true);
           }
         });
@@ -3649,6 +3843,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _messagesGeneration++;
     _membersRetryTimer?.cancel();
     _membersGeneration++;
+    _roomDocRetryTimer?.cancel();
+    _roomDocGeneration++;
+    _selfMemberRetryTimer?.cancel();
+    _selfMemberGeneration++;
+    _roomMusicRetryTimer?.cancel();
+    _roomMusicGeneration++;
     _messagesSub?.cancel();
     _roomDocSub?.cancel();
     _roomMusicSub?.cancel();
@@ -3794,63 +3994,124 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
-  void _syncSeat(
+  /// Patch one member in the local list at once so members list,
+  /// profile card and chat identity agree with the seat the moment
+  /// it changes, not only after the members snapshot round-trip.
+  void _patchLocalMember(
+    String uid, {
+    int? seatIndex,
+    bool? muted,
+    bool? mutedByHost,
+  }) {
+    roomMembers = roomMembers
+        .map(
+          (m) => m.uid == uid
+              ? _copyMember(
+                  m,
+                  seatIndex: seatIndex,
+                  muted: muted,
+                  mutedByHost: mutedByHost,
+                )
+              : m,
+        )
+        .toList();
+  }
+
+  /// Write a seat change to Firestore immediately (never wait for
+  /// the presence heartbeat). Returns whether it landed, so
+  /// moderator actions can revert their local state on failure
+  /// instead of showing a seat/mute the other phone never got.
+  Future<bool> _syncSeat(
     int seatIndex,
     bool isMuted, {
     String? uid,
     bool? mutedByHost,
-  }) {
+  }) async {
     final room = currentRoom;
     final targetUid = uid ?? authUid;
     if (room == null ||
         !room.isReal ||
         targetUid == null ||
         Firebase.apps.isEmpty) {
-      return;
+      return true;
     }
-    () async {
-      try {
-        await roomService.updateSeat(
-          roomId: room.id,
-          uid: targetUid,
-          seatIndex: seatIndex,
-          muted: isMuted,
-          mutedByHost: mutedByHost,
-        );
-        _clearStaleJoinError();
-        // Re-mirror frame/VIP/tags on every seat/mute change: join-time
-        // decor sync may have been denied by older published rules,
-        // and this is the moment the other phone must see the frame.
-        final profile = myProfile;
-        if (targetUid == authUid && profile != null && seatIndex >= 0) {
+    final session = _roomSession;
+    final moderator = targetUid != authUid;
+    try {
+      await roomService.updateSeat(
+        roomId: room.id,
+        uid: targetUid,
+        seatIndex: seatIndex,
+        muted: isMuted,
+        mutedByHost: mutedByHost,
+        moderator: moderator,
+      );
+      _clearStaleJoinError();
+      // Re-mirror frame/VIP/tags when seated: join-time decor sync
+      // may have been denied by older published rules, and this is
+      // the moment the other phone must see the frame. Cached for a
+      // minute per decor state: every mute toggle used to re-run
+      // the whole multi-write decor sync, burning quota and
+      // flooding every member listener with reads.
+      final profile = myProfile;
+      if (targetUid == authUid && profile != null && seatIndex >= 0) {
+        final key =
+            '${room.id}|${profile.nickname}|${profile.level}|'
+            '${profile.equippedFrameId}|${profile.equippedSeatFrameId}|'
+            '${profile.equippedMicWaveId}|${profile.equippedVehicleId}|'
+            '${profile.equippedEntryId}|${profile.vipTier}|'
+            '${profile.svipTier}|${profile.goldenId}|'
+            '${profile.tags.join(',')}|${profile.familyId}|'
+            '${profile.avatarUrl}|${profile.avatarPreset}|'
+            '${profile.zomeoId}';
+        final lastAt = _lastDecorSyncAt;
+        if (key != _lastDecorSyncKey ||
+            lastAt == null ||
+            DateTime.now().difference(lastAt) > const Duration(seconds: 60)) {
+          _lastDecorSyncKey = key;
+          _lastDecorSyncAt = DateTime.now();
           unawaited(roomService.syncMemberDecor(room.id, profile));
         }
-      } catch (error) {
-        // Member doc may be missing/offline if the join write failed earlier;
-        // re-join once, then retry the seat update.
-        final profile = myProfile;
-        if (targetUid == authUid && profile != null) {
-          try {
-            await roomService.joinRoom(room, profile);
-            await roomService.updateSeat(
-              roomId: room.id,
-              uid: targetUid,
-              seatIndex: seatIndex,
-              muted: isMuted,
-              mutedByHost: mutedByHost,
-            );
-            _clearStaleJoinError();
-            return;
-          } catch (retryError) {
+      }
+      return true;
+    } catch (error) {
+      // Member doc may be missing/offline if the join write failed earlier;
+      // re-join once, then retry the seat update.
+      final profile = myProfile;
+      if (targetUid == authUid && profile != null) {
+        try {
+          await roomService.joinRoom(room, profile);
+          if (session != _roomSession || currentRoom?.id != room.id) {
+            // Left/switched during repair: no ghost seat/presence
+            // in the old room.
+            try {
+              await roomService.leaveRoom(room.id, targetUid);
+            } catch (_) {}
+            return false;
+          }
+          await roomService.updateSeat(
+            roomId: room.id,
+            uid: targetUid,
+            seatIndex: seatIndex,
+            muted: isMuted,
+            mutedByHost: mutedByHost,
+          );
+          _clearStaleJoinError();
+          return true;
+        } catch (retryError) {
+          if (session == _roomSession && currentRoom?.id == room.id) {
             backendError = friendlyErrorText('Seat update failed', retryError);
             notifyListeners();
-            return;
           }
+          return false;
         }
+      }
+      if (session == _roomSession && currentRoom?.id == room.id) {
         backendError = friendlyErrorText('Seat update failed', error);
         notifyListeners();
       }
-    }();
+      return false;
+    }
   }
 
   Future<bool> _updateVoice({
@@ -4194,6 +4455,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     muted = startMuted;
     me.muted = startMuted;
     _markSeatIntent(index, startMuted);
+    if (authUid != null) {
+      _patchLocalMember(authUid!, seatIndex: index, muted: startMuted);
+    }
     notifyListeners();
     // Seat must reach Firestore immediately: the other phone only
     // builds a voice peer when it sees this member seated. Waiting for
@@ -4206,13 +4470,20 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     ).then((ok) {
       if (micIndex != index) return;
       if (ok) {
-        _syncSeat(index, startMuted);
+        // Sync the CURRENT state, never the stale startMuted: the
+        // user may have muted (or been host-muted) while voice was
+        // starting, and re-writing startMuted unmuted them in
+        // Firestore against that later action.
+        _syncSeat(index, muted || mutedByHost);
       } else {
         if (index < seats.length) seats[index] = null;
         micIndex = -1;
         muted = true;
         me.muted = true;
         _markSeatIntent(-1, true);
+        if (authUid != null) {
+          _patchLocalMember(authUid!, seatIndex: -1, muted: true);
+        }
         if (previousIndex >= 0) _syncSeat(-1, true);
         _updateVoice(localSeated: false, localMuted: true);
         notifyListeners();
@@ -4227,6 +4498,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     muted = true;
     me.muted = true;
     _markSeatIntent(-1, true);
+    if (authUid != null) {
+      _patchLocalMember(authUid!, seatIndex: -1, muted: true);
+    }
     _syncSeat(-1, true);
     _updateVoice(localSeated: false, localMuted: true);
     notifyListeners();
@@ -4260,6 +4534,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       muted = true;
       me.muted = true;
       _markSeatIntent(seat, true);
+      if (authUid != null) _patchLocalMember(authUid!, muted: true);
       _syncSeat(seat, true);
       voiceService.setMuted(true);
       _updateVoice(localSeated: true, localMuted: true);
@@ -4269,6 +4544,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     muted = false;
     me.muted = false;
     _markSeatIntent(seat, false);
+    if (authUid != null) _patchLocalMember(authUid!, muted: false);
     notifyListeners();
     _syncSeat(seat, false);
     _updateVoice(
@@ -4278,11 +4554,14 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     ).then((ok) {
       if (micIndex != seat) return;
       if (ok) {
-        _syncSeat(seat, false);
+        // Current state only: a mute/host-mute during the voice
+        // start must not be overwritten back to unmuted.
+        _syncSeat(seat, muted || mutedByHost);
       } else {
         muted = true;
         me.muted = true;
         _markSeatIntent(seat, true);
+        if (authUid != null) _patchLocalMember(authUid!, muted: true);
         voiceService.setMuted(true);
         _updateVoice(localSeated: true, localMuted: true);
         notifyListeners();
@@ -4296,6 +4575,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
     if (currentRoom?.isReal == true && !canChangeRoomMode) return;
     final occupant = seats[index];
+    final room = currentRoom;
+    final previousLocks = List<bool>.of(seatLocked);
     seatLocked[index] = !seatLocked[index];
     if (seatLocked[index]) {
       if (micIndex == index) {
@@ -4307,10 +4588,25 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       }
       seats[index] = null;
       if (occupant != null && occupant.uid.isNotEmpty) {
-        _syncSeat(-1, true, uid: occupant.uid);
+        _patchLocalMember(occupant.uid, seatIndex: -1, muted: true);
+        _syncSeat(-1, true, uid: occupant.uid).then((ok) {
+          // Kick-off failed: restore the occupant locally if the
+          // seat is still empty, so this phone agrees with theirs.
+          if (!ok &&
+              index < seats.length &&
+              seats[index] == null &&
+              currentRoom?.id == room?.id) {
+            seats[index] = occupant;
+            _patchLocalMember(
+              occupant.uid,
+              seatIndex: index,
+              muted: occupant.muted,
+            );
+            notifyListeners();
+          }
+        });
       }
     }
-    final room = currentRoom;
     if (room != null &&
         room.isReal &&
         canChangeRoomMode &&
@@ -4318,6 +4614,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       roomService
           .updateSeatLocks(room.id, seatLocked, title: room.title)
           .catchError((Object error) {
+            // Honest local state: a lock that never landed must not
+            // keep showing locked here while open on other phones.
+            if (currentRoom?.id == room.id &&
+                seatLocked.length == previousLocks.length) {
+              seatLocked = previousLocks;
+            }
             backendError = friendlyErrorText('Seat lock update failed', error);
             notifyListeners();
           });
@@ -4338,6 +4640,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   void setAllEmptySeatsLocked(bool locked) {
     if (currentRoom?.isReal == true && !canChangeRoomMode) return;
+    final previousLocks = List<bool>.of(seatLocked);
     var changed = false;
     for (var i = 0; i < seats.length; i++) {
       if (i < seatLocked.length &&
@@ -4349,6 +4652,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
     if (!changed) return;
     final room = currentRoom;
+    final appliedLocks = List<bool>.of(seatLocked);
     if (room != null &&
         room.isReal &&
         canChangeRoomMode &&
@@ -4356,6 +4660,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       roomService
           .updateSeatLocks(room.id, seatLocked, title: room.title)
           .catchError((Object error) {
+            if (currentRoom?.id == room.id &&
+                seatLocked.length == previousLocks.length &&
+                seatLocked.toString() == appliedLocks.toString()) {
+              seatLocked = previousLocks;
+            }
             backendError = friendlyErrorText('Seat lock update failed', error);
             notifyListeners();
           });
@@ -4374,11 +4683,23 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         )) {
       return;
     }
+    final previousMuted = u.muted;
     u.muted = !u.muted;
     if (u.uid.isNotEmpty) {
+      _patchLocalMember(u.uid, muted: u.muted, mutedByHost: u.muted);
       // Moderator mute writes the enforced mutedByHost field;
       // moderator unmute clears it. Self mute never touches it.
-      _syncSeat(index, u.muted, uid: u.uid, mutedByHost: u.muted);
+      _syncSeat(index, u.muted, uid: u.uid, mutedByHost: u.muted).then((ok) {
+        if (!ok && u.muted != previousMuted) {
+          u.muted = previousMuted;
+          _patchLocalMember(
+            u.uid,
+            muted: previousMuted,
+            mutedByHost: previousMuted,
+          );
+          notifyListeners();
+        }
+      });
     }
     notifyListeners();
   }
@@ -4403,7 +4724,22 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
     seats[index] = null;
     if (occupant.uid.isNotEmpty) {
-      _syncSeat(-1, true, uid: occupant.uid);
+      _patchLocalMember(occupant.uid, seatIndex: -1, muted: true);
+      final roomId = currentRoom?.id;
+      _syncSeat(-1, true, uid: occupant.uid).then((ok) {
+        if (!ok &&
+            currentRoom?.id == roomId &&
+            index < seats.length &&
+            seats[index] == null) {
+          seats[index] = occupant;
+          _patchLocalMember(
+            occupant.uid,
+            seatIndex: index,
+            muted: occupant.muted,
+          );
+          notifyListeners();
+        }
+      });
     }
     notifyListeners();
   }

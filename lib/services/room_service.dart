@@ -586,6 +586,12 @@ class RoomService {
   /// what the other phone renders on the seat.
   static List<Map<String, dynamic>> decorFieldGroups(UserProfile profile) => [
     {
+      // Name/level rename while seated must reach other phones'
+      // seat/chat, not only after rejoining the room.
+      'nickname': Phase2Service.safeName(profile.nickname),
+      'level': profile.level.clamp(1, 100),
+    },
+    {
       'equippedFrameId': safeEquippedId(profile.equippedFrameId),
       'equippedSeatFrameId': safeEquippedId(profile.equippedSeatFrameId),
       'updatedAt': FieldValue.serverTimestamp(),
@@ -1168,6 +1174,8 @@ class RoomService {
     required bool muted,
     bool? mutedByHost,
     bool includeUpdatedAt = true,
+    bool combined = false,
+    bool moderator = false,
   }) => {
     'seatIndex': seatIndex.clamp(-1, RoomModel.maxSeatCount - 1),
     'muted': muted,
@@ -1180,6 +1188,15 @@ class RoomService {
     // only see online members, so the seat (and voice peer) never
     // reached the other phone.
     if (seatIndex >= 0) 'online': true,
+    // Combined: seatSinceAt lands in the SAME write as seatIndex,
+    // so duplicate-seat resolution on other phones never reads a
+    // stale/null seat time between two writes, and one seat action
+    // costs one write (one listener read per member) instead of
+    // two. Moderator writes may not touch lastSeenAt (rules).
+    if (combined) ...{
+      'seatSinceAt': seatIndex >= 0 ? FieldValue.serverTimestamp() : null,
+      if (!moderator) 'lastSeenAt': FieldValue.serverTimestamp(),
+    },
     if (includeUpdatedAt) 'updatedAt': FieldValue.serverTimestamp(),
   };
 
@@ -1195,20 +1212,27 @@ class RoomService {
     required int seatIndex,
     required bool muted,
     bool? mutedByHost,
+    bool moderator = false,
   }) async {
     final ref = _rooms.doc(roomId).collection('members').doc(uid);
-    // Core fields first: published self-update allows exactly these.
-    // Sending seatSinceAt/lastSeenAt first made every move/unmute a
-    // permission-denied, so the seat never reached Firestore and the
-    // other phone never built a voice peer for this user.
+    // Combined payload first (one write: seat + seatSinceAt +
+    // presence). Older published rules reject seatSinceAt in a
+    // self-update, so fall back to the core fields those rules
+    // allow; the seat itself must always land immediately, never
+    // wait for a heartbeat or a second attempt shape to be chosen
+    // by hand.
+    var combinedOk = false;
     try {
       await ref.update(
         seatUpdatePayload(
           seatIndex: seatIndex,
           muted: muted,
           mutedByHost: mutedByHost,
+          combined: true,
+          moderator: moderator,
         ),
       );
+      combinedOk = true;
     } on FirebaseException catch (error) {
       if (error.code != 'permission-denied' && error.code != 'not-found') {
         rethrow;
@@ -1219,28 +1243,49 @@ class RoomService {
             seatIndex: seatIndex,
             muted: muted,
             mutedByHost: mutedByHost,
-            includeUpdatedAt: false,
           ),
         );
-      } on FirebaseException catch (retryError) {
-        if (retryError.code != 'permission-denied' &&
-            retryError.code != 'not-found') {
+      } on FirebaseException catch (coreError) {
+        if (coreError.code != 'permission-denied' &&
+            coreError.code != 'not-found') {
           rethrow;
         }
-        await _recreateMemberForSeat(
-          roomId: roomId,
-          uid: uid,
-          seatIndex: seatIndex,
-          muted: muted,
-        );
+        try {
+          await ref.update(
+            seatUpdatePayload(
+              seatIndex: seatIndex,
+              muted: muted,
+              mutedByHost: mutedByHost,
+              includeUpdatedAt: false,
+            ),
+          );
+        } on FirebaseException catch (retryError) {
+          if (retryError.code != 'permission-denied' &&
+              retryError.code != 'not-found') {
+            rethrow;
+          }
+          // Never delete/recreate another member's doc on a
+          // moderator write: that would wipe their role/tags.
+          if (moderator) rethrow;
+          await _recreateMemberForSeat(
+            roomId: roomId,
+            uid: uid,
+            seatIndex: seatIndex,
+            muted: muted,
+          );
+        }
       }
     }
-    try {
-      await ref.update({
-        'seatSinceAt': seatIndex >= 0 ? FieldValue.serverTimestamp() : null,
-        'lastSeenAt': FieldValue.serverTimestamp(),
-      });
-    } catch (_) {}
+    if (!combinedOk) {
+      // Core-only path (older rules): seat time/presence as a
+      // best-effort second write, exactly as before.
+      try {
+        await ref.update({
+          'seatSinceAt': seatIndex >= 0 ? FieldValue.serverTimestamp() : null,
+          if (!moderator) 'lastSeenAt': FieldValue.serverTimestamp(),
+        });
+      } catch (_) {}
+    }
   }
 
   Future<void> _recreateMemberForSeat({
