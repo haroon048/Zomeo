@@ -139,7 +139,7 @@ class MedalGalleryScreen extends StatelessWidget {
                             mainAxisSpacing: 14,
                             // Artwork is 440x524; cell height leaves exact
                             // room for the gold name + ornament below it.
-                            childAspectRatio: 0.68,
+                            childAspectRatio: 0.66,
                           ),
                       itemCount: medals.length,
                       itemBuilder: (_, i) {

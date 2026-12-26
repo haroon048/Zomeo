@@ -143,7 +143,8 @@ void main() {
     });
     expect(room.isReal, isTrue);
     expect(room.online, 2);
-    expect(room.isVideo, isTrue);
+    // Voice-only app: a legacy isVideo flag never turns video on.
+    expect(room.isVideo, isFalse);
     final member = RoomMember.fromMap('user1', {
       'nickname': 'Ayesha',
       'country': 'PK',
@@ -344,17 +345,17 @@ void main() {
     expect(EconomyCatalog.welcomeCoins, 100000);
     expect(EconomyCatalog.testTopUpCoins, 100000);
     final rules = File('firestore.rules').readAsStringSync();
-    expect(rules, contains('match /walletLedger/{ledgerId}'));
+    expect(rules, contains('match /walletLedger/{x}{'));
     expect(
       rules,
-      contains('resource == null || od().uid == au()'),
+      contains('resource==null||ou()==au()'),
     );
-    expect(rules, contains('match /chats/{chatId}'));
-    expect(rules, contains("chatId.split('_')[0] == au()"));
+    expect(rules, contains('match /chats/{z}{'));
+    expect(rules, contains("z.split('_')[0]==au()"));
     expect(
       rules,
       contains(
-        'existsAfter(/databases/\$(database)/documents/rooms/\$(roomId)/members/\$(request.auth.uid))',
+        'existsAfter(/databases/\$(v)/documents/rooms/\$(w)/members/\$(au()))',
       ),
     );
     expect(EconomyCatalog.dailyRewardCoins, 50);
@@ -496,9 +497,11 @@ void main() {
     final state = AppState();
     addTearDown(state.dispose);
     await pumpScreen(tester, state, const SplashScreen());
-    expect(find.text('Mini Voice Party'), findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 2300));
-    await tester.pumpAndSettle();
+    // No splash screen: plain background, routes straight to
+    // login with no logo/name/waiting timer.
+    expect(find.text('Mini Voice Party'), findsNothing);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
     expect(find.text('Welcome to Mini Voice Party'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -553,6 +556,11 @@ void main() {
     await tester.tap(find.text('Submit application'));
     await tester.pumpAndSettle();
     expect(find.text('Sign in to submit an application.'), findsOneWidget);
+    // Let every queued AppPopup auto-dismiss timer expire
+    // (static queue must not leak into the next test).
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pump();
     expect(tester.takeException(), isNull);
   });
 
@@ -594,6 +602,10 @@ void main() {
     await tester.tap(find.text('Purchase'));
     await tester.pumpAndSettle();
     expect(state.ownedStoreItems, isEmpty);
+    // Drain the purchase-denied AppPopup timer/queue.
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pump();
     expect(tester.takeException(), isNull);
   });
 
@@ -635,9 +647,11 @@ void main() {
     );
     await tester.tap(find.text('Send message'));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
     expect(find.text('Sign in to message support.'), findsOneWidget);
-    await tester.pump(const Duration(seconds: 5));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pump();
     expect(tester.takeException(), isNull);
   });
 
@@ -753,9 +767,12 @@ void main() {
     state.enterRoom('room1');
     await pumpScreen(tester, state, const RoomScreen());
     expect(find.text('Chai Room'), findsWidgets);
-    await tester.tap(find.byIcon(Icons.grid_view_rounded).last);
+    await tester.tap(find.bySemanticsLabel('Tools'));
     await tester.pumpAndSettle();
-    expect(find.text('Tools'), findsOneWidget);
+    // Exact supplied tools sheet: Games / Room / Settings
+    // sections, no generic Tools title.
+    expect(find.text('Games'), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
     await tester.tap(find.text('Dice'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Roll dice'));
@@ -804,7 +821,7 @@ void main() {
     for (final emoji in EmojiReactions.all) {
       expect(rules, contains("'$emoji'"), reason: emoji);
     }
-    expect(rules, contains('validReactionFields'));
+    expect(rules, contains('function z15(a)'));
     // Join must not write reaction fields: room entry was permission-denied
     // when published rules did not yet know those member keys.
     final service = File('lib/services/room_service.dart').readAsStringSync();
@@ -916,7 +933,7 @@ void main() {
     expect(state, contains('bool get canClearRoomChat => myRoomRank >= 50'));
     expect(screen, contains('if (state.canClearRoomChat)'));
     expect(screen, contains('Clear room chat?'));
-    expect(rules, contains('actorRoomRank(roomId) >= 50'));
+    expect(rules, contains('z85(w)>=50'));
     // Baselines come from the server snapshot, not cache, so history
     // arriving late cannot look like new live chat.
     expect(state, contains('snapshot.metadata.isFromCache'));
@@ -931,7 +948,7 @@ void main() {
     expect(rules, contains("'coverUrl'"));
     expect(
       rules,
-      contains("validAvatarField(nd(), 'coverUrl')"),
+      contains("z116(nd(),'coverUrl')"),
     );
     final room = RoomModel.fromMap('r1', {
       'title': 'Chai Room',
@@ -965,19 +982,23 @@ void main() {
     ];
     state.enterRoom('room1');
     await pumpScreen(tester, state, const RoomScreen());
-    await tester.tap(find.byIcon(Icons.chat_bubble).last);
-    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Chat').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
     expect(find.byType(TextField), findsOneWidget);
     // Tap above the input bar (seat area) closes the chat bar.
     await tester.tapAt(const Offset(180, 220));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
     expect(find.byType(TextField), findsNothing);
     // Reopen, then system back closes input before leaving the room.
-    await tester.tap(find.byIcon(Icons.chat_bubble).last);
-    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Chat').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
     expect(find.byType(TextField), findsOneWidget);
     await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
     expect(find.byType(TextField), findsNothing);
     expect(find.text('Chai Room'), findsWidgets);
     expect(tester.takeException(), isNull);
@@ -1067,7 +1088,7 @@ void main() {
     ];
     state.enterRoom('room1');
     await pumpScreen(tester, state, const RoomScreen());
-    await tester.tap(find.byIcon(Icons.grid_view_rounded).last);
+    await tester.tap(find.bySemanticsLabel('Tools'));
     await tester.pumpAndSettle();
     final toolOrder = [
       'Lucky bag',
@@ -1172,7 +1193,7 @@ void main() {
     final state = AppState();
     await pumpScreen(tester, state, const AdminPanelScreen());
     expect(
-      find.text('Admin access is not enabled for this account.'),
+      find.text('Admin Center access is not enabled for this account.'),
       findsOneWidget,
     );
     await pumpScreen(tester, state, const SafetyScreen());
@@ -1263,7 +1284,7 @@ void main() {
     final items = EconomyCatalog.storeItems
         .where((item) => ['Frame', 'Mic Wave'].contains(item.category))
         .toList();
-    expect(items.length, 32);
+    expect(items.length, 39);
     expect(
       items.map((item) => DecorationStyle.forItem(item).motif).toSet().length,
       greaterThanOrEqualTo(17),
@@ -1343,7 +1364,7 @@ void main() {
     ];
     state.enterRoom('room1');
     await pumpScreen(tester, state, const RoomScreen());
-    await tester.tap(find.byIcon(Icons.chat_bubble));
+    await tester.tap(find.bySemanticsLabel('Chat').last);
     await tester.pump();
     expect(find.byType(TextField), findsOneWidget);
     tester.view.viewInsets = const FakeViewPadding(bottom: 320);
@@ -1393,9 +1414,9 @@ void main() {
     expect(find.text('WIN'), findsOneWidget);
     expect(find.text('Got'), findsOneWidget);
     // Ayome bottom row: mic and emoji show even when unseated.
-    expect(find.byIcon(Icons.emoji_emotions), findsOneWidget);
+    expect(find.bySemanticsLabel('Emoji'), findsOneWidget);
     expect(find.bySemanticsLabel('Mute'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.chat_bubble));
+    await tester.tap(find.bySemanticsLabel('Chat').last);
     await tester.pump();
     expect(find.text('Say hi~'), findsOneWidget);
     expect(find.byIcon(Icons.add_photo_alternate_outlined), findsOneWidget);
@@ -1415,8 +1436,9 @@ void main() {
   });
 
   test('host live time and gift diamond aggregation', () {
-    expect(HostStatsCalc.diamondsForCoins(100), 70);
-    expect(HostStatsCalc.diamondsForCoins(10), 7);
+    // Policy: host share 50%, coins to diamonds 2:1.
+    expect(HostStatsCalc.diamondsForCoins(100), 50);
+    expect(HostStatsCalc.diamondsForCoins(10), 5);
     expect(HostStatsCalc.formatHms(3661), '01:01:01');
     expect(HostStatsCalc.formatValidHours(5400), '1.5h');
     final segments = HostStatsCalc.splitByPktDay(
@@ -1430,26 +1452,26 @@ void main() {
       GiftReceipt(
         senderUid: 'a',
         totalCoins: 100,
-        beansEarned: 70,
+        beansEarned: 50,
         createdAt: DateTime.utc(2026, 12, 10, 10),
       ),
       GiftReceipt(
         senderUid: 'a',
         totalCoins: 50,
-        beansEarned: 35,
+        beansEarned: 25,
         createdAt: DateTime.utc(2026, 12, 9, 10),
       ),
       GiftReceipt(
         senderUid: 'b',
         totalCoins: 10,
-        beansEarned: 7,
+        beansEarned: 5,
         createdAt: DateTime.utc(2026, 12, 10, 11),
       ),
     ], now);
     expect(summary.todayCoins, 110);
-    expect(summary.todayDiamonds, 77);
+    expect(summary.todayDiamonds, 55);
     expect(summary.todaySpenders, 1 + 1);
-    expect(summary.weekDiamonds, 112);
+    expect(summary.weekDiamonds, 80);
     expect(summary.weekSpenders, 2);
     final days = [
       const HostDayStats(dateKey: '2026-12-10', liveSeconds: 7200),
@@ -1514,7 +1536,7 @@ void main() {
         expect(tester.takeException(), isNull, reason: '${entry.key} at $size');
       }
       await pumpScreen(tester, state, const RoomScreen(), size: size);
-      await tester.tap(find.byIcon(Icons.chat_bubble));
+      await tester.tap(find.bySemanticsLabel('Chat').last);
       await tester.pump();
       tester.view.viewInsets = const FakeViewPadding(bottom: 300);
       await tester.pump();
@@ -1542,14 +1564,18 @@ void main() {
       member(now.subtract(const Duration(seconds: 20))).isStaleAt(now),
       isFalse,
     );
+    // 90s heartbeat, stale after 240s (two missed beats).
     expect(
-      member(now.subtract(const Duration(seconds: 121))).isStaleAt(now),
+      member(now.subtract(const Duration(seconds: 239))).isStaleAt(now),
+      isFalse,
+    );
+    expect(
+      member(now.subtract(const Duration(seconds: 241))).isStaleAt(now),
       isTrue,
     );
     expect(member(null).isStaleAt(now), isTrue);
     final rules = File('firestore.rules').readAsStringSync();
-    expect(rules, contains('Stale presence cleanup'));
-    expect(rules, contains("duration.value(75, 's')"));
+    expect(rules, contains("od().lastSeenAt<rt()-duration.value(210,'s')"));
   });
 
   testWidgets('empty host room opens directly on seat grid', (tester) async {
@@ -1782,7 +1808,7 @@ void main() {
     // stage and Frame privilege, exact SVIP tag under the name
     // and in the Nameplate privilege.
     expect(find.byType(SvipFrameOverlay), findsNWidgets(4));
-    expect(find.byType(SvipBadge), findsNWidgets(3));
+    expect(find.byType(SvipBadge), findsNWidgets(4));
     for (final label in [
       'Color name',
       'Frame',

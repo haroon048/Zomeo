@@ -26,6 +26,7 @@ class _AppShellState extends State<AppShell> {
   int _index = 0;
   final Set<int> _visitedTabs = {0};
   StreamSubscription<void>? _pushSub;
+  Timer? _updateTimer;
 
   @override
   void initState() {
@@ -34,10 +35,9 @@ class _AppShellState extends State<AppShell> {
       if (!mounted) return;
       // Let Home settle first, then let App Distribution show its
       // update alert if a newer tester build exists.
-      Future<void>.delayed(
-        const Duration(seconds: 2),
-        AppUpdateService.checkForUpdate,
-      );
+      _updateTimer = Timer(const Duration(seconds: 2), () {
+        if (mounted) AppUpdateService.checkForUpdate();
+      });
       final state = context.read<AppState>();
       _pushSub = state.pushService.notificationTaps.listen((_) {
         if (!mounted) return;
@@ -50,6 +50,7 @@ class _AppShellState extends State<AppShell> {
 
   @override
   void dispose() {
+    _updateTimer?.cancel();
     _pushSub?.cancel();
     super.dispose();
   }
