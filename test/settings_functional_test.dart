@@ -50,7 +50,16 @@ void main() {
 
   test('rules let the host set room admins and protect the host', () {
     final rules = read('firestore.rules');
-    expect(rules, contains("nd().get('role','member') in ['admin','member']"));
-    expect(rules, contains('roomData(roomId).hostUid != uid'));
+    // Host (z3) sets admin/member only, never on self, and the
+    // old role must already be admin/member (host protected).
+    expect(
+      rules,
+      contains(
+        "allow update:if z3(w)&&au()!=u&&"
+        "ak().hasOnly(['role','updatedAt'])&&"
+        "ng('role','member')in['admin','member']&&"
+        "og('role','member')in['admin','member'];",
+      ),
+    );
   });
 }

@@ -65,8 +65,11 @@ void main() {
     expect(room(id: 'abc').isPersonalRoom, isFalse);
 
     final rules = File('firestore.rules').readAsStringSync();
-    expect(rules, contains("!roomId.matches('personal_.*')"));
-    expect(rules, contains('match /roomNumbers/{number}'));
+    expect(
+      rules,
+      contains("allow delete:if z26()||(!w.matches('personal_.*')&&"),
+    );
+    expect(rules, contains('match /roomNumbers/{uq}{'));
 
     final edit = File(
       'lib/views/room/edit_room_screen.dart',

@@ -53,8 +53,8 @@ void main() {
       expect(EconomyCatalog.storeItemById(id)?.price, price, reason: id);
       expect(AnimatedDecorationFrame.isSuppliedFrame(id), isTrue, reason: id);
       expect(File('assets/frames/$id.webp').lengthSync(), greaterThan(40000));
-      expect(rulesText, contains("'$id': $price"), reason: id);
-      expect(rulesText, contains("'$id': 'Frame'"), reason: id);
+      expect(rulesText, contains("'$id':$price"), reason: id);
+      expect(rulesText, contains("'$id':'Frame'"), reason: id);
     }
     // CS / Owner / Official frames are panel grant only, never store.
     for (final id in [
@@ -81,7 +81,7 @@ void main() {
       'owner-frame',
       'official-frame',
     ]) {
-      expect(rules, contains("'$id': 0"), reason: id);
+      expect(rules, contains("'$id':0"), reason: id);
     }
     // Supplied moving frame videos: Owner / Official / Global
     // Manager, panel grant only, never in the store.

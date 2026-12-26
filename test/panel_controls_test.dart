@@ -86,19 +86,18 @@ void main() {
 
   test('rules validate gift price, OFF gift and global mute', () {
     final rules = File('firestore.rules').readAsStringSync();
-    expect(rules, contains('function effectiveGiftPrice(giftId)'));
-    expect(rules, contains('function giftEnabled(giftId)'));
+    expect(rules, contains('function z101(a)'));
+    expect(rules, contains('function z102(a)'));
     expect(
       rules,
       contains(
-        'nd().unitPrice == '
-        'effectiveGiftPrice(nd().giftId)',
+        'nd().unitPrice==z101(nd().giftId)',
       ),
     );
-    expect(rules, contains('giftEnabled(nd().giftId)'));
-    expect(rules, contains('function isGloballyMuted()'));
-    expect(rules, contains('senderChatMuted(roomId) || isGloballyMuted()'));
-    expect(rules, contains('allow read: if isAdmin();'));
+    expect(rules, contains('z102(nd().giftId)'));
+    expect(rules, contains('function z104()'));
+    expect(rules, contains('z89(w)||z104()'));
+    expect(rules, contains('allow read:if z23();'));
     expect(rules, contains("nd().giftOverrides is map"));
     expect(rules, contains('nd().badWords is list'));
   });
@@ -114,7 +113,7 @@ void main() {
     final rules = File('firestore.rules').readAsStringSync();
     expect(
       rules,
-      contains("validAvatarField(nd(), 'avatarUrl')"),
+      contains("z116(nd(),'avatarUrl')"),
     );
   });
 
@@ -122,8 +121,13 @@ void main() {
     final splash = File(
       'lib/views/splash/splash_screen.dart',
     ).readAsStringSync();
-    expect(splash, contains('Duration(milliseconds: 450)'));
+    // No splash screen: routes straight to Home/Login, no
+    // logo/name/waiting timer (3s is only the profile-load
+    // timeout fallback).
+    expect(splash, contains('No splash screen'));
+    expect(splash, isNot(contains('milliseconds: 450')));
     expect(splash, isNot(contains('milliseconds: 2200')));
+    expect(splash, contains('const Duration(seconds: 3)'));
     final shell = File('lib/views/shell/app_shell.dart').readAsStringSync();
     expect(shell, contains('_visitedTabs'));
     final state = File('lib/providers/app_state.dart').readAsStringSync();
@@ -151,11 +155,28 @@ void main() {
     ).readAsStringSync();
     expect(service, contains("svip ? 'svipTier' : 'vipTier': tier"));
     expect(service, contains("'grantSource': 'manager_panel'"));
-    expect(service, contains("'agencyId': agencyId.trim()"));
+    expect(
+      service,
+      contains(
+        "'agencyId': removedTags.contains('agency') ? '' : agencyId.trim()",
+      ),
+    );
     final rules = File('firestore.rules').readAsStringSync();
     expect(rules, contains("'vipTier','svipTier','equippedFrameId'"));
-    expect(rules, contains("hasOnly(['tags','agencyId','bdId','updatedAt'])"));
-    expect(rules, contains('Manager grant: send frame/entry/VIP/SVIP'));
+    expect(rules, contains(
+        "hasOnly(['tags','agencyId','bdId','hierarchyRole',"
+        "'hierarchyParentUid','hierarchyParentRole','updatedAt'])",
+      ));
+    expect(
+      rules,
+      contains(
+        'allow create,update:if z32(u)&&y in z94()',
+      ),
+    );
+    expect(
+      rules,
+      contains("nd().grantedBy==au()&&(y!='owner-frame'||z26())"),
+    );
     final panel = File(
       'lib/views/admin/manager_panel_screen.dart',
     ).readAsStringSync();
@@ -171,7 +192,7 @@ void main() {
     // Store/My Dress preview also glows (was a static image).
     expect(
       frame,
-      contains('_AssetSparklePainter(\n                            t: t,'),
+      contains('painter: _AssetSparklePainter(\n                          t: t,'),
     );
     final vip = File('lib/widgets/vip_decor.dart').readAsStringSync();
     expect(vip, contains('_FrameGlowPainter'));
@@ -183,7 +204,7 @@ void main() {
     final voice = File('lib/services/voice_service.dart').readAsStringSync();
     expect(voice, contains("'speakingLevel': quantized"));
     final rules = File('firestore.rules').readAsStringSync();
-    expect(rules, contains("'speakingLevel', 'speakingAt'"));
+    expect(rules, contains("'speakingLevel','speakingAt'"));
   });
 
   test('car entry drives big, profile DP live-streamed', () {
@@ -232,11 +253,11 @@ void main() {
     final profile = File(
       'lib/views/profile/user_profile_screen.dart',
     ).readAsStringSync();
-    expect(profile, contains('GoldenIdBadge('));
+    expect(profile, contains('RoyalIdBadge('));
     expect(profile, isNot(contains('if (user.goldenId)')));
     expect(profile, isNot(contains('scale: 1.15')));
     final me = File('lib/views/profile/me_screen.dart').readAsStringSync();
-    expect(me, contains('GoldenIdBadge('));
+    expect(me, contains('RoyalIdBadge('));
     // Tags stay compact everywhere (profile/message/seat/chat).
     final badges = File('lib/widgets/profile_badges.dart').readAsStringSync();
     expect(badges, contains('this.height = 24'));

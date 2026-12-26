@@ -28,21 +28,32 @@ void main() {
 
   test('rules only let global managers grant roles, never to self', () {
     final rules = File('firestore.rules').readAsStringSync();
-    expect(rules, contains('match /adminUsers/{uid}'));
-    expect(rules, contains('allow create, update: if isGlobalManager()'));
-    expect(rules, contains('uid != au()'));
-    expect(rules, contains('allow delete: if isGlobalManager()'));
+    expect(rules, contains('match /adminUsers/{u}{'));
+    expect(rules, contains('allow create,update:if z26()&&u!=au()'));
+    expect(rules, contains('allow delete:if z26()&&u!=au();'));
+    // Audit create: actor check parenthesized so the field /
+    // actorUid checks apply to every panel role, not only BD.
+    expect(
+      rules,
+      contains(
+        "allow create:if(z31(ng('role',''))||z28()||z27()||"
+        "z29()||z30())&&kh(['action','actorUid','targetUid',"
+        "'targetNickname','role','country','createdAt'])&&"
+        "nd().action in['grant_role','revoke_role']&&"
+        'nd().actorUid==au()&&nd().targetUid!=au();',
+      ),
+    );
     expect(
       rules,
       isNot(
         contains(
-          'allow create, update, delete: if false;\n    }\n\n    match /moderation',
+          'match /adminUsers/{u}{\nallow create,update,delete:if false;',
         ),
       ),
     );
-    expect(rules, contains('match /adminAuditLog/{logId}'));
-    expect(rules, contains('allow update, delete: if false;'));
-    expect(rules, contains('match /emailIndex/{indexId}'));
+    expect(rules, contains('match /adminAuditLog/{u5}{'));
+    expect(rules, contains('allow update,delete:if false;'));
+    expect(rules, contains('match /emailIndex/{u6}{'));
     expect(rules, contains('request.auth.token.email.lower()'));
   });
 

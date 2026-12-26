@@ -188,7 +188,14 @@ void main() {
     expect(state, contains('globalPinnedRoomIdsStream'));
     expect(state, contains('_toggleGlobalPinRoom'));
     expect(card, contains('Pin room for everyone'));
-    expect(rules, contains('match /globalPinnedRooms/{roomId}'));
-    expect(rules, contains('allow delete: if isGlobalManager();'));
+    expect(rules, contains('match /globalPinnedRooms/{w}{'));
+    expect(
+      rules,
+      contains(
+        'allow create,update:if z26()&&w.size()<=128&&'
+        "kh(['roomId','pinnedBy','createdAt'])",
+      ),
+    );
+    expect(rules, contains('allow delete:if z26();}'));
   });
 }

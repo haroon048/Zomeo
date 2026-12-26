@@ -398,7 +398,7 @@ allow delete:if z26()&&u!=au();
 allow delete:if!z26()&&u!=au()&&z31(og('role',''));}
 match /adminAuditLog/{u5}{
 allow read:if z26();
-allow create:if z31(ng('role',''))||z28()||z27()||z29()||z30()&&kh(['action','actorUid','targetUid','targetNickname','role','country','createdAt'])&&nd().action in['grant_role','revoke_role']&&nd().actorUid==au()&&nd().targetUid!=au();
+allow create:if(z31(ng('role',''))||z28()||z27()||z29()||z30())&&kh(['action','actorUid','targetUid','targetNickname','role','country','createdAt'])&&nd().action in['grant_role','revoke_role']&&nd().actorUid==au()&&nd().targetUid!=au();
 allow update,delete:if false;}
 match /emailIndex/{u6}{
 allow read:if z26()||z28()||z27()||(z0()&&ou()==au());

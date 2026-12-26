@@ -11,9 +11,9 @@ void main() {
     // the stale/defaulted in-memory profiles rules compare against.
     expect(service, contains("transaction.get(sellerRef)"));
     expect(service, contains("transaction.get(buyerRef)"));
-    expect(service, contains("'sellerName': sellerName"));
-    expect(service, contains("'buyerZomeoId': buyerZomeoId"));
-    expect(service, contains("'nickname': buyerName"));
+    expect(service, contains("'sellerName': _clip(sellerName, 80)"));
+    expect(service, contains("'buyerZomeoId': _clip(buyerZomeoId, 20)"));
+    expect(service, contains("'nickname': _clip(buyerName, 80)"));
     expect(service, contains("storedBuyerVipTier"));
     // 100-char note + names must not overflow the 180-char
     // notification body or the 140-char ledger labels.
@@ -37,12 +37,12 @@ void main() {
     // Chat gift line level is the Sending level after the gift.
     expect(economy, contains('safeSenderLevel = giftConfig.levelForCoins'));
     final rules = File('firestore.rules').readAsStringSync();
-    expect(rules, contains("profileData(au()).get('nickname', '')"));
+    expect(rules, contains("z20(z113(au()),'nickname')"));
     expect(
       rules,
-      contains("profileData(nd().recipientUid).get('nickname', '')"),
+      contains("z20(z113(nd().recipientUid),'nickname')"),
     );
-    expect(rules, isNot(contains('profileData(au()).nickname')));
+    expect(rules, isNot(contains('z113(au()).nickname')));
   });
 
   test('seat host member and profile levels share live wallet level', () {

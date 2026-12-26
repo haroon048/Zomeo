@@ -241,8 +241,8 @@ void main() {
     expect(File('assets/frames/coin-seller-frame.webp').existsSync(), isTrue);
     expect(File('assets/frames/assistant-frame.webp').existsSync(), isTrue);
     final rules = File('firestore.rules').readAsStringSync();
-    expect(rules, contains("'coin-seller-frame': 0"));
-    expect(rules, contains("'coin-seller-frame': 'COIN SELLER'"));
+    expect(rules, contains("'coin-seller-frame':0"));
+    expect(rules, contains("'coin-seller-frame':'COIN SELLER'"));
   });
 
   testWidgets('receiver level exact artwork mapping and fallback', (
@@ -306,7 +306,7 @@ void main() {
       expect(storeFrames, isNot(contains(id)), reason: id);
       expect(EconomyCatalog.storeItemById(id), isNotNull, reason: id);
       expect(File('assets/frames/$id.webp').existsSync(), isTrue, reason: id);
-      expect(rules, contains("'$id': 0"), reason: id);
+      expect(rules, contains("'$id':0"), reason: id);
     }
   });
 
@@ -356,10 +356,10 @@ void main() {
     final privateChat = File(
       'lib/views/messages/chat_screen.dart',
     ).readAsStringSync();
-    expect(
-      privateChat,
-      contains("FamilyPill(name: 'Sweet Family', compact: true)"),
-    );
+    // Private chat header shows the family as subtitle text
+    // from the live profile familyId (no pill in the AppBar).
+    expect(privateChat, contains("_profile.familyId == 'sweet-family'"));
+    expect(privateChat, contains("? 'Sweet Family'"));
     for (final path in [
       'lib/views/profile/me_screen.dart',
       'lib/views/profile/user_profile_screen.dart',
@@ -372,6 +372,6 @@ void main() {
     }
     final rules = File('firestore.rules').readAsStringSync();
     expect(rules, contains("'familyId'"));
-    expect(rules, contains("profileData(uid).get('familyId', '')"));
+    expect(rules, contains("z113(u).get('familyId','')"));
   });
 }

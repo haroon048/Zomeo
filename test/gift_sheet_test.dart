@@ -54,7 +54,7 @@ void main() {
     );
     final rules = File('firestore.rules').readAsStringSync();
     for (final gift in EconomyCatalog.gifts) {
-      expect(rules, contains("'${gift.id}': ${gift.price}"));
+      expect(rules, contains("'${gift.id}':${gift.price}"));
     }
   });
 
@@ -113,7 +113,10 @@ void main() {
     expect(find.text('Lucky clover'), findsOneWidget);
     expect(find.text('Send'), findsOneWidget);
     expect(find.text('Whole room'), findsOneWidget);
-    expect(find.textContaining('Exp remaining'), findsOneWidget);
+    // No wallet loaded in this test: neutral loading header,
+    // never a guessed Lv.0 Exp bar.
+    expect(find.text('Sending level loading...'), findsOneWidget);
+    expect(find.textContaining('Exp remaining'), findsNothing);
     await tester.tap(find.text('Lucky clover'));
     await tester.pump();
     expect(state.selectedGiftIndex, 0);
@@ -313,9 +316,7 @@ void main() {
     expect(
       rules,
       contains(
-        "nd().roomId == '' || "
-        'isRoomMember(nd().roomId)',
-      ),
+        "(nd().roomId==''||z4(nd().roomId))",      ),
     );
   });
 

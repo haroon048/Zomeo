@@ -101,15 +101,28 @@ void main() {
 
   test('rules limit the super admin panel powers', () {
     final rules = File('firestore.rules').readAsStringSync();
-    expect(rules, contains('function isSuperAdmin()'));
-    expect(rules, contains("managerData().get('role','') == 'globalmanager'"));
-    expect(rules, contains("itemId in ['vip-1','vip-2','vip-3','vip-4','vip-5'])"));
+    expect(rules, contains('function z27()'));
+    expect(
+      rules,
+      contains(
+        "function z26(){return(z25()&&z24().get('role','')is string&&"
+        "z24().get('role','').lower().matches('^global[ _]?manager\$'))||"
+        "(z19('Global Manager')&&!z19('Manager'));}",
+      ),
+    );
+    expect(
+      rules,
+      contains(
+        "(!z27()||y in z34()||"
+        "y in['vip-1','vip-2','vip-3','vip-4','vip-5'])",
+      ),
+    );
     expect(rules, isNot(contains("'vip-5',\n              'vip-6'")));
     expect(
       rules,
-      contains("nd().role in ['superadmin', 'admin', 'agency', 'bd']"),
+      contains("nd().role in['superadmin','admin','agency','bd']"),
     );
-    expect(rules, contains("return ['admin-frame','agency-frame','bd-frame',"));
+    expect(rules, contains("function z34(){return['admin-frame','agency-frame','bd-frame',"));
     expect(rules, isNot(contains(".hasOnly(['Admin','Agency','BD','Host'])")));
     final service = File(
       'lib/services/manager_service.dart',
@@ -230,19 +243,17 @@ void main() {
     // Apply Tags (e.g. Coin Seller) was permission-denied even
     // though the app opened the Global Manager Panel from the tag.
     final rules = File('firestore.rules').readAsStringSync();
+    // Minified: exact Global Manager tag (without Manager)
+    // counts as Global Manager in rules, same as the app.
+    expect(rules, contains("(z19('Global Manager')&&!z19('Manager'))"));
     expect(
       rules,
       contains(
-        "function isGlobalManager() { return (isManager() && "
-        "managerData().get('role','') == 'globalmanager') || "
-        "hasProfileTag('Global Manager'); }",
-      ),
-    );
-    expect(
-      rules,
-      contains(
-        "allow create, update: if isSelf(uid)\n"
-        "&& 'Global Manager' in get(/databases/\$(database)/documents/users/\$(uid)).data.get('tags', [])",
+        "allow create,update:if z1(u)&&'Global Manager' in "
+        'gd(/databases/\$(v)/documents/users/\$(u))'
+        ".get('tags',[])&&!('Manager' in "
+        'gd(/databases/\$(v)/documents/users/\$(u))'
+        ".get('tags',[]))",
       ),
     );
 

@@ -68,8 +68,8 @@ void main() {
       'Classic',
     ]);
     final rules = File('firestore.rules').readAsStringSync();
-    expect(rules, contains('match /musicLibrary/{itemId}'));
-    expect(rules, contains('match /music/{musicId}'));
+    expect(rules, contains('match /musicLibrary/{y}{'));
+    expect(rules, contains('match /music/{ut}{'));
     expect(rules, contains('res[.]cloudinary[.]com'));
     expect(
       RoomMusicService.streamUrlFor(
