@@ -135,7 +135,7 @@ return (signedIn()
 }
 function managerData() { return get(/databases/$(database)/documents/adminUsers/$(request.auth.uid)).data; }
 function isManager() { return signedIn() && exists(/databases/$(database)/documents/adminUsers/$(request.auth.uid)) && managerData().get('role','') in ['admin','moderator','manager','superadmin','globalmanager','cs','csleader','agency','bd']; }
-function isGlobalManager() { return (isManager() && managerData().get('role','') == 'globalmanager') || hasProfileTag('Global Manager'); }
+function isGlobalManager() { return (isManager() && managerData().get('role','') == 'globalmanager') || (hasProfileTag('Global Manager') && !hasProfileTag('Manager')); }
 function isSuperAdmin() { return isManager() && managerData().get('role','') == 'superadmin'; }
 function isPanelManager() { return isManager() && managerData().get('role','') == 'manager'; }
 function isHierarchyAdmin() {

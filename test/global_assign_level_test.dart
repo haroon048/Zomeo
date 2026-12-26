@@ -62,4 +62,38 @@ void main() {
     ).readAsStringSync();
     expect(service, contains("_requireGlobal(manager, 'assign levels')"));
   });
+
+  test('every level surface reads the live wallet, not static level', () {
+    String read(String path) => File(path).readAsStringSync();
+    final roomInfo = read('lib/views/room/room_information_screen.dart');
+    final rankings = read('lib/views/rankings/rankings_screen.dart');
+    final panel = read('lib/views/admin/manager_panel_screen.dart');
+    final profile = read('lib/views/profile/user_profile_screen.dart');
+    final follows = read('lib/views/profile/follows_screen.dart');
+    final room = read('lib/views/room/room_screen.dart');
+    // Assigned Exp lives in the wallet; static profile/member/
+    // wallet.level fields never change on assign, so no surface
+    // may display them as the level.
+    expect(roomInfo, contains('senderLevelForWallet(snapshot.data)'));
+    expect(roomInfo, isNot(contains('Lv\${m.level}')));
+    expect(roomInfo, isNot(contains('Lv\${room.hostLevel}')));
+    expect(rankings, contains('senderLevelForWallet(wallet)'));
+    expect(rankings, contains('receiverLevelForWallet(wallet)'));
+    expect(rankings, isNot(contains('Lv \${wallet.level}')));
+    expect(panel, isNot(contains('Lv\${_target!.level}')));
+    // Panel selection clears after apply/failure so a preview
+    // never looks applied when the write did not land.
+    expect(panel, contains('_assignSendingLevel = null'));
+    expect(panel, contains('Level could not be assigned'));
+    // Profile, Fans/Friends and room seat/chat already stream
+    // the same wallet the assign writes.
+    expect(profile, contains('walletStream('));
+    expect(follows, contains('senderLevelForWallet(wallet)'));
+    expect(room, contains('_liveProfileTags'));
+    final rules = read('firestore.rules');
+    expect(
+      rules,
+      contains("hasProfileTag('Global Manager') && !hasProfileTag('Manager')"),
+    );
+  });
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../models/room_model.dart';
+import '../../models/wallet_model.dart';
 import '../../providers/app_state.dart';
 import '../../services/cloudinary_service.dart';
 import '../../theme/app_theme.dart';
@@ -92,7 +93,15 @@ class RoomInformationScreen extends StatelessWidget {
             ),
             row('Room ID', room.displayRoomId),
             row('Room name', room.title),
-            row('Room level', 'Lv${room.hostLevel}'),
+            StreamBuilder<WalletModel?>(
+              stream: room.hostUid.isEmpty || room.hostUid == state.authUid
+                  ? null
+                  : state.economyService.walletStream(room.hostUid),
+              builder: (_, snapshot) => row(
+                'Room level',
+                'Lv${room.hostUid == state.authUid ? state.senderLevel : state.senderLevelForWallet(snapshot.data)}',
+              ),
+            ),
             row('Room country', room.country),
             const SizedBox(height: 14),
             row(
@@ -126,9 +135,14 @@ class RoomInformationScreen extends StatelessWidget {
                   m.nickname,
                   style: const TextStyle(color: Colors.white),
                 ),
-                subtitle: Text(
-                  '${m.country} • Lv${m.level}${m.seatIndex >= 0 ? ' • Seat ${m.seatIndex + 1}' : ''}',
-                  style: const TextStyle(color: Colors.white60),
+                subtitle: StreamBuilder<WalletModel?>(
+                  stream: m.uid.isEmpty || m.uid == state.authUid
+                      ? null
+                      : state.economyService.walletStream(m.uid),
+                  builder: (_, snapshot) => Text(
+                    '${m.country} • Lv${m.uid == state.authUid ? state.senderLevel : state.senderLevelForWallet(snapshot.data)}${m.seatIndex >= 0 ? ' • Seat ${m.seatIndex + 1}' : ''}',
+                    style: const TextStyle(color: Colors.white60),
+                  ),
                 ),
               ),
             ),

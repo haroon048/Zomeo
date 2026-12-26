@@ -396,7 +396,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                 if (_target != null) ...[
                   const SizedBox(height: 12),
                   Text(
-                    '${_target!.nickname} • ID ${_target!.zomeoId.isEmpty ? _target!.uid : _target!.zomeoId} • ${_target!.country} • Lv${_target!.level}',
+                    '${_target!.nickname} • ID ${_target!.zomeoId.isEmpty ? _target!.uid : _target!.zomeoId} • ${_target!.country}',
                     style: AppTheme.body(
                       14,
                       color: AppTheme.champagne,
@@ -1749,17 +1749,51 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                                 'the ID will change in real time.',
                           );
                           if (!ok || !mounted) return;
-                          await _run(
-                            () => _service.assignLevels(
+                          setState(() => _busy = true);
+                          try {
+                            await _service.assignLevels(
                               manager: manager,
                               target: target,
                               sendingLevel: sending,
                               receivingLevel: receiving,
                               config: state.appConfig,
-                            ),
-                            'Level assigned: Sending LV$sending, '
-                            'Receiving LV$receiving.',
-                          );
+                            );
+                            if (!mounted) return;
+                            // Clear the selection so the panel only
+                            // shows the live current level read back
+                            // from the wallet, never a preview that
+                            // looks applied before it really is.
+                            setState(() {
+                              _assignSendingLevel = null;
+                              _assignReceivingLevel = null;
+                            });
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'Level assigned: Sending LV$sending, '
+                                  'Receiving LV$receiving.',
+                                ),
+                              ),
+                            );
+                          } catch (e) {
+                            if (!mounted) return;
+                            setState(() {
+                              _assignSendingLevel = null;
+                              _assignReceivingLevel = null;
+                            });
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  friendlyErrorText(
+                                    'Level could not be assigned',
+                                    e,
+                                  ),
+                                ),
+                              ),
+                            );
+                          } finally {
+                            if (mounted) setState(() => _busy = false);
+                          }
                         },
                 ),
               ],

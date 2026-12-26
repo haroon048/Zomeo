@@ -169,7 +169,7 @@ class RankingsScreen extends StatelessWidget {
               context,
               index,
               wallet.nickname,
-              '${wallet.country} • Lv ${wallet.level}',
+              '${wallet.country} • Lv ${field == 'totalGiftSent' ? state.senderLevelForWallet(wallet) : state.receiverLevelForWallet(wallet)}',
               value,
               vipTier: wallet.vipTier,
               uid: wallet.uid,
