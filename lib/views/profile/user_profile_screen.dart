@@ -8,6 +8,7 @@ import '../../models/app_user.dart';
 import '../../models/moment_model.dart';
 import '../../models/relationship_model.dart';
 import '../../models/room_model.dart';
+import '../../models/store_item.dart';
 import '../../models/user_profile.dart';
 import '../../models/wallet_model.dart';
 import '../../providers/app_state.dart';
@@ -17,6 +18,7 @@ import '../../services/relationship_service.dart';
 import '../../services/social_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
+import '../../widgets/decoration_frame.dart';
 import '../../widgets/golden_id_badge.dart';
 import '../../widgets/vip_decor.dart';
 import '../../widgets/gold_button.dart';
@@ -144,11 +146,17 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       overlayOpen = false;
       navigator.pop(); // entering overlay
       if (room == null) {
-        AppPopup.show(context, 'A personal room has not been created for ${user.name} yet.');
+        AppPopup.show(
+          context,
+          'A personal room has not been created for ${user.name} yet.',
+        );
         return;
       }
       if (room.locked && room.hostUid != state.authUid) {
-        AppPopup.show(context, 'This room is locked; you need an invite from the host.');
+        AppPopup.show(
+          context,
+          'This room is locked; you need an invite from the host.',
+        );
         return;
       }
       state.enterRoomModel(room);
@@ -167,7 +175,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           ),
         );
       } else {
-        AppPopup.show(context, state.backendError ?? 'Could not open the room.');
+        AppPopup.show(
+          context,
+          state.backendError ?? 'Could not open the room.',
+        );
       }
     } catch (_) {
       if (overlayOpen && mounted) navigator.pop();
@@ -457,13 +468,19 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                                   try {
                                     await state.toggleFollowUid(profile!.uid);
                                     if (context.mounted) {
-                                      AppPopup.show(context, following
-                                                ? 'Unfollowed'
-                                                : 'Following ${user.name}');
+                                      AppPopup.show(
+                                        context,
+                                        following
+                                            ? 'Unfollowed'
+                                            : 'Following ${user.name}',
+                                      );
                                     }
                                   } catch (_) {
                                     if (context.mounted) {
-                                      AppPopup.show(context, 'Follow update failed.');
+                                      AppPopup.show(
+                                        context,
+                                        'Follow update failed.',
+                                      );
                                     }
                                   }
                                 },
@@ -937,7 +954,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                   snapshot.connectionState,
                   snapshot.hasError,
                 ),
-                1 => _dressTab(context, isOwn),
+                1 => _dressTab(context, isOwn, user),
                 2 => _medalTab(context, user, isOwn),
                 _ =>
                   profile == null
@@ -1021,63 +1038,249 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     );
   }
 
-  Widget _dressTab(BuildContext context, bool isOwn) {
-    final equipped = <(String, String)>[
-      ('Frame', profile?.equippedFrameId ?? ''),
-      ('Seat frame', profile?.equippedSeatFrameId ?? ''),
-      ('Mic wave', profile?.equippedMicWaveId ?? ''),
-      ('Vehicle', profile?.equippedVehicleId ?? ''),
+  Widget _dressTab(BuildContext context, bool isOwn, AppUser user) {
+    final p = profile;
+    final cards = <Widget>[
+      _dressCard(
+        label: 'Frame',
+        name: _frameName(user),
+        preview: _framePreview(user),
+      ),
+      _dressCard(
+        label: 'Seat frame',
+        name: _itemName(p?.equippedSeatFrameId ?? ''),
+        preview: _seatPreview(user, p?.equippedSeatFrameId ?? ''),
+      ),
+      _dressCard(
+        label: 'Mic wave',
+        name: _itemName(p?.equippedMicWaveId ?? ''),
+        preview: _itemPreview(
+          user,
+          p?.equippedMicWaveId ?? '',
+          'Mic Wave',
+          Icons.graphic_eq_rounded,
+        ),
+      ),
+      _dressCard(
+        label: 'Vehicle',
+        name: _itemName(p?.equippedVehicleId ?? ''),
+        preview: _itemPreview(
+          user,
+          p?.equippedVehicleId ?? '',
+          'Car',
+          Icons.directions_car_rounded,
+        ),
+      ),
+      _dressCard(
+        label: 'Entry',
+        name: _itemName(p?.equippedEntryId ?? ''),
+        preview: _itemPreview(
+          user,
+          p?.equippedEntryId ?? '',
+          'Entry',
+          Icons.celebration_rounded,
+        ),
+      ),
+      _dressCard(
+        label: 'Tags',
+        name: (p?.tags.isNotEmpty ?? false)
+            ? p!.tags.join(', ')
+            : 'Not equipped',
+        preview: _tagsPreview(p?.tags ?? const []),
+      ),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final (label, id) in equipped)
-          Container(
-            margin: const EdgeInsets.only(bottom: 10),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-            decoration: BoxDecoration(
-              color: AppTheme.card.withValues(alpha: 0.92),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppTheme.gold.withValues(alpha: 0.45)),
-              boxShadow: AppTheme.cardShadow,
-            ),
-            child: Row(
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final columns = constraints.maxWidth >= 300 ? 2 : 1;
+            final width = (constraints.maxWidth - (columns - 1) * 10) / columns;
+            return Wrap(
+              spacing: 10,
+              runSpacing: 10,
               children: [
-                const Icon(
-                  Icons.checkroom_outlined,
-                  color: AppTheme.violet,
-                  size: 22,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    label,
-                    style: AppTheme.body(14.5, weight: FontWeight.w700),
-                  ),
-                ),
-                Flexible(
-                  child: Text(
-                    EconomyCatalog.storeItemById(id)?.name ?? 'Not equipped',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTheme.body(
-                      13.5,
-                      weight: FontWeight.w600,
-                      color: AppTheme.muted,
-                    ),
-                  ),
-                ),
+                for (final card in cards) SizedBox(width: width, child: card),
               ],
-            ),
-          ),
-        if (isOwn)
+            );
+          },
+        ),
+        if (isOwn) ...[
+          const SizedBox(height: 12),
           GoldButton(
             label: 'Open My dress',
             onPressed: () => Navigator.of(
               context,
             ).push(MaterialPageRoute(builder: (_) => const MyDressScreen())),
           ),
+        ],
       ],
+    );
+  }
+
+  Widget _dressCard({
+    required String label,
+    required String name,
+    required Widget preview,
+  }) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
+      decoration: BoxDecoration(
+        color: AppTheme.card.withValues(alpha: 0.92),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppTheme.gold.withValues(alpha: 0.45)),
+        boxShadow: AppTheme.cardShadow,
+      ),
+      child: Column(
+        children: [
+          SizedBox(
+            height: 116,
+            child: Center(
+              child: FittedBox(fit: BoxFit.scaleDown, child: preview),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTheme.body(
+              12,
+              weight: FontWeight.w700,
+              color: AppTheme.muted,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            name,
+            maxLines: 1,
+            textAlign: TextAlign.center,
+            overflow: TextOverflow.ellipsis,
+            style: AppTheme.body(13.5, weight: FontWeight.w800),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _itemName(String id) {
+    if (id.isEmpty) return 'Not equipped';
+    return EconomyCatalog.storeItemById(id)?.name ??
+        id
+            .split('-')
+            .where((part) => part.isNotEmpty)
+            .map(
+              (part) =>
+                  '${part[0].toUpperCase()}${part.substring(1).toLowerCase()}',
+            )
+            .join(' ');
+  }
+
+  String _frameName(AppUser user) {
+    if (user.equippedFrameId.isNotEmpty) {
+      return _itemName(user.equippedFrameId);
+    }
+    if (user.svipTier > 0) return 'SVIP ${user.svipTier} frame';
+    if (user.vipTier > 0) return 'VIP ${user.vipTier} frame';
+    return 'Not equipped';
+  }
+
+  Widget _emptyPreview(IconData icon) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 62,
+          height: 62,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: AppTheme.bg.withValues(alpha: 0.55),
+            border: Border.all(color: AppTheme.gold.withValues(alpha: 0.35)),
+          ),
+          child: Icon(
+            icon,
+            size: 28,
+            color: AppTheme.muted.withValues(alpha: 0.8),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Not equipped',
+          style: AppTheme.body(
+            12,
+            weight: FontWeight.w600,
+            color: AppTheme.muted,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _framePreview(AppUser user) {
+    if (user.equippedFrameId.isEmpty &&
+        user.vipTier <= 0 &&
+        user.svipTier <= 0) {
+      return _emptyPreview(Icons.crop_square_rounded);
+    }
+    return AvatarWidget(
+      user: user,
+      size: 68,
+      framed: true,
+      profileMode: true,
+      frameId: user.equippedFrameId,
+    );
+  }
+
+  Widget _seatPreview(AppUser user, String id) {
+    if (id.isEmpty) return _emptyPreview(Icons.event_seat_rounded);
+    if (AnimatedDecorationFrame.isSuppliedFrame(id)) {
+      return AvatarWidget(
+        user: user,
+        size: 72,
+        framed: true,
+        seatMode: true,
+        frameId: id,
+      );
+    }
+    return _itemPreview(user, id, 'Seat Frame', Icons.event_seat_rounded);
+  }
+
+  Widget _itemPreview(
+    AppUser user,
+    String id,
+    String category,
+    IconData emptyIcon,
+  ) {
+    if (id.isEmpty) return _emptyPreview(emptyIcon);
+    final item =
+        EconomyCatalog.storeItemById(id) ??
+        StoreItem(
+          id: id,
+          name: _itemName(id),
+          price: 0,
+          category: category,
+          icon: emptyIcon,
+          colors: const [AppTheme.gold, AppTheme.gold2],
+        );
+    return DecorationPreview(
+      item: item,
+      sampleAvatar: AvatarWidget(user: user, size: 46),
+    );
+  }
+
+  Widget _tagsPreview(List<String> tags) {
+    if (tags.isEmpty) return _emptyPreview(Icons.local_offer_rounded);
+    return SizedBox(
+      width: 150,
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          for (final tag in tags.take(4)) RoleTagPill(label: tag, height: 30),
+        ],
+      ),
     );
   }
 
@@ -1156,11 +1359,17 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     reason: 'Inappropriate behavior',
                   );
                   if (context.mounted) {
-                    AppPopup.show(context, 'Report sent. Thanks for keeping Mini Voice Party safe.');
+                    AppPopup.show(
+                      context,
+                      'Report sent. Thanks for keeping Mini Voice Party safe.',
+                    );
                   }
                 } catch (error) {
                   if (context.mounted) {
-                    AppPopup.show(context, friendlyErrorText('Report could not send', error));
+                    AppPopup.show(
+                      context,
+                      friendlyErrorText('Report could not send', error),
+                    );
                   }
                 }
               },
