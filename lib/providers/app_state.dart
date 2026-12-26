@@ -3878,6 +3878,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (currentRoom?.id == leaving?.id && session == _roomSession) {
       currentRoom = null;
       roomMembers = [];
+      roomChat = [];
+      _pendingRoomChat.clear();
+      _localSentRoomMessageIds.clear();
+      _roomChatBaselineIds = null;
+      _roomChatSessionStart = null;
+      _lastRawMembers = [];
+      _memberSeatFirstSeen.clear();
       roomChatMuted = false;
       inRoom = false;
       roomMinimised = false;
@@ -5264,6 +5271,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         isMe: true,
         avatarUrl: myProfile!.avatarUrl,
         vipTier: vipTier,
+        svipTier: svipTier,
+        level: senderLevel,
+        goldenId: myProfile!.goldenId,
+        senderZomeoId: myProfile!.zomeoId,
+        senderTags: myProfile!.tags,
         equippedFrameId: myProfile!.equippedFrameId,
         replyToId: replyTo?.id ?? '',
         replyToSender: replyTo?.sender ?? '',
@@ -5277,6 +5289,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       _pendingRoomChat.add(pending);
       roomChat = [...roomChat, pending];
       notifyListeners();
+      final sendSession = _roomSession;
       roomService
           .sendMessage(
             roomId: room.id,
@@ -5289,13 +5302,18 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
             replyToText: replyTo == null
                 ? ''
                 : (replyTo.imageUrl.isNotEmpty ? 'Photo' : replyTo.text),
+            knownConfig: appConfig,
           )
           .catchError((Object error) {
             _pendingRoomChat.removeWhere((m) => m.id == messageId);
             roomChat = roomChat.where((m) => m.id != messageId).toList();
-            backendError = error is RoomChatMutedException
-                ? error.message
-                : friendlyErrorText('Message could not send', error);
+            // A failure from the previous room must not banner
+            // over the room the user has since switched to.
+            if (sendSession == _roomSession && currentRoom?.id == room.id) {
+              backendError = error is RoomChatMutedException
+                  ? error.message
+                  : friendlyErrorText('Message could not send', error);
+            }
             notifyListeners();
           });
       return;
@@ -5341,12 +5359,18 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         imageUrl: imageUrl,
         avatarUrl: myProfile!.avatarUrl,
         vipTier: vipTier,
+        svipTier: svipTier,
+        level: senderLevel,
+        goldenId: myProfile!.goldenId,
+        senderZomeoId: myProfile!.zomeoId,
+        senderTags: myProfile!.tags,
         equippedFrameId: myProfile!.equippedFrameId,
         createdAt: DateTime.now(),
       );
       _pendingRoomChat.add(pending);
       roomChat = [...roomChat, pending];
       notifyListeners();
+      final sendSession = _roomSession;
       roomService
           .sendImageMessage(
             roomId: room.id,
@@ -5358,9 +5382,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           .catchError((Object error) {
             _pendingRoomChat.removeWhere((m) => m.id == messageId);
             roomChat = roomChat.where((m) => m.id != messageId).toList();
-            backendError = error is RoomChatMutedException
-                ? error.message
-                : friendlyErrorText('Image could not send', error);
+            if (sendSession == _roomSession && currentRoom?.id == room.id) {
+              backendError = error is RoomChatMutedException
+                  ? error.message
+                  : friendlyErrorText('Image could not send', error);
+            }
             notifyListeners();
           });
       return;
@@ -5913,6 +5939,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (!canClearRoomChat) return false;
     final room = currentRoom;
     if (room?.isReal == true && myProfile != null) {
+      final session = _roomSession;
+      final previousChat = roomChat;
+      final previousPending = List<ChatMessage>.of(_pendingRoomChat);
       final welcome = roomChat
           .where((message) => message.isSystem && message.sender.isEmpty)
           .take(1)
@@ -5928,8 +5957,16 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         );
         return true;
       } catch (error) {
-        backendError = friendlyErrorText('Chat could not clear', error);
-        notifyListeners();
+        // Clear never landed: restore the chat instead of showing
+        // an empty room here while everyone else still sees it.
+        if (session == _roomSession && currentRoom?.id == room!.id) {
+          roomChat = previousChat;
+          _pendingRoomChat
+            ..clear()
+            ..addAll(previousPending);
+          backendError = friendlyErrorText('Chat could not clear', error);
+          notifyListeners();
+        }
         return false;
       }
     }

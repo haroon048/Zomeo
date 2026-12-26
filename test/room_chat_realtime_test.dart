@@ -195,4 +195,28 @@ void main() {
     expect(state, contains('_syncSeat(-1, true);'));
     expect(state, contains('_syncSeat(seat, true);'));
   });
+
+  test('send path has no pre-read latency, identity rides the message', () {
+    final service = File('lib/services/room_service.dart').readAsStringSync();
+    final state = File('lib/providers/app_state.dart').readAsStringSync();
+    // No member-doc pre-read and no appConfig fetch per message:
+    // write first, repair only on denial, mask from live config.
+    expect(service, isNot(contains('_ensureMemberForMessage')));
+    expect(service, contains('knownConfig'));
+    expect(state, contains('knownConfig: appConfig'));
+    // Frame/DP identity on the message doc for the receiver.
+    expect(
+      service,
+      contains("'equippedFrameId': safeEquippedId(sender.equippedFrameId)"),
+    );
+    expect(
+      service,
+      contains("'avatarUrl': Phase2Service.safeAvatarUrl(sender.avatarUrl)"),
+    );
+    // Pending echo carries full identity: no tag/level flicker.
+    expect(state, contains('senderTags: myProfile!.tags'));
+    expect(state, contains('senderZomeoId: myProfile!.zomeoId'));
+    // Chat-mute still surfaces its own message on the failure path.
+    expect(service, contains('throw const RoomChatMutedException()'));
+  });
 }

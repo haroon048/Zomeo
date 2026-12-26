@@ -1927,7 +1927,11 @@ class _RoomScreenState extends State<RoomScreen> {
         : member != null
         ? member.svipTier
         : m.svipTier;
-    final frameId = member != null ? member.equippedFrameId : m.equippedFrameId;
+    final frameId = isSelfMsg
+        ? (state.myProfile?.equippedFrameId ?? m.equippedFrameId)
+        : member != null
+        ? member.equippedFrameId
+        : m.equippedFrameId;
     final roleTags = <String>[
       if (isSelfMsg)
         ...(state.myProfile?.tags ?? const <String>[])
@@ -2054,13 +2058,13 @@ class _RoomScreenState extends State<RoomScreen> {
                                 // golden wings chip next to the DP
                                 // frame looked like a second frame.
                                 // The golden chip stays on profile.
-                                if ((m.senderZomeoId.isNotEmpty
-                                        ? m.senderZomeoId
-                                        : (member?.zomeoId ?? ''))
+                                if (((member?.zomeoId ?? '').isNotEmpty
+                                        ? member!.zomeoId
+                                        : m.senderZomeoId)
                                     .isNotEmpty) ...[
                                   const SizedBox(width: 6),
                                   Text(
-                                    'ID ${m.senderZomeoId.isNotEmpty ? m.senderZomeoId : member!.zomeoId}',
+                                    'ID ${(member?.zomeoId ?? '').isNotEmpty ? member!.zomeoId : m.senderZomeoId}',
                                     maxLines: 1,
                                     style: AppTheme.body(
                                       10.5,

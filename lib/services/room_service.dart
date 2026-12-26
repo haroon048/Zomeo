@@ -1406,37 +1406,6 @@ class RoomService {
         });
   }
 
-  Future<void> _ensureMemberForMessage({
-    required String roomId,
-    required UserProfile sender,
-    required String hostUid,
-    bool chatMessage = false,
-  }) async {
-    final memberRef = _rooms.doc(roomId).collection('members').doc(sender.uid);
-    final member = await memberRef.get();
-    if (chatMessage && member.data()?['chatMuted'] == true) {
-      throw const RoomChatMutedException();
-    }
-    final seen = member.data()?['lastSeenAt'] ?? member.data()?['updatedAt'];
-    final stale =
-        seen is Timestamp &&
-        DateTime.now().difference(seen.toDate()) > RoomMember.staleAfter;
-    if (!member.exists || member.data()?['online'] != true || stale) {
-      await joinRoom(
-        RoomModel(
-          id: roomId,
-          title: '',
-          hostId: 0,
-          hostUid: hostUid,
-          category: '',
-          country: sender.country,
-          online: 0,
-        ),
-        sender,
-      );
-    }
-  }
-
   Future<void> _writeMessageWithRepair({
     required String roomId,
     required UserProfile sender,
@@ -1449,16 +1418,32 @@ class RoomService {
     Future<void> write() => messageId.isEmpty
         ? messages.add(data)
         : messages.doc(messageId).set(data);
-    await _ensureMemberForMessage(
-      roomId: roomId,
-      sender: sender,
-      hostUid: hostUid,
-      chatMessage: chatMessage,
-    );
+    // Write first, repair only on denial. The old path read the
+    // member doc before EVERY message (a round-trip + a quota read
+    // per message) even though presence/heartbeat already keeps it
+    // online and rules enforce chat-mute/global-mute/member-online
+    // on create. That pre-read was pure send latency.
     try {
       await write();
     } on FirebaseException catch (error) {
       if (error.code != 'permission-denied') rethrow;
+      if (chatMessage) {
+        // A chat-muted sender must get the mute message, not a
+        // presence repair that still cannot send. This read only
+        // happens on the failure path now.
+        try {
+          final member = await _rooms
+              .doc(roomId)
+              .collection('members')
+              .doc(sender.uid)
+              .get();
+          if (member.data()?['chatMuted'] == true) {
+            throw const RoomChatMutedException();
+          }
+        } on RoomChatMutedException {
+          rethrow;
+        } catch (_) {}
+      }
       // Member doc missing/offline/legacy-poisoned is the usual cause:
       // repair presence (join falls back to delete+recreate) and retry.
       await joinRoom(
@@ -1483,6 +1468,11 @@ class RoomService {
           ..remove('goldenId')
           ..remove('senderTags')
           ..remove('senderZomeoId')
+          ..remove('equippedFrameId')
+          ..remove('equippedMicWaveId')
+          ..remove('equippedVehicleId')
+          ..remove('equippedEntryId')
+          ..remove('avatarUrl')
           ..remove('replyToId')
           ..remove('replyToSender')
           ..remove('replyToText');
@@ -1508,16 +1498,26 @@ class RoomService {
     String replyToId = '',
     String replyToSender = '',
     String replyToText = '',
+    AppConfig? knownConfig,
   }) async {
     var clean = text.trim();
     if (clean.isEmpty) return;
-    // Bad-word filter backstop: mask with the panel list read fresh
-    // from appConfig, even if the caller forgot to mask.
-    try {
-      final snap = await firestore.collection('appConfig').doc('global').get();
-      clean = AppConfig.fromMap(snap.data()).maskBadWords(clean);
-    } catch (_) {
-      clean = const AppConfig().maskBadWords(clean);
+    // Bad-word mask from the caller's live appConfig listener. The
+    // old path fetched appConfig/global before EVERY message: one
+    // extra round-trip and quota read of pure send latency. Only
+    // fetch when the caller has no live config.
+    if (knownConfig != null) {
+      clean = knownConfig.maskBadWords(clean);
+    } else {
+      try {
+        final snap = await firestore
+            .collection('appConfig')
+            .doc('global')
+            .get();
+        clean = AppConfig.fromMap(snap.data()).maskBadWords(clean);
+      } catch (_) {
+        clean = const AppConfig().maskBadWords(clean);
+      }
     }
     await _writeMessageWithRepair(
       roomId: roomId,
@@ -1535,6 +1535,14 @@ class RoomService {
         'senderTags': rulesTags(sender.tags),
         'senderZomeoId': sender.zomeoId,
         'svipTier': sender.svipTier.clamp(0, 5),
+        // Sender identity on the message itself: the receiver's
+        // chat card must show frame/DP even before the sender
+        // appears in their members list (or after they leave).
+        'equippedFrameId': safeEquippedId(sender.equippedFrameId),
+        'equippedMicWaveId': safeEquippedId(sender.equippedMicWaveId),
+        'equippedVehicleId': safeEquippedId(sender.equippedVehicleId),
+        'equippedEntryId': safeEquippedId(sender.equippedEntryId),
+        'avatarUrl': Phase2Service.safeAvatarUrl(sender.avatarUrl),
         'text': clean.length > 500 ? clean.substring(0, 500) : clean,
         'type': 'text',
         if (replyToSender.isNotEmpty && replyToText.isNotEmpty) ...{
@@ -1574,6 +1582,11 @@ class RoomService {
         'senderTags': rulesTags(sender.tags),
         'senderZomeoId': sender.zomeoId,
         'svipTier': sender.svipTier.clamp(0, 5),
+        'equippedFrameId': safeEquippedId(sender.equippedFrameId),
+        'equippedMicWaveId': safeEquippedId(sender.equippedMicWaveId),
+        'equippedVehicleId': safeEquippedId(sender.equippedVehicleId),
+        'equippedEntryId': safeEquippedId(sender.equippedEntryId),
+        'avatarUrl': Phase2Service.safeAvatarUrl(sender.avatarUrl),
         'text': '[Image]',
         'type': 'image',
         'imageUrl': imageUrl,
