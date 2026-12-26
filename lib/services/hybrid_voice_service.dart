@@ -35,9 +35,7 @@ class HybridVoiceService {
         _lastLiveKitError = error;
         onStatus?.call(
           VoiceStatus.error,
-          'Voice could not connect. Tap Retry voice. '
-                  '${error ?? ''}'
-              .trim(),
+          'Voice could not connect. Please tap Retry voice.',
         );
         return;
       }
@@ -115,9 +113,7 @@ class HybridVoiceService {
       _fellBack = true;
       onStatus?.call(
         VoiceStatus.error,
-        'Voice could not connect. Tap Retry voice. '
-                '${_lastLiveKitError ?? ''}'
-            .trim(),
+        'Voice could not connect. Please tap Retry voice.',
       );
       return;
     }

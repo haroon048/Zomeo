@@ -8,6 +8,7 @@ import '../../services/coin_seller_service.dart';
 import '../../services/error_text.dart';
 import '../../services/manager_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_popup.dart';
 import '../../widgets/pro_widgets.dart';
 
 /// Coin Seller Transfer Coins screen, built exactly on the design
@@ -41,8 +42,13 @@ class _TransferCoinsScreenState extends State<TransferCoinsScreen> {
   bool _busy = false;
   String? _transferKey;
   int _searchSeq = 0;
-  String _message = '';
-  bool _messageOk = false;
+
+  set _message(String value) {
+    if (value.trim().isNotEmpty && mounted) {
+      AppPopup.show(context, value);
+    }
+  }
+
   int _sellerCoins = 0;
 
   @override
@@ -71,7 +77,6 @@ class _TransferCoinsScreenState extends State<TransferCoinsScreen> {
     if (query.isEmpty) {
       setState(() {
         _message = 'Enter the recipient User ID first.';
-        _messageOk = false;
       });
       return;
     }
@@ -88,13 +93,11 @@ class _TransferCoinsScreenState extends State<TransferCoinsScreen> {
         _message = user == null
             ? 'No user was found with this ID. Check the ID and try again.'
             : '';
-        _messageOk = false;
       });
     } catch (e) {
       if (!mounted || seq != _searchSeq) return;
       setState(() {
-        _message = friendlyErrorText('Recipient could not be found', e);
-        _messageOk = false;
+        _message = friendlyErrorText('The recipient could not be loaded', e);
       });
     } finally {
       if (mounted && seq == _searchSeq) {
@@ -112,14 +115,12 @@ class _TransferCoinsScreenState extends State<TransferCoinsScreen> {
     if (recipient == null) {
       setState(() {
         _message = 'Search and select the recipient ID first.';
-        _messageOk = false;
       });
       return;
     }
     if (recipient.uid == seller.uid) {
       setState(() {
         _message = 'You cannot transfer coins to your own ID.';
-        _messageOk = false;
       });
       return;
     }
@@ -127,7 +128,6 @@ class _TransferCoinsScreenState extends State<TransferCoinsScreen> {
     if (error != null) {
       setState(() {
         _message = error;
-        _messageOk = false;
       });
       return;
     }
@@ -179,17 +179,15 @@ class _TransferCoinsScreenState extends State<TransferCoinsScreen> {
       if (!mounted) return;
       setState(() {
         _message =
-            'Done. ${_num(sale.totalCoins)} coins transferred to '
-            '${recipient.nickname} instantly.';
-        _messageOk = true;
+            '${_num(sale.totalCoins)} coins have been transferred to '
+            '${recipient.nickname}.';
         _amountController.clear();
         _noteController.clear();
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _message = friendlyErrorText('Transfer failed', e);
-        _messageOk = false;
+        _message = friendlyErrorText('Transfer could not be completed', e);
       });
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -236,7 +234,7 @@ class _TransferCoinsScreenState extends State<TransferCoinsScreen> {
                       _sellerCoins,
                       error:
                           'Coin Seller wallet could not load. '
-                          'Check connection / publish latest rules, '
+                          'Please check your connection and try again.'
                           'then reopen.',
                     );
                   }
@@ -248,25 +246,6 @@ class _TransferCoinsScreenState extends State<TransferCoinsScreen> {
                   return _balanceCard(_sellerCoins);
                 },
               ),
-              if (_message.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.all(13),
-                  decoration: _box(
-                    border: _messageOk
-                        ? AppTheme.ok.withValues(alpha: 0.7)
-                        : AppTheme.err.withValues(alpha: 0.7),
-                  ),
-                  child: Text(
-                    _message,
-                    style: AppTheme.body(
-                      13.5,
-                      weight: FontWeight.w700,
-                      color: AppTheme.champagne,
-                    ),
-                  ),
-                ),
-              ],
               const SizedBox(height: 18),
               _sectionLabel('Recipient'),
               const SizedBox(height: 10),
@@ -681,8 +660,7 @@ class _TransferCoinsScreenState extends State<TransferCoinsScreen> {
                           );
                           if (!mounted) return;
                           setState(() {
-                            _message = 'ID copied.';
-                            _messageOk = true;
+                            _message = 'The ID has been copied.';
                           });
                         },
                   child: Row(

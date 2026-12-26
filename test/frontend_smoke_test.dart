@@ -221,7 +221,7 @@ void main() {
     expect(Phase2Service.clampText('abcdef', 3), 'abc');
     expect(
       friendlyErrorText('Message could not send', StateError('boom')),
-      contains('boom'),
+      'Message could not be sent. Please try again in a moment.',
     );
   });
 

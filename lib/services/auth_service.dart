@@ -77,7 +77,7 @@ class AuthService {
     if (idToken == null || idToken.isEmpty) {
       throw FirebaseAuthException(
         code: 'google-id-token-missing',
-        message: 'Google sign-in did not return a token. Please try again.',
+        message: 'Google sign-in could not be completed. Please try again.',
       );
     }
     final credential = GoogleAuthProvider.credential(idToken: idToken);
@@ -100,9 +100,7 @@ class AuthService {
       case LoginStatus.operationInProgress:
         throw FirebaseAuthException(
           code: 'facebook-login-failed',
-          message:
-              result.message ??
-              'Facebook sign-in failed. Please try again later.',
+          message: 'Facebook sign-in could not be completed. Please try again.',
         );
       case LoginStatus.success:
         break;
@@ -111,15 +109,13 @@ class AuthService {
     if (token == null || token.tokenString.isEmpty) {
       throw FirebaseAuthException(
         code: 'facebook-token-missing',
-        message: 'Facebook sign-in did not return a token. Please try again.',
+        message: 'Facebook sign-in could not be completed. Please try again.',
       );
     }
     if (token is LimitedToken) {
       throw FirebaseAuthException(
         code: 'facebook-limited-login',
-        message:
-            'Facebook limited login is not supported yet. '
-            'Please use Google or email instead.',
+        message: 'Please continue with Google or email.',
       );
     }
     final credential = FacebookAuthProvider.credential(token.tokenString);
@@ -379,7 +375,7 @@ class AuthService {
         DateTime.now().difference(lastSignIn) > const Duration(minutes: 5)) {
       throw FirebaseAuthException(
         code: 'requires-recent-login',
-        message: 'Please log in again before destroying your account.',
+        message: 'Please sign in again before deleting your account.',
       );
     }
     await firestore.collection('users').doc(user.uid).delete();
@@ -393,11 +389,11 @@ class AuthService {
         GoogleSignInExceptionCode.canceled => 'Google sign-in was cancelled.',
         GoogleSignInExceptionCode.clientConfigurationError ||
         GoogleSignInExceptionCode.providerConfigurationError =>
-          'Google sign-in is not set up yet. Please use email for now.',
+          'Google sign-in is currently unavailable. Please use email.',
         GoogleSignInExceptionCode.interrupted ||
         GoogleSignInExceptionCode.uiUnavailable =>
-          'Google sign-in was interrupted. Please try again.',
-        _ => 'Google sign-in failed. Please try again.',
+          'Google sign-in could not be completed. Please try again.',
+        _ => 'Google sign-in could not be completed. Please try again.',
       };
     }
     if (error is FirebaseAuthException) {
@@ -417,25 +413,23 @@ class AuthService {
         case 'too-many-requests':
           return 'Too many attempts. Please wait and try again.';
         case 'network-request-failed':
-          return 'Network error. Check your internet and try again.';
+          return 'Please check your connection and try again.';
         case 'requires-recent-login':
-          return 'Please log out, log in again, then delete your account.';
+          return 'Please sign in again, then delete your account.';
         case 'operation-not-allowed':
-          return 'This sign-in method is not enabled yet.';
+          return 'This sign-in method is currently unavailable.';
         case 'account-exists-with-different-credential':
           return 'An account already exists with this email using another '
               'sign-in method. Log in with that method instead.';
         case 'facebook-login-failed':
-          return 'Facebook sign-in is not set up yet or failed. '
-              'Please use Google or email for now.';
+          return 'Facebook sign-in is currently unavailable. Please use Google or email.';
         default:
-          return error.message ?? 'Authentication failed. Please try again.';
+          return 'Sign-in could not be completed. Please try again.';
       }
     }
     if (error is FirebaseException && error.code == 'permission-denied') {
-      return 'Could not load your profile. Please try again in a little while; '
-          'if it still does not work, please send a screenshot.';
+      return 'Your profile could not be loaded. Please try again in a moment.';
     }
-    return 'Something went wrong. Please try again.';
+    return 'This could not be completed. Please try again in a moment.';
   }
 }

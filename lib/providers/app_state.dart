@@ -1964,7 +1964,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       onError: (Object error) {
         roomsLoading = false;
         roomsError =
-            'Rooms could not load. Check internet and Firestore rules.';
+            'Rooms could not load. Please check your internet connection and try again.';
         backendError = roomsError;
         notifyListeners();
       },
@@ -2659,8 +2659,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
             _membersSub = null;
             final code = error is FirebaseException ? error.code : '';
             backendError = code == 'resource-exhausted'
-                ? 'Room members could not load. Daily free limit is '
-                      'finished for today.'
+                ? 'Room members could not be loaded. Today’s service limit has been reached. Please try again later.'
                 : 'Room members could not load. Reconnecting...';
             if (code == 'permission-denied') _repairPresence();
             final delay = roomChatRetryDelay(_membersRetryAttempt, code: code);
@@ -2859,8 +2858,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
             _messagesSub = null;
             final code = error is FirebaseException ? error.code : '';
             backendError = code == 'resource-exhausted'
-                ? 'Room chat could not load. Daily free limit is '
-                      'finished for today.'
+                ? 'Room chat could not be loaded. Today’s service limit has been reached. Please try again later.'
                 : 'Room chat could not load. Reconnecting...';
             if (code == 'permission-denied') _repairPresence();
             final delay = roomChatRetryDelay(_messagesRetryAttempt, code: code);
@@ -3949,12 +3947,6 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         roomModeSaving = false;
         _pendingRoomModeKey = '';
         notifyListeners();
-        final text = error.toString();
-        if (text.contains('permission-denied') ||
-            text.contains('PERMISSION_DENIED')) {
-          return 'Room mode could not save. Publish the latest '
-              'Firestore rules, then try again.';
-        }
         return friendlyErrorText('Room mode could not save', error);
       }
       roomModeSaving = false;
@@ -4956,8 +4948,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (quotaBlockedUntil != null &&
         DateTime.now().isBefore(quotaBlockedUntil)) {
       throw const EconomyException(
-        'Daily free limit is finished for today. '
-        'Gifts will work again after the limit resets.',
+        'Gifts are unavailable right now. Today’s service limit '
+        'has been reached. Please try again later.',
       );
     }
     // Personal gift from a profile: the recipient does not need to

@@ -278,8 +278,7 @@ class _RoleBundleCreatorState extends State<RoleBundleCreator> {
             builder: (context, snapshot) {
               if (snapshot.hasError) {
                 return const Text(
-                  'Created centers could not load. Publish the latest '
-                  'Firestore rules, then reopen this center.',
+                  'Created centers could not load. Please try again in a moment.',
                   style: TextStyle(color: AppTheme.muted, fontSize: 12),
                 );
               }

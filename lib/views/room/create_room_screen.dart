@@ -351,7 +351,7 @@ class _CreateRoomSheetState extends State<CreateRoomSheet> {
       setState(() {
         _busy = false;
         _error =
-            'Room could not be created. Check internet and Firestore rules.';
+            'Room could not be created. Please check your internet connection and try again.';
       });
     }
   }

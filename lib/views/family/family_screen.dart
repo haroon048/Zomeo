@@ -89,7 +89,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                 builder: (context, familySnapshot) {
                   if (familySnapshot.hasError) {
                     return _empty(
-                      'Family could not load. Check internet and Firestore rules.',
+                      'Family could not load. Please check your internet connection and try again.',
                     );
                   }
                   if (!familySnapshot.hasData) {

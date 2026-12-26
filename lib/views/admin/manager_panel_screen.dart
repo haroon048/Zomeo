@@ -769,8 +769,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                   builder: (context, snapshot) {
                     if (snapshot.hasError) {
                       return const Text(
-                        'Ban appeals could not load. Publish the latest '
-                        'Firestore rules, then reopen this panel.',
+                        'Ban appeals could not load. Please try again in a moment.',
                         style: TextStyle(color: AppTheme.muted, fontSize: 12.5),
                       );
                     }
@@ -1099,7 +1098,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
     final isGlobalRole = AdminUser.isGlobalRole(_role);
     return _card('Panel Access — Roles (Manager / Super Admin)', [
       const Text(
-        'You do not need to do this manually in Firebase every time. Search for the user above by email / ID, select a role and country, and give access. '
+        'Search for the user above by email or ID, select a role and country, and grant access. '
         'For email search, the user must have logged in to the app at least once. You cannot change your own access from here.',
         style: TextStyle(color: Colors.white70, fontSize: 12),
       ),
@@ -1426,13 +1425,13 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
               _stat(
                 'Today gift coins',
                 data.todayBlocked
-                    ? 'Rules blocked'
+                    ? 'Unavailable'
                     : '${data.todayGiftCoins ?? 0}',
               ),
               _stat(
                 'Today gifts',
                 data.todayBlocked
-                    ? 'Rules blocked'
+                    ? 'Unavailable'
                     : '${data.todayGiftCount ?? 0}',
               ),
             ],
@@ -1446,8 +1445,8 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
       ),
       const SizedBox(height: 6),
       _note(
-        'Online counts only users inside rooms; there is no app presence collection. '
-        'Earnings for today come from giftTransactions.',
+        'Online counts users currently in rooms. '
+        'Earnings shown are for today.',
       ),
     ]);
   }
@@ -3191,9 +3190,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
           builder: (context, snapshot) {
             if (snapshot.hasError) {
               return _note(
-                'Could not load the report. Under the giftTransactions read rules, '
-                'reading is allowed only for your own gifts; manager read access still needs to be '
-                'published.',
+                'The earning report could not be loaded. Please try again in a moment.',
               );
             }
             if (!snapshot.hasData) {
@@ -3243,8 +3240,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
     return _card('Settings — Bad Words / Banner / Notice / Maintenance', [
       if (_configError)
         _note(
-          'appConfig reading is blocked by the rules; saved settings will not load here '
-          'until the rules are published.',
+          'Saved settings could not be loaded. Please try again in a moment.',
         ),
       _label('Bad words (separate with commas)'),
       _note(

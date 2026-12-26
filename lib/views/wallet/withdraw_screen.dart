@@ -481,7 +481,12 @@ class _CoinSellerConfirmSheetState extends State<_CoinSellerConfirmSheet> {
   int _feePercent = CommissionPlan.defaultWithdrawFeePercent;
   bool _searching = false;
   bool _sending = false;
-  String? _message;
+
+  set _message(String? value) {
+    if (value != null && value.trim().isNotEmpty && mounted) {
+      AppPopup.show(context, value);
+    }
+  }
 
   @override
   void initState() {
@@ -590,17 +595,6 @@ class _CoinSellerConfirmSheetState extends State<_CoinSellerConfirmSheet> {
               ),
             ],
           ),
-          if (_message != null) ...[
-            const SizedBox(height: 10),
-            Text(
-              _message!,
-              style: AppTheme.body(
-                13,
-                weight: FontWeight.w700,
-                color: const Color(0xFFEF9A9A),
-              ),
-            ),
-          ],
           if (_seller != null) ...[
             const SizedBox(height: 14),
             Container(
@@ -702,7 +696,10 @@ class _CoinSellerConfirmSheetState extends State<_CoinSellerConfirmSheet> {
       final seller = await _service.findCoinSellerById(id);
       if (!mounted) return;
       if (seller == null) {
-        setState(() => _message = 'No account found with ID $id.');
+        setState(
+          () => _message =
+              'No account was found with this ID. Please check the ID and try again.',
+        );
       } else if (seller.uid == widget.profile.uid) {
         setState(
           () => _message = 'Enter a Coin Seller ID other than your own ID.',
@@ -719,7 +716,10 @@ class _CoinSellerConfirmSheetState extends State<_CoinSellerConfirmSheet> {
     } catch (error) {
       if (!mounted) return;
       setState(
-        () => _message = friendlyErrorText('Coin Seller search failed', error),
+        () => _message = friendlyErrorText(
+          'The Coin Seller could not be loaded',
+          error,
+        ),
       );
     } finally {
       if (mounted) setState(() => _searching = false);
@@ -739,18 +739,19 @@ class _CoinSellerConfirmSheetState extends State<_CoinSellerConfirmSheet> {
     }
     setState(() => _sending = true);
     try {
-      final coins = await _service.withdrawPackage(
+      await _service.withdrawPackage(
         profile: widget.profile,
         coinSeller: seller,
         diamonds: widget.diamonds,
       );
       if (!mounted) return;
       Navigator.of(context).pop();
-      AppPopup.show(context, 'Withdraw successful. '
-            '${widget.state.formatNumber(widget.diamonds)} diamonds '
-            'withdrawn via Coin Seller ${seller.nickname} after the '
-            'Owner fee; ${widget.state.formatNumber(coins)} net coins '
-            'added to the Coin Seller wallet.');
+      AppPopup.success(
+        context,
+        'Withdrawal successful. '
+        '${widget.state.formatNumber(widget.diamonds)} diamonds have '
+        'been withdrawn through Coin Seller ${seller.nickname}.',
+      );
     } catch (error) {
       if (!mounted) return;
       setState(

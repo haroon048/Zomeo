@@ -476,7 +476,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
         try {
           await onTap();
         } catch (_) {
-          _snack('Action failed. Check admin access and rules.');
+          _snack('This action could not be completed. Please try again in a moment.');
         }
       },
       child: Text(label),

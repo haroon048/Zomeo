@@ -365,7 +365,7 @@ class _DiamondExchangeScreenState extends State<DiamondExchangeScreen> {
         diamonds: diamonds,
       );
       if (!mounted) return;
-      _snack('Done. ${state.formatNumber(added)} coins added to your balance.');
+      _snack('${state.formatNumber(added)} coins have been added to your balance.');
     } catch (error) {
       if (!mounted) return;
       _snack(friendlyErrorText('Exchange could not be completed', error));

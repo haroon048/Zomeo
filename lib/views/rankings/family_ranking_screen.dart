@@ -197,7 +197,7 @@ class FamilyRankingScreen extends StatelessWidget {
       return _empty(
         Icons.cloud_off,
         'Family could not load',
-        'Check internet and Firestore rules, then try again.',
+        'Please check your internet connection and try again.',
       );
     }
     if (!familySnapshot.hasData) {
@@ -305,7 +305,7 @@ class FamilyRankingScreen extends StatelessWidget {
                 ? _empty(
                     Icons.cloud_off,
                     'Members could not load',
-                    'Check internet and Firestore rules, then try again.',
+                    'Please check your internet connection and try again.',
                   )
                 : !memberSnapshot.hasData
                 ? const Center(

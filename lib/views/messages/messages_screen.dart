@@ -65,7 +65,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                           builder: (context, snapshot) {
                             if (snapshot.hasError) {
                               return _empty(
-                                'Chats could not load. Check internet and Firestore rules.',
+                                'Chats could not load. Please check your internet connection and try again.',
                               );
                             }
                             if (!snapshot.hasData) {

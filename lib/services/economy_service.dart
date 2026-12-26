@@ -1057,9 +1057,7 @@ class EconomyService {
     }
     if (lastDenied != null) {
       throw EconomyException(
-        'Purchase failed (${canonical.name}). '
-        'Please try again in a little while; if it still does not work, '
-        'please send a screenshot.',
+        'This purchase could not be completed. Please try again in a moment.',
       );
     }
   }
@@ -1160,8 +1158,7 @@ class EconomyService {
     } on FirebaseException catch (error) {
       if (error.code == 'permission-denied') {
         throw EconomyException(
-          'Could not equip $itemLabel. Please try again in a little while; '
-          'if it still does not work, please send a screenshot.',
+          '$itemLabel could not be equipped. Please try again in a moment.',
         );
       }
       rethrow;

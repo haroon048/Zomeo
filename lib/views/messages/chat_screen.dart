@@ -459,7 +459,7 @@ class _ChatScreenState extends State<ChatScreen> {
             child: Padding(
               padding: const EdgeInsets.all(24),
               child: Text(
-                'Chat could not load. Check internet and Firestore rules.',
+                'Chat could not load. Please check your internet connection and try again.',
                 textAlign: TextAlign.center,
                 style: AppTheme.body(13, color: AppTheme.muted),
               ),

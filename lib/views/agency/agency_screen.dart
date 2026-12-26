@@ -241,7 +241,7 @@ class _AgencyScreenState extends State<AgencyScreen> {
                     if (hostsSnap.hasError || dataSnap.hasError) ...[
                       const SizedBox(height: 12),
                       Text(
-                        'Some agency data could not load. Publish the latest Firestore rules, then reopen Agency Center.',
+                        'Some agency data could not load. Please try again in a moment.',
                         style: AppTheme.body(12.5, color: AppTheme.muted),
                       ),
                     ],
@@ -698,7 +698,7 @@ class _AgencyScreenState extends State<AgencyScreen> {
                   ? 'Claim salary to wallet'
                   : 'No salary to claim yet',
               onPressed: available > 0 && !_busy
-                  ? () => _run('Salary claimed to your wallet beans', () async {
+                  ? () => _run('Your salary has been claimed to your wallet.', () async {
                       await _agency.claimSalary(profile, hosts);
                     })
                   : null,

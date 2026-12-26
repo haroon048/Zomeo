@@ -372,12 +372,12 @@ class ManagerService {
         return '${item.name} sent and equipped on ${target.nickname}.';
       } catch (e) {
         if (item.id == 'super-admin-frame') rethrow;
-        return '${item.name} sent to ${target.nickname} inventory. '
-            'Auto-equip is blocked by the rules; the user will equip it from My Dress.';
+        return '${item.name} has been sent to ${target.nickname}. '
+            'They can equip it from My Dress.';
       }
     }
     await _syncSuperAdminAfterGrant(manager, target, item, syncSuperAdmin);
-    return '${item.name} sent to ${target.nickname} inventory.';
+    return '${item.name} has been sent to ${target.nickname}.';
   }
 
   Future<String> revokeItem({
@@ -435,8 +435,8 @@ class ManagerService {
           'updatedAt': FieldValue.serverTimestamp(),
         });
       } catch (_) {
-        return '${item.name} removed from inventory. The equipped field could not '
-            'be cleared because of the rules; it will sync as soon as the user opens the app.';
+        return '${item.name} has been removed. '
+            'It will disappear from the profile shortly.';
       }
     }
     if (syncSuperAdmin &&
@@ -527,17 +527,16 @@ class ManagerService {
       item: svip ? EconomyCatalog.svipItem(tier) : EconomyCatalog.vipItem(tier),
       days: days,
     );
-    final notes = <String>['$label added to inventory'];
+    final notes = <String>['$label has been applied'];
     try {
       await _db.collection('users').doc(target.uid).update({
         svip ? 'svipTier' : 'vipTier': tier,
         'updatedAt': FieldValue.serverTimestamp(),
       });
-      notes.add('frame+tag applied to the profile');
+      notes.add('The tag and frame have been applied to the profile');
     } catch (_) {
       notes.add(
-        'the users document tier field is blocked by the rules; '
-        'the frame+tag will sync as soon as the user opens the app',
+        'The tag and frame will appear on the profile shortly',
       );
     }
     if (frameItem != null) {
@@ -597,10 +596,10 @@ class ManagerService {
         svip ? 'svipTier' : 'vipTier': 0,
         'updatedAt': FieldValue.serverTimestamp(),
       });
-      return '$label removed; the profile frame+tag has been removed.';
+      return '$label has been removed from the profile.';
     } catch (_) {
-      return '$label removed from inventory. The profile tier field is '
-          'blocked by the rules; the frame+tag will be removed when the user opens the app.';
+      return '$label has been removed. '
+          'The tag and frame will disappear from the profile shortly.';
     }
   }
 
@@ -1597,7 +1596,7 @@ class ManagerService {
         'Only global manager can remove/transfer host, agency or BD.',
       );
     if (!['hostAgencyId', 'agencyId', 'bdId'].contains(field))
-      throw Exception('Invalid transfer field.');
+      throw Exception('This transfer could not be completed.');
     // Keep the profile tag in step with the assignment: removing
     // the host/agency/BD also removes its tag, transferring it
     // keeps (or restores) the tag.
@@ -2055,7 +2054,7 @@ class ManagerService {
     if (title != null) {
       final clean = title.trim();
       if (clean.length < 3 || clean.length > 60) {
-        throw Exception('Room name 3-60 characters ho.');
+        throw Exception('The room name must be between 3 and 60 characters.');
       }
       data['title'] = clean;
       data['titleLower'] = clean.toLowerCase();

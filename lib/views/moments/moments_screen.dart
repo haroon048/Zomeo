@@ -68,7 +68,7 @@ class MomentsScreen extends StatelessWidget {
                   if (snapshot.hasError) {
                     return _empty(
                       'Moments could not load',
-                      'Check internet and Firestore rules, then try again.',
+                      'Please check your internet connection and try again.',
                     );
                   }
                   if (!snapshot.hasData) {

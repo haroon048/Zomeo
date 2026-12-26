@@ -33,7 +33,7 @@ class BlockedScreen extends StatelessWidget {
                 builder: (context, snapshot) {
                   if (snapshot.hasError) {
                     return _empty(
-                      'Blocked list could not load. Check internet and Firestore rules.',
+                      'Blocked list could not load. Please check your internet connection and try again.',
                     );
                   }
                   if (!snapshot.hasData) {

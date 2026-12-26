@@ -5,6 +5,7 @@ import '../models/moderation_status.dart';
 import '../providers/app_state.dart';
 import '../services/auth_service.dart';
 import '../services/ban_appeal_service.dart';
+import '../services/error_text.dart';
 import '../theme/app_theme.dart';
 import '../views/auth/login_screen.dart';
 import 'app_popup.dart';
@@ -208,11 +209,7 @@ class ContactManagerSheet extends StatefulWidget {
   final String email;
   final String zomeoId;
 
-  const ContactManagerSheet({
-    super.key,
-    this.email = '',
-    this.zomeoId = '',
-  });
+  const ContactManagerSheet({super.key, this.email = '', this.zomeoId = ''});
 
   @override
   State<ContactManagerSheet> createState() => _ContactManagerSheetState();
@@ -258,15 +255,16 @@ class _ContactManagerSheetState extends State<ContactManagerSheet> {
       );
       if (!mounted) return;
       Navigator.of(context).pop();
-      AppPopup.show(context, 'Your appeal has been sent to the manager. '
-            'Please wait for the review.');
+      AppPopup.show(
+        context,
+        'Your appeal has been sent to the manager. '
+        'Please wait for the review.',
+      );
     } catch (error) {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = error is Exception
-              ? error.toString().replaceFirst('Exception: ', '')
-              : 'Could not send your appeal. Please try again.';
+          _error = friendlyErrorText('Your appeal could not be sent', error);
         });
       }
     }
@@ -346,10 +344,7 @@ class _ContactManagerSheetState extends State<ContactManagerSheet> {
                     children: [
                       Text(
                         'Contact Manager',
-                        style: AppTheme.display(
-                          18,
-                          color: AppTheme.champagne,
-                        ),
+                        style: AppTheme.display(18, color: AppTheme.champagne),
                       ),
                       Text(
                         'Send your ban appeal to the manager.',
@@ -366,10 +361,7 @@ class _ContactManagerSheetState extends State<ContactManagerSheet> {
               keyboardType: TextInputType.emailAddress,
               autocorrect: false,
               style: AppTheme.body(15, color: AppTheme.ink),
-              decoration: _decoration(
-                'Your account email',
-                Icons.mail_outline,
-              ),
+              decoration: _decoration('Your account email', Icons.mail_outline),
             ),
             const SizedBox(height: 12),
             TextField(

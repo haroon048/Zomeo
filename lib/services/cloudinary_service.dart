@@ -150,11 +150,11 @@ class CloudinaryService {
       );
     } on TimeoutException {
       throw const CloudinaryException(
-        'Music upload timed out. Check internet and try again.',
+        'Your music could not be uploaded. Please check your connection and try again.',
       );
     } catch (_) {
       throw const CloudinaryException(
-        'Music upload failed. Check internet and try again.',
+        'Your music could not be uploaded. Please check your connection and try again.',
       );
     }
     final body = await streamed.stream.bytesToString().timeout(
@@ -166,17 +166,14 @@ class CloudinaryService {
       if (value is Map<String, dynamic>) decoded = value;
     } catch (_) {}
     if (streamed.statusCode != 200) {
-      final detail = (decoded['error'] as Map?)?['message'] as String? ?? '';
-      throw CloudinaryException(
-        detail.isEmpty
-            ? 'Music upload failed (${streamed.statusCode}). Try again.'
-            : 'Music upload failed: $detail',
+      throw const CloudinaryException(
+        'Your music could not be uploaded. Please try again in a moment.',
       );
     }
     final url = decoded['secure_url'];
     if (url is String && isValidAvatarUrl(url)) return url;
     throw const CloudinaryException(
-      'Music upload did not return a valid music URL.',
+      'Your music could not be uploaded. Please try again in a moment.',
     );
   }
 
@@ -205,11 +202,11 @@ class CloudinaryService {
       );
     } on TimeoutException {
       throw CloudinaryException(
-        '$label upload timed out. Check internet and try again.',
+        'Your ${label.toLowerCase()} could not be uploaded. Please check your connection and try again.',
       );
     } catch (_) {
       throw CloudinaryException(
-        '$label upload failed. Check internet and try again.',
+        'Your ${label.toLowerCase()} could not be uploaded. Please check your connection and try again.',
       );
     }
     final body = await streamed.stream.bytesToString().timeout(timeout);
@@ -219,17 +216,16 @@ class CloudinaryService {
       if (value is Map<String, dynamic>) decoded = value;
     } catch (_) {}
     if (streamed.statusCode != 200) {
-      final detail = (decoded['error'] as Map?)?['message'] as String? ?? '';
       throw CloudinaryException(
-        detail.isEmpty
-            ? '$label upload failed (${streamed.statusCode}). Try again.'
-            : '$label upload failed: $detail',
+        'Your ${label.toLowerCase()} could not be uploaded. '
+        'Please try again in a moment.',
       );
     }
     final url = decoded['secure_url'];
     if (url is String && isValidAvatarUrl(url)) return url;
     throw CloudinaryException(
-      '$label upload did not return a valid ${label == 'Music' ? 'music' : 'image'} URL.',
+      'Your ${label.toLowerCase()} could not be uploaded. '
+      'Please try again in a moment.',
     );
   }
 }

@@ -136,8 +136,7 @@ class _ManagerRolePanelScreenState extends State<ManagerRolePanelScreen> {
             message:
                 'Your Manager tag is present, but panel access is '
                 'not synced yet. Ask the Global Manager to apply the '
-                'Manager access once more, and make sure the '
-                'latest Firestore rules are published.',
+                'Manager access once more.',
           ),
         ),
       );

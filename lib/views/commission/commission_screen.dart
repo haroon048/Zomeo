@@ -157,7 +157,7 @@ class _CommissionScreenState extends State<CommissionScreen> {
               Text(
                 snap.hasError
                     ? 'Commission wallet could not load. '
-                          'Publish the latest rules and try again.'
+                          'Please try again in a moment.'
                     : wallet == null
                     ? 'No commission yet. Gift commission will appear here '
                           'automatically.'
@@ -424,10 +424,16 @@ class _CommissionScreenState extends State<CommissionScreen> {
         canClaimOwnerPool: canClaimOwnerPool,
       );
       if (!mounted) return;
-      AppPopup.show(context, '${state.formatNumber(claimed)} commission claimed.');
+      AppPopup.success(
+        context,
+        '${state.formatNumber(claimed)} coins in commission have been claimed.',
+      );
     } catch (error) {
       if (!mounted) return;
-      AppPopup.show(context, friendlyErrorText('Commission claim failed', error));
+      AppPopup.show(
+        context,
+        friendlyErrorText('Commission could not be claimed', error),
+      );
     } finally {
       if (mounted) setState(() => _claiming = false);
     }
@@ -452,7 +458,12 @@ class _CommissionSettingsCardState extends State<CommissionSettingsCard> {
   final TextEditingController _ownerUidCtrl = TextEditingController();
   bool _loaded = false;
   bool _saving = false;
-  String? _message;
+
+  set _message(String? value) {
+    if (value != null && value.trim().isNotEmpty && mounted) {
+      AppPopup.show(context, value);
+    }
+  }
 
   @override
   void dispose() {
@@ -609,13 +620,6 @@ class _CommissionSettingsCardState extends State<CommissionSettingsCard> {
                   isDense: true,
                 ),
               ),
-              if (_message != null) ...[
-                const SizedBox(height: 10),
-                Text(
-                  _message!,
-                  style: AppTheme.body(12, color: AppTheme.muted),
-                ),
-              ],
               const SizedBox(height: 14),
               SizedBox(
                 width: double.infinity,
@@ -669,10 +673,7 @@ class _CommissionSettingsCardState extends State<CommissionSettingsCard> {
         ),
       );
       if (!mounted) return;
-      setState(
-        () => _message =
-            'Saved. New gifts will use this split; old history is unchanged.',
-      );
+      setState(() => _message = 'Commission settings have been saved.');
     } catch (error) {
       if (!mounted) return;
       setState(

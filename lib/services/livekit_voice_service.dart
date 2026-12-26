@@ -117,7 +117,10 @@ class LiveKitVoiceService {
   void _refreshStatus() {
     if (!_joined) return;
     if (_localSeated && !_localMuted && !_permissionGranted) {
-      _setStatus(VoiceStatus.permissionDenied, 'Microphone permission denied');
+      _setStatus(
+        VoiceStatus.permissionDenied,
+        'Microphone access is turned off. Please allow microphone access in your phone settings to speak.',
+      );
     } else if (_localMuted || !_localSeated) {
       _setStatus(VoiceStatus.muted);
     } else if (_tokenCanPublish == true && _publishing) {
@@ -167,7 +170,12 @@ class LiveKitVoiceService {
           '${detail.length > 140 ? detail.substring(0, 140) : detail}';
       final stillCurrent = generation == _generation;
       await stop();
-      if (stillCurrent) _setStatus(VoiceStatus.error, _lastError);
+      if (stillCurrent) {
+        _setStatus(
+          VoiceStatus.error,
+          'Voice could not connect. Please tap Retry voice.',
+        );
+      }
       return false;
     }
   }
@@ -216,7 +224,7 @@ class LiveKitVoiceService {
         _emitSpeaking();
         _setStatus(
           VoiceStatus.error,
-          'LiveKit disconnected (${event.reason?.name ?? 'unknown'})',
+          'Voice disconnected. Please tap Retry voice.',
         );
       })
       ..on<lk.ParticipantDisconnectedEvent>((event) {
@@ -443,7 +451,7 @@ class LiveKitVoiceService {
       if (!permission.isGranted) {
         _setStatus(
           VoiceStatus.permissionDenied,
-          'Microphone permission denied',
+          'Microphone access is turned off. Please allow microphone access in your phone settings to speak.',
         );
         await _syncPublish();
         return false;
@@ -479,7 +487,10 @@ class LiveKitVoiceService {
     _lastError = 'LiveKit publish update failed: $error';
     if (!_joined) return;
     if (countFailure && _publishRetryCount >= 6) {
-      _setStatus(VoiceStatus.error, 'LiveKit publish update failed');
+      _setStatus(
+        VoiceStatus.error,
+        'Voice could not connect. Please tap Retry voice.',
+      );
       return;
     }
     if (countFailure) _publishRetryCount++;

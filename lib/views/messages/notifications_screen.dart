@@ -32,7 +32,7 @@ class NotificationsScreen extends StatelessWidget {
                 builder: (context, snapshot) {
                   if (snapshot.hasError) {
                     return _empty(
-                      'Notifications could not load. Check internet and Firestore rules.',
+                      'Notifications could not load. Please check your internet connection and try again.',
                     );
                   }
                   if (!snapshot.hasData) {

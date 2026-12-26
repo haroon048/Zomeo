@@ -76,7 +76,7 @@ class _SearchScreenState extends State<SearchScreen> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'Search failed. Check internet and Firestore rules.';
+        _error = 'Search could not be completed. Please check your internet connection and try again.';
       });
     }
   }

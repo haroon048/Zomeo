@@ -134,8 +134,7 @@ class _SuperAdminPanelScreenState extends State<SuperAdminPanelScreen> {
             message:
                 'Your Super Admin tag is present, but panel access is '
                 'not synced yet. Ask the Global Manager to apply the '
-                'Super Admin tag or frame once more, and make sure the '
-                'latest Firestore rules are published.',
+                'Super Admin access once more.',
           ),
         ),
       );

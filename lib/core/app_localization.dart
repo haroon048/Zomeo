@@ -499,10 +499,10 @@ class AppStrings {
       'لا يوجد أشخاص آخرون في غرفتك الآن.',
       'Şu anda odanızda başka kimse yok.',
     ],
-    'Room admin could not update. Check internet and Firestore rules.': [
-      'کمرہ ایڈمن اپ ڈیٹ نہیں ہو سکا۔ انٹرنیٹ اور Firestore rules چیک کریں۔',
-      'تعذر تحديث مشرف الغرفة. تحقق من الإنترنت وقواعد Firestore.',
-      'Oda admini güncellenemedi. İnterneti ve Firestore kurallarını kontrol edin.',
+    'Room admin could not be updated. Please check your internet connection and try again.': [
+      'کمرہ ایڈمن اپ ڈیٹ نہیں ہو سکا۔ براہ کرم اپنا انٹرنیٹ کنکشن چیک کر کے دوبارہ کوشش کریں۔',
+      'تعذر تحديث مشرف الغرفة. يرجى التحقق من اتصالك بالإنترنت والمحاولة مرة أخرى.',
+      'Oda admini güncellenemedi. Lütfen internet bağlantınızı kontrol edip tekrar deneyin.',
     ],
     'Sign in first so the team can check your sound issue.': [
       'پہلے لاگ ان کریں تاکہ ٹیم آپ کا آواز کا مسئلہ دیکھ سکے۔',

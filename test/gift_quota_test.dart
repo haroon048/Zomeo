@@ -24,7 +24,7 @@ void main() {
     final state = File('lib/providers/app_state.dart').readAsStringSync();
     expect(state, contains("_giftQuotaBlockedUntil"));
     expect(state, contains("error.code == 'resource-exhausted'"));
-    expect(state, contains('Daily free limit is finished for today'));
+    expect(state, contains('service limit has been reached'));
   });
 
   test('always-on streams stay capped for Spark quota', () {
@@ -42,10 +42,13 @@ void main() {
     final member = File('lib/models/room_member.dart').readAsStringSync();
     expect(member, contains('staleAfter = Duration(seconds: 240)'));
     final rules = File('firestore.rules').readAsStringSync();
-    expect(rules, contains("duration.value(210, 's')"));
+    expect(rules, contains("duration.value(210,'s')"));
     expect(rules, isNot(contains("duration.value(75, 's')")));
     for (final path in ['token-server/server.js', 'functions/index.js']) {
-      expect(File(path).readAsStringSync(), contains('MEMBER_STALE_MS = 240000'));
+      expect(
+        File(path).readAsStringSync(),
+        contains('MEMBER_STALE_MS = 240000'),
+      );
     }
   });
 

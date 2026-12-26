@@ -995,7 +995,7 @@ class VoiceService {
     if (_limitReached && _localSeated && !_localMuted) {
       _setStatus(
         VoiceStatus.limit,
-        'Only $maxPublishers speakers can publish voice at once. You can still listen.',
+        'Only $maxPublishers speakers can speak at a time. You can still listen.',
       );
       return;
     }

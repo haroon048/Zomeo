@@ -155,7 +155,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         MaterialPageRoute(builder: (_) => const LoginScreen()),
                         (_) => false,
                       );
-                      AppPopup.show(context, 'Account destroyed');
+                      AppPopup.success(context, 'Your account has been deleted.');
                     } catch (error) {
                       AppPopup.show(context, AuthService.messageFor(error));
                     }
@@ -654,7 +654,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             } catch (_) {
               if (sheetContext.mounted) {
                 _message(
-                  'Room admin could not update. Check internet and Firestore rules.',
+                  'Room admin could not be updated. Please check your internet connection and try again.',
                 );
               }
             }

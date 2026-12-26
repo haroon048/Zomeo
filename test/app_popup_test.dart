@@ -5,13 +5,15 @@ import 'package:zomeo/widgets/app_popup.dart';
 void main() {
   test('detectType classifies error, warning, success and info', () {
     expect(
-      AppPopup.detectType('Transfer failed. Please try again.'),
+      AppPopup.detectType(
+        'Transfer could not be completed. Please try again in a moment.',
+      ),
       AppPopupType.error,
     );
     expect(
       AppPopup.detectType(
-        'Daily free limit is finished for today. Please try again after '
-        'the limit resets.',
+        "Today's service limit has been reached. Please try again "
+        'later.',
       ),
       AppPopupType.error,
     );
@@ -24,8 +26,9 @@ void main() {
     expect(AppPopup.detectType('Muted'), AppPopupType.info);
   });
 
-  testWidgets('popup shows title, message and close button, then queues',
-      (tester) async {
+  testWidgets('popup shows title, message and close button, then queues', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -33,8 +36,7 @@ void main() {
             builder: (context) => Column(
               children: [
                 ElevatedButton(
-                  onPressed: () =>
-                      AppPopup.success(context, 'Profile updated'),
+                  onPressed: () => AppPopup.success(context, 'Profile updated'),
                   child: const Text('one'),
                 ),
                 ElevatedButton(

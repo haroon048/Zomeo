@@ -10,6 +10,7 @@ import '../../services/coin_seller_service.dart';
 import '../../services/error_text.dart';
 import '../../services/manager_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_popup.dart';
 import '../../widgets/gold_button.dart';
 import '../../widgets/pro_widgets.dart';
 import 'transfer_coins_screen.dart';
@@ -41,7 +42,13 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
   bool _busy = false;
   String? _saleKey;
   int _searchSeq = 0;
-  String _message = '';
+
+  set _message(String value) {
+    if (value.trim().isNotEmpty && mounted) {
+      AppPopup.show(context, value);
+    }
+  }
+
   _RechargeMode _mode = _RechargeMode.pack;
   int _packIndex = 0;
   int _vipTier = 4;
@@ -96,7 +103,7 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
     } catch (e) {
       if (!mounted || seq != _searchSeq) return;
       setState(
-        () => _message = friendlyErrorText('Buyer could not be found', e),
+        () => _message = friendlyErrorText('The buyer could not be loaded', e),
       );
     } finally {
       if (mounted && seq == _searchSeq) {
@@ -189,13 +196,16 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
       if (!mounted) return;
       setState(() {
         _message =
-            'Done. ${_num(sale.totalCoins)} coins credited to '
+            '${_num(sale.totalCoins)} coins have been credited to '
             '${buyer.nickname}'
             '${sale.vipTier > 0 ? ' with VIP ${sale.vipTier}' : ''}.';
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _message = friendlyErrorText('Recharge failed', e));
+      setState(
+        () =>
+            _message = friendlyErrorText('Recharge could not be completed', e),
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -231,12 +241,14 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
       if (!mounted) return;
       setState(() {
         _message =
-            'Done. ${_num(coins)} coins moved into your Coin Seller wallet.';
+            '${_num(coins)} coins have been moved to your Coin Seller wallet.';
         _moveController.clear();
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _message = friendlyErrorText('Move failed', e));
+      setState(
+        () => _message = friendlyErrorText('Coins could not be moved', e),
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -272,11 +284,13 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
       _saleKey = null;
       if (!mounted) return;
       setState(
-        () => _message = 'Done. VIP $_vipTier applied to ${buyer.nickname}.',
+        () => _message = 'VIP $_vipTier has been applied to ${buyer.nickname}.',
       );
     } catch (e) {
       if (!mounted) return;
-      setState(() => _message = friendlyErrorText('VIP could not be given', e));
+      setState(
+        () => _message = friendlyErrorText('VIP could not be applied', e),
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -321,7 +335,7 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
                     padding: const EdgeInsets.all(14),
                     child: Text(
                       'Coin Seller wallet could not load. Check '
-                      'connection / publish latest rules, then reopen.',
+                      'connection and try again.',
                       style: AppTheme.body(
                         13.5,
                         weight: FontWeight.w700,
@@ -366,20 +380,6 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
                     ),
                   ),
                 ),
-                if (_message.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  ProCard(
-                    padding: const EdgeInsets.all(14),
-                    child: Text(
-                      _message,
-                      style: AppTheme.body(
-                        13.5,
-                        weight: FontWeight.w700,
-                        color: AppTheme.champagne,
-                      ),
-                    ),
-                  ),
-                ],
                 const SizedBox(height: 14),
                 PanelCard(
                   title: 'Find Buyer',
@@ -535,8 +535,7 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return Text(
-            'Withdrawal requests could not load. Publish the '
-            'latest Firestore rules.',
+            'Withdrawal requests could not load. Please try again in a moment.',
             style: AppTheme.body(13, color: AppTheme.muted),
           );
         }
@@ -678,8 +677,8 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
       if (!mounted) return;
       setState(
         () => _message = status == 'approved'
-            ? 'Withdrawal approved.'
-            : 'Withdrawal rejected, diamonds returned.',
+            ? 'The withdrawal has been approved.'
+            : 'The withdrawal has been rejected and the diamonds have been returned.',
       );
     } catch (error) {
       if (!mounted) return;
