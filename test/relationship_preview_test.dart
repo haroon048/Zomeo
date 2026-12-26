@@ -171,7 +171,13 @@ void main() {
     expect(assets, contains('assets/relationship/cp_moving.webp'));
     expect(assets, contains('assets/relationship/brother_moving.webp'));
     expect(assets, contains('assets/relationship/sister_moving.webp'));
-    // Equipped ID frame shows on the relationship card DP.
+    // Active CP card: supplied CP matching frame is set on BOTH
+    // DPs, above the owner's equipped joker frame.
+    expect(
+      assets.where((a) => a == 'assets/frames/cp-matching-frame.webp'),
+      hasLength(2),
+    );
+    // Brother/Sister cards keep the equipped ID frame on the DP.
     expect(assets, contains('assets/frames/joker-frame.webp'));
     // Tab cleanup: no duplicate stats/Honors/fake toggle shell.
     final tabSource = File(
@@ -198,5 +204,61 @@ void main() {
         '../zomeo-relationship-preview.png',
       ).writeAsBytes(bytes!.buffer.asUint8List());
     });
+  });
+
+  testWidgets('pending CP and brother do not force CP frame', (tester) async {
+    final owner = profile(
+      'owner',
+      'Haroon',
+      'preset-1',
+      equippedFrameId: 'joker-frame',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: Column(
+              children: [
+                RelationshipBanner(
+                  type: RelationshipType.cp,
+                  owner: owner,
+                  partner: profile('partner', 'Farisa', 'preset-5'),
+                  pending: true,
+                ),
+                RelationshipBanner(
+                  type: RelationshipType.brother,
+                  owner: owner,
+                  partner: profile('brother', 'Prince', 'preset-3'),
+                ),
+                RelationshipBanner(
+                  type: RelationshipType.cp,
+                  owner: owner,
+                  partner: null,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    final assets = tester
+        .widgetList<Image>(find.byType(Image))
+        .map((image) => (image.image as AssetImage).assetName)
+        .toList();
+    expect(assets, isNot(contains('assets/frames/cp-matching-frame.webp')));
+    expect(assets, contains('assets/frames/joker-frame.webp'));
+    // Room seat priority + both-seated rule stay in source.
+    final roomSource = File(
+      'lib/views/room/room_screen.dart',
+    ).readAsStringSync();
+    expect(roomSource, contains('cpTogether'));
+    expect(roomSource, contains('activeCpPartnerStream'));
+    // Dress tab CP frame card is live from the relationship stream.
+    final profileSource = File(
+      'lib/views/profile/user_profile_screen.dart',
+    ).readAsStringSync();
+    expect(profileSource, contains("'CP frame'"));
+    expect(profileSource, contains("frameId: 'cp-matching-frame'"));
   });
 }

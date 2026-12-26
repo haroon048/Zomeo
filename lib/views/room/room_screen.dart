@@ -72,7 +72,7 @@ class _RoomScreenState extends State<RoomScreen> {
   int _entranceVipTier = 0;
   int _entranceSvipTier = 0;
   Timer? _entranceTimer;
-  Stream<Set<String>>? _cpUidsStream;
+  Stream<Map<String, String>>? _cpPartnerStream;
 
   // Order matches AppCatalog.roomThemes (Edit room background picker).
   static const List<List<Color>> _bgGradients = [
@@ -1328,14 +1328,15 @@ class _RoomScreenState extends State<RoomScreen> {
                               ),
                             ),
                           ),
-                        StreamBuilder<Set<String>>(
+                        StreamBuilder<Map<String, String>>(
                           stream: Firebase.apps.isEmpty
                               ? null
-                              : (_cpUidsStream ??= RelationshipService()
-                                    .activeCpUidsStream()),
+                              : (_cpPartnerStream ??= RelationshipService()
+                                    .activeCpPartnerStream()),
                           builder: (context, cpSnapshot) {
-                            final cpUids = cpSnapshot.data ?? const <String>{};
-                            return _seatArea(context, state, cpUids);
+                            final cpPartners =
+                                cpSnapshot.data ?? const <String, String>{};
+                            return _seatArea(context, state, cpPartners);
                           },
                         ),
                       ],
@@ -2472,7 +2473,10 @@ class _RoomScreenState extends State<RoomScreen> {
                         await state.inviteToSeat(member, seatIndex);
                         if (context.mounted) {
                           Navigator.of(context).pop();
-                          AppPopup.show(context, 'Invite sent to ${member.nickname}');
+                          AppPopup.show(
+                            context,
+                            'Invite sent to ${member.nickname}',
+                          );
                         }
                       },
                       child: const Text('Invite'),
@@ -2772,7 +2776,11 @@ class _RoomScreenState extends State<RoomScreen> {
   /// central Boss seat (seat 1). The 15-seat chat grid keeps its
   /// exact Ayome-measured cell size; other modes reuse the same
   /// seat widget so frame/DP fit never changes.
-  Widget _seatArea(BuildContext context, AppState state, Set<String> cpUids) {
+  Widget _seatArea(
+    BuildContext context,
+    AppState state,
+    Map<String, String> cpPartners,
+  ) {
     final room = state.currentRoom;
     final count = state.seats.length;
     final width = MediaQuery.sizeOf(context).width - 12;
@@ -2782,7 +2790,7 @@ class _RoomScreenState extends State<RoomScreen> {
     Widget seatCell(int i, {double scale = 1}) {
       final seat = KeyedSubtree(
         key: _seatKeys[i],
-        child: _seat(context, state, i, cpUids),
+        child: _seat(context, state, i, cpPartners),
       );
       return SizedBox(
         width: cellW,
@@ -3172,19 +3180,26 @@ class _RoomScreenState extends State<RoomScreen> {
                               final appliedCount = effectiveCount;
                               final appliedBoss = bossSeat;
                               Navigator.of(sheetContext).pop();
-                              AppPopup.show(context, 'Applying room mode...', duration: const Duration(seconds: 3));
+                              AppPopup.show(
+                                context,
+                                'Applying room mode...',
+                                duration: const Duration(seconds: 3),
+                              );
                               final error = await state.changeRoomMode(
                                 roomMode: appliedMode,
                                 micSeatCount: appliedCount,
                                 bossSeat: appliedBoss,
                               );
                               AppPopup.dismissCurrent();
-                              AppPopup.show(context, error ??
-                                        (appliedMode == RoomModel.modeBirthday
-                                            ? 'Birthday mode applied • '
-                                                  '$appliedCount voice seats'
-                                            : 'Chat mode applied • '
-                                                  '$appliedCount mic seats'));
+                              AppPopup.show(
+                                context,
+                                error ??
+                                    (appliedMode == RoomModel.modeBirthday
+                                        ? 'Birthday mode applied • '
+                                              '$appliedCount voice seats'
+                                        : 'Chat mode applied • '
+                                              '$appliedCount mic seats'),
+                              );
                             },
                       style: FilledButton.styleFrom(
                         backgroundColor: AppTheme.gold2,
@@ -3220,7 +3235,7 @@ class _RoomScreenState extends State<RoomScreen> {
     BuildContext context,
     AppState state,
     int i, [
-    Set<String> cpUids = const {},
+    Map<String, String> cpPartners = const {},
   ]) {
     final user = i < state.seats.length ? state.seats[i] : null;
     final locked = i < state.seatLocked.length && state.seatLocked[i];
@@ -3283,9 +3298,17 @@ class _RoomScreenState extends State<RoomScreen> {
     // Client confirm (22 Dec): whichever frame is selected in
     // the store shows on the mic seat, VIP/SVIP included. Seat
     // crop keeps DP full-circle and frame inside the cell.
+    // CP frame/heart on a mic seat only when BOTH CP partners
+    // are seated together (Haroon confirmed this behaviour);
+    // a CP user alone never gets the CP frame forced on.
+    final cpPartnerUid = user == null ? null : cpPartners[user.uid];
+    final cpTogether =
+        user != null &&
+        cpPartnerUid != null &&
+        state.seats.any((seat) => seat?.uid == cpPartnerUid);
     final hasFrame =
         user != null &&
-        (cpUids.contains(user.uid) ||
+        (cpTogether ||
             user.equippedFrameId.isNotEmpty ||
             user.equippedSeatFrameId.isNotEmpty ||
             user.svipTier >= 1 ||
@@ -3304,15 +3327,15 @@ class _RoomScreenState extends State<RoomScreen> {
       // One frame at a time on a seat: the frame actually
       // equipped on the ID first (Store/official frame, then a
       // seat frame), CP matching frame only when nothing is
-      // equipped, else SVIP/VIP tier -- all in seat-crop mode.
-      // CP used to override the equipped frame, so a CP user who
-      // equipped a frame never saw it on the mic seat.
-      final isCp = cpUids.contains(user.uid);
+      // equipped AND both CP partners are seated together,
+      // else SVIP/VIP tier -- all in seat-crop mode. When an
+      // equipped frame wins, a small CP heart badge on the seat
+      // still shows the couple together (below).
       final effectiveFrameId = user.equippedFrameId.isNotEmpty
           ? user.equippedFrameId
           : user.equippedSeatFrameId.isNotEmpty
           ? user.equippedSeatFrameId
-          : isCp
+          : cpTogether
           ? 'cp-matching-frame'
           : '';
       avatarCore = AvatarWidget(
@@ -3329,7 +3352,7 @@ class _RoomScreenState extends State<RoomScreen> {
         level: speakingLevel,
       );
       if (!speaking &&
-          !isCp &&
+          !cpTogether &&
           effectiveFrameId.isEmpty &&
           user.svipTier < 1 &&
           user.vipTier < 1) {
@@ -3496,6 +3519,46 @@ class _RoomScreenState extends State<RoomScreen> {
                     ),
                   ),
                 ],
+                // CP heart nishan: both partners seated together
+                // but an equipped frame is showing, so the CP
+                // identity still reads on the seat. When the CP
+                // matching frame itself is on, its own heart art
+                // already shows and no badge is stacked.
+                if (user != null &&
+                    cpTogether &&
+                    user.equippedFrameId.isNotEmpty)
+                  Positioned(
+                    right: 0,
+                    top: 0,
+                    child: Container(
+                      width: 19,
+                      height: 19,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFFFF5E8A), Color(0xFFD81B60)],
+                        ),
+                        border: Border.all(
+                          color: const Color(0xFFFFD66B),
+                          width: 1.4,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(
+                              0xFFFF5E8A,
+                            ).withValues(alpha: 0.55),
+                            blurRadius: 7,
+                          ),
+                        ],
+                      ),
+                      child: const Icon(
+                        Icons.favorite,
+                        size: 11,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
                 if (user != null)
                   Positioned(
                     left: 2,
@@ -4642,9 +4705,12 @@ class _RoomScreenState extends State<RoomScreen> {
     if (confirmed != true || !context.mounted) return;
     final cleared = await state.clearRoomChat();
     if (!context.mounted) return;
-    AppPopup.show(context, cleared
-              ? 'Chat cleared for everyone in the room'
-              : 'Only the host or a moderator can clear the chat');
+    AppPopup.show(
+      context,
+      cleared
+          ? 'Chat cleared for everyone in the room'
+          : 'Only the host or a moderator can clear the chat',
+    );
   }
 
   void _toolAction(BuildContext context, AppState state, String label) {
@@ -4652,9 +4718,12 @@ class _RoomScreenState extends State<RoomScreen> {
     switch (label) {
       case 'Lucky bag':
         final claimed = state.claimLuckyBag();
-        AppPopup.show(context, claimed
-                  ? 'Lucky Bag opened'
-                  : 'Lucky Bag already opened in this room');
+        AppPopup.show(
+          context,
+          claimed
+              ? 'Lucky Bag opened'
+              : 'Lucky Bag already opened in this room',
+        );
       case 'Host data':
         Navigator.of(
           context,
@@ -4677,7 +4746,10 @@ class _RoomScreenState extends State<RoomScreen> {
         _playMusicSheet(context, state);
       case 'Speaker':
         state.toggleSpeaker();
-        AppPopup.show(context, state.voiceSpeakerOn ? 'Speaker on' : 'Earpiece on');
+        AppPopup.show(
+          context,
+          state.voiceSpeakerOn ? 'Speaker on' : 'Earpiece on',
+        );
       case 'Gift record':
         _giftRecordSheet(context, state);
       case '777':
@@ -4686,10 +4758,16 @@ class _RoomScreenState extends State<RoomScreen> {
         _miniGameSheet(context, state, label);
       case 'Gift effect':
         state.setToggle('giftEffect', !state.giftEffectOn);
-        AppPopup.show(context, state.giftEffectOn ? 'Gift effects on' : 'Gift effects off');
+        AppPopup.show(
+          context,
+          state.giftEffectOn ? 'Gift effects on' : 'Gift effects off',
+        );
       case 'Entry effect':
         state.setToggle('entryEffect', !state.entryEffectOn);
-        AppPopup.show(context, state.entryEffectOn ? 'Entry effects on' : 'Entry effects off');
+        AppPopup.show(
+          context,
+          state.entryEffectOn ? 'Entry effects on' : 'Entry effects off',
+        );
     }
   }
 
@@ -5037,10 +5115,13 @@ class _RoomScreenState extends State<RoomScreen> {
                                   Navigator.of(sheetContext).pop();
                                 }
                                 if (context.mounted) {
-                                  AppPopup.show(context, ok
-                                            ? 'PK started'
-                                            : state.backendError ??
-                                                  'PK could not start');
+                                  AppPopup.show(
+                                    context,
+                                    ok
+                                        ? 'PK started'
+                                        : state.backendError ??
+                                              'PK could not start',
+                                  );
                                 }
                               }
                             : null,
@@ -5215,7 +5296,10 @@ class _RoomScreenState extends State<RoomScreen> {
                       action: () async {
                         state.takeSeat(i);
                         if (seatContext.mounted) {
-                          AppPopup.show(seatContext, 'Taking the mic - allow microphone if asked');
+                          AppPopup.show(
+                            seatContext,
+                            'Taking the mic - allow microphone if asked',
+                          );
                         }
                       },
                     ),
@@ -5298,9 +5382,7 @@ class _RoomScreenState extends State<RoomScreen> {
       child: Tooltip(
         message: label,
         child: InkWell(
-          onTap: enabled
-              ? onTap
-              : () => AppPopup.show(context, reason),
+          onTap: enabled ? onTap : () => AppPopup.show(context, reason),
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 8),
             decoration: BoxDecoration(
@@ -5414,7 +5496,10 @@ class _RoomScreenState extends State<RoomScreen> {
                 onTap: () async {
                   Navigator.of(sheetContext).pop();
                   if (me == null || user.uid.isEmpty) {
-                    AppPopup.show(context, 'Open a real user profile to report.');
+                    AppPopup.show(
+                      context,
+                      'Open a real user profile to report.',
+                    );
                     return;
                   }
                   try {
@@ -5426,11 +5511,17 @@ class _RoomScreenState extends State<RoomScreen> {
                       reason: 'Inappropriate behavior',
                     );
                     if (context.mounted) {
-                      AppPopup.show(context, 'Report sent. Thanks for keeping Mini Voice Party safe.');
+                      AppPopup.show(
+                        context,
+                        'Report sent. Thanks for keeping Mini Voice Party safe.',
+                      );
                     }
                   } catch (error) {
                     if (context.mounted) {
-                      AppPopup.show(context, friendlyErrorText('Report could not send', error));
+                      AppPopup.show(
+                        context,
+                        friendlyErrorText('Report could not send', error),
+                      );
                     }
                   }
                 },
@@ -5444,7 +5535,10 @@ class _RoomScreenState extends State<RoomScreen> {
                 onTap: () async {
                   Navigator.of(sheetContext).pop();
                   if (me == null || user.uid.isEmpty) {
-                    AppPopup.show(context, 'Open a real user profile to block.');
+                    AppPopup.show(
+                      context,
+                      'Open a real user profile to block.',
+                    );
                     return;
                   }
                   try {
@@ -5454,9 +5548,12 @@ class _RoomScreenState extends State<RoomScreen> {
                       await state.phase2Service.blockUser(me, target);
                     }
                     if (context.mounted) {
-                      AppPopup.show(context, blocked
-                                ? '${user.name} unblocked'
-                                : '${user.name} blocked');
+                      AppPopup.show(
+                        context,
+                        blocked
+                            ? '${user.name} unblocked'
+                            : '${user.name} blocked',
+                      );
                     }
                   } catch (_) {
                     if (context.mounted) {
@@ -5943,10 +6040,13 @@ class _RoomScreenState extends State<RoomScreen> {
                                       targetTags: profile?.tags ?? const [],
                                     );
                                     if (!sheetContext.mounted) return;
-                                    AppPopup.show(sheetContext, error ??
-                                              (chatMuted
-                                                  ? '${user.name} can chat again.'
-                                                  : '${user.name} is muted in room chat.'));
+                                    AppPopup.show(
+                                      sheetContext,
+                                      error ??
+                                          (chatMuted
+                                              ? '${user.name} can chat again.'
+                                              : '${user.name} is muted in room chat.'),
+                                    );
                                     setSheetState(() {});
                                   },
                                   active: chatMuted,
@@ -5997,8 +6097,11 @@ class _RoomScreenState extends State<RoomScreen> {
                                     if (error == null) {
                                       Navigator.of(sheetContext).pop();
                                     }
-                                    AppPopup.show(context, error ??
-                                              '${user.name} has been removed from the room.');
+                                    AppPopup.show(
+                                      context,
+                                      error ??
+                                          '${user.name} has been removed from the room.',
+                                    );
                                   },
                                   divider: false,
                                 ),
@@ -6149,7 +6252,10 @@ class _RoomScreenState extends State<RoomScreen> {
                   onTap: () {
                     state.takeSeat(i);
                     Navigator.of(context).pop();
-                    AppPopup.show(context, 'Taking the mic - allow microphone if asked');
+                    AppPopup.show(
+                      context,
+                      'Taking the mic - allow microphone if asked',
+                    );
                   },
                 ),
                 if (isHost)
@@ -6447,7 +6553,10 @@ class _RoomScreenState extends State<RoomScreen> {
                   onTap: () {
                     state.toggleRoomLock();
                     Navigator.of(context).pop();
-                    AppPopup.show(context, state.roomLocked ? 'Room locked' : 'Room unlocked');
+                    AppPopup.show(
+                      context,
+                      state.roomLocked ? 'Room locked' : 'Room unlocked',
+                    );
                   },
                 ),
               ListTile(
@@ -6494,11 +6603,17 @@ class _RoomScreenState extends State<RoomScreen> {
                       reason: 'Inappropriate room behavior',
                     );
                     if (context.mounted) {
-                      AppPopup.show(context, 'Report sent. Thanks for keeping Mini Voice Party safe.');
+                      AppPopup.show(
+                        context,
+                        'Report sent. Thanks for keeping Mini Voice Party safe.',
+                      );
                     }
                   } catch (error) {
                     if (context.mounted) {
-                      AppPopup.show(context, friendlyErrorText('Report could not send', error));
+                      AppPopup.show(
+                        context,
+                        friendlyErrorText('Report could not send', error),
+                      );
                     }
                   }
                 },

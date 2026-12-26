@@ -1040,12 +1040,48 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 
   Widget _dressTab(BuildContext context, bool isOwn, AppUser user) {
     final p = profile;
+    // Active CP: the supplied CP matching frame belongs in Dress
+    // too, as a real image card (Haroon, 26 Dec), and it appears
+    // / disappears live with accept/remove through this stream.
+    if (p != null && p.uid.isNotEmpty && Firebase.apps.isNotEmpty) {
+      return StreamBuilder<List<RelationshipRecord>>(
+        stream: RelationshipService().relationshipsStream(p.uid),
+        builder: (context, snapshot) {
+          final hasCp = (snapshot.data ?? const <RelationshipRecord>[]).any(
+            (record) => record.type == RelationshipType.cp && record.isActive,
+          );
+          return _dressCards(context, isOwn, user, hasCp: hasCp);
+        },
+      );
+    }
+    return _dressCards(context, isOwn, user, hasCp: false);
+  }
+
+  Widget _dressCards(
+    BuildContext context,
+    bool isOwn,
+    AppUser user, {
+    required bool hasCp,
+  }) {
+    final p = profile;
     final cards = <Widget>[
       _dressCard(
         label: 'Frame',
         name: _frameName(user),
         preview: _framePreview(user),
       ),
+      if (hasCp)
+        _dressCard(
+          label: 'CP frame',
+          name: 'CP matching frame',
+          preview: AvatarWidget(
+            user: user,
+            size: 68,
+            framed: true,
+            profileMode: true,
+            frameId: 'cp-matching-frame',
+          ),
+        ),
       _dressCard(
         label: 'Seat frame',
         name: _itemName(p?.equippedSeatFrameId ?? ''),

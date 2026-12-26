@@ -56,6 +56,27 @@ class RelationshipService {
         });
   }
 
+  /// Active CP partner for every CP member: uid -> partner uid.
+  /// The room uses this so the CP frame/heart shows only when
+  /// BOTH partners are seated on mic together, never for a CP
+  /// user sitting alone.
+  Stream<Map<String, String>> activeCpPartnerStream() {
+    return _relationships
+        .where('type', isEqualTo: 'cp')
+        .limit(200)
+        .snapshots()
+        .map((snapshot) {
+          final partners = <String, String>{};
+          for (final doc in snapshot.docs) {
+            final record = RelationshipRecord.fromMap(doc.id, doc.data());
+            if (!record.isActive || record.members.length < 2) continue;
+            partners[record.members[0]] = record.members[1];
+            partners[record.members[1]] = record.members[0];
+          }
+          return partners;
+        });
+  }
+
   Stream<List<RelationshipRecord>> cpRankingStream() {
     if (!isReady) return Stream.value(const []);
     return _relationships

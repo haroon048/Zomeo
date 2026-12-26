@@ -131,8 +131,7 @@ class RelationshipBanner extends StatelessWidget {
               // Sister girls, exact video art, black keyed out,
               // watermark cropped) glowing/moving in the centre
               // between the two DPs, over the card's static centre.
-              if (!(MediaQuery.maybeOf(context)?.disableAnimations ??
-                  false))
+              if (!(MediaQuery.maybeOf(context)?.disableAnimations ?? false))
                 Positioned(
                   left: width / 2 - width * d.movingWidth / 2,
                   top:
@@ -149,9 +148,10 @@ class RelationshipBanner extends StatelessWidget {
                     ),
                   ),
                 ),
-              // DPs above the card artwork so each ID's equipped
-              // frame shows whole around the DP, not hidden under
-              // the card art.
+              // DPs above the card artwork so the frame (CP
+              // matching frame on an active CP card, otherwise
+              // each ID's equipped frame) shows whole around the
+              // DP, not hidden under the card art.
               _dp(owner, null, d.leftCx * width, d.cy * height, hole),
               _dp(
                 partner,
@@ -204,8 +204,8 @@ class RelationshipBanner extends StatelessWidget {
                   size: size * 0.42,
                 ),
               )
-            // The equipped frame on each ID shows here too, around
-            // the DP inside the card's own circle. AvatarWidget
+            // The frame on each ID shows here too, around the DP
+            // inside the card's own circle. AvatarWidget
             // size is the DP diameter; the OverflowBox gives the
             // frame art its full 1.62x box so it is not shrunk
             // into the hole. No frame equipped: plain DP / tier
@@ -217,6 +217,18 @@ class RelationshipBanner extends StatelessWidget {
                   user: relationshipAppUser(profile),
                   size: size,
                   framed: true,
+                  // CP card/profile banner: the supplied CP
+                  // matching frame is set on BOTH DPs, above any
+                  // equipped frame (Haroon, 26 Dec: relationship
+                  // mein CP walay frame set nahi kiya). Only for
+                  // an accepted CP with a real partner; pending
+                  // or empty slot keeps the equipped frame, and
+                  // Brother/Sister keep their own equipped frame
+                  // plus their exact centre emblem.
+                  frameId:
+                      type == RelationshipType.cp && partner != null && !pending
+                      ? 'cp-matching-frame'
+                      : null,
                 ),
               ),
       ),
