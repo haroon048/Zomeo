@@ -586,15 +586,15 @@ class RoomService {
   /// what the other phone renders on the seat.
   static List<Map<String, dynamic>> decorFieldGroups(UserProfile profile) => [
     {
+      'equippedFrameId': safeEquippedId(profile.equippedFrameId),
+      'equippedSeatFrameId': safeEquippedId(profile.equippedSeatFrameId),
+      'updatedAt': FieldValue.serverTimestamp(),
+    },
+    {
       // Name/level rename while seated must reach other phones'
       // seat/chat, not only after rejoining the room.
       'nickname': Phase2Service.safeName(profile.nickname),
       'level': profile.level.clamp(1, 100),
-    },
-    {
-      'equippedFrameId': safeEquippedId(profile.equippedFrameId),
-      'equippedSeatFrameId': safeEquippedId(profile.equippedSeatFrameId),
-      'updatedAt': FieldValue.serverTimestamp(),
     },
     {
       'vipTier': profile.vipTier.clamp(0, 8),
