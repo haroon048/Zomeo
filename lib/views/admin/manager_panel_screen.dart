@@ -36,6 +36,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
   final _bdCtrl = TextEditingController();
   final _newIdCtrl = TextEditingController();
   final _coinsCtrl = TextEditingController();
+  final _rechargeCtrl = TextEditingController();
   final _roomTitleCtrl = TextEditingController();
   final _roomAnnouncementCtrl = TextEditingController();
   final _roomBgCtrl = TextEditingController();
@@ -70,6 +71,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
   bool _levelReceiving = false;
   int _levelTier = 2;
   int? _assignSendingLevel;
+  int? _rechargeDollars;
   int? _assignReceivingLevel;
   bool _entryEnabled = true;
   bool _levelEntryEnabled = true;
@@ -153,6 +155,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
       _bdCtrl,
       _newIdCtrl,
       _coinsCtrl,
+      _rechargeCtrl,
       _roomTitleCtrl,
       _roomAnnouncementCtrl,
       _roomBgCtrl,
@@ -268,6 +271,8 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
       _target = user;
       _assignSendingLevel = null;
       _assignReceivingLevel = null;
+      _rechargeDollars = null;
+      _rechargeCtrl.clear();
       _tags
         ..clear()
         ..addAll(user.tags);
@@ -416,6 +421,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
               ]),
               _userActionsCard(manager),
               if (manager.isGlobalManager) _assignLevelCard(manager, state),
+              if (manager.isGlobalManager) _rechargeCard(manager),
               if (manager.isGlobalManager) _panelAccessCard(manager),
               _card('Tag & Frame Powers (All Tags + Frames)', [
                 // Exact supplied tag artwork tiles (Assistant, Coin
@@ -1635,6 +1641,232 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
   /// searched ID. All levels 0-70 are shown; tapping Apply sets
   /// the ID's Exp to that level and the badge updates on the ID
   /// in real time (profile, Me, seat, chat, Fans).
+
+  String _fmtCoins(int value) {
+    final text = '$value';
+    final buffer = StringBuffer();
+    for (var i = 0; i < text.length; i++) {
+      if (i > 0 && (text.length - i) % 3 == 0) buffer.write(',');
+      buffer.write(text[i]);
+    }
+    return buffer.toString();
+  }
+
+  /// Recharge / Send (Global Manager only): search an ID above,
+  /// select dollars, Send. The ID gets the Coin Seller portal
+  /// (Coin Seller Panel row in its Me menu) and dollars x 40,000
+  /// coins in its separate Coin Seller wallet. No payment is
+  /// taken in the app; send only after payment is confirmed
+  /// outside the app.
+  Widget _rechargeCard(AdminUser manager) {
+    final target = _target;
+    final custom = int.tryParse(_rechargeCtrl.text.trim());
+    final dollars = custom ?? _rechargeDollars ?? 0;
+    final coins = ManagerService.rechargeCoinsForDollars(dollars);
+    final valid = dollars >= 1 && dollars <= ManagerService.rechargeMaxDollars;
+    final alreadySeller =
+        target != null &&
+        target.tags.any(
+          (t) =>
+              t.trim().toLowerCase() == 'coin seller' ||
+              t.trim().toLowerCase() == 'coin seller vip',
+        );
+    return _card('Recharge / Send — Coin Seller Portal', [
+      _note(
+        'Search for a user ID above first, then select the '
+        'recharge dollars and tap Send. Rate: 1 Dollar = 40,000 '
+        'Coins. Send opens the Coin Seller portal on that ID '
+        '(Coin Seller Panel in its Me menu) and adds the coins '
+        'to its separate Coin Seller wallet. The personal wallet '
+        'is not touched. No payment is taken in the app — send '
+        'only after payment is confirmed outside the app.',
+      ),
+      const SizedBox(height: 10),
+      if (target == null)
+        _note('No ID searched yet.')
+      else
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: AppTheme.bg.withValues(alpha: 0.45),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: AppTheme.selection.withValues(alpha: 0.30),
+            ),
+          ),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 24,
+                backgroundColor: AppTheme.card2,
+                backgroundImage: target.avatarUrl.isEmpty
+                    ? null
+                    : NetworkImage(target.avatarUrl),
+                child: target.avatarUrl.isEmpty
+                    ? const Icon(Icons.person, color: AppTheme.champagne)
+                    : null,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      target.nickname,
+                      style: AppTheme.body(
+                        15,
+                        color: AppTheme.champagne,
+                        weight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      'ID ${target.zomeoId.isEmpty ? target.uid : target.zomeoId}',
+                      style: AppTheme.body(12, color: Colors.white70),
+                    ),
+                    Text(
+                      alreadySeller
+                          ? 'Coin Seller portal is already open on this ID.'
+                          : 'Coin Seller portal will open on this ID.',
+                      style: AppTheme.body(
+                        12,
+                        color: AppTheme.selection,
+                        weight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      const SizedBox(height: 12),
+      _label('Recharge amount (Dollar)'),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final amount in ManagerService.rechargeQuickDollars)
+            GestureDetector(
+              onTap: _busy
+                  ? null
+                  : () => setState(() {
+                      _rechargeDollars = amount;
+                      _rechargeCtrl.clear();
+                    }),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: custom == null && _rechargeDollars == amount
+                      ? AppTheme.selection
+                      : AppTheme.card2,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: custom == null && _rechargeDollars == amount
+                        ? AppTheme.selection
+                        : AppTheme.line,
+                  ),
+                ),
+                child: Text(
+                  '\$$amount',
+                  style: TextStyle(
+                    color: custom == null && _rechargeDollars == amount
+                        ? const Color(0xFF2A1503)
+                        : Colors.white,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+      const SizedBox(height: 10),
+      TextField(
+        controller: _rechargeCtrl,
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        onChanged: (_) => setState(() {}),
+        style: const TextStyle(color: Colors.white),
+        decoration: InputDecoration(
+          hintText: 'Or type custom dollars, for example 25',
+          hintStyle: const TextStyle(color: AppTheme.muted),
+          filled: true,
+          fillColor: AppTheme.bg.withValues(alpha: 0.45),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide(
+              color: AppTheme.selection.withValues(alpha: 0.30),
+            ),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide(
+              color: AppTheme.selection.withValues(alpha: 0.30),
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(height: 12),
+      Row(
+        children: [
+          const CoinIcon(size: 26),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              valid
+                  ? '\$$dollars = ${_fmtCoins(coins)} coins to the Coin Seller wallet'
+                  : 'Select dollars to see the coins.',
+              style: AppTheme.body(
+                14,
+                color: AppTheme.champagne,
+                weight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ],
+      ),
+      if (dollars > ManagerService.rechargeMaxDollars) ...[
+        const SizedBox(height: 6),
+        _note(
+          'One Send can be at most '
+          '\$${ManagerService.rechargeMaxDollars}. '
+          'Send a bigger recharge in two parts.',
+        ),
+      ],
+      const SizedBox(height: 12),
+      _goldButton(
+        'Send Recharge',
+        target == null || _busy || !valid
+            ? null
+            : () async {
+                final ok = await _confirm(
+                  'Send \$$dollars recharge?',
+                  '${_fmtCoins(coins)} coins will be added to the '
+                      'separate Coin Seller wallet of '
+                      '${target.nickname} (ID ${target.zomeoId}). '
+                      '${alreadySeller ? 'Their Coin Seller portal is already open.' : 'Their Coin Seller portal will open (Coin Seller Panel in the Me menu).'} '
+                      'Their personal wallet will not change.',
+                );
+                if (!ok || !mounted) return;
+                await _runMessage(() async {
+                  final result = await _service.rechargeCoinSellerPortal(
+                    manager: manager,
+                    target: target,
+                    dollars: dollars,
+                  );
+                  return '\$$dollars recharge sent: '
+                      '${_fmtCoins(result.coins)} coins added to the '
+                      'Coin Seller wallet of ${target.nickname}.'
+                      '${result.portalOpened ? ' Coin Seller portal opened on this ID.' : ''}';
+                });
+              },
+      ),
+    ]);
+  }
+
   Widget _assignLevelCard(AdminUser manager, AppState state) {
     final target = _target;
     return _card('Assign Level to ID — Sending / Receiving', [

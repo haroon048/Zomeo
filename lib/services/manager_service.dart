@@ -713,9 +713,7 @@ class ManagerService {
     final removedTags = target.tags
         .map((t) => t.trim().toLowerCase())
         .toSet()
-        .difference(
-          effectiveTags.map((t) => t.trim().toLowerCase()).toSet(),
-        );
+        .difference(effectiveTags.map((t) => t.trim().toLowerCase()).toSet());
     await _db.collection('users').doc(target.uid).update({
       'tags': cleanTags(effectiveTags),
       'agencyId': removedTags.contains('agency') ? '' : agencyId.trim(),
@@ -1133,6 +1131,125 @@ class ManagerService {
         'createdAt': FieldValue.serverTimestamp(),
       });
     });
+  }
+
+  /// Exact recharge rate from the final policy sheet.
+  static const int rechargeCoinsPerDollar = 40000;
+
+  /// Abuse guard only: one Send can load at most 100,000,000
+  /// coins (the existing Coin Seller wallet cap), i.e. $2,500.
+  static const int rechargeMaxDollars = 2500;
+
+  static const List<int> rechargeQuickDollars = [
+    10,
+    50,
+    100,
+    150,
+    300,
+    500,
+    1000,
+  ];
+
+  static int rechargeCoinsForDollars(int dollars) =>
+      dollars * rechargeCoinsPerDollar;
+
+  /// Recharge / Send from the Global Manager Panel: the searched
+  /// ID gets the Coin Seller portal (Coin Seller tag, so the Me
+  /// menu shows the Coin Seller Panel row) and dollars x 40,000
+  /// coins in the separate Coin Seller wallet, in one
+  /// transaction. The personal wallet is never touched. An ID
+  /// that is already a Coin Seller keeps its portal and only the
+  /// coins are added. No payment is taken in the app; this is
+  /// the Global Manager's manual send after payment is confirmed
+  /// outside the app. Global Manager only.
+  Future<({int coins, bool portalOpened})> rechargeCoinSellerPortal({
+    required AdminUser manager,
+    required UserProfile target,
+    required int dollars,
+  }) async {
+    _requireGlobal(manager, 'send a Coin Seller recharge');
+    _scope(manager, target);
+    if (dollars < 1 || dollars > rechargeMaxDollars) {
+      throw Exception(
+        'Recharge must be between \$1 and \$$rechargeMaxDollars.',
+      );
+    }
+    final coins = rechargeCoinsForDollars(dollars);
+    final txId =
+        'coin_seller_recharge_${manager.uid}_${DateTime.now().millisecondsSinceEpoch}';
+    final profileRef = _db.collection('users').doc(target.uid);
+    final walletRef = _db.collection('coinSellerWallets').doc(target.uid);
+    final ledgerRef = _db.collection('coinSellerWalletLedger').doc(txId);
+    final notificationRef = _db
+        .collection('notifications')
+        .doc(target.uid)
+        .collection('items')
+        .doc(txId);
+    var portalOpened = false;
+    await _db.runTransaction((transaction) async {
+      // Sequential reads: parallel transaction.get calls can race
+      // on the platform channel and abort the whole send.
+      final profile = await transaction.get(profileRef);
+      final wallet = await transaction.get(walletRef);
+      if (!profile.exists) throw Exception('User ID not found.');
+      final storedTags = profile.data()?['tags'];
+      final tags = storedTags is List
+          ? storedTags.map((t) => '$t').toList()
+          : <String>[];
+      final lower = tags.map((t) => t.trim().toLowerCase()).toSet();
+      portalOpened =
+          !lower.contains('coin seller') && !lower.contains('coin seller vip');
+      if (portalOpened) {
+        transaction.update(profileRef, {
+          'tags': cleanTags([...tags, 'Coin Seller']),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+      int num_(String key) => (wallet.data()?[key] as num?)?.toInt() ?? 0;
+      final data = {
+        'uid': target.uid,
+        'coins': num_('coins') + coins,
+        'totalLoaded': num_('totalLoaded') + coins,
+        'totalSold': num_('totalSold'),
+        'lastTransactionId': txId,
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+      if (wallet.exists) {
+        transaction.update(walletRef, data);
+      } else {
+        transaction.set(walletRef, {
+          ...data,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
+      transaction.set(ledgerRef, {
+        'uid': target.uid,
+        'type': 'manager_recharge',
+        'label': 'Recharge \$$dollars by Global Manager',
+        'amountCoins': coins,
+        'relatedId': txId,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      if (target.uid != manager.uid) {
+        transaction.set(notificationRef, {
+          'recipientUid': target.uid,
+          'actorUid': manager.uid,
+          'actorName': manager.nickname.trim().isEmpty
+              ? 'Global Manager'
+              : (manager.nickname.trim().length > 40
+                    ? manager.nickname.trim().substring(0, 40)
+                    : manager.nickname.trim()),
+          'type': 'coin_seller_recharge',
+          'title': 'Coin Seller recharge received',
+          'body':
+              '\$$dollars recharge: $coins coins added to your Coin Seller wallet. Your Coin Seller portal is open in the Me menu.',
+          'relatedId': txId,
+          'read': false,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
+    });
+    return (coins: coins, portalOpened: portalOpened);
   }
 
   /// Lifetime Exp total that puts an ID exactly on [level].

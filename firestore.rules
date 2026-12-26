@@ -1614,7 +1614,7 @@ existsAfter(giftPath(nd().relatedId))
 'follow', 'moment_like', 'moment_comment', 'private_message',
 'family_join', 'family_summon', 'gift_received', 'support_reply',
 'relationship_request', 'relationship_accepted', 'agency_reward',
-'coin_recharge', 'withdrawal_request'
+'coin_recharge', 'withdrawal_request', 'coin_seller_recharge'
 ]
 && (
 nd().type != 'withdrawal_request'
@@ -1622,6 +1622,15 @@ nd().type != 'withdrawal_request'
 && getAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().relatedId)).data.uid
 == au()
 && getAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().relatedId)).data.coinSellerUid
+== recipientUid)
+)
+&& (
+nd().type != 'coin_seller_recharge'
+|| (isGlobalManager()
+&& existsAfter(coinSellerLedgerPath(nd().relatedId))
+&& getAfter(coinSellerLedgerPath(nd().relatedId)).data.type
+== 'manager_recharge'
+&& getAfter(coinSellerLedgerPath(nd().relatedId)).data.uid
 == recipientUid)
 )
 && (
@@ -2939,6 +2948,9 @@ allow create: if signedIn()
 && getAfter(walletPath(uid)).data.get('lastTransactionId', '') == nd().lastTransactionId + '_personal')
 || (isGlobalManager()
 && getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.type == 'manager_load')
+|| (isGlobalManager()
+&& getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.type == 'manager_recharge'
+&& nd().coins % 40000 == 0)
 || (getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.type == 'withdrawal_coins'
 && existsAfter(/databases/$(database)/documents/withdrawalRequests/$(getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.relatedId))
 && getAfter(/databases/$(database)/documents/withdrawalRequests/$(getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.relatedId)).data.uid == au()
@@ -2976,6 +2988,14 @@ allow update: if signedIn()
 && getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.type == 'manager_load'
 && nd().coins == od().get('coins', 0) + getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins
 && getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins >= 1
+&& getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins <= 100000000
+&& nd().totalLoaded == od().get('totalLoaded', 0) + getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins
+&& nd().totalSold == od().get('totalSold', 0))
+|| (isGlobalManager()
+&& getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.type == 'manager_recharge'
+&& nd().coins == od().get('coins', 0) + getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins
+&& getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins % 40000 == 0
+&& getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins >= 40000
 && getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins <= 100000000
 && nd().totalLoaded == od().get('totalLoaded', 0) + getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins
 && nd().totalSold == od().get('totalSold', 0))
@@ -3017,6 +3037,10 @@ allow create: if signedIn()
 || (nd().type == 'manager_load' && isGlobalManager()
 && ledgerId == nd().relatedId
 && nd().amountCoins >= 1 && nd().amountCoins <= 100000000)
+|| (nd().type == 'manager_recharge' && isGlobalManager()
+&& ledgerId == nd().relatedId
+&& nd().amountCoins % 40000 == 0
+&& nd().amountCoins >= 40000 && nd().amountCoins <= 100000000)
 || (nd().type == 'withdrawal_coins'
 && ledgerId == nd().relatedId + '_seller'
 && nd().amountCoins in [160000, 200000, 400000, 800000, 2000000, 4000000]
