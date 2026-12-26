@@ -167,6 +167,10 @@ void main() {
     expect(assets, contains('assets/relationship/cp_panel.png'));
     expect(assets, contains('assets/relationship/brother_panel.png'));
     expect(assets, contains('assets/relationship/sister_panel.png'));
+    // Supplied moving emblems glow/move in the card centre.
+    expect(assets, contains('assets/relationship/cp_moving.webp'));
+    expect(assets, contains('assets/relationship/brother_moving.webp'));
+    expect(assets, contains('assets/relationship/sister_moving.webp'));
     // Equipped ID frame shows on the relationship card DP.
     expect(assets, contains('assets/frames/joker-frame.png'));
     // Tab cleanup: no duplicate stats/Honors/fake toggle shell.

@@ -120,7 +120,14 @@ void main() {
       'lib/views/coin_seller/coin_seller_panel_screen.dart',
     ).readAsStringSync();
     expect(panel, contains('Coin Seller wallet'));
-    expect(panel, contains('Personal wallet'));
+    // Personal ID coins never show in the Coin Seller panel.
+    expect(panel, isNot(contains('Personal wallet')));
+    expect(panel, isNot(contains('personal balance')));
+    // Legacy numeric zomeoId / non-int level must not deny a sale:
+    // app mirrors the ID as text, rules compare type-safely.
+    expect(service, contains('_storedId'));
+    expect(rules, contains('storedIdText'));
+    expect(rules, contains('storedText'));
     expect(panel, contains('Load Coin Seller Wallet'));
     expect(panel, contains('CoinIcon'));
     // Transfer to a fresh ID creates the recipient wallet in the

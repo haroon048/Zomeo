@@ -117,7 +117,15 @@ return validAvatarField(data, field)
 function hasProfileTag(tag) {
 return signedIn()
 && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+&& profileData(au()).get('tags', []) is list
 && tag in profileData(au()).get('tags', []);
+}
+function storedText(data, key) {
+return data.get(key, '') is string ? data.get(key, '') : '';
+}
+function storedIdText(data, key) {
+return data.get(key, '') is string ? data.get(key, '')
+: (data.get(key, '') is int ? string(data.get(key, '')) : '');
 }
 function isAdmin() {
 return (signedIn()
@@ -2911,13 +2919,13 @@ in ['recharge', 'transfer', 'vip_grant']
 && nd().buyerUid != au()
 && exists(/databases/$(database)/documents/users/$(nd().buyerUid))
 && nd().sellerName
-== profileData(au()).get('nickname', '')
+== storedText(profileData(au()), 'nickname')
 && nd().sellerZomeoId
-== profileData(au()).get('zomeoId', '')
+== storedIdText(profileData(au()), 'zomeoId')
 && nd().buyerName
-== profileData(nd().buyerUid).get('nickname', '')
+== storedText(profileData(nd().buyerUid), 'nickname')
 && nd().buyerZomeoId
-== profileData(nd().buyerUid).get('zomeoId', '')
+== storedIdText(profileData(nd().buyerUid), 'zomeoId')
 && validCoinSellerAmounts(nd())
 && nd().createdAt == request.time
 && (

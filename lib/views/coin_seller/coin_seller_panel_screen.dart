@@ -478,8 +478,7 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
   Widget _moveCoinsCard(AppState state) {
     return PanelCard(
       title: 'Load Coin Seller Wallet',
-      subtitle:
-          'Separate selling wallet • personal balance ${_num(state.coins)} coins',
+      subtitle: 'Separate selling wallet only',
       icon: Icons.account_balance_wallet_outlined,
       children: [
         Row(
@@ -566,24 +565,12 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
             ],
           ),
           const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: _statBox(
-                  'Coin Seller wallet',
-                  '${_num(sellerWallet.coins)} coins',
-                  Icons.account_balance_wallet_outlined,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _statBox(
-                  'Personal wallet',
-                  '${_num(state.coins)} coins',
-                  Icons.person_outline_rounded,
-                ),
-              ),
-            ],
+          // Personal ID coins never show in the Coin Seller panel;
+          // only the separate selling wallet balance is shown.
+          _statBox(
+            'Coin Seller wallet',
+            '${_num(sellerWallet.coins)} coins',
+            Icons.account_balance_wallet_outlined,
           ),
           const SizedBox(height: 10),
           Text(

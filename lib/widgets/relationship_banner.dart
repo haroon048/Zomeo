@@ -51,6 +51,9 @@ class RelationshipBanner extends StatelessWidget {
     double rightCx,
     double cy,
     double hole,
+    String moving,
+    double movingWidth,
+    double movingAspect,
   })
   get _design {
     return switch (type) {
@@ -63,6 +66,9 @@ class RelationshipBanner extends StatelessWidget {
                 rightCx: 0.775,
                 cy: 0.500,
                 hole: 0.1819,
+                moving: 'assets/relationship/cp_moving.webp',
+                movingWidth: 0.34,
+                movingAspect: 308 / 230,
               )
             : (
                 asset: 'assets/relationship/cp_panel.png',
@@ -71,6 +77,9 @@ class RelationshipBanner extends StatelessWidget {
                 rightCx: 0.7786,
                 cy: 0.5429,
                 hole: 0.1625,
+                moving: 'assets/relationship/cp_moving.webp',
+                movingWidth: 0.34,
+                movingAspect: 308 / 230,
               ),
       RelationshipType.brother => (
         asset: 'assets/relationship/brother_panel.png',
@@ -79,6 +88,9 @@ class RelationshipBanner extends StatelessWidget {
         rightCx: 0.7554,
         cy: 0.4697,
         hole: 0.1946,
+        moving: 'assets/relationship/brother_moving.webp',
+        movingWidth: 0.38,
+        movingAspect: 338 / 205,
       ),
       RelationshipType.sister => (
         asset: 'assets/relationship/sister_panel.png',
@@ -87,6 +99,9 @@ class RelationshipBanner extends StatelessWidget {
         rightCx: 0.7554,
         cy: 0.5152,
         hole: 0.1946,
+        moving: 'assets/relationship/sister_moving.webp',
+        movingWidth: 0.36,
+        movingAspect: 348 / 270,
       ),
     };
   }
@@ -112,6 +127,28 @@ class RelationshipBanner extends StatelessWidget {
                   child: Image.asset(d.asset, fit: BoxFit.fill),
                 ),
               ),
+              // Supplied moving emblem (CP heart / Brother fist /
+              // Sister girls, exact video art, black keyed out,
+              // watermark cropped) glowing/moving in the centre
+              // between the two DPs, over the card's static centre.
+              if (!(MediaQuery.maybeOf(context)?.disableAnimations ??
+                  false))
+                Positioned(
+                  left: width / 2 - width * d.movingWidth / 2,
+                  top:
+                      d.cy * height -
+                      (width * d.movingWidth / d.movingAspect) / 2,
+                  width: width * d.movingWidth,
+                  height: width * d.movingWidth / d.movingAspect,
+                  child: IgnorePointer(
+                    child: Image.asset(
+                      d.moving,
+                      fit: BoxFit.contain,
+                      filterQuality: FilterQuality.high,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    ),
+                  ),
+                ),
               // DPs above the card artwork so each ID's equipped
               // frame shows whole around the DP, not hidden under
               // the card art.

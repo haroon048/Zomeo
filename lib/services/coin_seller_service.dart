@@ -191,6 +191,16 @@ class CoinSellerService {
     return value is String ? value : '';
   }
 
+  // Legacy profiles can store zomeoId as a number (early IDs).
+  // The sale receipt must carry the same ID as text; rules accept
+  // the stored value in either type (see coinSellerSales create).
+  static String _storedId(Map<String, dynamic>? data, String key) {
+    final value = data?[key];
+    if (value is String) return value;
+    if (value is num) return '${value.toInt()}';
+    return '';
+  }
+
   static int _storedInt(Map<String, dynamic>? data, String key, int fallback) {
     final value = data?[key];
     if (value is num) return value.toInt();
@@ -463,20 +473,20 @@ class CoinSellerService {
     var saleBuyerName = buyer.nickname;
     var saleBuyerZomeoId = buyer.zomeoId;
     await firestore.runTransaction((transaction) async {
-      final reads = await Future.wait([
-        transaction.get(sellerWalletRef),
-        transaction.get(sellerRef),
-        transaction.get(buyerRef),
-        if (totalCoins > 0) transaction.get(buyerWalletRef),
-        if (inventoryRef != null) transaction.get(inventoryRef),
-      ]);
-      final sellerWallet = reads[0];
-      final sellerData = reads[1].data();
-      final buyerData = reads[2].data();
-      var readIndex = 3;
-      final buyerWallet = totalCoins > 0 ? reads[readIndex++] : null;
-      final inventory = inventoryRef == null ? null : reads[readIndex];
-      if (!reads[1].exists || !reads[2].exists) {
+      // Sequential reads: parallel transaction.get calls can race
+      // on the platform channel and abort the whole transfer.
+      final sellerWallet = await transaction.get(sellerWalletRef);
+      final sellerDoc = await transaction.get(sellerRef);
+      final buyerDoc = await transaction.get(buyerRef);
+      final sellerData = sellerDoc.data();
+      final buyerData = buyerDoc.data();
+      final buyerWallet = totalCoins > 0
+          ? await transaction.get(buyerWalletRef)
+          : null;
+      final inventory = inventoryRef == null
+          ? null
+          : await transaction.get(inventoryRef);
+      if (!sellerDoc.exists || !buyerDoc.exists) {
         throw const CoinSellerException(
           'This ID was not found. Check the ID and try again.',
         );
@@ -485,9 +495,9 @@ class CoinSellerService {
       // fresh buyer wallet, labels and notification all use these,
       // never the possibly stale/defaulted in-memory profile.
       final sellerName = _storedString(sellerData, 'nickname');
-      final sellerZomeoId = _storedString(sellerData, 'zomeoId');
+      final sellerZomeoId = _storedId(sellerData, 'zomeoId');
       final buyerName = _storedString(buyerData, 'nickname');
-      final buyerZomeoId = _storedString(buyerData, 'zomeoId');
+      final buyerZomeoId = _storedId(buyerData, 'zomeoId');
       final sellerDisplay = sellerName.trim().isEmpty
           ? seller.nickname
           : sellerName;
@@ -535,8 +545,8 @@ class CoinSellerService {
             'uid': buyer.uid,
             'nickname': buyerName,
             'country': _storedString(buyerData, 'country'),
-            'level': buyerData?['level'] is num
-                ? (buyerData!['level'] as num).toInt()
+            'level': buyerData?['level'] is int
+                ? buyerData!['level'] as int
                 : 1,
             'coins': 100000 + totalCoins,
             'beans': 0,
