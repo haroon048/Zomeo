@@ -72,6 +72,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
   int _levelTier = 2;
   int? _assignSendingLevel;
   int? _rechargeDollars;
+  RewardPackage _rewardPackage = ManagerService.rewardPackages.first;
   int? _assignReceivingLevel;
   bool _entryEnabled = true;
   bool _levelEntryEnabled = true;
@@ -422,6 +423,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
               _userActionsCard(manager),
               if (manager.isGlobalManager) _assignLevelCard(manager, state),
               if (manager.isGlobalManager) _rechargeCard(manager),
+              if (manager.isGlobalManager) _rewardPackagesCard(manager),
               if (manager.isGlobalManager) _panelAccessCard(manager),
               _card('Tag & Frame Powers (All Tags + Frames)', [
                 // Exact supplied tag artwork tiles (Assistant, Coin
@@ -1862,6 +1864,150 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                       'Coin Seller wallet of ${target.nickname}.'
                       '${result.portalOpened ? ' Coin Seller portal opened on this ID.' : ''}';
                 });
+              },
+      ),
+    ]);
+  }
+
+  /// Reward Packages (Global Manager only): search an ID above,
+  /// select one package, Send. Coins go to the ID's personal
+  /// wallet and the VIP tier + duration apply in the same
+  /// transaction. This is separate from Recharge / Send above:
+  /// recharge loads the Coin Seller portal wallet at
+  /// 1 Dollar = 40,000 Coins, a reward package is coins + VIP.
+  Widget _rewardPackagesCard(AdminUser manager) {
+    final target = _target;
+    return _card('Reward Packages — Coins + VIP', [
+      _note(
+        'Global Manager only. Search for a user ID above first, '
+        'then select a package and tap Send. Coins are added to '
+        'the personal wallet of that ID and the VIP level and '
+        'duration apply together in one send. This is not the '
+        'Coin Seller recharge above and does not touch the Coin '
+        'Seller wallet.',
+      ),
+      const SizedBox(height: 10),
+      if (target == null)
+        _note('No ID searched yet.')
+      else
+        Text(
+          '${target.nickname} • ID '
+          '${target.zomeoId.isEmpty ? target.uid : target.zomeoId}',
+          style: AppTheme.body(
+            14,
+            color: AppTheme.champagne,
+            weight: FontWeight.w800,
+          ),
+        ),
+      const SizedBox(height: 12),
+      Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        children: [
+          for (final package in ManagerService.rewardPackages)
+            GestureDetector(
+              onTap: _busy
+                  ? null
+                  : () => setState(() => _rewardPackage = package),
+              child: Container(
+                width: 150,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppTheme.bg.withValues(alpha: 0.45),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: _rewardPackage.name == package.name
+                        ? AppTheme.selection
+                        : AppTheme.line,
+                    width: 2,
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      package.name,
+                      style: const TextStyle(
+                        color: AppTheme.champagne,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        const CoinIcon(size: 18),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            '${_fmtCoins(package.coins)} coins',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Image.asset(
+                      VipStyle.tagAsset(package.vipTier),
+                      width: 58,
+                      height: 17,
+                      fit: BoxFit.contain,
+                      filterQuality: FilterQuality.high,
+                      errorBuilder: (_, _, _) => Text(
+                        'VIP ${package.vipTier}',
+                        style: const TextStyle(
+                          color: AppTheme.champagne,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'VIP ${package.vipTier} • '
+                      '${package.durationLabel}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+      const SizedBox(height: 12),
+      _goldButton(
+        target == null
+            ? 'Search for a user ID first'
+            : 'Send ${_rewardPackage.name} to ${target.nickname}',
+        target == null || _busy
+            ? null
+            : () async {
+                final ok = await _confirm(
+                  'Send ${_rewardPackage.name}?',
+                  '${_fmtCoins(_rewardPackage.coins)} coins and '
+                      'VIP ${_rewardPackage.vipTier} '
+                      '(${_rewardPackage.durationLabel}) will be '
+                      'sent to ${target.nickname} '
+                      '(ID ${target.zomeoId}). The coins go to '
+                      'their personal wallet, not the Coin Seller '
+                      'wallet.',
+                );
+                if (!ok || !mounted) return;
+                await _runMessage(
+                  () => _service.sendRewardPackage(
+                    manager: manager,
+                    target: target,
+                    package: _rewardPackage,
+                  ),
+                );
               },
       ),
     ]);

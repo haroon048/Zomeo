@@ -1614,7 +1614,8 @@ existsAfter(giftPath(nd().relatedId))
 'follow', 'moment_like', 'moment_comment', 'private_message',
 'family_join', 'family_summon', 'gift_received', 'support_reply',
 'relationship_request', 'relationship_accepted', 'agency_reward',
-'coin_recharge', 'withdrawal_request', 'coin_seller_recharge'
+'coin_recharge', 'withdrawal_request', 'coin_seller_recharge',
+'reward_package'
 ]
 && (
 nd().type != 'withdrawal_request'
@@ -1632,6 +1633,19 @@ nd().type != 'coin_seller_recharge'
 == 'manager_recharge'
 && getAfter(coinSellerLedgerPath(nd().relatedId)).data.uid
 == recipientUid)
+)
+&& (
+nd().type != 'reward_package'
+|| (isGlobalManager()
+&& existsAfter(ledgerPath(nd().relatedId))
+&& getAfter(ledgerPath(nd().relatedId)).data.type
+== 'manager_grant'
+&& getAfter(ledgerPath(nd().relatedId)).data.uid
+== recipientUid
+&& getAfter(ledgerPath(nd().relatedId)).data.amountCoins
+in [100000, 250000, 500000, 1000000, 2500000, 5000000]
+&& getAfter(walletPath(recipientUid)).data.get('lastTransactionId', '')
+== nd().relatedId)
 )
 && (
 nd().type != 'coin_recharge'
@@ -2086,7 +2100,7 @@ allow update: if isSelf(uid)
 && (nd().vipTier == 0
 || (exists(/databases/$(database)/documents/users/$(uid)/inventory/$('vip-' + string(nd().vipTier)))
 && get(/databases/$(database)/documents/users/$(uid)/inventory/$('vip-' + string(nd().vipTier))).data.get('expiresAt', request.time) > request.time));
-allow update: if (isGlobalManager() || isPanelManager())
+allow update: if isGlobalManager()
 && ak().hasOnly(['coins','lastTransactionId','updatedAt'])
 && nd().coins > od().get('coins',0)
 && nd().coins <= od().get('coins',0) + 10000000
@@ -2714,7 +2728,7 @@ allow create: if signedIn()
 && nd().label.size() <= 140
 && (
 nd().type == 'manager_grant'
-&& (isGlobalManager() || isPanelManager())
+&& isGlobalManager()
 && ledgerId == nd().relatedId
 && nd().amountCoins >= 1
 && nd().amountCoins <= 10000000

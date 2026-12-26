@@ -48,8 +48,9 @@ class EarningReport {
   });
 }
 
-/// One Manager Panel reward package: coins plus a VIP tier for a
-/// fixed duration, sent to a searched ID in a single transaction.
+/// One Global Manager Panel reward package: coins plus a VIP
+/// tier for a fixed duration, sent to a searched ID in a single
+/// transaction. A Manager cannot send reward packages.
 class RewardPackage {
   final String name;
   final int coins;
@@ -124,9 +125,10 @@ class ManagerService {
     'agency': ('Agency', 'agency-frame'),
   };
 
-  /// Reward packages a Manager (or Global Manager) can send from
-  /// the Manager Panel. VIP stays within the Manager limit of
-  /// VIP 1 to VIP 6 and coins within the rules cap of 10,000,000.
+  /// Reward packages only the Global Manager can send, from the
+  /// Global Manager Panel. These are separate from the Coin
+  /// Seller recharge: package coins go to the personal wallet
+  /// together with the VIP tier and duration.
   static const List<RewardPackage> rewardPackages = [
     RewardPackage(name: 'Starter Reward', coins: 100000, vipTier: 1, days: 7),
     RewardPackage(name: 'Silver Reward', coins: 250000, vipTier: 2, days: 30),
@@ -135,6 +137,21 @@ class ManagerService {
     RewardPackage(name: 'Crown Reward', coins: 2500000, vipTier: 5, days: 90),
     RewardPackage(name: 'Legend Reward', coins: 5000000, vipTier: 6, days: 90),
   ];
+
+  /// Reward packages are Global Manager only. A Manager keeps the
+  /// normal VIP 1 to VIP 6 grant, but can never send a package.
+  static bool canSendRewardPackage(AdminUser manager) =>
+      manager.isGlobalManager;
+
+  /// Only the exact packages above can be sent; amounts, VIP
+  /// tiers and durations cannot be changed at send time.
+  static bool isRewardPackage(RewardPackage package) => rewardPackages.any(
+    (p) =>
+        p.name == package.name &&
+        p.coins == package.coins &&
+        p.vipTier == package.vipTier &&
+        p.days == package.days,
+  );
 
   static const Map<String, (String, String)> hierarchyBundles = {
     ...managerBundles,
@@ -951,9 +968,11 @@ class ManagerService {
   }
 
   /// Send a reward package (coins + VIP tier + duration) to the
-  /// searched ID. Wallet credit, wallet ledger, VIP inventory and
-  /// the profile VIP tier are written in ONE transaction, so the
-  /// package either lands completely or not at all. A longer or
+  /// searched ID. Global Manager only; a Manager is blocked here
+  /// and in the Firestore rules. Wallet credit, wallet ledger,
+  /// VIP inventory, the profile VIP tier and the recipient
+  /// notification are written in ONE transaction, so the package
+  /// either lands completely or not at all. A longer or
   /// permanent VIP the ID already holds is never shortened, and a
   /// higher VIP tier already on the profile is never lowered.
   Future<String> sendRewardPackage({
@@ -961,28 +980,23 @@ class ManagerService {
     required UserProfile target,
     required RewardPackage package,
   }) async {
-    if (!manager.isGlobalManager && !manager.isPanelManager) {
-      throw Exception(
-        'Only a Global Manager or Manager can send reward packages.',
-      );
-    }
+    _requireGlobal(manager, 'send reward packages');
     _scope(manager, target);
-    if (package.vipTier < 1 || package.vipTier > 6) {
-      throw Exception('Reward package VIP must be between 1 and 6.');
-    }
-    if (package.coins < 1 || package.coins > 10000000) {
-      throw Exception('Reward package coins must be between 1 and 10,000,000.');
-    }
-    if (package.days < 0) {
-      throw Exception('Reward package duration is not valid.');
+    if (!isRewardPackage(package)) {
+      throw Exception('This reward package is not available.');
     }
     final item = EconomyCatalog.vipItem(package.vipTier);
     final txId =
-        'manager_reward_${manager.uid}_${DateTime.now().millisecondsSinceEpoch}';
+        'global_reward_${manager.uid}_${DateTime.now().millisecondsSinceEpoch}';
     final walletRef = _db.collection('wallets').doc(target.uid);
     final ledgerRef = _db.collection('walletLedger').doc(txId);
     final profileRef = _db.collection('users').doc(target.uid);
     final inventoryRef = profileRef.collection('inventory').doc(item.id);
+    final notificationRef = _db
+        .collection('notifications')
+        .doc(target.uid)
+        .collection('items')
+        .doc(txId);
     await _db.runTransaction((transaction) async {
       final wallet = await transaction.get(walletRef);
       final profile = await transaction.get(profileRef);
@@ -1032,7 +1046,7 @@ class ManagerService {
         'acquiredAt': FieldValue.serverTimestamp(),
         'expiresAt': keepExisting ? existingExpiry : newExpiry,
         'grantedBy': manager.uid,
-        'grantSource': 'manager_panel',
+        'grantSource': 'global_reward_package',
       }, SetOptions(merge: true));
       final currentTier = (profile.data()?['vipTier'] as num?)?.toInt() ?? 0;
       transaction.update(profileRef, {
@@ -1041,6 +1055,26 @@ class ManagerService {
             : package.vipTier,
         'updatedAt': FieldValue.serverTimestamp(),
       });
+      if (target.uid != manager.uid) {
+        transaction.set(notificationRef, {
+          'recipientUid': target.uid,
+          'actorUid': manager.uid,
+          'actorName': manager.nickname.trim().isEmpty
+              ? 'Global Manager'
+              : (manager.nickname.trim().length > 40
+                    ? manager.nickname.trim().substring(0, 40)
+                    : manager.nickname.trim()),
+          'type': 'reward_package',
+          'title': 'Reward package received',
+          'body':
+              '${package.name} received: ${package.coins} coins + '
+              'VIP ${package.vipTier} (${package.durationLabel}) '
+              'added to your ID.',
+          'relatedId': txId,
+          'read': false,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
     });
     return '${package.name} sent to ${target.nickname}: '
         '${package.coins} coins + VIP ${package.vipTier} '
