@@ -58,6 +58,10 @@ class LiveKitVoiceService {
   String? _myUid;
   bool _localSeated = false;
   bool _localMuted = true;
+  bool _hostMuted = false;
+  int _autoRejoinAttempts = 0;
+  Timer? _autoRejoinTimer;
+  String? _lastDisconnectReason;
   bool _publishing = false;
   bool _speakerOn = true;
   bool _permissionGranted = false;
@@ -85,8 +89,34 @@ class LiveKitVoiceService {
   bool get speakerOn => _speakerOn;
   bool get isPublishing => _publishing && !_localMuted;
 
+  /// The publish grant this phone should hold right now. A
+  /// host-muted seated user must hold a subscribe-only token: the
+  /// token server (correctly) refuses a publisher token while
+  /// mutedByHost is set, and asking for one anyway looped through
+  /// 403 retries into a false "Voice could not connect" error even
+  /// though hearing worked and the mute was intentional.
+  bool get _desiredCanPublish => _localSeated && !_hostMuted;
+
+  static bool desiredCanPublish({
+    required bool seated,
+    required bool hostMuted,
+  }) => seated && !hostMuted;
+
+  /// Full disconnects that may auto-rejoin. Duplicate identity
+  /// means the same account joined elsewhere: rejoining would kick
+  /// that session and ping-pong forever, so it stays a manual
+  /// Retry. Participant removed is a moderation action, never
+  /// auto-rejoined.
+  static bool shouldAutoRejoin(String? reason, int attempts) =>
+      attempts < 2 &&
+      reason != 'duplicateIdentity' &&
+      reason != 'participantRemoved' &&
+      reason != 'clientInitiated';
+
   String get diagnostic {
-    final seat = _localSeated ? 'seat yes' : 'listener';
+    final seat = _localSeated
+        ? (_hostMuted ? 'seat yes, host muted' : 'seat yes')
+        : 'listener';
     final mic = _localMuted ? 'mic muted' : 'mic open';
     final join = _joined
         ? 'room joined'
@@ -141,6 +171,7 @@ class LiveKitVoiceService {
       remotePublished: remoteMicPublished,
       remoteSubscribed: remoteMicSubscribed,
       playbackPlaying: _audioPlaybackPlaying,
+      hostMuted: _hostMuted,
     );
     final expiry = _tokenExpiresAt == null
         ? 'token expiry unknown'
@@ -155,7 +186,9 @@ class LiveKitVoiceService {
         'subscribed $remoteMicSubscribed, unmuted $remoteMicUnmuted, '
         '$playback, local level ${localLevel.toStringAsFixed(3)}, '
         'remote level ${remoteLevel.toStringAsFixed(3)}, '
-        '$_audioRouteState, $expiry, $events'
+        '$_audioRouteState, $expiry, '
+        'auto-rejoin attempts $_autoRejoinAttempts'
+        '${_lastDisconnectReason == null ? '' : ', last disconnect $_lastDisconnectReason'}, $events'
         '${_lastError == null ? '' : ', last error $_lastError'}';
   }
 
@@ -184,8 +217,12 @@ class LiveKitVoiceService {
     required int remotePublished,
     required int remoteSubscribed,
     required bool playbackPlaying,
+    bool hostMuted = false,
   }) {
     if (!joined) return 'not joined';
+    // Host mute is a correct, enforced state, not a voice failure:
+    // the token is subscribe-only until the host removes the mute.
+    if (seated && hostMuted) return 'host muted (subscribe only)';
     if (seated && !canPublish) return 'waiting publish grant';
     if (seated && !muted && !permissionGranted) {
       return 'mic permission missing';
@@ -257,7 +294,9 @@ class LiveKitVoiceService {
 
   void _refreshStatus() {
     if (!_joined) return;
-    if (_localSeated && !_localMuted && !_permissionGranted) {
+    if (_localSeated && _hostMuted) {
+      _setStatus(VoiceStatus.muted);
+    } else if (_localSeated && !_localMuted && !_permissionGranted) {
       _setStatus(
         VoiceStatus.permissionDenied,
         'Microphone access is turned off. Please allow microphone access in your phone settings to speak.',
@@ -289,17 +328,21 @@ class LiveKitVoiceService {
     String myUid, {
     bool initialSeated = false,
     bool initialMuted = true,
+    bool initialHostMuted = false,
+    bool autoRejoin = false,
   }) async {
     if (!LiveKitConfig.isConfigured || roomId.isEmpty || myUid.isEmpty) {
       return false;
     }
     if (_roomId == roomId && _myUid == myUid && _joined) return true;
+    if (!autoRejoin) _autoRejoinAttempts = 0;
     await stop();
     final generation = ++_generation;
     _roomId = roomId;
     _myUid = myUid;
     _localSeated = initialSeated;
-    _localMuted = initialMuted;
+    _hostMuted = initialHostMuted;
+    _localMuted = initialMuted || initialHostMuted;
     _joining = true;
     _logEvent(
       'join start seat=$initialSeated muted=$initialMuted '
@@ -324,6 +367,27 @@ class LiveKitVoiceService {
           '${detail.length > 140 ? detail.substring(0, 140) : detail}';
       final stillCurrent = generation == _generation;
       await stop();
+      if (stillCurrent &&
+          autoRejoin &&
+          shouldAutoRejoin(null, _autoRejoinAttempts)) {
+        _autoRejoinAttempts++;
+        _logEvent('auto-rejoin retry attempt $_autoRejoinAttempts');
+        _setStatus(VoiceStatus.connecting);
+        _autoRejoinTimer?.cancel();
+        _autoRejoinTimer = Timer(const Duration(seconds: 3), () {
+          unawaited(
+            start(
+              roomId,
+              myUid,
+              initialSeated: initialSeated,
+              initialMuted: initialMuted,
+              initialHostMuted: initialHostMuted,
+              autoRejoin: true,
+            ),
+          );
+        });
+        return false;
+      }
       if (stillCurrent) {
         _setStatus(
           VoiceStatus.error,
@@ -340,7 +404,7 @@ class LiveKitVoiceService {
   }) async {
     final grant =
         prefetchedGrant ??
-        await _fetchTokenWithSeatRetry(generation, publisher: _localSeated);
+        await _fetchTokenWithSeatRetry(generation, publisher: _desiredCanPublish);
     if (generation != _generation) {
       throw StateError('Voice join superseded');
     }
@@ -400,9 +464,48 @@ class LiveKitVoiceService {
         _audioPlaybackPlaying = false;
         _levels.clear();
         _emitSpeaking();
+        _lastDisconnectReason = '${event.reason}';
+        final reasonName = event.reason?.name;
+        if (shouldAutoRejoin(reasonName, _autoRejoinAttempts) &&
+            _roomId != null &&
+            _myUid != null) {
+          // SDK reconnect covers transient drops; a full disconnect
+          // (server shutdown / network reset) used to leave the
+          // room silent until a manual Retry. Rejoin the same
+          // LiveKit room with the same seat/mute/host-mute state,
+          // at most twice, then surface the error honestly.
+          _autoRejoinAttempts++;
+          final roomId = _roomId!;
+          final myUid = _myUid!;
+          final seated = _localSeated;
+          final muted = _localMuted;
+          final hostMuted = _hostMuted;
+          _logEvent(
+            'auto-rejoin scheduled attempt $_autoRejoinAttempts '
+            'reason=$reasonName',
+          );
+          _setStatus(VoiceStatus.connecting);
+          _autoRejoinTimer?.cancel();
+          _autoRejoinTimer = Timer(const Duration(seconds: 2), () {
+            unawaited(
+              start(
+                roomId,
+                myUid,
+                initialSeated: seated,
+                initialMuted: muted,
+                initialHostMuted: hostMuted,
+                autoRejoin: true,
+              ),
+            );
+          });
+          return;
+        }
         _setStatus(
           VoiceStatus.error,
-          'Voice disconnected. Please tap Retry voice.',
+          reasonName == 'duplicateIdentity'
+              ? 'Voice is active on another device for this account. '
+                    'Please tap Retry voice to use it here.'
+              : 'Voice disconnected. Please tap Retry voice.',
         );
       })
       ..on<lk.ParticipantConnectedEvent>((event) {
@@ -637,10 +740,10 @@ class LiveKitVoiceService {
   Future<void> _refreshTokenNow(int generation) async {
     if (generation != _generation || !_joined || _room == null) return;
     try {
-      _logEvent('token refresh start seat=$_localSeated');
+      _logEvent('token refresh start seat=$_localSeated hostMuted=$_hostMuted');
       final grant = await _fetchTokenWithSeatRetry(
         generation,
-        publisher: _localSeated,
+        publisher: _desiredCanPublish,
       );
       if (generation != _generation || !_joined) return;
       await _setMicEnabled(false);
@@ -901,20 +1004,26 @@ class LiveKitVoiceService {
     required bool localSeated,
     required bool localMuted,
     bool requestPermission = false,
+    bool hostMuted = false,
   }) async {
-    if (localSeated != _localSeated) {
+    if (localSeated != _localSeated || hostMuted != _hostMuted) {
       // Fresh seat state gets a fresh publish-retry budget.
       _publishRetryCount = 0;
       _publishRetryTimer?.cancel();
     }
-    if (localSeated != _localSeated || localMuted != _localMuted) {
+    if (localSeated != _localSeated ||
+        localMuted != _localMuted ||
+        hostMuted != _hostMuted) {
       _logEvent(
-        'seat state seated=$localSeated muted=$localMuted joined=$_joined',
+        'seat state seated=$localSeated muted=$localMuted '
+        'hostMuted=$hostMuted joined=$_joined',
       );
     }
     _localSeated = localSeated;
-    _localMuted = localMuted;
-    if (requestPermission && localSeated && !localMuted) {
+    _hostMuted = hostMuted;
+    // Host mute always wins over the local mic toggle.
+    _localMuted = localMuted || hostMuted;
+    if (requestPermission && localSeated && !localMuted && !hostMuted) {
       // Request even while the join is still in flight: returning
       // early here meant unmute during join never asked, the UI
       // showed mic open, and publish later ran without permission.
@@ -927,13 +1036,13 @@ class LiveKitVoiceService {
         await _syncPublish();
         return false;
       }
-    } else if (localSeated && !localMuted) {
+    } else if (localSeated && !localMuted && !hostMuted) {
       _permissionGranted = await _refreshMicPermission();
     }
     if (!_joined) return true;
     await _syncPublish();
     _refreshStatus();
-    return _permissionGranted || localMuted || !localSeated;
+    return _permissionGranted || localMuted || hostMuted || !localSeated;
   }
 
   /// Serialized: heartbeat member updates, seat changes and mute
@@ -976,11 +1085,12 @@ class LiveKitVoiceService {
 
   Future<void> _syncPublishNow({bool forceGrantAttempt = false}) async {
     if (!_joined || _room == null) return;
-    if (_localSeated && !_localMuted && !_permissionGranted) {
+    if (_localSeated && !_localMuted && !_hostMuted && !_permissionGranted) {
       _permissionGranted = await _refreshMicPermission();
     }
     try {
-      if (_tokenCanPublish != null && _tokenCanPublish != _localSeated) {
+      if (_tokenCanPublish != null &&
+          _tokenCanPublish != _desiredCanPublish) {
         // Seat taken/left: the publish grant lives in the token,
         // so re-issue through the server (which re-checks the
         // Firestore seat) and reconnect with the new grant.
@@ -991,12 +1101,12 @@ class LiveKitVoiceService {
         // the user out of the LiveKit room - hearing nobody - for
         // the whole retry, or for good when the fetch failed.
         // Leaving a seat still stops audio at once via mic-off.
-        if (!_localSeated) await _setMicEnabled(false);
+        if (!_desiredCanPublish) await _setMicEnabled(false);
         final lastAttempt = _lastGrantAttemptAt;
         final coolingDown =
             !forceGrantAttempt &&
             lastAttempt != null &&
-            _lastGrantAttemptSeated == _localSeated &&
+            _lastGrantAttemptSeated == _desiredCanPublish &&
             DateTime.now().difference(lastAttempt) < const Duration(seconds: 8);
         if (coolingDown) {
           // Heartbeat/member snapshots call this constantly; do
@@ -1010,17 +1120,17 @@ class LiveKitVoiceService {
           return;
         }
         _lastGrantAttemptAt = DateTime.now();
-        _lastGrantAttemptSeated = _localSeated;
+        _lastGrantAttemptSeated = _desiredCanPublish;
         final generation = _generation;
         final grant = await _fetchTokenWithSeatRetry(
           generation,
-          publisher: _localSeated,
+          publisher: _desiredCanPublish,
         );
         if (generation != _generation) return;
-        if (_tokenCanPublish == _localSeated) {
+        if (_tokenCanPublish == _desiredCanPublish) {
           // Seat flipped back while fetching; current grant is
           // already right, keep the existing connection.
-        } else if (grant.canPublish != _localSeated) {
+        } else if (grant.canPublish != _desiredCanPublish) {
           // Seat changed again while fetching, so this grant is
           // already stale; the next sync fetches the right one.
           _schedulePublishRetry('seat changed during grant fetch');
@@ -1047,6 +1157,7 @@ class LiveKitVoiceService {
       final shouldPublish =
           _localSeated &&
           !_localMuted &&
+          !_hostMuted &&
           _permissionGranted &&
           _tokenCanPublish == true;
       _publishing = await _setMicEnabled(shouldPublish);
@@ -1192,6 +1303,8 @@ class LiveKitVoiceService {
     _publishRetryTimer = null;
     _tokenRefreshTimer?.cancel();
     _tokenRefreshTimer = null;
+    _autoRejoinTimer?.cancel();
+    _autoRejoinTimer = null;
     _publishRetryCount = 0;
     _lastGrantAttemptAt = null;
     _lastGrantAttemptSeated = null;
@@ -1202,6 +1315,7 @@ class LiveKitVoiceService {
     _myUid = null;
     _localSeated = false;
     _localMuted = true;
+    _hostMuted = false;
     _tokenCanPublish = null;
     _tokenExpiresAt = null;
     _localMicPublicationSid = null;

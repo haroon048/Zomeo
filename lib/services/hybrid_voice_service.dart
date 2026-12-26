@@ -71,6 +71,7 @@ class HybridVoiceService {
   bool _hasMemberUpdate = false;
   bool _lastSeated = false;
   bool _lastMuted = true;
+  bool _lastHostMuted = false;
   bool _lastRequestPermission = false;
 
   bool get usingLiveKit => _usingLiveKit;
@@ -115,6 +116,7 @@ class HybridVoiceService {
         myUid,
         initialSeated: _hasMemberUpdate && _lastSeated,
         initialMuted: _hasMemberUpdate ? _lastMuted : true,
+        initialHostMuted: _hasMemberUpdate && _lastHostMuted,
       );
       if (generation != _generation) return;
       if (ok) {
@@ -153,6 +155,7 @@ class HybridVoiceService {
         localSeated: _lastSeated,
         localMuted: _lastMuted,
         requestPermission: _lastRequestPermission,
+        hostMuted: _lastHostMuted,
       );
     } else {
       await _webrtc.updateMembers(
@@ -160,6 +163,7 @@ class HybridVoiceService {
         localSeated: _lastSeated,
         localMuted: _lastMuted,
         requestPermission: _lastRequestPermission,
+        hostMuted: _lastHostMuted,
       );
     }
   }
@@ -192,11 +196,13 @@ class HybridVoiceService {
     required bool localSeated,
     required bool localMuted,
     bool requestPermission = false,
+    bool hostMuted = false,
   }) {
     _lastMembers = members;
     _hasMemberUpdate = true;
     _lastSeated = localSeated;
-    _lastMuted = localMuted;
+    _lastMuted = localMuted || hostMuted;
+    _lastHostMuted = hostMuted;
     _lastRequestPermission = requestPermission;
     if (_preferLiveKit) {
       _usingLiveKit = true;
@@ -205,6 +211,7 @@ class HybridVoiceService {
         localSeated: localSeated,
         localMuted: localMuted,
         requestPermission: requestPermission,
+        hostMuted: hostMuted,
       );
     }
     return _webrtc.updateMembers(
@@ -212,6 +219,7 @@ class HybridVoiceService {
       localSeated: localSeated,
       localMuted: localMuted,
       requestPermission: requestPermission,
+      hostMuted: hostMuted,
     );
   }
 
@@ -242,6 +250,7 @@ class HybridVoiceService {
     _hasMemberUpdate = false;
     _lastSeated = false;
     _lastMuted = true;
+    _lastHostMuted = false;
     _usingLiveKit = false;
     // Stop both: a start may still be in flight on the other engine,
     // and a leaked native session/mic track silences the next join.

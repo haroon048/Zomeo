@@ -2519,6 +2519,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     );
     micIndex = -1;
     muted = true;
+    // Host mute belongs to the previous room only; carrying it
+    // into a new room blocked unmute/voice grant there.
+    mutedByHost = false;
     roomLocked = room.locked;
     roomBg = room.themeIndex;
     boxSeconds = 45;
@@ -3108,7 +3111,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         voiceService.updateMembers(
           roomMembers,
           localSeated: micIndex >= 0,
-          localMuted: muted,
+          localMuted: muted || mutedByHost,
+          hostMuted: mutedByHost,
         );
       }
       backendError = null;
@@ -3462,7 +3466,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     voiceService.updateMembers(
       members,
       localSeated: micIndex >= 0,
-      localMuted: muted,
+      localMuted: muted || mutedByHost,
+      hostMuted: mutedByHost,
     );
     notifyListeners();
   }
@@ -3595,6 +3600,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       roomMinimised = false;
       micIndex = -1;
       muted = true;
+      mutedByHost = false;
     }
     await _stopLiveSession();
     await roomMusicService.stopLocal();
@@ -3769,6 +3775,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     required bool localMuted,
     bool requestPermission = false,
   }) {
+    // Host mute is enforced in the voice grant itself (subscribe-
+    // only token), not just the mic toggle: every voice update
+    // carries it so a seated host-muted user never asks the token
+    // server for a publisher grant it must refuse.
+    localMuted = localMuted || mutedByHost;
+    if (mutedByHost) requestPermission = false;
     final uid = authUid;
     if (uid == null || currentRoom == null || !currentRoom!.isReal) {
       return Future.value(true);
@@ -3803,6 +3815,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       localSeated: localSeated,
       localMuted: localMuted,
       requestPermission: requestPermission,
+      hostMuted: mutedByHost,
     );
   }
 
@@ -3985,7 +3998,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     voiceService.updateMembers(
       roomMembers,
       localSeated: micIndex >= 0,
-      localMuted: muted,
+      localMuted: muted || mutedByHost,
+      hostMuted: mutedByHost,
     );
     notifyListeners();
     return null;
@@ -4081,6 +4095,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void takeSeat(int index, {bool startMuted = false}) {
+    if (mutedByHost) startMuted = true;
     if (currentRoom == null ||
         index < 0 ||
         index >= seats.length ||
@@ -4416,6 +4431,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (!_localMusicPreview) return;
     _localMusicPreview = false;
     await roomMusicService.stopLocal();
+    unawaited(voiceService.refreshAudioRoute());
   }
 
   String _clampMusicText(String value, int max) {
@@ -4522,6 +4538,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     await roomMusicService.publish(room.id, music);
     roomMusic = music;
     await roomMusicService.sync(music);
+    // Pause/resume/seek also move Android audio focus between the
+    // media stream and the voice communication session.
+    unawaited(voiceService.refreshAudioRoute());
     notifyListeners();
   }
 
@@ -4585,6 +4604,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     await roomMusicService.stopBroadcast(room.id);
     roomMusic = null;
     await roomMusicService.stopLocal();
+    unawaited(voiceService.refreshAudioRoute());
     notifyListeners();
   }
 

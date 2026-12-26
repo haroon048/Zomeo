@@ -306,10 +306,13 @@ class VoiceService {
     required bool localSeated,
     required bool localMuted,
     bool requestPermission = false,
+    bool hostMuted = false,
   }) async {
     _lastMembers = members;
     _localSeated = localSeated;
-    _localMuted = localMuted;
+    // Host mute wins on the WebRTC engine too.
+    _localMuted = localMuted || hostMuted;
+    localMuted = _localMuted;
     if (_roomId == null || _myUid == null) {
       _pendingRequestPermission = requestPermission;
       return Future.value(true);

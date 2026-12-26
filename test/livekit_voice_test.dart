@@ -224,6 +224,56 @@ void main() {
       expect(stage(), 'voice path ready');
     });
 
+    test('host-muted seated user holds subscribe-only grant, not error', () {
+      expect(
+        LiveKitVoiceService.desiredCanPublish(seated: true, hostMuted: true),
+        isFalse,
+      );
+      expect(
+        LiveKitVoiceService.desiredCanPublish(seated: true, hostMuted: false),
+        isTrue,
+      );
+      expect(
+        LiveKitVoiceService.desiredCanPublish(seated: false, hostMuted: false),
+        isFalse,
+      );
+      // Stage names the enforced state instead of a grant failure,
+      // even with no publish grant and no mic publication.
+      expect(
+        LiveKitVoiceService.voiceStage(
+          joined: true,
+          seated: true,
+          muted: true,
+          canPublish: false,
+          permissionGranted: false,
+          micPublishing: false,
+          remotePublished: 1,
+          remoteSubscribed: 1,
+          playbackPlaying: true,
+          hostMuted: true,
+        ),
+        'host muted (subscribe only)',
+      );
+    });
+
+    test('auto-rejoin never fights duplicate identity or removal', () {
+      expect(LiveKitVoiceService.shouldAutoRejoin('serverShutdown', 0), isTrue);
+      expect(LiveKitVoiceService.shouldAutoRejoin('unknown', 1), isTrue);
+      expect(LiveKitVoiceService.shouldAutoRejoin('unknown', 2), isFalse);
+      expect(
+        LiveKitVoiceService.shouldAutoRejoin('duplicateIdentity', 0),
+        isFalse,
+      );
+      expect(
+        LiveKitVoiceService.shouldAutoRejoin('participantRemoved', 0),
+        isFalse,
+      );
+      expect(
+        LiveKitVoiceService.shouldAutoRejoin('clientInitiated', 0),
+        isFalse,
+      );
+    });
+
     test('token refresh is scheduled five minutes before expiry', () {
       final now = DateTime.utc(2026, 12, 26, 23);
       expect(
