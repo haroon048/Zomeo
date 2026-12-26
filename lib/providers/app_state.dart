@@ -3036,6 +3036,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
               try {
                 await roomMusicService.setVolume(roomMusicVolume);
                 await roomMusicService.sync(music);
+                // Music uses Android's media stream; re-assert the
+                // LiveKit communication session/route so voice is
+                // not left silent behind the song.
+                unawaited(voiceService.refreshAudioRoute());
               } catch (_) {
                 if (currentRoom?.id != room.id || session != _roomSession) {
                   return;
@@ -4402,6 +4406,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     try {
       await roomMusicService.setVolume(roomMusicVolume);
       await roomMusicService.playLocalFile(filePath);
+      unawaited(voiceService.refreshAudioRoute());
     } catch (_) {
       _localMusicPreview = false;
     }
@@ -4501,6 +4506,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       roomMusic = music;
       await roomMusicService.setVolume(roomMusicVolume);
       await roomMusicService.sync(music);
+      unawaited(voiceService.refreshAudioRoute());
     } catch (error) {
       roomMusicError = friendlyErrorText('Music playback failed', error);
       rethrow;

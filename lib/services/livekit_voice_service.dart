@@ -4,6 +4,7 @@ import 'dart:developer' as developer;
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
+import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
 import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:permission_handler/permission_handler.dart';
 
@@ -77,6 +78,7 @@ class LiveKitVoiceService {
   String _audioRouteState = 'route not applied';
   final List<String> _eventLog = [];
   final Map<String, double> _levels = {};
+  int _levelPollCount = 0;
 
   VoiceStatus get status => _status;
   String? get roomId => _roomId;
@@ -121,6 +123,25 @@ class LiveKitVoiceService {
     final playback = _audioPlaybackPlaying
         ? 'audio playback playing'
         : 'audio playback not confirmed';
+    final localLevel = _room?.localParticipant?.audioLevel ?? 0;
+    var remoteLevel = 0.0;
+    for (final participant
+        in _room?.remoteParticipants.values ?? const <lk.RemoteParticipant>[]) {
+      if (participant.audioLevel > remoteLevel) {
+        remoteLevel = participant.audioLevel;
+      }
+    }
+    final stage = voiceStage(
+      joined: _joined,
+      seated: _localSeated,
+      muted: _localMuted,
+      canPublish: _tokenCanPublish == true,
+      permissionGranted: _permissionGranted,
+      micPublishing: localPublication != null,
+      remotePublished: remoteMicPublished,
+      remoteSubscribed: remoteMicSubscribed,
+      playbackPlaying: _audioPlaybackPlaying,
+    );
     final expiry = _tokenExpiresAt == null
         ? 'token expiry unknown'
         : 'token expires in '
@@ -128,11 +149,13 @@ class LiveKitVoiceService {
     final events = _eventLog.isEmpty
         ? 'no voice events yet'
         : 'events: ${_eventLog.join(' > ')}';
-    return '${LiveKitConfig.buildDiagnostic}, $join, $seat, $mic, '
+    return 'stage=$stage, ${LiveKitConfig.buildDiagnostic}, $join, $seat, $mic, '
         '$grant, $publish, $permission, $remote remote participants, '
         'remote mic published $remoteMicPublished, '
         'subscribed $remoteMicSubscribed, unmuted $remoteMicUnmuted, '
-        '$playback, $_audioRouteState, $expiry, $events'
+        '$playback, local level ${localLevel.toStringAsFixed(3)}, '
+        'remote level ${remoteLevel.toStringAsFixed(3)}, '
+        '$_audioRouteState, $expiry, $events'
         '${_lastError == null ? '' : ', last error $_lastError'}';
   }
 
@@ -148,6 +171,34 @@ class LiveKitVoiceService {
       !publicationMuted &&
       !trackMuted &&
       microphoneEnabled;
+
+  /// One-line stage for the Settings diagnostic screenshot: the
+  /// first voice step that has not completed yet.
+  static String voiceStage({
+    required bool joined,
+    required bool seated,
+    required bool muted,
+    required bool canPublish,
+    required bool permissionGranted,
+    required bool micPublishing,
+    required int remotePublished,
+    required int remoteSubscribed,
+    required bool playbackPlaying,
+  }) {
+    if (!joined) return 'not joined';
+    if (seated && !canPublish) return 'waiting publish grant';
+    if (seated && !muted && !permissionGranted) {
+      return 'mic permission missing';
+    }
+    if (seated && !muted && !micPublishing) return 'mic not publishing';
+    if (remotePublished > 0 && remoteSubscribed == 0) {
+      return 'remote mic not subscribed';
+    }
+    if (remoteSubscribed > 0 && !playbackPlaying) {
+      return 'remote playback not confirmed';
+    }
+    return 'voice path ready';
+  }
 
   static Duration tokenRefreshDelay(DateTime expiresAt, DateTime now) {
     final refreshAt = expiresAt.subtract(const Duration(minutes: 5));
@@ -551,10 +602,15 @@ class LiveKitVoiceService {
     try {
       await publication.enable();
       final started = await track.start();
+      await track.enable();
+      try {
+        await rtc.Helper.setVolume(1.0, track.mediaStreamTrack);
+      } catch (_) {}
       await _applySpeakerRoute();
       _logEvent(
         'remote mic playback start sid=${_shortId(publication.sid)} '
-        'started=$started muted=${publication.muted} '
+        'started=$started active=${track.isActive} '
+        'enabled=${track.mediaStreamTrack.enabled} muted=${publication.muted} '
         'trackMuted=${track.muted} stream=${publication.streamState}',
       );
     } catch (error) {
@@ -641,6 +697,31 @@ class LiveKitVoiceService {
     }
     _levels.removeWhere((uid, _) => !seen.contains(uid));
     _emitSpeaking();
+    // Self-heal every ~5 seconds: if a remote mic is published but
+    // not subscribed, or playback is not confirmed (for example
+    // after room music took the media audio focus), re-subscribe,
+    // restart playback and re-apply the communication route.
+    if (++_levelPollCount % 20 == 0) {
+      var remotePublished = 0;
+      var remoteSubscribed = 0;
+      for (final participant in room.remoteParticipants.values) {
+        for (final publication in participant.audioTrackPublications) {
+          if (publication.source != lk.TrackSource.microphone) continue;
+          remotePublished++;
+          if (publication.subscribed && publication.track != null) {
+            remoteSubscribed++;
+          }
+        }
+      }
+      if (remotePublished > remoteSubscribed ||
+          (remoteSubscribed > 0 && !_audioPlaybackPlaying)) {
+        _logEvent(
+          'voice self-heal published=$remotePublished '
+          'subscribed=$remoteSubscribed playback=$_audioPlaybackPlaying',
+        );
+        unawaited(refreshAudioRoute());
+      }
+    }
   }
 
   void _emitSpeaking() {
@@ -1037,10 +1118,12 @@ class LiveKitVoiceService {
       );
       return false;
     }
+    await publication.track!.enable();
     _localMicPublicationSid = publication.sid;
     _logEvent(
       'mic publication verified sid=${_shortId(publication.sid)} '
-      'trackActive=${publication.track!.isActive}',
+      'trackActive=${publication.track!.isActive} '
+      'enabled=${publication.track!.mediaStreamTrack.enabled}',
     );
     return true;
   }
@@ -1053,14 +1136,42 @@ class LiveKitVoiceService {
     }
   }
 
+  /// Re-assert the LiveKit communication audio session and speaker
+  /// route. Room music plays on Android's media stream through
+  /// just_audio; starting a song can leave the platform audio mode /
+  /// focus on media, so voice re-applies its route after music
+  /// starts and whenever remote playback is not confirmed.
+  Future<void> refreshAudioRoute() async {
+    if (!_joined) return;
+    await _applySpeakerRoute();
+    await _ensureRemoteMicSubscriptions();
+    final room = _room;
+    if (room != null) {
+      try {
+        await room.startAudio();
+        _audioPlaybackPlaying = room.canPlaybackAudio;
+      } catch (_) {}
+    }
+    onDiagnostic?.call(diagnostic);
+  }
+
   Future<void> _applySpeakerRoute() async {
     try {
-      await lk.AudioManager.instance.setSpeakerOutputPreferred(_speakerOn);
+      await lk.AudioManager.instance.setSpeakerOutputPreferred(
+        _speakerOn,
+        force: _speakerOn,
+      );
       final preferred = lk.AudioManager.instance.isSpeakerOutputPreferred;
       _audioRouteState = _speakerOn
           ? 'speaker route preferred=$preferred'
           : 'earpiece route preferred=$preferred';
-      _logEvent('audio route applied speaker=$_speakerOn preferred=$preferred');
+      _logEvent(
+        'audio route applied speaker=$_speakerOn preferred=$preferred '
+        'forced=${lk.AudioManager.instance.isSpeakerOutputForced} '
+        'session=${lk.AudioManager.instance.managementMode} '
+        'mode=${lk.AudioManager.instance.options.android.audioMode} '
+        'usage=${lk.AudioManager.instance.options.android.usageType}',
+      );
     } catch (error) {
       _audioRouteState = 'audio route failed ${error.runtimeType}';
       _lastError = 'Audio route failed: $error';

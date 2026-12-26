@@ -136,14 +136,11 @@ void main() {
 
     test('403 seat-not-visible retries until the seat lands', () async {
       var calls = 0;
-      final result = await LiveKitVoiceService.retryOnSeatNotVisible(
-        () async {
-          calls++;
-          if (calls < 3) throw const LiveKitTokenRequestException(403);
-          return 'publisher-token';
-        },
-        delays: delays,
-      );
+      final result = await LiveKitVoiceService.retryOnSeatNotVisible(() async {
+        calls++;
+        if (calls < 3) throw const LiveKitTokenRequestException(403);
+        return 'publisher-token';
+      }, delays: delays);
       expect(result, 'publisher-token');
       expect(calls, 3);
     });
@@ -151,13 +148,10 @@ void main() {
     test('non-403 failures are final, no retry', () async {
       var calls = 0;
       await expectLater(
-        LiveKitVoiceService.retryOnSeatNotVisible(
-          () async {
-            calls++;
-            throw const LiveKitTokenRequestException(401);
-          },
-          delays: delays,
-        ),
+        LiveKitVoiceService.retryOnSeatNotVisible(() async {
+          calls++;
+          throw const LiveKitTokenRequestException(401);
+        }, delays: delays),
         throwsA(isA<LiveKitTokenRequestException>()),
       );
       expect(calls, 1);
@@ -166,13 +160,10 @@ void main() {
     test('gives up after the last 403 retry', () async {
       var calls = 0;
       await expectLater(
-        LiveKitVoiceService.retryOnSeatNotVisible(
-          () async {
-            calls++;
-            throw const LiveKitTokenRequestException(403);
-          },
-          delays: delays,
-        ),
+        LiveKitVoiceService.retryOnSeatNotVisible(() async {
+          calls++;
+          throw const LiveKitTokenRequestException(403);
+        }, delays: delays),
         throwsA(isA<LiveKitTokenRequestException>()),
       );
       expect(calls, 3);
@@ -200,6 +191,37 @@ void main() {
       expect(verify(publicationMuted: true), isFalse);
       expect(verify(trackMuted: true), isFalse);
       expect(verify(microphoneEnabled: false), isFalse);
+    });
+
+    test('diagnostic stage names the first incomplete voice step', () {
+      String stage({
+        bool joined = true,
+        bool seated = true,
+        bool muted = false,
+        bool canPublish = true,
+        bool permissionGranted = true,
+        bool micPublishing = true,
+        int remotePublished = 1,
+        int remoteSubscribed = 1,
+        bool playbackPlaying = true,
+      }) => LiveKitVoiceService.voiceStage(
+        joined: joined,
+        seated: seated,
+        muted: muted,
+        canPublish: canPublish,
+        permissionGranted: permissionGranted,
+        micPublishing: micPublishing,
+        remotePublished: remotePublished,
+        remoteSubscribed: remoteSubscribed,
+        playbackPlaying: playbackPlaying,
+      );
+      expect(stage(joined: false), 'not joined');
+      expect(stage(canPublish: false), 'waiting publish grant');
+      expect(stage(permissionGranted: false), 'mic permission missing');
+      expect(stage(micPublishing: false), 'mic not publishing');
+      expect(stage(remoteSubscribed: 0), 'remote mic not subscribed');
+      expect(stage(playbackPlaying: false), 'remote playback not confirmed');
+      expect(stage(), 'voice path ready');
     });
 
     test('token refresh is scheduled five minutes before expiry', () {
@@ -230,30 +252,33 @@ void main() {
       hybrid.dispose();
     });
 
-    test('LiveKit failure shows error, no split-brain WebRTC fallback', () async {
-      final hybrid = HybridVoiceService(preferLiveKit: true);
-      await hybrid.updateMembers(
-        [member('user1', 0, muted: false), member('user2', 1, muted: false)],
-        localSeated: true,
-        localMuted: false,
-      );
-      VoiceStatus? lastStatus;
-      String? lastError;
-      hybrid.onStatus = (status, error) {
-        lastStatus = status;
-        lastError = error;
-      };
-      await hybrid.start('room1', 'user1');
-      // Configured LiveKit failure stays on LiveKit with a clear
-      // retry error; dropping to WebRTC while the other phone is
-      // on LiveKit was silent both ways.
-      expect(hybrid.usingLiveKit, isTrue);
-      expect(hybrid.liveKitFailed, isTrue);
-      expect(lastStatus, VoiceStatus.error);
-      expect(lastError, contains('Retry voice'));
-      expect(hybrid.diagnostic, contains('LiveKit'));
-      await hybrid.stop();
-      hybrid.dispose();
-    });
+    test(
+      'LiveKit failure shows error, no split-brain WebRTC fallback',
+      () async {
+        final hybrid = HybridVoiceService(preferLiveKit: true);
+        await hybrid.updateMembers(
+          [member('user1', 0, muted: false), member('user2', 1, muted: false)],
+          localSeated: true,
+          localMuted: false,
+        );
+        VoiceStatus? lastStatus;
+        String? lastError;
+        hybrid.onStatus = (status, error) {
+          lastStatus = status;
+          lastError = error;
+        };
+        await hybrid.start('room1', 'user1');
+        // Configured LiveKit failure stays on LiveKit with a clear
+        // retry error; dropping to WebRTC while the other phone is
+        // on LiveKit was silent both ways.
+        expect(hybrid.usingLiveKit, isTrue);
+        expect(hybrid.liveKitFailed, isTrue);
+        expect(lastStatus, VoiceStatus.error);
+        expect(lastError, contains('Retry voice'));
+        expect(hybrid.diagnostic, contains('LiveKit'));
+        await hybrid.stop();
+        hybrid.dispose();
+      },
+    );
   });
 }

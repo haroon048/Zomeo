@@ -224,6 +224,10 @@ class HybridVoiceService {
     }
   }
 
+  Future<void> refreshAudioRoute() async {
+    if (_preferLiveKit) await _livekit.refreshAudioRoute();
+  }
+
   Future<void> setSpeakerphone(bool on) {
     return _preferLiveKit
         ? _livekit.setSpeakerphone(on)

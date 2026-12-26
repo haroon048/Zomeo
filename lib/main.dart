@@ -19,7 +19,10 @@ Future<void> main() async {
     // SDK 2.15: initialize before any WebRTC API so Android creates
     // its audio device module with communication attributes and
     // LiveKit owns the audio session/focus/speaker routing.
-    await lk.LiveKitClient.initialize();
+    await lk.LiveKitClient.initialize(
+      // ignore: experimental_member_use
+      initialAudioSessionOptions: const lk.AudioSessionOptions.communication(),
+    );
   } catch (_) {
     // Voice diagnostics will surface a join failure; never block
     // the whole app on audio-engine initialization.

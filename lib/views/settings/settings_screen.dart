@@ -2,6 +2,7 @@ import 'dart:async';
 import '../../core/app_version.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_localization.dart';
@@ -155,7 +156,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         MaterialPageRoute(builder: (_) => const LoginScreen()),
                         (_) => false,
                       );
-                      AppPopup.success(context, 'Your account has been deleted.');
+                      AppPopup.success(
+                        context,
+                        'Your account has been deleted.',
+                      );
                     } catch (error) {
                       AppPopup.show(context, AuthService.messageFor(error));
                     }
@@ -181,6 +185,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onTap: () => _about(context),
               ),
             ]),
+            _voiceDiagnosticCard(context, state),
             _plainGroup([
               _plainRow(
                 'Community guidelines',
@@ -237,6 +242,53 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _voiceDiagnosticCard(BuildContext context, AppState state) {
+    final diagnostic = state.voiceDiagnostic.trim();
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      color: AppTheme.card,
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.mic_rounded, size: 19, color: AppTheme.violet),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Voice diagnostic'.tr,
+                  style: AppTheme.body(14, weight: FontWeight.w700),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: diagnostic.isEmpty
+                    ? null
+                    : () async {
+                        await Clipboard.setData(
+                          ClipboardData(text: diagnostic),
+                        );
+                        if (!context.mounted) return;
+                        AppPopup.success(context, 'Voice diagnostic copied.');
+                      },
+                icon: const Icon(Icons.copy_rounded, size: 16),
+                label: Text('Copy'.tr),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          SelectableText(
+            diagnostic.isEmpty
+                ? 'Join a room and take a mic seat to see the voice diagnostic here.'
+                      .tr
+                : diagnostic,
+            style: AppTheme.body(12, color: AppTheme.muted),
+          ),
+        ],
       ),
     );
   }
@@ -1186,7 +1238,10 @@ class _PrivacyPage extends StatelessWidget {
     final state = context.watch<AppState>();
     void svipToggle(String key, bool value) {
       if (value && state.vip <= 0) {
-        AppPopup.show(context, 'This is an SVIP feature. Join SVIP from Store.'.tr);
+        AppPopup.show(
+          context,
+          'This is an SVIP feature. Join SVIP from Store.'.tr,
+        );
         return;
       }
       state.setPrivacyToggle(key, value);
