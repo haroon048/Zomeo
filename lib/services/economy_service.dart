@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -40,7 +42,12 @@ class EconomyService {
   // plain snapshots stream, not a broadcast controller: each new
   // listener still gets a fresh Firestore listener and the current
   // document, so an old permission error cannot kill it forever.
+  // The shared cached stream below also replays the last wallet
+  // to a new listener (seat chip, chat card, popup, Fans row
+  // for the same user share one Firestore listener), so levels
+  // do not flicker back to a placeholder on every new row.
   final Map<String, Stream<WalletModel?>> _walletStreams = {};
+  static final Map<String, _CachedWalletStream> _sharedWalletStreams = {};
 
   FirebaseFirestore get firestore => _firestore ?? FirebaseFirestore.instance;
 
@@ -217,12 +224,19 @@ class EconomyService {
     // subscription and a gift updates the other user's profile,
     // seat card, chat card and Fans row live. Listening again
     // after an error still opens a fresh Firestore listener.
+    Stream<WalletModel?> source() =>
+        _walletRef(uid).snapshots().map((snapshot) {
+          final data = snapshot.data();
+          return data == null ? null : WalletModel.fromMap(uid, data);
+        });
+    if (_firestore != null) {
+      return _walletStreams.putIfAbsent(uid, source);
+    }
     return _walletStreams.putIfAbsent(
       uid,
-      () => _walletRef(uid).snapshots().map((snapshot) {
-        final data = snapshot.data();
-        return data == null ? null : WalletModel.fromMap(uid, data);
-      }),
+      () => _sharedWalletStreams
+          .putIfAbsent(uid, () => _CachedWalletStream(source))
+          .stream,
     );
   }
 
@@ -539,8 +553,7 @@ class EconomyService {
         commissionSettings.percents,
       );
       final beans = commissionAmounts['host'] ?? 0;
-      bool uidLike(String value) =>
-          value.length >= 20 && value.length <= 128;
+      bool uidLike(String value) => value.length >= 20 && value.length <= 128;
       String classify(Map<String, dynamic> data) {
         final tags = data['tags'] is List
             ? (data['tags'] as List).whereType<String>().toList()
@@ -1170,5 +1183,61 @@ class EconomyService {
       profileData,
       'Frame',
     );
+  }
+}
+
+/// Shared replaying wallet stream: one Firestore listener per
+/// uid while anyone is listening, last wallet replayed to new
+/// listeners, source released when the last listener leaves
+/// (so a reopened screen never shows a stale level), and a
+/// fresh source after an error.
+class _CachedWalletStream {
+  _CachedWalletStream(this._sourceFactory) {
+    _controller = StreamController<WalletModel?>.broadcast(
+      onListen: _start,
+      onCancel: _stopIfIdle,
+    );
+  }
+
+  final Stream<WalletModel?> Function() _sourceFactory;
+  late final StreamController<WalletModel?> _controller;
+  StreamSubscription<WalletModel?>? _sourceSub;
+  WalletModel? _last;
+  bool _hasValue = false;
+
+  Stream<WalletModel?> get stream => _controller.stream;
+
+  void _start() {
+    if (_hasValue) {
+      final value = _last;
+      scheduleMicrotask(() {
+        if (!_controller.isClosed && _controller.hasListener) {
+          _controller.add(value);
+        }
+      });
+    }
+    if (_sourceSub != null) return;
+    _sourceSub = _sourceFactory().listen(
+      (value) {
+        _last = value;
+        _hasValue = true;
+        if (!_controller.isClosed) _controller.add(value);
+      },
+      onError: (Object error, StackTrace stack) {
+        _sourceSub?.cancel();
+        _sourceSub = null;
+        _last = null;
+        _hasValue = false;
+        if (!_controller.isClosed) _controller.addError(error, stack);
+      },
+    );
+  }
+
+  void _stopIfIdle() {
+    if (_controller.hasListener) return;
+    _sourceSub?.cancel();
+    _sourceSub = null;
+    _last = null;
+    _hasValue = false;
   }
 }

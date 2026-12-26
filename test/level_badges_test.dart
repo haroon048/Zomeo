@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:zomeo/models/wallet_model.dart';
 import 'package:zomeo/providers/app_state.dart';
 import 'package:zomeo/theme/app_theme.dart';
 import 'package:zomeo/views/level/level_screen.dart';
@@ -85,9 +86,21 @@ void main() {
   });
 
   testWidgets('level screen shows exact badges and perks', (tester) async {
+    final state = AppState()
+      ..wallet = const WalletModel(
+        uid: 'u1',
+        nickname: 'Haroon',
+        country: 'PK',
+        level: 1,
+        coins: 0,
+        beans: 0,
+        totalGiftSent: 0,
+        totalGiftReceived: 0,
+        lastDailyCheckInDate: '',
+      );
     await tester.pumpWidget(
-      ChangeNotifierProvider<AppState>(
-        create: (_) => AppState(),
+      ChangeNotifierProvider<AppState>.value(
+        value: state,
         child: MaterialApp(theme: AppTheme.theme, home: const LevelScreen()),
       ),
     );

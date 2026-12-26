@@ -20,6 +20,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../widgets/decoration_frame.dart';
 import '../../widgets/golden_id_badge.dart';
+import '../../widgets/live_identity.dart';
 import '../../widgets/vip_decor.dart';
 import '../../widgets/gold_button.dart';
 import '../../widgets/pro_widgets.dart';
@@ -406,48 +407,49 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                             ),
                           ],
                           const SizedBox(height: 10),
-                          StreamBuilder<WalletModel?>(
-                            stream: profile == null || Firebase.apps.isEmpty
-                                ? null
-                                : state.economyService.walletStream(
-                                    profile!.uid,
+                          LiveWalletLevels(
+                            uid: profile?.uid ?? '',
+                            builder:
+                                (
+                                  context,
+                                  senderLevel,
+                                  receiverLevel,
+                                  wallet,
+                                ) => ProfileTags(
+                                  level: senderLevel ?? 0,
+                                  charm: receiverLevel ?? 0,
+                                  levelsReady:
+                                      senderLevel != null &&
+                                      receiverLevel != null,
+                                  vipTier: isOwn ? state.vipTier : user.vipTier,
+                                  svipTier: isOwn
+                                      ? state.svipTier
+                                      : (profile?.svipTier ?? 0),
+                                  familyName:
+                                      profile?.familyId == 'sweet-family'
+                                      ? 'Sweet Family'
+                                      : '',
+                                  tags: profile?.tags ?? const [],
+                                  earnedMedals:
+                                      senderLevel == null ||
+                                          receiverLevel == null
+                                      ? const []
+                                      : isOwn
+                                      ? state.earnedMedals
+                                      : state.earnedMedalsForWallet(
+                                          wallet,
+                                          familyJoined:
+                                              (profile?.familyId ?? '')
+                                                  .isNotEmpty,
+                                        ),
+                                  agencyId: profile?.agencyId ?? '',
+                                  bdId: profile?.bdId ?? '',
+                                  hostAgencyId: profile?.hostAgencyId ?? '',
+                                  vipTag: VipTag(
+                                    tier: isOwn ? state.vipTier : user.vipTier,
                                   ),
-                            builder: (_, walletSnapshot) => ProfileTags(
-                              level: isOwn
-                                  ? state.senderLevel
-                                  : state.senderLevelForWallet(
-                                      walletSnapshot.data,
-                                    ),
-                              charm: isOwn
-                                  ? state.receiverLevel
-                                  : state.receiverLevelForWallet(
-                                      walletSnapshot.data,
-                                    ),
-                              vipTier: isOwn ? state.vipTier : user.vipTier,
-                              svipTier: isOwn
-                                  ? state.svipTier
-                                  : (profile?.svipTier ?? 0),
-                              familyName: profile?.familyId == 'sweet-family'
-                                  ? 'Sweet Family'
-                                  : '',
-                              tags: profile?.tags ?? const [],
-                              earnedMedals: isOwn
-                                  ? state.earnedMedals
-                                  : state.earnedMedalsForWallet(
-                                      walletSnapshot.data,
-                                      familyJoined:
-                                          (profile?.familyId ?? '').isNotEmpty,
-                                      profileLevel:
-                                          profile?.level ?? user.level,
-                                    ),
-                              agencyId: profile?.agencyId ?? '',
-                              bdId: profile?.bdId ?? '',
-                              hostAgencyId: profile?.hostAgencyId ?? '',
-                              vipTag: VipTag(
-                                tier: isOwn ? state.vipTier : user.vipTier,
-                              ),
-                              showTierTag: false,
-                            ),
+                                  showTierTag: false,
+                                ),
                           ),
                         ],
                       ),

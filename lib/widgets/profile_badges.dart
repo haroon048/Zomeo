@@ -1209,6 +1209,12 @@ class ProfileTags extends StatelessWidget {
   final bool compact;
   final bool showLevelCharm;
   final WrapAlignment alignment;
+
+  /// False while the wallet totals are still loading or failed:
+  /// LV/heart show a neutral placeholder and no milestone is
+  /// guessed. A genuine level 0 (wallet loaded, no Exp) still
+  /// shows LV 0 / heart 0.
+  final bool levelsReady;
   const ProfileTags({
     super.key,
     required this.level,
@@ -1226,6 +1232,7 @@ class ProfileTags extends StatelessWidget {
     this.compact = false,
     this.showLevelCharm = true,
     this.alignment = WrapAlignment.center,
+    this.levelsReady = true,
   });
   @override
   Widget build(BuildContext context) {
@@ -1290,15 +1297,34 @@ class ProfileTags extends StatelessWidget {
         // number). Hiding them below the Lv 1 milestone made it
         // look like the other ID had no level system at all and
         // small sending/receiving never increased anything.
-        if (showLevelCharm) LevelPill(level: level, compact: compact),
-        if (showLevelCharm) CharmPill(value: charm, compact: compact),
+        if (showLevelCharm && levelsReady)
+          LevelPill(level: level, compact: compact),
+        if (showLevelCharm && levelsReady)
+          CharmPill(value: charm, compact: compact),
+        if (showLevelCharm && !levelsReady)
+          BadgePill(
+            icon: Icons.star,
+            label: 'LV --',
+            compact: compact,
+            colors: const [Color(0xFF5A6472), Color(0xFF39404C)],
+          ),
+        if (showLevelCharm && !levelsReady)
+          BadgePill(
+            icon: Icons.favorite,
+            label: '--',
+            compact: compact,
+            colors: const [Color(0xFF5A6472), Color(0xFF39404C)],
+          ),
         // Exact milestone badges are cumulative on both sides:
         // Sending LV30 shows LV10 + LV20 + LV30, Receiving LV30
         // shows its own LV10 + LV20 + LV30. Earlier badges stay
         // when a new milestone unlocks. Only the highest badge
         // on each side plays its moving artwork, so several
         // animated badges never decode at the same time.
-        for (final milestone in MilestoneLevelBadge.earnedMilestones(level))
+        for (final milestone
+            in levelsReady
+                ? MilestoneLevelBadge.earnedMilestones(level)
+                : const <int>[])
           MilestoneLevelBadge(
             receiving: false,
             level: milestone,
@@ -1306,7 +1332,10 @@ class ProfileTags extends StatelessWidget {
             playMoving:
                 milestone == MilestoneLevelBadge.milestoneForLevel(level),
           ),
-        for (final milestone in MilestoneLevelBadge.earnedMilestones(charm))
+        for (final milestone
+            in levelsReady
+                ? MilestoneLevelBadge.earnedMilestones(charm)
+                : const <int>[])
           MilestoneLevelBadge(
             receiving: true,
             level: milestone,

@@ -389,6 +389,39 @@ class _GiftSheetState extends State<GiftSheet> {
   }
 
   Widget _levelExpHeader(AppState state, int selectedGiftExp) {
+    if (!state.ownWalletReady) {
+      // Wallet totals not loaded yet: neutral state, never a
+      // guessed Lv.0 Exp bar that jumps when the wallet lands.
+      return Container(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 11),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF3D1016), Color(0xFF1C0B24)],
+          ),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: AppTheme.gold.withValues(alpha: 0.55),
+            width: 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.star, color: AppTheme.gold2, size: 20),
+            const SizedBox(width: 8),
+            Text(
+              'Sending level loading...',
+              style: AppTheme.body(
+                13,
+                weight: FontWeight.w800,
+                color: Colors.white,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     final exp = state.effectiveTotalGiftSent.clamp(0, 1 << 62);
     final level = state.senderLevel.clamp(0, 70);
     final isMax = level >= 70;

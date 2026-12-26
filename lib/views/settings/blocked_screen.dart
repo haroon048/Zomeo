@@ -76,9 +76,12 @@ class BlockedScreen extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: AppTheme.body(14, weight: FontWeight.w700),
                             ),
-                            subtitle: Text(
-                              '${blocked.country}  •  Lv ${blocked.level}',
-                              style: AppTheme.body(12, color: AppTheme.muted),
+                            subtitle: LiveWalletLevels(
+                              uid: blocked.uid,
+                              builder: (context, senderLevel, _, _) => Text(
+                                '${blocked.country}  •  Lv ${senderLevel ?? '--'}',
+                                style: AppTheme.body(12, color: AppTheme.muted),
+                              ),
                             ),
                             trailing: GoldButton(
                               label: 'Unblock',

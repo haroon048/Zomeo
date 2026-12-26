@@ -569,6 +569,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   bool get isGloballyMuted => moderationStatus?.isMuted ?? false;
   String get globalMuteMessage => moderationStatus?.muteMessage ?? '';
   WalletModel? wallet;
+
+  /// True only after the own wallet stream has delivered a
+  /// snapshot (a missing wallet document counts: genuine zero
+  /// Exp). Until then own level UI shows a neutral placeholder
+  /// instead of a guessed LV 0.
+  bool _ownWalletReady = false;
+  bool get ownWalletReady => _ownWalletReady || wallet != null;
   List<LedgerEntry> ledgerEntries = [];
   List<InventoryItem> inventoryItems = [];
   String? walletError;
@@ -1321,7 +1328,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     followCount: followCount,
     ownedItemCount: ownedStoreItems.length,
     dailyCheckInClaimed: (wallet?.lastDailyCheckInDate ?? '').isNotEmpty,
-    level: myProfile?.level ?? wallet?.level ?? 1,
+    // Live Sending level from wallet totals only: the static
+    // profile/wallet level fields must not earn a level medal
+    // the real Exp has not reached (or hide one it has).
+    level: senderLevel,
     beans: beans,
   );
 
@@ -1335,16 +1345,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   List<MedalStatus> earnedMedalsForWallet(
     WalletModel? value, {
     bool familyJoined = false,
-    int profileLevel = 1,
   }) => MedalCatalog.earned(
     MedalStats(
       totalGiftSent: value?.totalGiftSent ?? 0,
       totalGiftReceived: value?.totalGiftReceived ?? 0,
       familyJoined: familyJoined,
       dailyCheckInClaimed: (value?.lastDailyCheckInDate ?? '').isNotEmpty,
-      level: profileLevel > (value?.level ?? 1)
-          ? profileLevel
-          : (value?.level ?? 1),
+      level: senderLevelForWallet(value),
       beans: value?.beans ?? 0,
     ),
   );
@@ -2121,6 +2128,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         .listen(
           (value) {
             wallet = value;
+            _ownWalletReady = true;
             _pruneReflectedGiftTotals();
             walletError = _walletEnsureError;
             notifyListeners();
@@ -6387,6 +6395,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     appConfig = const AppConfig();
     moderationStatus = null;
     wallet = null;
+    _ownWalletReady = false;
     ledgerEntries = [];
     inventoryItems = [];
     hostDays = [];

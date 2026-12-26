@@ -548,14 +548,17 @@ class _FamilyScreenState extends State<FamilyScreen> {
                     overflow: TextOverflow.ellipsis,
                     style: AppTheme.body(14, weight: FontWeight.w800),
                   ),
-                  subtitle: Text(
-                    '${member.role}  •  Lv ${member.level}',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTheme.body(
-                      12,
-                      weight: FontWeight.w600,
-                      color: AppTheme.muted,
+                  subtitle: LiveWalletLevels(
+                    uid: member.uid,
+                    builder: (context, senderLevel, _, _) => Text(
+                      '${member.role}  •  Lv ${senderLevel ?? '--'}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTheme.body(
+                        12,
+                        weight: FontWeight.w600,
+                        color: AppTheme.muted,
+                      ),
                     ),
                   ),
                   trailing: Container(

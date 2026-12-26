@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../models/room_model.dart';
-import '../../models/wallet_model.dart';
 import '../../providers/app_state.dart';
 import '../../services/cloudinary_service.dart';
 import '../../theme/app_theme.dart';
+import '../../models/app_user.dart';
+import '../../widgets/live_identity.dart';
 import '../../widgets/pro_widgets.dart';
 
 class RoomInformationScreen extends StatelessWidget {
@@ -93,14 +94,10 @@ class RoomInformationScreen extends StatelessWidget {
             ),
             row('Room ID', room.displayRoomId),
             row('Room name', room.title),
-            StreamBuilder<WalletModel?>(
-              stream: room.hostUid.isEmpty || room.hostUid == state.authUid
-                  ? null
-                  : state.economyService.walletStream(room.hostUid),
-              builder: (_, snapshot) => row(
-                'Room level',
-                'Lv${room.hostUid == state.authUid ? state.senderLevel : state.senderLevelForWallet(snapshot.data)}',
-              ),
+            LiveWalletLevels(
+              uid: room.hostUid,
+              builder: (context, senderLevel, _, _) =>
+                  row('Room level', 'Lv${senderLevel ?? '--'}'),
             ),
             row('Room country', room.country),
             const SizedBox(height: 14),
@@ -118,29 +115,34 @@ class RoomInformationScreen extends StatelessWidget {
             ),
             ...members.map(
               (m) => ListTile(
-                leading: CircleAvatar(
-                  backgroundImage:
-                      CloudinaryService.isValidAvatarUrl(m.avatarUrl)
-                      ? NetworkImage(m.avatarUrl)
-                      : null,
-                  onBackgroundImageError:
-                      CloudinaryService.isValidAvatarUrl(m.avatarUrl)
-                      ? (_, _) {}
-                      : null,
-                  child: CloudinaryService.isValidAvatarUrl(m.avatarUrl)
-                      ? null
-                      : Text(m.nickname.isEmpty ? 'Z' : m.nickname[0]),
+                leading: LiveProfileAvatar(
+                  uid: m.uid,
+                  fallback: AppUser(
+                    id: int.tryParse(m.zomeoId) ?? 0,
+                    uid: m.uid,
+                    name: m.nickname,
+                    level: m.level,
+                    country: m.country,
+                    bio: '',
+                    avatarUrl: m.avatarUrl,
+                    avatarPreset: m.avatarPreset,
+                    equippedFrameId: m.equippedFrameId,
+                    vipTier: m.vipTier,
+                    svipTier: m.svipTier,
+                    zomeoId: m.zomeoId,
+                    tags: m.tags,
+                  ),
+                  size: 40,
+                  framed: true,
                 ),
                 title: Text(
                   m.nickname,
                   style: const TextStyle(color: Colors.white),
                 ),
-                subtitle: StreamBuilder<WalletModel?>(
-                  stream: m.uid.isEmpty || m.uid == state.authUid
-                      ? null
-                      : state.economyService.walletStream(m.uid),
-                  builder: (_, snapshot) => Text(
-                    '${m.country} • Lv${m.uid == state.authUid ? state.senderLevel : state.senderLevelForWallet(snapshot.data)}${m.seatIndex >= 0 ? ' • Seat ${m.seatIndex + 1}' : ''}',
+                subtitle: LiveWalletLevels(
+                  uid: m.uid,
+                  builder: (context, senderLevel, _, _) => Text(
+                    '${m.country} • Lv${senderLevel ?? '--'}${m.seatIndex >= 0 ? ' • Seat ${m.seatIndex + 1}' : ''}',
                     style: const TextStyle(color: Colors.white60),
                   ),
                 ),

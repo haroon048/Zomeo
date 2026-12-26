@@ -232,9 +232,23 @@ class MeScreen extends StatelessWidget {
                             // Always show both badges, even LV 0 /
                             // heart 0, so sending/receiving
                             // progress is visible from the start.
-                            LevelPill(level: state.senderLevel),
-                            const SizedBox(width: 4),
-                            CharmPill(value: state.receiverLevel),
+                            if (state.ownWalletReady) ...[
+                              LevelPill(level: state.senderLevel),
+                              const SizedBox(width: 4),
+                              CharmPill(value: state.receiverLevel),
+                            ] else ...[
+                              const BadgePill(
+                                icon: Icons.star,
+                                label: 'LV --',
+                                colors: [Color(0xFF5A6472), Color(0xFF39404C)],
+                              ),
+                              const SizedBox(width: 4),
+                              const BadgePill(
+                                icon: Icons.favorite,
+                                label: '--',
+                                colors: [Color(0xFF5A6472), Color(0xFF39404C)],
+                              ),
+                            ],
                             const SizedBox(width: 6),
                             const Icon(
                               Icons.chevron_right,
@@ -672,9 +686,23 @@ class MeScreen extends StatelessWidget {
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        LevelPill(level: state.senderLevel),
-                        const SizedBox(width: 8),
-                        CharmPill(value: state.receiverLevel),
+                        if (state.ownWalletReady) ...[
+                          LevelPill(level: state.senderLevel),
+                          const SizedBox(width: 8),
+                          CharmPill(value: state.receiverLevel),
+                        ] else ...[
+                          const BadgePill(
+                            icon: Icons.star,
+                            label: 'LV --',
+                            colors: [Color(0xFF5A6472), Color(0xFF39404C)],
+                          ),
+                          const SizedBox(width: 8),
+                          const BadgePill(
+                            icon: Icons.favorite,
+                            label: '--',
+                            colors: [Color(0xFF5A6472), Color(0xFF39404C)],
+                          ),
+                        ],
                       ],
                     ),
                   ],
@@ -688,6 +716,7 @@ class MeScreen extends StatelessWidget {
           ProfileTags(
             level: state.senderLevel,
             charm: state.receiverLevel,
+            levelsReady: state.ownWalletReady,
             vipTier: state.vipTier,
             svipTier: state.svipTier,
             familyName: familyName,
@@ -696,7 +725,7 @@ class MeScreen extends StatelessWidget {
               if (state.isGlobalManager) 'Global Manager',
               if (state.isSuperAdmin) 'Super Admin',
             ],
-            earnedMedals: state.earnedMedals,
+            earnedMedals: state.ownWalletReady ? state.earnedMedals : const [],
             agencyId: state.myProfile?.agencyId ?? '',
             bdId: state.myProfile?.bdId ?? '',
             hostAgencyId: state.myProfile?.hostAgencyId ?? '',

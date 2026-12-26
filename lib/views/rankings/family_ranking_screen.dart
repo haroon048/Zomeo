@@ -392,11 +392,14 @@ class FamilyRankingScreen extends StatelessWidget {
               color: Colors.white,
             ),
           ),
-          subtitle: Text(
-            '${member.country} • Lv ${member.level} • ${member.role}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTheme.body(12, color: Colors.white70),
+          subtitle: LiveWalletLevels(
+            uid: member.uid,
+            builder: (context, senderLevel, _, _) => Text(
+              '${member.country} • Lv ${senderLevel ?? '--'} • ${member.role}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTheme.body(12, color: Colors.white70),
+            ),
           ),
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
@@ -515,9 +518,12 @@ class FamilyRankingScreen extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: AppTheme.body(15, weight: FontWeight.w700),
                           ),
-                          subtitle: Text(
-                            '${member.country} • Lv ${member.level} • ${member.checkInCount} check-ins',
-                            style: AppTheme.body(12, color: AppTheme.muted),
+                          subtitle: LiveWalletLevels(
+                            uid: member.uid,
+                            builder: (context, senderLevel, _, _) => Text(
+                              '${member.country} • Lv ${senderLevel ?? '--'} • ${member.checkInCount} check-ins',
+                              style: AppTheme.body(12, color: AppTheme.muted),
+                            ),
                           ),
                         ),
                   ],

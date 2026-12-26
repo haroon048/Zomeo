@@ -197,14 +197,17 @@ class MomentsScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 6),
-                        ProPill(
-                          label: 'Lv ${moment.authorLevel}',
-                          gradient: const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [AppTheme.mint, AppTheme.ok],
+                        LiveWalletLevels(
+                          uid: moment.authorUid,
+                          builder: (context, senderLevel, _, _) => ProPill(
+                            label: 'Lv ${senderLevel ?? '--'}',
+                            gradient: const LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [AppTheme.mint, AppTheme.ok],
+                            ),
+                            textColor: Colors.white,
                           ),
-                          textColor: Colors.white,
                         ),
                       ],
                     ),

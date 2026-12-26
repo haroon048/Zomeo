@@ -15,7 +15,6 @@ import '../../models/room_member.dart';
 import '../../models/room_model.dart';
 import '../../models/private_chat.dart';
 import '../../models/user_profile.dart';
-import '../../models/wallet_model.dart';
 import '../../providers/app_state.dart';
 import '../../services/cloudinary_service.dart';
 import '../../services/error_text.dart';
@@ -1819,18 +1818,17 @@ class _RoomScreenState extends State<RoomScreen> {
     String prefix = '',
     String suffix = '',
   }) {
-    Widget text(int level) => Text(
-      '$prefix$level$suffix',
-      maxLines: 1,
-      textScaler: TextScaler.noScaling,
-      style: style,
-    );
-    if (uid.isEmpty || uid == state.authUid) {
-      return text(state.senderLevel);
-    }
-    return StreamBuilder<WalletModel?>(
-      stream: state.economyService.walletStream(uid),
-      builder: (_, snapshot) => text(state.senderLevelForWallet(snapshot.data)),
+    // Wallet totals only; while loading/failed the chip shows
+    // a neutral placeholder, never a guessed LV 0 that then
+    // jumps to the assigned LV 70.
+    return LiveWalletLevels(
+      uid: uid,
+      builder: (context, senderLevel, _, _) => Text(
+        '$prefix${senderLevel ?? '--'}$suffix',
+        maxLines: 1,
+        textScaler: TextScaler.noScaling,
+        style: style,
+      ),
     );
   }
 
@@ -1838,6 +1836,8 @@ class _RoomScreenState extends State<RoomScreen> {
   /// that user's wallet totals (totalGiftSent/totalGiftReceived),
   /// never from the static profile.level, so a gift changes the
   /// LV/heart tag and milestone badge on every phone at once.
+  /// While the wallet loads, LV/heart show placeholders and no
+  /// milestone/medal is guessed.
   Widget _liveProfileTags(
     AppState state, {
     required String uid,
@@ -1853,43 +1853,35 @@ class _RoomScreenState extends State<RoomScreen> {
     bool compact = false,
     WrapAlignment alignment = WrapAlignment.center,
   }) {
-    Widget buildTags(
-      int level,
-      int charm, {
-      WalletModel? wallet,
-      bool own = false,
-    }) => ProfileTags(
-      level: level,
-      charm: charm,
-      earnedMedals: !showMedals
-          ? const []
-          : own
-          ? state.earnedMedals
-          : state.earnedMedalsForWallet(
-              wallet,
-              familyJoined: familyName.isNotEmpty,
-            ),
-      vipTier: vipTier,
-      svipTier: svipTier,
-      familyName: familyName,
-      tags: tags,
-      agencyId: agencyId,
-      bdId: bdId,
-      hostAgencyId: hostAgencyId,
-      showTierTag: showTierTag,
-      compact: compact,
-      alignment: alignment,
-    );
-    if (uid.isEmpty || uid == state.authUid) {
-      return buildTags(state.senderLevel, state.receiverLevel, own: true);
-    }
-    return StreamBuilder<WalletModel?>(
-      stream: state.economyService.walletStream(uid),
-      builder: (context, snapshot) => buildTags(
-        state.senderLevelForWallet(snapshot.data),
-        state.receiverLevelForWallet(snapshot.data),
-        wallet: snapshot.data,
-      ),
+    final own = uid.isNotEmpty && uid == state.authUid;
+    return LiveWalletLevels(
+      uid: uid,
+      builder: (context, senderLevel, receiverLevel, wallet) {
+        final ready = senderLevel != null && receiverLevel != null;
+        return ProfileTags(
+          level: senderLevel ?? 0,
+          charm: receiverLevel ?? 0,
+          levelsReady: ready,
+          earnedMedals: !showMedals || !ready
+              ? const []
+              : own
+              ? state.earnedMedals
+              : state.earnedMedalsForWallet(
+                  wallet,
+                  familyJoined: familyName.isNotEmpty,
+                ),
+          vipTier: vipTier,
+          svipTier: svipTier,
+          familyName: familyName,
+          tags: tags,
+          agencyId: agencyId,
+          bdId: bdId,
+          hostAgencyId: hostAgencyId,
+          showTierTag: showTierTag,
+          compact: compact,
+          alignment: alignment,
+        );
+      },
     );
   }
 

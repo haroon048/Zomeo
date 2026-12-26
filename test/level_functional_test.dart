@@ -88,10 +88,10 @@ void main() {
     ).readAsStringSync();
     final state = File('lib/providers/app_state.dart').readAsStringSync();
     expect(room, contains('_liveProfileTags'));
-    expect(room, contains('state.senderLevelForWallet(snapshot.data)'));
-    expect(room, contains('state.receiverLevelForWallet(snapshot.data)'));
+    expect(room, contains('LiveWalletLevels'));
+    expect(room, contains('levelsReady: ready'));
     expect(room, isNot(contains('charm: isSelfMsg ? state.receiverLevel : 0')));
-    expect(follows, contains('state.senderLevelForWallet'));
+    expect(follows, contains('LiveWalletLevels'));
     expect(follows, isNot(contains('LevelPill(level: profile?.level')));
     expect(state, contains('_optimisticGiftTotals'));
   });

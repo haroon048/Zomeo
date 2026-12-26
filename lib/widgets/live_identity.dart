@@ -1,9 +1,14 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../data/medal_catalog.dart';
 import '../models/app_user.dart';
 import '../models/user_profile.dart';
+import '../models/wallet_model.dart';
+import '../providers/app_state.dart';
 import '../services/relationship_service.dart';
+import 'profile_badges.dart';
 import 'avatar_widget.dart';
 
 /// Avatar that follows the live `users/{uid}` document.
@@ -138,6 +143,140 @@ class _LiveProfileAvatarState extends State<LiveProfileAvatar> {
             vipTierFloor: widget.vipTierFloor,
             svipTierFloor: widget.svipTierFloor,
           ),
+        );
+      },
+    );
+  }
+}
+
+/// Live Sending LV + Receiving heart from wallet totals.
+///
+/// [builder] receives null levels while the wallet is loading
+/// or failed, so callers show a neutral placeholder instead of
+/// a guessed LV 0 or an old static `users.level`. A loaded
+/// wallet with no document is a genuine zero: LV 0 / heart 0.
+/// Own levels include optimistic gift Exp, so the gift panel,
+/// Me, room chat and profile all move together.
+class LiveWalletLevels extends StatelessWidget {
+  final String uid;
+  final Widget Function(
+    BuildContext context,
+    int? senderLevel,
+    int? receiverLevel,
+    WalletModel? wallet,
+  )
+  builder;
+
+  const LiveWalletLevels({super.key, required this.uid, required this.builder});
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    if (uid.isNotEmpty && uid == state.authUid) {
+      return builder(
+        context,
+        state.ownWalletReady ? state.senderLevel : null,
+        state.ownWalletReady ? state.receiverLevel : null,
+        state.ownWalletReady ? state.wallet : null,
+      );
+    }
+    if (uid.isEmpty || Firebase.apps.isEmpty) {
+      return builder(context, null, null, null);
+    }
+    return StreamBuilder<WalletModel?>(
+      stream: state.economyService.walletStream(uid),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) return builder(context, null, null, null);
+        final wallet = snapshot.data;
+        return builder(
+          context,
+          state.senderLevelForWallet(wallet),
+          state.receiverLevelForWallet(wallet),
+          wallet,
+        );
+      },
+    );
+  }
+}
+
+/// `Lv 70` text from the live wallet, `Lv --` while loading.
+class LiveLevelText extends StatelessWidget {
+  final String uid;
+  final TextStyle? style;
+  final bool receiving;
+
+  const LiveLevelText({
+    super.key,
+    required this.uid,
+    this.style,
+    this.receiving = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return LiveWalletLevels(
+      uid: uid,
+      builder: (context, senderLevel, receiverLevel, _) {
+        final level = receiving ? receiverLevel : senderLevel;
+        return Text(level == null ? 'Lv --' : 'Lv $level', style: style);
+      },
+    );
+  }
+}
+
+/// [ProfileTags] with LV/heart/milestones/medals from the live
+/// wallet; role/VIP/SVIP/family tags pass through unchanged.
+class LiveProfileTags extends StatelessWidget {
+  final String uid;
+  final int vipTier;
+  final int svipTier;
+  final String familyName;
+  final List<String> tags;
+  final List<MedalStatus> earnedMedals;
+  final String agencyId;
+  final String bdId;
+  final String hostAgencyId;
+  final bool compact;
+  final bool showLevelCharm;
+  final WrapAlignment alignment;
+
+  const LiveProfileTags({
+    super.key,
+    required this.uid,
+    this.vipTier = 0,
+    this.svipTier = 0,
+    this.familyName = '',
+    this.tags = const [],
+    this.earnedMedals = const [],
+    this.agencyId = '',
+    this.bdId = '',
+    this.hostAgencyId = '',
+    this.compact = false,
+    this.showLevelCharm = true,
+    this.alignment = WrapAlignment.center,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return LiveWalletLevels(
+      uid: uid,
+      builder: (context, senderLevel, receiverLevel, _) {
+        final ready = senderLevel != null && receiverLevel != null;
+        return ProfileTags(
+          level: senderLevel ?? 0,
+          charm: receiverLevel ?? 0,
+          vipTier: vipTier,
+          svipTier: svipTier,
+          familyName: familyName,
+          tags: tags,
+          earnedMedals: ready ? earnedMedals : const [],
+          agencyId: agencyId,
+          bdId: bdId,
+          hostAgencyId: hostAgencyId,
+          compact: compact,
+          showLevelCharm: showLevelCharm,
+          alignment: alignment,
+          levelsReady: ready,
         );
       },
     );

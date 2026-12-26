@@ -76,7 +76,7 @@ void main() {
     // Assigned Exp lives in the wallet; static profile/member/
     // wallet.level fields never change on assign, so no surface
     // may display them as the level.
-    expect(roomInfo, contains('senderLevelForWallet(snapshot.data)'));
+    expect(roomInfo, contains('LiveWalletLevels'));
     expect(roomInfo, isNot(contains('Lv\${m.level}')));
     expect(roomInfo, isNot(contains('Lv\${room.hostLevel}')));
     expect(rankings, contains('senderLevelForWallet(wallet)'));
@@ -89,8 +89,8 @@ void main() {
     expect(panel, contains('Level could not be assigned'));
     // Profile, Fans/Friends and room seat/chat already stream
     // the same wallet the assign writes.
-    expect(profile, contains('walletStream('));
-    expect(follows, contains('senderLevelForWallet(wallet)'));
+    expect(profile, contains('LiveWalletLevels'));
+    expect(follows, contains('LiveWalletLevels'));
     expect(room, contains('_liveProfileTags'));
     final rules = read('firestore.rules');
     expect(rules, contains("z19('Global Manager')&&!z19('Manager')"));

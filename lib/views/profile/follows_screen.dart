@@ -4,13 +4,13 @@ import 'package:provider/provider.dart';
 
 import '../../models/app_user.dart';
 import '../../models/user_profile.dart';
-import '../../models/wallet_model.dart';
 import '../../providers/app_state.dart';
 import '../../services/profile_stats_service.dart';
 import '../../services/social_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../widgets/golden_id_badge.dart';
+import '../../widgets/live_identity.dart';
 import '../../widgets/pro_widgets.dart';
 import '../../widgets/profile_badges.dart';
 import 'user_profile_screen.dart';
@@ -421,12 +421,11 @@ class _ProfileStatsScreenState extends State<ProfileStatsScreen> {
                 children: [
                   DecoratedName(name: name, size: 16, color: AppTheme.gold2),
                   const SizedBox(height: 4),
-                  StreamBuilder<WalletModel?>(
-                    stream: isMe
-                        ? null
-                        : state.economyService.walletStream(row.uid),
-                    builder: (context, walletSnapshot) {
-                      final wallet = walletSnapshot.data;
+                  LiveWalletLevels(
+                    uid: row.uid,
+                    builder: (context, senderLevel, receiverLevel, wallet) {
+                      final levelsReady =
+                          senderLevel != null && receiverLevel != null;
                       return Wrap(
                         spacing: 7,
                         runSpacing: 6,
@@ -437,12 +436,9 @@ class _ProfileStatsScreenState extends State<ProfileStatsScreen> {
                           // cumulative milestone badges, earned
                           // medals, family and every saved role tag.
                           ProfileTags(
-                            level: isMe
-                                ? state.senderLevel
-                                : state.senderLevelForWallet(wallet),
-                            charm: isMe
-                                ? state.receiverLevel
-                                : state.receiverLevelForWallet(wallet),
+                            level: senderLevel ?? 0,
+                            charm: receiverLevel ?? 0,
+                            levelsReady: levelsReady,
                             vipTier: isMe
                                 ? state.vipTier
                                 : (profile?.vipTier ?? 0),
@@ -458,13 +454,14 @@ class _ProfileStatsScreenState extends State<ProfileStatsScreen> {
                                 'Global Manager',
                               if (isMe && state.isSuperAdmin) 'Super Admin',
                             ],
-                            earnedMedals: isMe
+                            earnedMedals: !levelsReady
+                                ? const []
+                                : isMe
                                 ? state.earnedMedals
                                 : state.earnedMedalsForWallet(
                                     wallet,
                                     familyJoined:
                                         (profile?.familyId ?? '').isNotEmpty,
-                                    profileLevel: profile?.level ?? 1,
                                   ),
                             agencyId: profile?.agencyId ?? '',
                             bdId: profile?.bdId ?? '',
