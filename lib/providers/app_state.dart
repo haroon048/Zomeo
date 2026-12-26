@@ -785,6 +785,14 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       sendGiftToMultiple(targets, startCombo: false)
           .then((_) {})
           .catchError((Object error) {
+            // Failed tap must not keep counting: roll the combo
+            // count/total back so xN only shows gifts that landed.
+            if (giftComboActive && giftComboCount > 1) {
+              giftComboCount--;
+              giftComboTotalCoins -= cost;
+              if (giftComboTotalCoins < 0) giftComboTotalCoins = 0;
+              notifyListeners();
+            }
             _showGiftComboNotice(
               friendlyErrorText('Gift could not be sent', error),
             );
@@ -4932,10 +4940,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     required String recipientName,
     bool personal = false,
     String? optimisticToken,
+    GiftModel? capturedGift,
+    int? capturedQuantity,
   }) async {
-    if (selectedGiftIndex == null ||
-        selectedGiftIndex! < 0 ||
-        selectedGiftIndex! >= gifts.length) {
+    if (capturedGift == null &&
+        (selectedGiftIndex == null ||
+            selectedGiftIndex! < 0 ||
+            selectedGiftIndex! >= gifts.length)) {
       throw const EconomyException('Choose a gift first.');
     }
     if (myProfile == null) {
@@ -4956,8 +4967,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (!personal && room == null) {
       throw const EconomyException('Join a room to send a gift.');
     }
-    final gift = gifts[selectedGiftIndex!];
-    final quantity = giftQuantity;
+    // Captured gift/quantity: multi/whole sends must not change
+    // gift mid-send if the panel selection changes.
+    final gift = capturedGift ?? gifts[selectedGiftIndex!];
+    final quantity = capturedQuantity ?? giftQuantity;
     final key =
         '${authUid}_${DateTime.now().microsecondsSinceEpoch}_${_random.nextInt(1 << 30)}';
     final total = gift.price * quantity;
@@ -5075,9 +5088,15 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       );
     } on FirebaseException catch (error) {
       if (error.code == 'resource-exhausted') {
-        _giftQuotaBlockedUntil = DateTime.now().add(
-          const Duration(minutes: 30),
-        );
+        // Spark quota resets around 1pm PKT. Block until that
+        // reset instead of a fixed 30 minutes that either retries
+        // too early (burning reads) or blocks after reset.
+        final nowPkt = DateTime.now().toUtc().add(const Duration(hours: 5));
+        var resetPkt = DateTime.utc(nowPkt.year, nowPkt.month, nowPkt.day, 13);
+        if (!resetPkt.isAfter(nowPkt)) {
+          resetPkt = resetPkt.add(const Duration(days: 1));
+        }
+        _giftQuotaBlockedUntil = resetPkt.subtract(const Duration(hours: 5));
         endGiftCombo();
       }
       if (error.code != 'permission-denied') {
@@ -5208,8 +5227,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         selectedGiftIndex! >= gifts.length) {
       throw const EconomyException('Choose a gift first.');
     }
-    final total =
-        gifts[selectedGiftIndex!].price * giftQuantity * targets.length;
+    final capturedGift = appConfig.pricedGift(gifts[selectedGiftIndex!]);
+    final capturedQuantity = giftQuantity;
+    final total = capturedGift.price * capturedQuantity * targets.length;
     if (total > coins) {
       throw EconomyException(
         'Not enough coins. You need ${formatNumber(total - coins)} more.',
@@ -5221,19 +5241,15 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         'multi_${DateTime.now().microsecondsSinceEpoch}_${_random.nextInt(1 << 30)}';
     showSeatSendingNow(
       targets,
-      gift: gifts[selectedGiftIndex!],
-      quantity: giftQuantity,
+      gift: capturedGift,
+      quantity: capturedQuantity,
       token: token,
     );
     // Fresh Send in a room starts the combo: panel already closed,
     // pink Combo button + blue x1 banner show at once.
     final comboCost = total;
     if (startCombo && currentRoom != null) {
-      startGiftCombo(
-        targets,
-        gift: gifts[selectedGiftIndex!],
-        quantity: giftQuantity,
-      );
+      startGiftCombo(targets, gift: capturedGift, quantity: capturedQuantity);
     }
     var sent = 0;
     try {
@@ -5242,6 +5258,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           recipientUid: r.uid,
           recipientName: r.name,
           optimisticToken: token,
+          capturedGift: capturedGift,
+          capturedQuantity: capturedQuantity,
         );
         sent++;
       }
@@ -5250,7 +5268,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       // never reached still carry the pre-shown amount.
       clearSeatSending(
         targets.skip(sent + 1).map((r) => r.uid),
-        amountEach: gifts[selectedGiftIndex!].price * giftQuantity,
+        amountEach: capturedGift.price * capturedQuantity,
       );
       if (sent > 0) {
         throw EconomyException(
@@ -5286,13 +5304,18 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
     final token =
         'whole_${DateTime.now().microsecondsSinceEpoch}_${_random.nextInt(1 << 30)}';
-    if (selectedGiftIndex != null &&
-        selectedGiftIndex! >= 0 &&
-        selectedGiftIndex! < gifts.length) {
+    final capturedGift =
+        selectedGiftIndex != null &&
+            selectedGiftIndex! >= 0 &&
+            selectedGiftIndex! < gifts.length
+        ? appConfig.pricedGift(gifts[selectedGiftIndex!])
+        : null;
+    final capturedQuantity = giftQuantity;
+    if (capturedGift != null) {
       showSeatSendingNow(
         [for (final m in recipients) (uid: m.uid, name: m.nickname)],
-        gift: gifts[selectedGiftIndex!],
-        quantity: giftQuantity,
+        gift: capturedGift,
+        quantity: capturedQuantity,
         token: token,
       );
     }
@@ -5303,15 +5326,17 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           recipientUid: m.uid,
           recipientName: m.nickname,
           optimisticToken: token,
+          capturedGift: capturedGift,
+          capturedQuantity: capturedQuantity,
         );
         sent++;
       }
     } catch (error) {
       clearSeatSending(
         recipients.skip(sent + 1).map((m) => m.uid),
-        amountEach: selectedGiftIndex == null
+        amountEach: capturedGift == null
             ? null
-            : gifts[selectedGiftIndex!].price * giftQuantity,
+            : capturedGift.price * capturedQuantity,
       );
       if (sent > 0) {
         throw EconomyException(
