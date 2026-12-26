@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/app_localization.dart';
 import '../theme/app_theme.dart';
 
 /// Shared professional UI building blocks used across Mini Voice Party screens.
@@ -184,14 +185,14 @@ class ProSectionHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  title,
+                  title.tr,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTheme.display(18),
                 ),
                 if (subtitle != null)
                   Text(
-                    subtitle!,
+                    subtitle!.tr,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: AppTheme.body(

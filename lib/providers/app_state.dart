@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart'
     show AppLifecycleState, WidgetsBinding, WidgetsBindingObserver;
+import '../core/app_localization.dart';
 import '../data/app_catalog.dart';
 import '../data/economy_catalog.dart';
 import '../data/emoji_reactions.dart';
@@ -1763,7 +1764,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void setLanguage(String v) {
-    language = v;
+    language = AppStrings.supported.contains(v) ? v : 'English';
+    AppStrings.setLanguage(language);
     notifyListeners();
     persistSettings();
   }
@@ -1791,7 +1793,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   void applySettings(Map<String, dynamic> s) {
     bool b(String k, bool d) => s[k] is bool ? s[k] as bool : d;
-    if (s['language'] is String) language = s['language'] as String;
+    if (s['language'] is String) {
+      language = AppStrings.supported.contains(s['language'])
+          ? s['language'] as String
+          : 'English';
+      AppStrings.setLanguage(language);
+    }
     notificationsOn = b('notificationsOn', notificationsOn);
     soundOn = b('soundOn', soundOn);
     animationsOn = b('animationsOn', animationsOn);

@@ -1,7 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
+import 'core/app_localization.dart';
 import 'providers/app_state.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'services/push_service.dart';
@@ -38,16 +40,27 @@ class ZomeoApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
       create: (_) => AppState(),
-      child: MaterialApp(
-        title: 'Mini Voice Party',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.theme,
-        navigatorKey: navigatorKey,
-        // BanGate shows the ban popup over any screen, then logs
-        // the banned user out to the login screen.
-        builder: (context, child) =>
-            BanGate(navigatorKey: navigatorKey, child: child!),
-        home: const SplashScreen(),
+      child: Consumer<AppState>(
+        builder: (context, state, _) => MaterialApp(
+          title: 'Mini Voice Party',
+          debugShowCheckedModeBanner: false,
+          locale: AppStrings.locale,
+          supportedLocales: AppStrings.supportedLocales,
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          theme: AppTheme.theme,
+          navigatorKey: navigatorKey,
+          // BanGate shows the ban popup over any screen, then logs
+          // the banned user out to the login screen.
+          builder: (context, child) => Directionality(
+            textDirection: AppStrings.textDirection,
+            child: BanGate(navigatorKey: navigatorKey, child: child!),
+          ),
+          home: const SplashScreen(),
+        ),
       ),
     );
   }

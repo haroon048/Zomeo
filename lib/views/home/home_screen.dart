@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/app_localization.dart';
 import '../../data/app_catalog.dart';
 import '../../models/app_user.dart';
 import '../../models/family_model.dart';
@@ -71,7 +72,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Welcome back',
+                    'Welcome back'.tr,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTheme.body(
@@ -285,7 +286,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Search rooms, users...',
+                    'Search rooms, users...'.tr,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTheme.body(
@@ -362,7 +363,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
                         child: Text(
-                          tab,
+                          tab.tr,
                           style: AppTheme.body(
                             13.5,
                             weight: FontWeight.w800,
@@ -536,7 +537,7 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              'Global Room',
+              'Global Room'.tr,
               style: AppTheme.display(21, color: Colors.white),
             ),
           ),
@@ -549,7 +550,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'See All',
+                    'See All'.tr,
                     style: AppTheme.body(
                       13,
                       weight: FontWeight.w800,
@@ -643,7 +644,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final config = state.appConfig;
     final title = config.bannerTitle.isNotEmpty
         ? config.bannerTitle
-        : 'Announcement';
+        : 'Announcement'.tr;
     final body = [
       config.bannerText,
       config.notice,
@@ -748,7 +749,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ? 'Follow hosts or create your first room.'
                           : 'No live rooms yet. Create the first room.',
                       action: GoldButton(
-                        label: 'Create room',
+                        label: 'Create room'.tr,
                         onPressed: () => showModalBottomSheet(
                           context: context,
                           isScrollControlled: true,

@@ -38,8 +38,9 @@ void main() {
     final settings = read('lib/views/settings/settings_screen.dart');
     // No car audio exists in the app, so no dummy row for it.
     expect(settings, isNot(contains('Audio of cars Auto-Play')));
-    // Untranslated languages are honest coming-soon, not saved fakes.
-    expect(settings, contains('is coming soon'));
+    // Urdu/Arabic/Turkish/English localization is real, not coming-soon.
+    expect(settings, isNot(contains('is coming soon')));
+    expect(settings, contains('state.setLanguage(value)'));
     final roomScreen = read('lib/views/room/room_screen.dart');
     expect(roomScreen, contains('state.carAnimationAutoPlay'));
     expect(roomScreen, contains('muted: !state.soundOn'));

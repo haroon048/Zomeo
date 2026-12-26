@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/app_localization.dart';
 import '../../models/user_profile.dart';
 import '../../providers/app_state.dart';
 import '../../services/auth_service.dart';
@@ -112,14 +113,16 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ),
                                   decoration:
                                       _fieldDecoration(
-                                        hintText: 'At least 6 characters',
+                                        hintText: 'At least 6 characters'.tr,
                                         errorText: _passwordError,
                                         icon: Icons.lock_outline,
                                       ).copyWith(
                                         suffixIcon: IconButton(
-                                          tooltip: _showPassword
-                                              ? 'Hide password'
-                                              : 'Show password',
+                                          tooltip:
+                                              (_showPassword
+                                                      ? 'Hide password'
+                                                      : 'Show password')
+                                                  .tr,
                                           icon: Icon(
                                             _showPassword
                                                 ? Icons.visibility_off_outlined
@@ -148,7 +151,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                             MaterialTapTargetSize.shrinkWrap,
                                       ),
                                       child: Text(
-                                        'Forgot password?',
+                                        'Forgot password?'.tr,
                                         style: AppTheme.body(
                                           13.5,
                                           weight: FontWeight.w800,
@@ -194,7 +197,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                           ),
                                           Expanded(
                                             child: Text(
-                                              'I agree to the Terms of Service and Privacy Policy.',
+                                              'I agree to the Terms of Service and Privacy Policy.'
+                                                  .tr,
                                               style: AppTheme.body(
                                                 12.5,
                                                 weight: FontWeight.w600,
@@ -226,11 +230,13 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ],
                                 const SizedBox(height: 16),
                                 GoldButton(
-                                  label: _busy
-                                      ? 'Please wait...'
-                                      : _signUp
-                                      ? 'Create account'
-                                      : 'Log in',
+                                  label:
+                                      (_busy
+                                              ? 'Please wait...'
+                                              : _signUp
+                                              ? 'Create account'
+                                              : 'Log in')
+                                          .tr,
                                   onPressed: _busy ? null : _submit,
                                 ),
                                 const SizedBox(height: 18),
@@ -244,7 +250,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                         horizontal: 12,
                                       ),
                                       child: Text(
-                                        'or continue with',
+                                        'or continue with'.tr,
                                         style: AppTheme.body(
                                           12.5,
                                           weight: FontWeight.w700,
@@ -259,7 +265,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ),
                                 const SizedBox(height: 14),
                                 _socialButton(
-                                  label: 'Continue with Google',
+                                  label: 'Continue with Google'.tr,
                                   action: 'google',
                                   leading: const _GoogleMark(size: 22),
                                   background: Colors.white,
@@ -268,7 +274,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ),
                                 const SizedBox(height: 12),
                                 _socialButton(
-                                  label: 'Continue with Facebook',
+                                  label: 'Continue with Facebook'.tr,
                                   action: 'facebook',
                                   leading: const _FacebookMark(size: 22),
                                   background: const Color(0xFF1877F2),
@@ -277,7 +283,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ),
                                 const SizedBox(height: 12),
                                 GoldButton(
-                                  label: 'Continue as guest',
+                                  label: 'Continue as guest'.tr,
                                   ghost: true,
                                   onPressed: _busy ? null : _guest,
                                 ),
@@ -290,7 +296,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     Icons.support_agent_rounded,
                                     size: 19,
                                   ),
-                                  label: const Text('Contact Manager'),
+                                  label: Text('Contact Manager'.tr),
                                   style: OutlinedButton.styleFrom(
                                     foregroundColor: AppTheme.selection,
                                     side: const BorderSide(
@@ -306,8 +312,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ),
                                 const SizedBox(height: 14),
                                 Text(
-                                  'By continuing, you agree to the Terms of '
-                                  'Service and Privacy Policy.',
+                                  'By continuing, you agree to the Terms of Service and Privacy Policy.'
+                                      .tr,
                                   textAlign: TextAlign.center,
                                   style: AppTheme.body(
                                     11.5,
@@ -407,15 +413,15 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 18),
                   Text(
-                    'Welcome to Mini Voice Party',
+                    'Welcome to Mini Voice Party'.tr,
                     style: AppTheme.display(23, color: Colors.white),
                   ),
                   const SizedBox(height: 5),
                   Text(
-                    _signUp
-                        ? 'Create your account to join live voice rooms.'
-                        : 'Log in with Google, Facebook or email to join '
-                              'live voice rooms.',
+                    (_signUp
+                            ? 'Create your account to join live voice rooms.'
+                            : 'Log in with Google, Facebook or email to join live voice rooms.')
+                        .tr,
                     style: AppTheme.body(
                       14,
                       weight: FontWeight.w600,
@@ -443,7 +449,7 @@ class _LoginScreenState extends State<LoginScreen> {
         children: [
           Expanded(
             child: _modeButton(
-              label: 'Log in',
+              label: 'Log in'.tr,
               selected: !_signUp,
               onTap: _busy ? null : () => setState(() => _signUp = false),
             ),
@@ -451,7 +457,7 @@ class _LoginScreenState extends State<LoginScreen> {
           const SizedBox(width: 4),
           Expanded(
             child: _modeButton(
-              label: 'Sign up',
+              label: 'Sign up'.tr,
               selected: _signUp,
               onTap: _busy ? null : () => setState(() => _signUp = true),
             ),
@@ -557,7 +563,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 const SizedBox(width: 12),
                 Flexible(
                   child: Text(
-                    busy ? 'Please wait...' : label,
+                    busy ? 'Please wait...'.tr : label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTheme.display(15, color: foreground),
@@ -573,7 +579,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Widget _fieldLabel(String label) {
     return Text(
-      label,
+      label.tr,
       style: AppTheme.body(13, weight: FontWeight.w700, color: AppTheme.ink),
     );
   }
@@ -592,8 +598,8 @@ class _LoginScreenState extends State<LoginScreen> {
     }
 
     return InputDecoration(
-      hintText: hintText,
-      errorText: errorText,
+      hintText: hintText.tr,
+      errorText: errorText?.tr,
       filled: true,
       fillColor: AppTheme.bg,
       prefixIcon: Icon(icon, color: AppTheme.violet, size: 21),
@@ -732,11 +738,7 @@ class _LoginScreenState extends State<LoginScreen> {
         children: [
           Row(
             children: [
-              const Icon(
-                Icons.block_rounded,
-                color: AppTheme.err,
-                size: 22,
-              ),
+              const Icon(Icons.block_rounded, color: AppTheme.err, size: 22),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -774,7 +776,7 @@ class _LoginScreenState extends State<LoginScreen> {
           FilledButton.icon(
             onPressed: () => _contactManager(context),
             icon: const Icon(Icons.support_agent_rounded, size: 18),
-            label: const Text('Contact Manager'),
+            label: Text('Contact Manager'.tr),
             style: FilledButton.styleFrom(
               backgroundColor: AppTheme.selection,
               foregroundColor: AppTheme.darkText,

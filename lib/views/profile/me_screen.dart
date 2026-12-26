@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/app_localization.dart';
 import '../../data/avatar_presets.dart';
 import '../../providers/app_state.dart';
 import '../../services/cloudinary_service.dart';
@@ -1249,7 +1250,7 @@ class MeScreen extends StatelessWidget {
               const SizedBox(width: 14),
               Expanded(
                 child: Text(
-                  title,
+                  title.tr,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTheme.body(

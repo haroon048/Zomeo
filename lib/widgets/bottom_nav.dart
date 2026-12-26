@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/app_localization.dart';
 import '../theme/app_theme.dart';
 
 class BottomNav extends StatelessWidget {
@@ -65,7 +66,7 @@ class BottomNav extends StatelessWidget {
       child: Semantics(
         button: true,
         selected: selected,
-        label: label,
+        label: label.tr,
         child: InkWell(
           onTap: () => action ? onCreate() : onTap(i),
           borderRadius: BorderRadius.circular(43),
@@ -170,7 +171,7 @@ class BottomNav extends StatelessWidget {
               FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
-                  label,
+                  label.tr,
                   maxLines: 1,
                   softWrap: false,
                   style: AppTheme.display(

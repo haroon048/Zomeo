@@ -4,6 +4,7 @@ import '../../core/app_version.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/app_localization.dart';
 import '../../providers/app_state.dart';
 import '../../services/auth_service.dart';
 import '../../theme/app_theme.dart';
@@ -61,7 +62,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           icon: const Icon(Icons.arrow_back, color: AppTheme.text),
           onPressed: () => Navigator.of(context).pop(),
         ),
-        title: Text('Setting', style: AppTheme.display(17)),
+        title: Text('Setting'.tr, style: AppTheme.display(17)),
         centerTitle: true,
       ),
       body: ProBackground(
@@ -87,7 +88,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _plainRow(
                 'Language',
                 trailing: Text(
-                  state.language,
+                  AppStrings.nativeName(state.language),
                   style: AppTheme.body(13, color: AppTheme.muted),
                 ),
                 onTap: () => _languageSheet(context, state),
@@ -268,7 +269,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 Expanded(
                   child: Text(
-                    title,
+                    title.tr,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTheme.body(14, weight: FontWeight.w600),
@@ -348,7 +349,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
                       child: Text(
-                        'Are you sure you want to do this?',
+                        'Are you sure you want to do this?'.tr,
                         textAlign: TextAlign.center,
                         style: AppTheme.body(
                           12,
@@ -361,14 +362,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       InkWell(
                         onTap: () {
                           Navigator.of(sheetContext).pop();
-                          if (value != 'English') {
-                            _message(
-                              '$value is coming soon. The app is in English for now.',
-                            );
-                            return;
-                          }
                           state.setLanguage(value);
-                          _message('Language: English');
+                          _message('Language changed'.tr);
                         },
                         child: Container(
                           width: double.infinity,
@@ -405,7 +400,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     child: Text(
-                      'Cancel',
+                      'Cancel'.tr,
                       textAlign: TextAlign.center,
                       style: AppTheme.body(15, weight: FontWeight.w700),
                     ),
@@ -431,7 +426,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   void _message(String text) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(text.tr)));
   }
 
   Future<void> _sheet(BuildContext context, Widget child) {
@@ -475,14 +472,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    title,
+                    title.tr,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: AppTheme.display(20),
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    subtitle,
+                    subtitle.tr,
                     style: AppTheme.body(
                       13,
                       weight: FontWeight.w600,
@@ -529,7 +526,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               TextFormField(
                 initialValue: name,
                 decoration: InputDecoration(
-                  labelText: 'Full name',
+                  labelText: 'Full name'.tr,
                   errorText: nameError,
                 ),
                 textInputAction: TextInputAction.next,
@@ -538,7 +535,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const SizedBox(height: 12),
               TextField(
                 decoration: InputDecoration(
-                  labelText: 'Phone / WhatsApp number',
+                  labelText: 'Phone / WhatsApp number'.tr,
                   hintText: '03xx xxxxxxx',
                   errorText: phoneError,
                 ),
@@ -552,7 +549,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(height: 12),
                 TextField(
                   decoration: InputDecoration(
-                    labelText: 'Agency name',
+                    labelText: 'Agency name'.tr,
                     errorText: agencyError,
                   ),
                   textInputAction: TextInputAction.done,
@@ -563,7 +560,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               SizedBox(
                 width: double.infinity,
                 child: GoldButton(
-                  label: 'Submit application',
+                  label: 'Submit application'.tr,
                   onPressed: () {
                     final digits = phone.replaceAll(RegExp(r'[^0-9]'), '');
                     setSheetState(() {
@@ -758,7 +755,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       trailing: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 84),
                         child: GoldButton(
-                          label: 'Add',
+                          label: 'Add'.tr,
                           small: true,
                           onPressed: () =>
                               changeAdmin(user.uid, user.nickname, true),
@@ -783,16 +780,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
     showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => const AlertDialog(
+      builder: (_) => AlertDialog(
         backgroundColor: AppTheme.card,
         content: Row(
           children: [
-            CircularProgressIndicator(color: AppTheme.violet),
-            SizedBox(width: 16),
+            const CircularProgressIndicator(color: AppTheme.violet),
+            const SizedBox(width: 16),
             Expanded(
               child: Text(
-                'Sending sound report...',
-                style: TextStyle(
+                'Sending sound report...'.tr,
+                style: const TextStyle(
                   fontFamily: AppTheme.bodyFont,
                   fontWeight: FontWeight.w700,
                 ),
@@ -829,16 +826,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: AppTheme.card,
-        title: Text('About Mini Voice Party', style: AppTheme.display(19)),
+        title: Text('About Mini Voice Party'.tr, style: AppTheme.display(19)),
         content: Text(
-          'Mini Voice Party is a live group voice-chat platform for rooms, gifts, games, hosts and families.\n\n${AppVersion.label}',
+          '${'About Mini Voice Party'.tr}\n\n${AppVersion.label}',
           style: AppTheme.body(14, color: AppTheme.muted),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
             child: Text(
-              'Close',
+              'Close'.tr,
               style: AppTheme.body(
                 14,
                 weight: FontWeight.w800,
@@ -876,11 +873,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            Text('Log out of Mini Voice Party?', style: AppTheme.display(19)),
+            Text(
+              'Log out of Mini Voice Party?'.tr,
+              style: AppTheme.display(19),
+            ),
             const SizedBox(height: 8),
             Text(
-              'You will need to log in again to join rooms and '
-              'use your account.',
+              'You will need to log in again to join rooms and use your account.'
+                  .tr,
               textAlign: TextAlign.center,
               style: AppTheme.body(13.5, color: AppTheme.muted),
             ),
@@ -898,7 +898,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  child: const Text('Cancel'),
+                  child: Text('Cancel'.tr),
                 ),
               ),
               const SizedBox(width: 12),
@@ -930,8 +930,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  child: const Text(
-                    'Log out',
+                  child: Text(
+                    'Log out'.tr,
                     style: TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.w800,
@@ -957,22 +957,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: AppTheme.card,
-        title: Text(title, style: AppTheme.display(17)),
-        content: Text(body, style: AppTheme.body(14, color: AppTheme.muted)),
+        title: Text(title.tr, style: AppTheme.display(17)),
+        content: Text(body.tr, style: AppTheme.body(14, color: AppTheme.muted)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text(
-              'Cancel',
-              style: TextStyle(color: AppTheme.muted),
-            ),
+            child: Text('Cancel'.tr, style: TextStyle(color: AppTheme.muted)),
           ),
           TextButton(
             onPressed: () {
               Navigator.of(dialogContext).pop();
               onYes();
             },
-            child: Text(yes, style: const TextStyle(color: AppTheme.err)),
+            child: Text(yes.tr, style: const TextStyle(color: AppTheme.err)),
           ),
         ],
       ),
@@ -1011,7 +1008,7 @@ class _InvitationCodePageState extends State<_InvitationCodePage> {
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(
-          widget.agency ? 'Apply to be Agency' : 'Apply to be BD',
+          (widget.agency ? 'Apply to be Agency' : 'Apply to be BD').tr,
           style: AppTheme.display(16),
         ),
         centerTitle: true,
@@ -1023,7 +1020,7 @@ class _InvitationCodePageState extends State<_InvitationCodePage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Invitation Code',
+                'Invitation Code'.tr,
                 style: AppTheme.body(14, weight: FontWeight.w800),
               ),
               const SizedBox(height: 10),
@@ -1031,7 +1028,7 @@ class _InvitationCodePageState extends State<_InvitationCodePage> {
                 controller: _controller,
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
-                  hintText: 'Please input code',
+                  hintText: 'Please input code'.tr,
                   filled: true,
                   fillColor: AppTheme.card2,
                   border: OutlineInputBorder(
@@ -1058,7 +1055,7 @@ class _InvitationCodePageState extends State<_InvitationCodePage> {
                       ),
                     ),
                     child: Text(
-                      'Next',
+                      'Next'.tr,
                       textAlign: TextAlign.center,
                       style: AppTheme.body(
                         15,
@@ -1071,7 +1068,8 @@ class _InvitationCodePageState extends State<_InvitationCodePage> {
               ),
               const SizedBox(height: 12),
               Text(
-                'No code? Ask your agency or BD contact for an invitation code. Your application is reviewed by the Mini Voice Party team.',
+                'No code? Ask your agency or BD contact for an invitation code. Your application is reviewed by the Mini Voice Party team.'
+                    .tr,
                 style: AppTheme.body(12, color: AppTheme.muted),
               ),
             ],
@@ -1094,7 +1092,7 @@ PreferredSizeWidget _subAppBar(
       icon: const Icon(Icons.arrow_back, color: AppTheme.text),
       onPressed: () => Navigator.of(context).pop(),
     ),
-    title: Text(title, style: AppTheme.display(16)),
+    title: Text(title.tr, style: AppTheme.display(16)),
     centerTitle: true,
     actions: [if (action != null) action],
   );
@@ -1104,7 +1102,7 @@ Widget _sectionLabel(String text) {
   return Padding(
     padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
     child: Text(
-      text,
+      text.tr,
       style: AppTheme.body(12, weight: FontWeight.w700, color: AppTheme.muted),
     ),
   );
@@ -1133,7 +1131,7 @@ Widget _privacyToggle({
                     children: [
                       Flexible(
                         child: Text(
-                          title,
+                          title.tr,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppTheme.body(14, weight: FontWeight.w800),
@@ -1164,7 +1162,7 @@ Widget _privacyToggle({
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    subtitle,
+                    subtitle.tr,
                     style: AppTheme.body(11, color: AppTheme.muted),
                   ),
                 ],
@@ -1198,8 +1196,8 @@ class _PrivacyPage extends StatelessWidget {
     void svipToggle(String key, bool value) {
       if (value && state.vip <= 0) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('This is an SVIP feature. Join SVIP from Store.'),
+          SnackBar(
+            content: Text('This is an SVIP feature. Join SVIP from Store.'.tr),
           ),
         );
         return;
@@ -1309,14 +1307,14 @@ class _MediaPageState extends State<_MediaPage> {
             children: [
               Expanded(
                 child: Text(
-                  title,
+                  title.tr,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTheme.body(14, weight: FontWeight.w600),
                 ),
               ),
               Text(
-                value ? 'On' : 'Off',
+                (value ? 'On' : 'Off').tr,
                 style: AppTheme.body(13, color: AppTheme.muted),
               ),
               const SizedBox(width: 4),
@@ -1336,12 +1334,12 @@ class _MediaPageState extends State<_MediaPage> {
           onPressed: () {
             state.setToggle('carAnimation', _carAnimation!);
             Navigator.of(context).pop();
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Media settings saved')),
-            );
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text('Media settings saved'.tr)));
           },
           child: Text(
-            'Confirm',
+            'Confirm'.tr,
             style: AppTheme.body(
               14,
               weight: FontWeight.w800,
@@ -1418,11 +1416,11 @@ class _MediaPageState extends State<_MediaPage> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
-              child: Text(title, style: AppTheme.display(16)),
+              child: Text(title.tr, style: AppTheme.display(16)),
             ),
             for (final option in [true, false])
               ListTile(
-                title: Text(option ? 'On' : 'Off'),
+                title: Text((option ? 'On' : 'Off').tr),
                 trailing: value == option
                     ? const Icon(Icons.check, color: _teal)
                     : null,

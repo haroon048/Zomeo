@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../core/app_localization.dart';
 import '../../providers/app_state.dart';
 import '../../services/app_update_service.dart';
 import '../../theme/app_theme.dart';
@@ -133,7 +134,7 @@ class _AppShellState extends State<AppShell> {
                               style: AppTheme.body(14, weight: FontWeight.w700),
                             ),
                             Text(
-                              'Tap to return to the room',
+                              'Tap to return to the room'.tr,
                               style: AppTheme.body(12, color: AppTheme.muted),
                             ),
                           ],

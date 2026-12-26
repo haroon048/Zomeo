@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/app_localization.dart';
 import '../models/user_profile.dart';
 import '../services/relationship_service.dart';
 import '../theme/app_theme.dart';
@@ -45,7 +46,7 @@ class RankingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       container: true,
-      label: title,
+      label: title.tr,
       button: true,
       child: Material(
         color: Colors.transparent,
@@ -224,7 +225,7 @@ class RankingCard extends StatelessWidget {
     }
 
     if (entry == null) {
-      return row(rank == 0 ? emptyText : '—', '');
+      return row(rank == 0 ? emptyText.tr : '—', '');
     }
     return _ResolvedEntry(
       entry: entry,
