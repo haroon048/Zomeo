@@ -586,6 +586,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Timer? _messagesRetryTimer;
   int _messagesRetryAttempt = 0;
   int _messagesGeneration = 0;
+  Timer? _membersRetryTimer;
+  int _membersRetryAttempt = 0;
+  int _membersGeneration = 0;
   final Set<String> _localSentRoomMessageIds = {};
   final List<ChatMessage> _pendingRoomChat = [];
   // Optimistic seat sending boxes: shown the moment Send is tapped,
@@ -2312,6 +2315,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _selfMemberSub?.cancel();
     _messagesRetryTimer?.cancel();
     _messagesGeneration++;
+    _membersRetryTimer?.cancel();
+    _membersGeneration++;
     _messagesSub?.cancel();
     _roomDocSub?.cancel();
     _seatIntentTimer?.cancel();
@@ -2481,6 +2486,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _roomChatSessionStart = DateTime.now();
     _roomChatBaselineIds = null;
     _messagesRetryAttempt = 0;
+    _membersRetryAttempt = 0;
     _localSentRoomMessageIds.clear();
     _pendingRoomChat.clear();
     currentRoom = room;
@@ -2572,6 +2578,88 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
     notifyListeners();
     _joinRealRoom(room);
+  }
+
+  /// Live members/seats listener with self-healing resubscribe, so
+  /// seat sit/leave/move/mute from another phone shows here at once
+  /// and keeps showing after a transient listener error.
+  void _subscribeRoomMembers(RoomModel room, int session) {
+    _membersRetryTimer?.cancel();
+    final generation = ++_membersGeneration;
+    _membersSub?.cancel();
+    _membersSub = FirebaseFirestore.instance
+        .collection('rooms')
+        .doc(room.id)
+        .collection('members')
+        .where('online', isEqualTo: true)
+        .snapshots()
+        .listen(
+          (snapshot) {
+            if (generation != _membersGeneration ||
+                currentRoom?.id != room.id ||
+                session != _roomSession) {
+              return;
+            }
+            _membersRetryAttempt = 0;
+            if (backendError != null &&
+                backendError!.startsWith('Room members could not load')) {
+              backendError = null;
+            }
+            final members = <RoomMember>[];
+            seatRequestByUid = {};
+            seatInviteByUid = {};
+            seatInviteFromByUid = {};
+            _memberSeatSince = {};
+            for (final doc in snapshot.docs) {
+              final data = doc.data();
+              members.add(RoomMember.fromMap(doc.id, data));
+              seatRequestByUid[doc.id] =
+                  (data['seatRequestIndex'] as num?)?.toInt() ?? -1;
+              seatInviteByUid[doc.id] =
+                  (data['seatInviteIndex'] as num?)?.toInt() ?? -1;
+              seatInviteFromByUid[doc.id] =
+                  data['seatInviteFromUid'] as String? ?? '';
+              final seen =
+                  data['seatSinceAt'] ??
+                  data['lastSeenAt'] ??
+                  data['updatedAt'];
+              _memberSeatSince[doc.id] = seen is Timestamp
+                  ? seen.toDate()
+                  : null;
+            }
+            _applyRoomMembers(room, members);
+          },
+          onError: (Object error) {
+            if (generation != _membersGeneration ||
+                currentRoom?.id != room.id ||
+                session != _roomSession) {
+              return;
+            }
+            // Same dead-listener trap as room chat: Firestore
+            // terminates this listener on error, and without a
+            // resubscribe seat sit/leave/move/mute from the other
+            // phone never shows here again until re-entry.
+            _membersSub = null;
+            final code = error is FirebaseException ? error.code : '';
+            backendError = code == 'resource-exhausted'
+                ? 'Room members could not load. Daily free limit is '
+                      'finished for today.'
+                : 'Room members could not load. Reconnecting...';
+            if (code == 'permission-denied') _repairPresence();
+            final delay = roomChatRetryDelay(_membersRetryAttempt, code: code);
+            _membersRetryAttempt++;
+            _membersRetryTimer?.cancel();
+            _membersRetryTimer = Timer(delay, () {
+              if (currentRoom?.id != room.id ||
+                  session != _roomSession ||
+                  !inRoom) {
+                return;
+              }
+              _subscribeRoomMembers(room, session);
+            });
+            notifyListeners();
+          },
+        );
   }
 
   /// Live room chat listener with self-healing resubscribe. One
@@ -2985,44 +3073,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           }, onError: (_) {});
       _membersSub?.cancel();
       _messagesSub?.cancel();
-      _membersSub = roomRef
-          .collection('members')
-          .where('online', isEqualTo: true)
-          .snapshots()
-          .listen(
-            (snapshot) {
-              if (currentRoom?.id != room.id || session != _roomSession) {
-                return;
-              }
-              final members = <RoomMember>[];
-              seatRequestByUid = {};
-              seatInviteByUid = {};
-              seatInviteFromByUid = {};
-              _memberSeatSince = {};
-              for (final doc in snapshot.docs) {
-                final data = doc.data();
-                members.add(RoomMember.fromMap(doc.id, data));
-                seatRequestByUid[doc.id] =
-                    (data['seatRequestIndex'] as num?)?.toInt() ?? -1;
-                seatInviteByUid[doc.id] =
-                    (data['seatInviteIndex'] as num?)?.toInt() ?? -1;
-                seatInviteFromByUid[doc.id] =
-                    data['seatInviteFromUid'] as String? ?? '';
-                final seen =
-                    data['seatSinceAt'] ??
-                    data['lastSeenAt'] ??
-                    data['updatedAt'];
-                _memberSeatSince[doc.id] = seen is Timestamp
-                    ? seen.toDate()
-                    : null;
-              }
-              _applyRoomMembers(room, members);
-            },
-            onError: (Object error) {
-              backendError = 'Room members could not load.';
-              notifyListeners();
-            },
-          );
+      _subscribeRoomMembers(room, session);
       _subscribeRoomMessages(room, session);
       if (currentRoom?.id != room.id || session != _roomSession) {
         if (voiceService.roomId == room.id) await voiceService.stop();
@@ -3473,6 +3524,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _selfMemberSub?.cancel();
     _messagesRetryTimer?.cancel();
     _messagesGeneration++;
+    _membersRetryTimer?.cancel();
+    _membersGeneration++;
     _messagesSub?.cancel();
     _roomDocSub?.cancel();
     _roomMusicSub?.cancel();

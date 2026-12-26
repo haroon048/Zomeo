@@ -63,4 +63,16 @@ void main() {
     expect(state, contains("if (code == 'permission-denied') _repairPresence();"));
     expect(state, contains('_messagesRetryTimer = Timer(delay'));
   });
+
+  test('members/seat listener resubscribes after error', () {
+    final state = File('lib/providers/app_state.dart').readAsStringSync();
+    expect(state, contains('void _subscribeRoomMembers'));
+    expect(state, contains('_subscribeRoomMembers(room, session);'));
+    expect(state, contains('_membersRetryTimer = Timer(delay'));
+    // Seat write goes to Firestore immediately on sit/leave/mute,
+    // never waiting for the 90s presence heartbeat.
+    expect(state, contains('_syncSeat(index, startMuted);'));
+    expect(state, contains('_syncSeat(-1, true);'));
+    expect(state, contains('_syncSeat(seat, true);'));
+  });
 }
