@@ -3,6 +3,7 @@ import 'package:firebase_core/firebase_core.dart';
 
 import '../models/agency_data.dart';
 import '../models/user_profile.dart';
+import 'commission_service.dart';
 
 class AgencyException implements Exception {
   final String message;
@@ -183,17 +184,88 @@ class AgencyService {
     for (final host in legacy) {
       batch.update(firestore.collection('users').doc(host.uid), {
         'hostAgencyId': profile.uid,
+        'hierarchyRole': 'host',
+        'hierarchyParentUid': profile.uid,
+        'hierarchyParentRole': 'agency',
         'updatedAt': FieldValue.serverTimestamp(),
       });
     }
     await batch.commit();
   }
 
+  /// New hierarchy commission (12% default) lands in the agency
+  /// commission wallet at gift time. This summary also returns
+  /// the gift coins already covered by commission entries per
+  /// host, so legacy 15% salary is only paid on older gifts and
+  /// never double-counted.
+  Future<
+    ({int walletBalance, Map<String, int> giftCoinsByHost, int monthCommission})
+  >
+  commissionSummary(String ownerUid) async {
+    if (!isReady) {
+      return (walletBalance: 0, giftCoinsByHost: const <String, int>{}, monthCommission: 0);
+    }
+    final walletSnap = await firestore
+        .collection('commissionWallets')
+        .doc(ownerUid)
+        .get();
+    final entriesSnap = await firestore
+        .collection('commissionEntries')
+        .where('uid', isEqualTo: ownerUid)
+        .limit(1000)
+        .get();
+    final giftCoinsByHost = <String, int>{};
+    var monthCommission = 0;
+    final monthStart = AgencyMath.monthStartPkt(DateTime.now().toUtc());
+    for (final doc in entriesSnap.docs) {
+      final data = doc.data();
+      if (data['role'] != 'agency' || data['type'] != 'gift_commission') {
+        continue;
+      }
+      final hostUid = data['hostUid'] is String
+          ? data['hostUid'] as String
+          : '';
+      if (hostUid.isNotEmpty) {
+        giftCoinsByHost[hostUid] =
+            (giftCoinsByHost[hostUid] ?? 0) +
+            ((data['giftCoins'] as num?)?.toInt() ?? 0);
+      }
+      final created = data['createdAt'];
+      if (created is Timestamp && !created.toDate().isBefore(monthStart)) {
+        monthCommission += (data['amountCoins'] as num?)?.toInt() ?? 0;
+      }
+    }
+    return (
+      walletBalance: (walletSnap.data()?['balanceCoins'] as num?)?.toInt() ?? 0,
+      giftCoinsByHost: giftCoinsByHost,
+      monthCommission: monthCommission,
+    );
+  }
+
   Future<int> claimSalary(UserProfile profile, List<UserProfile> hosts) async {
     if (!isReady) throw const AgencyException('Agency is not ready yet.');
     var totalClaimed = 0;
+    // New 12% hierarchy commission wallet first.
+    try {
+      totalClaimed += await CommissionService().claim(
+        actor: profile,
+        walletUid: profile.uid,
+        asBeans: true,
+        canClaimOwnerPool: false,
+      );
+    } on CommissionException {
+      // No new commission yet; legacy salary below may still exist.
+    }
+    var giftCoinsByHost = const <String, int>{};
+    try {
+      giftCoinsByHost = (await commissionSummary(profile.uid)).giftCoinsByHost;
+    } catch (_) {}
     for (final host in hosts) {
-      final claimed = await _claimHostSalary(profile, host);
+      final claimed = await _claimHostSalary(
+        profile,
+        host,
+        commissionGiftCoins: giftCoinsByHost[host.uid] ?? 0,
+      );
       totalClaimed += claimed;
     }
     if (totalClaimed <= 0) {
@@ -204,7 +276,11 @@ class AgencyService {
     return totalClaimed;
   }
 
-  Future<int> _claimHostSalary(UserProfile profile, UserProfile host) async {
+  Future<int> _claimHostSalary(
+    UserProfile profile,
+    UserProfile host, {
+    int commissionGiftCoins = 0,
+  }) async {
     final ledgerId = _newId('agency_salary_${host.uid}');
     final claimRef = firestore
         .collection('agencies')
@@ -232,7 +308,13 @@ class AgencyService {
       }
       final totalReceived =
           (hostWallet.data()?['totalGiftReceived'] as num?)?.toInt() ?? 0;
-      final earned = AgencyMath.commissionEarnedBeans(totalReceived);
+      // Legacy salary only: gifts already split into the
+      // commission wallet are excluded, so the same gift is
+      // never paid at both 12% and the old 15%.
+      final legacyTotal = totalReceived > commissionGiftCoins
+          ? totalReceived - commissionGiftCoins
+          : 0;
+      final earned = AgencyMath.legacyCommissionEarnedBeans(legacyTotal);
       final already = (claim.data()?['claimedBeans'] as num?)?.toInt() ?? 0;
       final available = earned - already;
       if (available <= 0) return;
@@ -452,6 +534,9 @@ class AgencyService {
     final batch = firestore.batch();
     batch.update(firestore.collection('users').doc(host.uid), {
       'hostAgencyId': profile.uid,
+      'hierarchyRole': 'host',
+      'hierarchyParentUid': profile.uid,
+      'hierarchyParentRole': 'agency',
       'tags': tags,
       'updatedAt': FieldValue.serverTimestamp(),
     });
@@ -476,6 +561,9 @@ class AgencyService {
     final batch = firestore.batch();
     batch.update(firestore.collection('users').doc(host.uid), {
       'hostAgencyId': '',
+      'hierarchyRole': '',
+      'hierarchyParentUid': '',
+      'hierarchyParentRole': '',
       // The Host tag goes with the assignment; leaving it in the
       // tags list kept it on the removed host's profile.
       'tags': host.tags.where((t) => t.trim().toLowerCase() != 'host').toList(),
@@ -499,6 +587,9 @@ class AgencyService {
     for (final host in hosts) {
       batch.update(firestore.collection('users').doc(host.uid), {
         'hostAgencyId': '',
+        'hierarchyRole': '',
+        'hierarchyParentUid': '',
+        'hierarchyParentRole': '',
         'tags': host.tags
             .where((t) => t.trim().toLowerCase() != 'host')
             .toList(),

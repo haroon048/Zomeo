@@ -22,6 +22,7 @@ import '../admin/manager_panel_screen.dart';
 import '../admin/manager_role_panel_screen.dart';
 import '../admin/super_admin_panel_screen.dart';
 import '../coin_seller/coin_seller_panel_screen.dart';
+import '../commission/commission_screen.dart';
 import '../community/community_screen.dart';
 import '../family/family_screen.dart';
 import '../host/host_center_screen.dart';
@@ -360,6 +361,17 @@ class MeScreen extends StatelessWidget {
                             ),
                           ),
                         ),
+                      _menuRow(
+                        context,
+                        Icons.account_balance_wallet_outlined,
+                        'Commission & Targets',
+                        () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const CommissionScreen(),
+                          ),
+                        ),
+                        coinIcon: true,
+                      ),
                       if (state.canSeeCoinSellerPanel)
                         _menuRow(
                           context,

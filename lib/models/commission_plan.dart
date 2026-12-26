@@ -1,0 +1,265 @@
+/// Hierarchy commission policy (client spec, Dec 26, 2026).
+///
+/// This supersedes the Dec 25 distribution. Every gift's coin
+/// sending splits to exactly 100%:
+/// Host 50%, Owner 18%, Agency 12%, Admin 6%, Super Admin 5%,
+/// Manager 4%, Global Manager 3%, BD 2%.
+/// Hierarchy: Owner > Global Manager > Manager > Super Admin >
+/// Admin > BD > Agency > Host. 1 Dollar = 40,000 Coins.
+class CommissionPlan {
+  static const List<String> roles = [
+    'host',
+    'owner',
+    'agency',
+    'admin',
+    'superadmin',
+    'manager',
+    'globalmanager',
+    'bd',
+  ];
+
+  static const List<String> commissionRoles = [
+    'owner',
+    'agency',
+    'admin',
+    'superadmin',
+    'manager',
+    'globalmanager',
+    'bd',
+  ];
+
+  static const Map<String, String> roleLabels = {
+    'host': 'Host',
+    'owner': 'Owner',
+    'agency': 'Agency',
+    'admin': 'Admin',
+    'superadmin': 'Super Admin',
+    'manager': 'Manager',
+    'globalmanager': 'Global Manager',
+    'bd': 'BD',
+  };
+
+  static const Map<String, int> defaultPercents = {
+    'host': 50,
+    'owner': 18,
+    'agency': 12,
+    'admin': 6,
+    'superadmin': 5,
+    'manager': 4,
+    'globalmanager': 3,
+    'bd': 2,
+  };
+
+  /// Monthly earning targets in USD from the client spec. The
+  /// bonus amount itself was not supplied, so it defaults to 0
+  /// and can be set by the Owner in commission settings.
+  static const Map<String, int> monthlyTargetsUsd = {
+    'host': 200,
+    'agency': 1000,
+    'admin': 5000,
+    'superadmin': 20000,
+    'manager': 50000,
+    'globalmanager': 100000,
+  };
+
+  static const int defaultWithdrawFeePercent = 5;
+  static const String ownerPoolUid = 'owner';
+
+  static String normalizeRole(String? role) =>
+      (role ?? '').toLowerCase().replaceAll(' ', '').replaceAll('_', '');
+
+  static String labelForRole(String role) =>
+      roleLabels[normalizeRole(role)] ?? role;
+
+  static Map<String, int> cleanPercents(Object? raw) {
+    final map = raw is Map ? raw : const {};
+    return {
+      for (final role in roles)
+        role: _intValue(map[role], defaultPercents[role] ?? 0),
+    };
+  }
+
+  static Map<String, int> cleanBonusUsd(Object? raw) {
+    final map = raw is Map ? raw : const {};
+    return {
+      for (final role in monthlyTargetsUsd.keys) role: _intValue(map[role], 0),
+    };
+  }
+
+  static int _intValue(Object? value, int fallback) {
+    if (value is num) return value.toInt();
+    return int.tryParse('$value') ?? fallback;
+  }
+
+  static String? validatePercents(Map<String, int> percents) {
+    var total = 0;
+    for (final role in roles) {
+      final value = percents[role] ?? -1;
+      if (value < 0 || value > 100) {
+        return '${labelForRole(role)} percent must be between 0 and 100.';
+      }
+      total += value;
+    }
+    if (total != 100) {
+      return 'Commission total must be exactly 100%. It is $total% now.';
+    }
+    return null;
+  }
+
+  /// Coin amount for every role. Non-owner shares are floored;
+  /// Owner takes the rounding remainder so the split always adds
+  /// back to exactly the gift coins.
+  static Map<String, int> amountsFor(int giftCoins, Map<String, int> percents) {
+    int share(String role) => (giftCoins * (percents[role] ?? 0)) ~/ 100;
+    final amounts = <String, int>{
+      for (final role in roles)
+        if (role != 'owner') role: share(role),
+    };
+    final others = amounts.values.fold(0, (sum, value) => sum + value);
+    amounts['owner'] = giftCoins - others;
+    return amounts;
+  }
+
+  static int withdrawFeeDiamonds(int diamonds, int feePercent) =>
+      (diamonds * feePercent) ~/ 100;
+}
+
+class CommissionSettings {
+  final Map<String, int> percents;
+  final Map<String, int> bonusUsd;
+  final String ownerUid;
+  final int withdrawFeePercent;
+  final String updatedBy;
+
+  const CommissionSettings({
+    this.percents = CommissionPlan.defaultPercents,
+    this.bonusUsd = const {},
+    this.ownerUid = '',
+    this.withdrawFeePercent = CommissionPlan.defaultWithdrawFeePercent,
+    this.updatedBy = '',
+  });
+
+  factory CommissionSettings.fromMap(Map<String, dynamic>? data) {
+    if (data == null) return const CommissionSettings();
+    final fee = data['withdrawFeePercent'];
+    return CommissionSettings(
+      percents: CommissionPlan.cleanPercents(data['percents']),
+      bonusUsd: CommissionPlan.cleanBonusUsd(data['bonusUsd']),
+      ownerUid: data['ownerUid'] is String ? data['ownerUid'] as String : '',
+      withdrawFeePercent: fee is num
+          ? fee.toInt().clamp(0, 20)
+          : CommissionPlan.defaultWithdrawFeePercent,
+      updatedBy: data['updatedBy'] is String ? data['updatedBy'] as String : '',
+    );
+  }
+
+  Map<String, dynamic> toMap() => {
+    'percents': percents,
+    'bonusUsd': {
+      for (final role in CommissionPlan.monthlyTargetsUsd.keys)
+        role: bonusUsd[role] ?? 0,
+    },
+    'ownerUid': ownerUid,
+    'withdrawFeePercent': withdrawFeePercent,
+    'updatedBy': updatedBy,
+  };
+
+  int percentFor(String role) =>
+      percents[CommissionPlan.normalizeRole(role)] ?? 0;
+
+  int bonusFor(String role) =>
+      bonusUsd[CommissionPlan.normalizeRole(role)] ?? 0;
+
+  String get effectiveOwnerUid =>
+      ownerUid.trim().isEmpty ? CommissionPlan.ownerPoolUid : ownerUid.trim();
+}
+
+class CommissionWallet {
+  final String uid;
+  final int balanceCoins;
+  final int totalEarnedCoins;
+  final int totalClaimedCoins;
+  final String lastTransactionId;
+
+  const CommissionWallet({
+    required this.uid,
+    this.balanceCoins = 0,
+    this.totalEarnedCoins = 0,
+    this.totalClaimedCoins = 0,
+    this.lastTransactionId = '',
+  });
+
+  factory CommissionWallet.fromMap(String uid, Map<String, dynamic> data) {
+    int value(String key) => data[key] is num ? (data[key] as num).toInt() : 0;
+    return CommissionWallet(
+      uid: uid,
+      balanceCoins: value('balanceCoins'),
+      totalEarnedCoins: value('totalEarnedCoins'),
+      totalClaimedCoins: value('totalClaimedCoins'),
+      lastTransactionId: data['lastTransactionId'] is String
+          ? data['lastTransactionId'] as String
+          : '',
+    );
+  }
+}
+
+class CommissionEntry {
+  final String id;
+  final String uid;
+  final String role;
+  final String type;
+  final int amountCoins;
+  final int percent;
+  final int giftCoins;
+  final String giftId;
+  final String senderUid;
+  final String hostUid;
+  final String sourceRoleUid;
+  final String fallbackReason;
+  final String monthKey;
+  final String label;
+  final DateTime? createdAt;
+
+  const CommissionEntry({
+    required this.id,
+    required this.uid,
+    required this.role,
+    required this.type,
+    required this.amountCoins,
+    this.percent = 0,
+    this.giftCoins = 0,
+    this.giftId = '',
+    this.senderUid = '',
+    this.hostUid = '',
+    this.sourceRoleUid = '',
+    this.fallbackReason = '',
+    this.monthKey = '',
+    this.label = '',
+    this.createdAt,
+  });
+
+  factory CommissionEntry.fromMap(String id, Map<String, dynamic> data) {
+    int value(String key) => data[key] is num ? (data[key] as num).toInt() : 0;
+    String text(String key) => data[key] is String ? data[key] as String : '';
+    final created = data['createdAt'];
+    return CommissionEntry(
+      id: id,
+      uid: text('uid'),
+      role: text('role'),
+      type: text('type'),
+      amountCoins: value('amountCoins'),
+      percent: value('percent'),
+      giftCoins: value('giftCoins'),
+      giftId: text('giftId'),
+      senderUid: text('senderUid'),
+      hostUid: text('hostUid'),
+      sourceRoleUid: text('sourceRoleUid'),
+      fallbackReason: text('fallbackReason'),
+      monthKey: text('monthKey'),
+      label: text('label'),
+      createdAt: created is DateTime ? created : null,
+    );
+  }
+
+  bool get isEarning => amountCoins > 0 && type != 'claim';
+}

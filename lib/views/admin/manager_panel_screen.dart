@@ -15,6 +15,7 @@ import '../../models/wallet_model.dart';
 import '../../providers/app_state.dart';
 import '../../services/error_text.dart';
 import '../../services/ban_appeal_service.dart';
+import '../../services/commission_service.dart';
 import '../../services/manager_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/pro_widgets.dart';
@@ -22,6 +23,7 @@ import '../../widgets/vip_decor.dart';
 import '../../widgets/decoration_frame.dart';
 import '../../widgets/entry_effect.dart';
 import '../../widgets/profile_badges.dart';
+import '../commission/commission_screen.dart';
 
 class ManagerPanelScreen extends StatefulWidget {
   const ManagerPanelScreen({super.key});
@@ -424,6 +426,9 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
               if (manager.isGlobalManager) _assignLevelCard(manager, state),
               if (manager.isGlobalManager) _rechargeCard(manager),
               if (manager.isGlobalManager) _rewardPackagesCard(manager),
+              if (manager.isGlobalManager)
+                CommissionSettingsCard(service: CommissionService()),
+              if (manager.isGlobalManager) _hierarchyRepairCard(manager),
               if (manager.isGlobalManager) _panelAccessCard(manager),
               _card('Tag & Frame Powers (All Tags + Frames)', [
                 // Exact supplied tag artwork tiles (Assistant, Coin
@@ -2009,6 +2014,38 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                   ),
                 );
               },
+      ),
+    ]);
+  }
+
+  /// Old IDs created before commission parent links existed:
+  /// derive the parent from the original grant/host assignment
+  /// without changing tags, roles or access.
+  Widget _hierarchyRepairCard(AdminUser manager) {
+    return _card('Commission Hierarchy Link — Repair Old ID', [
+      _note(
+        'Search the ID above first. Repair only writes the '
+        'commission parent link from the original grant or host '
+        'assignment. Tags, panel access and levels do not change, '
+        'so nobody is downgraded.',
+      ),
+      const SizedBox(height: 10),
+      _goldButton(
+        'Repair Hierarchy Link',
+        _target == null || _busy
+            ? null
+            : () => _run(() async {
+                final message = await _service.repairHierarchyLink(
+                  manager: manager,
+                  target: _target!,
+                );
+                await _refreshTarget();
+                if (mounted) {
+                  ScaffoldMessenger.of(
+                    context,
+                  ).showSnackBar(SnackBar(content: Text(message)));
+                }
+              }, 'Hierarchy link repaired.'),
       ),
     ]);
   }

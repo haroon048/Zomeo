@@ -210,6 +210,225 @@ let total = exists(walletPath(hostUid))
 : 0;
 return math.floor(total * 15 / 100);
 }
+
+function isOwnerActor() { return isGlobalManager() || hasProfileTag('Owner'); }
+function commissionSettingsPath() { return /databases/$(database)/documents/commissionSettings/global; }
+function commissionSettingsData() { return exists(commissionSettingsPath()) ? get(commissionSettingsPath()).data : {}; }
+function commissionDefaultPercent(role) {
+return role == 'host' ? 50 : role == 'owner' ? 18 : role == 'agency' ? 12
+: role == 'admin' ? 6 : role == 'superadmin' ? 5 : role == 'manager' ? 4
+: role == 'globalmanager' ? 3 : role == 'bd' ? 2 : 0;
+}
+function commissionPercent(role) {
+let percents = commissionSettingsData().get('percents', {});
+return percents is map && percents.get(role, commissionDefaultPercent(role)) is int
+? percents.get(role, commissionDefaultPercent(role))
+: commissionDefaultPercent(role);
+}
+function commissionFeePercent() {
+let fee = commissionSettingsData().get('withdrawFeePercent', 5);
+return fee is int && fee >= 0 && fee <= 20 ? fee : 5;
+}
+function commissionSettingsOwnerUid() {
+let uid = commissionSettingsData().get('ownerUid', '');
+return uid is string ? uid : '';
+}
+function validCommissionPercentMap(m) {
+return m is map
+&& m.keys().hasOnly(['host','owner','agency','admin','superadmin','manager','globalmanager','bd'])
+&& m.get('host', -1) is int && m.get('host', -1) >= 0 && m.get('host', -1) <= 100
+&& m.get('owner', -1) is int && m.get('owner', -1) >= 0 && m.get('owner', -1) <= 100
+&& m.get('agency', -1) is int && m.get('agency', -1) >= 0 && m.get('agency', -1) <= 100
+&& m.get('admin', -1) is int && m.get('admin', -1) >= 0 && m.get('admin', -1) <= 100
+&& m.get('superadmin', -1) is int && m.get('superadmin', -1) >= 0 && m.get('superadmin', -1) <= 100
+&& m.get('manager', -1) is int && m.get('manager', -1) >= 0 && m.get('manager', -1) <= 100
+&& m.get('globalmanager', -1) is int && m.get('globalmanager', -1) >= 0 && m.get('globalmanager', -1) <= 100
+&& m.get('bd', -1) is int && m.get('bd', -1) >= 0 && m.get('bd', -1) <= 100
+&& m.host + m.owner + m.agency + m.admin + m.superadmin + m.manager + m.globalmanager + m.bd == 100;
+}
+function validCommissionBonusMap(m) {
+return m is map
+&& m.keys().hasOnly(['host','agency','admin','superadmin','manager','globalmanager'])
+&& m.get('host', 0) is int && m.get('host', 0) >= 0 && m.get('host', 0) <= 100000
+&& m.get('agency', 0) is int && m.get('agency', 0) >= 0 && m.get('agency', 0) <= 100000
+&& m.get('admin', 0) is int && m.get('admin', 0) >= 0 && m.get('admin', 0) <= 100000
+&& m.get('superadmin', 0) is int && m.get('superadmin', 0) >= 0 && m.get('superadmin', 0) <= 100000
+&& m.get('manager', 0) is int && m.get('manager', 0) >= 0 && m.get('manager', 0) <= 100000
+&& m.get('globalmanager', 0) is int && m.get('globalmanager', 0) >= 0 && m.get('globalmanager', 0) <= 100000;
+}
+function validCommissionSettings(data) {
+return data.keys().hasOnly(['percents','bonusUsd','ownerUid','withdrawFeePercent','updatedBy','updatedAt'])
+&& validCommissionPercentMap(data.get('percents', {}))
+&& validCommissionBonusMap(data.get('bonusUsd', {}))
+&& data.get('ownerUid', '') is string && data.get('ownerUid', '').size() <= 128
+&& data.get('withdrawFeePercent', 5) is int
+&& data.get('withdrawFeePercent', 5) >= 0 && data.get('withdrawFeePercent', 5) <= 20
+&& data.get('updatedBy', '') == au();
+}
+function adminRoleOf(uid) {
+return uid is string && uid.size() >= 20
+&& exists(/databases/$(database)/documents/adminUsers/$(uid))
+? get(/databases/$(database)/documents/adminUsers/$(uid)).data.get('role', '')
+: '';
+}
+function profileTagsOf(uid) {
+return uid is string && uid.size() >= 20
+&& exists(/databases/$(database)/documents/users/$(uid))
+&& profileData(uid).get('tags', []) is list
+? profileData(uid).get('tags', []) : [];
+}
+function profileRoleOf(uid) {
+let tags = profileTagsOf(uid);
+let role = adminRoleOf(uid);
+return 'Owner' in tags ? 'owner'
+: (role == 'globalmanager' || ('Global Manager' in tags && !('Manager' in tags))) ? 'globalmanager'
+: (role == 'manager' || 'Manager' in tags) ? 'manager'
+: (role == 'superadmin' || 'Super Admin' in tags) ? 'superadmin'
+: (role == 'admin' || 'Admin' in tags) ? 'admin'
+: (role == 'bd' || 'BD' in tags) ? 'bd'
+: (role == 'agency' || 'Agency' in tags) ? 'agency'
+: 'Host' in tags ? 'host' : role;
+}
+function parentUidOf(uid) {
+return !(uid is string && uid.size() >= 20
+&& exists(/databases/$(database)/documents/users/$(uid))) ? ''
+: profileData(uid).get('hierarchyParentUid', '') is string
+&& profileData(uid).get('hierarchyParentUid', '').size() >= 20
+? profileData(uid).get('hierarchyParentUid', '')
+: exists(/databases/$(database)/documents/adminUsers/$(uid))
+&& get(/databases/$(database)/documents/adminUsers/$(uid)).data.get('grantedBy', '') is string
+&& get(/databases/$(database)/documents/adminUsers/$(uid)).data.get('grantedBy', '').size() >= 20
+? get(/databases/$(database)/documents/adminUsers/$(uid)).data.get('grantedBy', '')
+: profileData(uid).get('hostAgencyId', '') is string
+&& profileData(uid).get('hostAgencyId', '').size() >= 20
+? profileData(uid).get('hostAgencyId', '') : '';
+}
+function chain1(host) { return parentUidOf(host); }
+function chain2(host) { return parentUidOf(chain1(host)); }
+function chain3(host) { return parentUidOf(chain2(host)); }
+function chain4(host) { return parentUidOf(chain3(host)); }
+function chain5(host) { return parentUidOf(chain4(host)); }
+function chain6(host) { return parentUidOf(chain5(host)); }
+function chain7(host) { return parentUidOf(chain6(host)); }
+function chain8(host) { return parentUidOf(chain7(host)); }
+function uidInChain(uid, host) {
+return uid != '' && uid in [chain1(host), chain2(host), chain3(host), chain4(host), chain5(host), chain6(host), chain7(host), chain8(host)];
+}
+function roleInChain(role, host) {
+return profileRoleOf(chain1(host)) == role || profileRoleOf(chain2(host)) == role
+|| profileRoleOf(chain3(host)) == role || profileRoleOf(chain4(host)) == role
+|| profileRoleOf(chain5(host)) == role || profileRoleOf(chain6(host)) == role
+|| profileRoleOf(chain7(host)) == role || profileRoleOf(chain8(host)) == role;
+}
+function chainOwnerUid(host) {
+return profileRoleOf(chain1(host)) == 'owner' ? chain1(host)
+: profileRoleOf(chain2(host)) == 'owner' ? chain2(host)
+: profileRoleOf(chain3(host)) == 'owner' ? chain3(host)
+: profileRoleOf(chain4(host)) == 'owner' ? chain4(host)
+: profileRoleOf(chain5(host)) == 'owner' ? chain5(host)
+: profileRoleOf(chain6(host)) == 'owner' ? chain6(host)
+: profileRoleOf(chain7(host)) == 'owner' ? chain7(host)
+: profileRoleOf(chain8(host)) == 'owner' ? chain8(host) : '';
+}
+function effectiveOwnerUid(host) {
+return commissionSettingsOwnerUid() != '' ? commissionSettingsOwnerUid()
+: chainOwnerUid(host) != '' ? chainOwnerUid(host) : 'owner';
+}
+function validCommissionRecipient(role, uid, host, fallbackRoles) {
+return uid is string && uid.size() >= 5 && uid.size() <= 128 && (
+(role == 'owner' && uid == effectiveOwnerUid(host))
+|| (role == 'agency' && (
+(profileData(host).get('hostAgencyId', '') is string
+&& profileData(host).get('hostAgencyId', '').size() >= 20
+&& uid == profileData(host).get('hostAgencyId', ''))
+|| (uid == host && profileRoleOf(host) == 'agency')
+|| (uidInChain(uid, host) && profileRoleOf(uid) == 'agency')
+))
+|| (role != 'owner' && role != 'agency'
+&& uidInChain(uid, host) && profileRoleOf(uid) == role)
+|| (role != 'owner' && role in fallbackRoles
+&& uid == effectiveOwnerUid(host) && !roleInChain(role, host)
+&& !(role == 'agency' && profileData(host).get('hostAgencyId', '') is string
+&& profileData(host).get('hostAgencyId', '').size() >= 20))
+);
+}
+function commissionAmount(total, role) {
+return role == 'owner'
+? total - math.floor(total * commissionPercent('host') / 100)
+- math.floor(total * commissionPercent('agency') / 100)
+- math.floor(total * commissionPercent('admin') / 100)
+- math.floor(total * commissionPercent('superadmin') / 100)
+- math.floor(total * commissionPercent('manager') / 100)
+- math.floor(total * commissionPercent('globalmanager') / 100)
+- math.floor(total * commissionPercent('bd') / 100)
+: math.floor(total * commissionPercent(role) / 100);
+}
+function validGiftCommission(data) {
+return data.get('commissionPercents', {}) is map
+&& data.get('commissionAmounts', {}) is map
+&& data.get('commissionUids', {}) is map
+&& data.get('commissionFallbackRoles', []) is list
+&& data.get('commissionFallbackRoles', []).size() <= 7
+&& data.get('commissionMonthKey', '') is string
+&& data.get('commissionMonthKey', '').size() == 7
+&& data.commissionPercents.get('host', -1) == commissionPercent('host')
+&& data.commissionPercents.get('owner', -1) == commissionPercent('owner')
+&& data.commissionPercents.get('agency', -1) == commissionPercent('agency')
+&& data.commissionPercents.get('admin', -1) == commissionPercent('admin')
+&& data.commissionPercents.get('superadmin', -1) == commissionPercent('superadmin')
+&& data.commissionPercents.get('manager', -1) == commissionPercent('manager')
+&& data.commissionPercents.get('globalmanager', -1) == commissionPercent('globalmanager')
+&& data.commissionPercents.get('bd', -1) == commissionPercent('bd')
+&& data.commissionAmounts.get('host', -1) == commissionAmount(data.totalCoins, 'host')
+&& data.commissionAmounts.get('owner', -1) == commissionAmount(data.totalCoins, 'owner')
+&& data.commissionAmounts.get('agency', -1) == commissionAmount(data.totalCoins, 'agency')
+&& data.commissionAmounts.get('admin', -1) == commissionAmount(data.totalCoins, 'admin')
+&& data.commissionAmounts.get('superadmin', -1) == commissionAmount(data.totalCoins, 'superadmin')
+&& data.commissionAmounts.get('manager', -1) == commissionAmount(data.totalCoins, 'manager')
+&& data.commissionAmounts.get('globalmanager', -1) == commissionAmount(data.totalCoins, 'globalmanager')
+&& data.commissionAmounts.get('bd', -1) == commissionAmount(data.totalCoins, 'bd')
+&& data.commissionUids.get('host', '') == data.recipientUid
+&& validCommissionRecipient('owner', data.commissionUids.get('owner', ''), data.recipientUid, data.commissionFallbackRoles)
+&& validCommissionRecipient('agency', data.commissionUids.get('agency', ''), data.recipientUid, data.commissionFallbackRoles)
+&& validCommissionRecipient('admin', data.commissionUids.get('admin', ''), data.recipientUid, data.commissionFallbackRoles)
+&& validCommissionRecipient('superadmin', data.commissionUids.get('superadmin', ''), data.recipientUid, data.commissionFallbackRoles)
+&& validCommissionRecipient('manager', data.commissionUids.get('manager', ''), data.recipientUid, data.commissionFallbackRoles)
+&& validCommissionRecipient('globalmanager', data.commissionUids.get('globalmanager', ''), data.recipientUid, data.commissionFallbackRoles)
+&& validCommissionRecipient('bd', data.commissionUids.get('bd', ''), data.recipientUid, data.commissionFallbackRoles);
+}
+function commissionSumForUid(gift, uid) {
+return (gift.commissionUids.get('owner', '') == uid ? gift.commissionAmounts.get('owner', 0) : 0)
++ (gift.commissionUids.get('agency', '') == uid ? gift.commissionAmounts.get('agency', 0) : 0)
++ (gift.commissionUids.get('admin', '') == uid ? gift.commissionAmounts.get('admin', 0) : 0)
++ (gift.commissionUids.get('superadmin', '') == uid ? gift.commissionAmounts.get('superadmin', 0) : 0)
++ (gift.commissionUids.get('manager', '') == uid ? gift.commissionAmounts.get('manager', 0) : 0)
++ (gift.commissionUids.get('globalmanager', '') == uid ? gift.commissionAmounts.get('globalmanager', 0) : 0)
++ (gift.commissionUids.get('bd', '') == uid ? gift.commissionAmounts.get('bd', 0) : 0);
+}
+function commissionWalletPath(uid) { return /databases/$(database)/documents/commissionWallets/$(uid); }
+function commissionEntryPath(id) { return /databases/$(database)/documents/commissionEntries/$(id); }
+function validHierarchyLink(uid) {
+return nd().get('hierarchyRole', '') is string
+&& nd().get('hierarchyRole', '') in ['', 'owner','globalmanager','manager','superadmin','admin','bd','agency','host']
+&& nd().get('hierarchyParentUid', '') is string
+&& nd().get('hierarchyParentUid', '').size() <= 128
+&& nd().get('hierarchyParentRole', '') is string
+&& nd().get('hierarchyParentRole', '') in ['', 'owner','globalmanager','manager','superadmin','admin','bd','agency','host']
+&& (
+(nd().get('hierarchyRole', '') == od().get('hierarchyRole', '')
+&& nd().get('hierarchyParentUid', '') == od().get('hierarchyParentUid', '')
+&& nd().get('hierarchyParentRole', '') == od().get('hierarchyParentRole', ''))
+|| (nd().get('hierarchyRole', '') == '' && nd().get('hierarchyParentUid', '') == '')
+|| isGlobalManager()
+|| (nd().get('hierarchyParentUid', '') == au()
+&& (actorCanCreateRole(nd().get('hierarchyRole', ''))
+|| (nd().get('hierarchyRole', '') == 'host' && isAgencyOwner())))
+|| (nd().get('hierarchyRole', '') == 'host'
+&& nd().get('hierarchyParentUid', '') == nd().get('hostAgencyId', '')
+&& (isGlobalManager() || isSuperAdmin() || isHierarchyAdmin()))
+);
+}
+
 function agencyWeeklyReward(taskId) {
 return taskId == 'weekly_host_income' ? 500
 : taskId == 'weekly_gift_hosts' ? 500
@@ -638,7 +857,8 @@ allow update: if isSelf(uid)
 && existsAfter(/databases/$(database)/documents/zomeoIds/$(nd().zomeoId))
 && getAfter(/databases/$(database)/documents/zomeoIds/$(nd().zomeoId)).data.uid == uid;
 allow update: if canManageUser(uid)
-&& ak().hasOnly(['tags','agencyId','bdId','updatedAt'])
+&& ak().hasOnly(['tags','agencyId','bdId','hierarchyRole','hierarchyParentUid','hierarchyParentRole','updatedAt'])
+&& validHierarchyLink(uid)
 && nd().get('tags',[]) is list
 && (isGlobalManager()
 || (('Global Manager' in od().get('tags', []))
@@ -684,13 +904,15 @@ allow update: if canManageUser(uid)
 && nd().get('bdId','')
 == od().get('bdId','')));
 allow update: if isGlobalManager()
-&& ak().hasOnly(['zomeoId','hostAgencyId','agencyId','bdId','tags','updatedAt'])
+&& ak().hasOnly(['zomeoId','hostAgencyId','agencyId','bdId','tags','hierarchyRole','hierarchyParentUid','hierarchyParentRole','updatedAt'])
+&& validHierarchyLink(uid)
 && (!ak().hasAny(['zomeoId'])
 || (nd().zomeoId.matches('^[1-9][0-9]{3,11}$')
 && existsAfter(/databases/$(database)/documents/zomeoIds/$(nd().zomeoId))
 && getAfter(/databases/$(database)/documents/zomeoIds/$(nd().zomeoId)).data.uid == uid));
 allow update: if isAgencyOwner()
-&& ak().hasOnly(['hostAgencyId','tags','updatedAt'])
+&& ak().hasOnly(['hostAgencyId','tags','hierarchyRole','hierarchyParentUid','hierarchyParentRole','updatedAt'])
+&& validHierarchyLink(uid)
 && (
 (
 isAgencyManagerOfHost(uid)
@@ -721,6 +943,11 @@ nd().get('hostAgencyId','') == ''
 && 'Host' in nd().get('tags', [])
 )
 );
+allow update: if signedIn() && uid != au()
+&& ak().hasOnly(['hierarchyRole','hierarchyParentUid','hierarchyParentRole','updatedAt'])
+&& validHierarchyLink(uid)
+&& (isGlobalManager() || actorCanCreateRole(nd().get('hierarchyRole', ''))
+|| nd().get('hierarchyRole', '') == '');
 allow update: if isGlobalManager()
 && ak().hasOnly(['vipTier','svipTier','equippedFrameId','equippedSeatFrameId','equippedMicWaveId','equippedVehicleId','equippedEntryId','goldenId','updatedAt'])
 && nd().get('vipTier',0) is int
@@ -2329,7 +2556,7 @@ isSelf(uid)
 && getAfter(ledgerPath(nd().lastTransactionId)).data.amountBeans
 in [-80000, -100000, -200000, -400000, -1000000, -2000000]
 && getAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().lastTransactionId)).data.get('coinsAmount', 0)
-== -getAfter(ledgerPath(nd().lastTransactionId)).data.amountBeans * 2))
+== getAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().lastTransactionId)).data.get('netDiamonds', 0) * 2))
 );
 allow update: if signedIn()
 && nd().get('uid', uid) == uid
@@ -2483,6 +2710,25 @@ allow update: if signedIn()
 && getAfter(/databases/$(database)/documents/withdrawalRequests/$(getAfter(ledgerPath(nd().lastTransactionId)).data.relatedId)).data.uid == uid
 && getAfter(/databases/$(database)/documents/withdrawalRequests/$(getAfter(ledgerPath(nd().lastTransactionId)).data.relatedId)).data.status == 'rejected'
 );
+
+allow update: if signedIn()
+&& isSelf(uid)
+&& nd().get('uid', uid) == uid
+&& ak().hasOnly(['coins','beans','lastTransactionId','updatedAt'])
+&& nd().lastTransactionId != od().get('lastTransactionId', '')
+&& newLedger(nd().lastTransactionId)
+&& getAfter(ledgerPath(nd().lastTransactionId)).data.uid == uid
+&& getAfter(ledgerPath(nd().lastTransactionId)).data.type == 'commission_claim'
+&& nd().coins == od().get('coins', 0)
++ getAfter(ledgerPath(nd().lastTransactionId)).data.amountCoins
+&& nd().beans == od().get('beans', 0)
++ getAfter(ledgerPath(nd().lastTransactionId)).data.amountBeans
+&& existsAfter(commissionEntryPath(nd().lastTransactionId))
+&& getAfter(commissionEntryPath(nd().lastTransactionId)).data.type == 'claim'
+&& getAfter(commissionEntryPath(nd().lastTransactionId)).data.senderUid == uid
+&& -getAfter(commissionEntryPath(nd().lastTransactionId)).data.amountCoins
+== getAfter(ledgerPath(nd().lastTransactionId)).data.amountCoins
++ getAfter(ledgerPath(nd().lastTransactionId)).data.amountBeans;
 allow delete: if false;
 }
 match /globalGiftBanners/{bannerId} {
@@ -2540,7 +2786,9 @@ allow create: if notSuspended()
 'agencyOwnerUid',
 'senderUid', 'senderName', 'recipientUid', 'recipientName',
 'roomId', 'giftId', 'giftName', 'unitPrice', 'quantity',
-'totalCoins', 'beansEarned', 'rebateCoins', 'status', 'createdAt'
+'totalCoins', 'beansEarned', 'commissionPercents', 'commissionAmounts',
+'commissionUids', 'commissionFallbackRoles', 'commissionMonthKey',
+'rebateCoins', 'status', 'createdAt'
 ])
 && nd().get('agencyOwnerUid', '') is string
 && (
@@ -2561,7 +2809,8 @@ profileData(nd().recipientUid).get('hostAgencyId', '').matches('^[A-Za-z0-9]{20,
 && nd().quantity >= 1
 && nd().quantity <= 1314
 && nd().totalCoins == nd().unitPrice * nd().quantity
-&& nd().beansEarned == math.floor(nd().totalCoins * 50 / 100)
+&& nd().beansEarned == commissionAmount(nd().totalCoins, 'host')
+&& validGiftCommission(nd())
 && validRebateCoins(nd())
 && nd().status == 'completed'
 && getAfter(walletPath(au())).data.lastTransactionId == giftId
@@ -2823,6 +3072,22 @@ nd().type == 'coin_recharge'
 == nd().amountCoins
 && getAfter(walletPath(nd().uid)).data.get('lastTransactionId', '') == ledgerId
 );
+
+allow create: if signedIn()
+&& kh(['uid','type','label','amountCoins','amountBeans','relatedId','createdAt'])
+&& nd().label is string && nd().label.size() >= 1 && nd().label.size() <= 140
+&& nd().type == 'commission_claim'
+&& isSelf(nd().uid)
+&& ledgerId == nd().relatedId
+&& nd().amountCoins >= 0 && nd().amountBeans >= 0
+&& nd().amountCoins + nd().amountBeans >= 1
+&& (nd().amountCoins == 0 || nd().amountBeans == 0)
+&& getAfter(walletPath(au())).data.get('lastTransactionId', '') == ledgerId
+&& existsAfter(commissionEntryPath(ledgerId))
+&& getAfter(commissionEntryPath(ledgerId)).data.type == 'claim'
+&& getAfter(commissionEntryPath(ledgerId)).data.senderUid == au()
+&& -getAfter(commissionEntryPath(ledgerId)).data.amountCoins
+== nd().amountCoins + nd().amountBeans;
 allow create: if signedIn()
 && kh([
 'uid', 'type', 'label', 'amountCoins', 'amountBeans',
@@ -2971,7 +3236,7 @@ allow create: if signedIn()
 && getAfter(/databases/$(database)/documents/withdrawalRequests/$(getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.relatedId)).data.coinSellerUid == uid
 && getAfter(/databases/$(database)/documents/withdrawalRequests/$(getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.relatedId)).data.status == 'completed'
 && getAfter(/databases/$(database)/documents/withdrawalRequests/$(getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.relatedId)).data.get('coinsAmount', 0) == nd().coins
-&& getAfter(/databases/$(database)/documents/withdrawalRequests/$(getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.relatedId)).data.beansAmount * 2 == nd().coins)
+&& getAfter(/databases/$(database)/documents/withdrawalRequests/$(getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.relatedId)).data.get('netDiamonds', 0) * 2 == nd().coins)
 );
 allow update: if signedIn()
 && nd().get('uid', uid) == uid
@@ -3015,7 +3280,7 @@ allow update: if signedIn()
 && nd().totalSold == od().get('totalSold', 0))
 || (getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.type == 'withdrawal_coins'
 && nd().coins == od().get('coins', 0) + getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins
-&& getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins in [160000, 200000, 400000, 800000, 2000000, 4000000]
+&& getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins >= 1
 && nd().totalLoaded == od().get('totalLoaded', 0) + getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.amountCoins
 && nd().totalSold == od().get('totalSold', 0)
 && existsAfter(/databases/$(database)/documents/withdrawalRequests/$(getAfter(coinSellerLedgerPath(nd().lastTransactionId)).data.relatedId))
@@ -3057,12 +3322,12 @@ allow create: if signedIn()
 && nd().amountCoins >= 40000 && nd().amountCoins <= 100000000)
 || (nd().type == 'withdrawal_coins'
 && ledgerId == nd().relatedId + '_seller'
-&& nd().amountCoins in [160000, 200000, 400000, 800000, 2000000, 4000000]
+&& nd().amountCoins >= 1
 && existsAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().relatedId))
 && getAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().relatedId)).data.uid == au()
 && getAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().relatedId)).data.coinSellerUid == nd().uid
 && getAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().relatedId)).data.status == 'completed'
-&& getAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().relatedId)).data.beansAmount * 2 == nd().amountCoins
+&& getAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().relatedId)).data.get('netDiamonds', 0) * 2 == nd().amountCoins
 && getAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().relatedId)).data.get('coinsAmount', 0) == nd().amountCoins)
 );
 allow update, delete: if false;
@@ -3432,7 +3697,8 @@ allow list: if (signedIn()
 allow create: if notSuspended()
 && profileData(au()).get('isAnonymous', false) != true
 && kh([
-'uid', 'nickname', 'beansAmount', 'coinsAmount', 'method',
+'uid', 'nickname', 'beansAmount', 'coinsAmount', 'feePercent',
+'feeDiamonds', 'netDiamonds', 'ownerFeeCoins', 'ownerUid', 'method',
 'accountLastDigits', 'accountTitle', 'status', 'adminNote',
 'reviewedBy', 'coinSellerUid', 'coinSellerName',
 'coinSellerZomeoId', 'createdAt', 'updatedAt'
@@ -3453,7 +3719,18 @@ allow create: if notSuspended()
 || (nd().status == 'completed'
 && nd().method == 'Coin Seller'
 && nd().beansAmount in [80000, 100000, 200000, 400000, 1000000, 2000000]
-&& nd().get('coinsAmount', 0) == nd().beansAmount * 2
+&& nd().get('feePercent', -1) == commissionFeePercent()
+&& nd().get('feeDiamonds', -1) == math.floor(nd().beansAmount * commissionFeePercent() / 100)
+&& nd().get('netDiamonds', -1) == nd().beansAmount - nd().get('feeDiamonds', 0)
+&& nd().get('ownerFeeCoins', -1) == nd().get('feeDiamonds', 0) * 2
+&& nd().get('ownerUid', '') == effectiveOwnerUid(au())
+&& nd().get('coinsAmount', 0) == nd().get('netDiamonds', 0) * 2
+&& (nd().get('ownerFeeCoins', 0) == 0
+|| (existsAfter(commissionWalletPath(nd().ownerUid))
+&& getAfter(commissionWalletPath(nd().ownerUid)).data.get('lastTransactionId', '') == requestId
+&& existsAfter(commissionEntryPath(requestId + '_withdraw_fee'))
+&& getAfter(commissionEntryPath(requestId + '_withdraw_fee')).data.uid == nd().ownerUid
+&& getAfter(commissionEntryPath(requestId + '_withdraw_fee')).data.amountCoins == nd().ownerFeeCoins))
 && nd().accountLastDigits == ''
 && nd().accountTitle == ''
 && getAfter(coinSellerWalletPath(nd().coinSellerUid)).data.get('lastTransactionId', '')
@@ -3652,6 +3929,121 @@ allow create, update: if isGlobalManager()
 && nd().pinnedBy == au()
 && exists(/databases/$(database)/documents/rooms/$(roomId));
 allow delete: if isGlobalManager();
+}
+
+match /commissionSettings/{configId} {
+allow read: if signedIn();
+allow create, update: if configId == 'global'
+&& isOwnerActor()
+&& validCommissionSettings(nd());
+allow delete: if false;
+}
+match /commissionWallets/{uid} {
+allow read: if isSelf(uid) || isOwnerActor();
+allow create: if signedIn()
+&& kh(['uid','balanceCoins','totalEarnedCoins','totalClaimedCoins','lastTransactionId','createdAt','updatedAt'])
+&& nd().uid == uid
+&& nd().balanceCoins is int && nd().balanceCoins >= 1
+&& nd().totalEarnedCoins == nd().balanceCoins
+&& nd().totalClaimedCoins == 0
+&& (
+(newGift(nd().lastTransactionId)
+&& getAfter(giftPath(nd().lastTransactionId)).data.senderUid == au()
+&& commissionSumForUid(getAfter(giftPath(nd().lastTransactionId)).data, uid) == nd().balanceCoins)
+|| (existsAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().lastTransactionId))
+&& getAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().lastTransactionId)).data.uid == au()
+&& getAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().lastTransactionId)).data.get('ownerUid', '') == uid
+&& getAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().lastTransactionId)).data.get('ownerFeeCoins', 0) == nd().balanceCoins)
+);
+allow update: if signedIn()
+&& ak().hasOnly(['balanceCoins','totalEarnedCoins','totalClaimedCoins','lastTransactionId','updatedAt'])
+&& nd().get('uid', uid) == uid
+&& nd().lastTransactionId != od().get('lastTransactionId', '')
+&& (
+(newGift(nd().lastTransactionId)
+&& getAfter(giftPath(nd().lastTransactionId)).data.senderUid == au()
+&& commissionSumForUid(getAfter(giftPath(nd().lastTransactionId)).data, uid) >= 1
+&& nd().balanceCoins == od().get('balanceCoins', 0)
++ commissionSumForUid(getAfter(giftPath(nd().lastTransactionId)).data, uid)
+&& nd().totalEarnedCoins == od().get('totalEarnedCoins', 0)
++ commissionSumForUid(getAfter(giftPath(nd().lastTransactionId)).data, uid)
+&& nd().totalClaimedCoins == od().get('totalClaimedCoins', 0))
+|| (existsAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().lastTransactionId))
+&& getAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().lastTransactionId)).data.uid == au()
+&& getAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().lastTransactionId)).data.get('ownerUid', '') == uid
+&& getAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().lastTransactionId)).data.get('ownerFeeCoins', 0) >= 1
+&& nd().balanceCoins == od().get('balanceCoins', 0)
++ getAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().lastTransactionId)).data.ownerFeeCoins
+&& nd().totalEarnedCoins == od().get('totalEarnedCoins', 0)
++ getAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().lastTransactionId)).data.ownerFeeCoins
+&& nd().totalClaimedCoins == od().get('totalClaimedCoins', 0))
+|| ((isSelf(uid) || (uid == 'owner' && isOwnerActor()))
+&& od().get('balanceCoins', 0) >= 1
+&& nd().balanceCoins == 0
+&& nd().totalEarnedCoins == od().get('totalEarnedCoins', 0)
+&& nd().totalClaimedCoins == od().get('totalClaimedCoins', 0) + od().get('balanceCoins', 0)
+&& existsAfter(commissionEntryPath(nd().lastTransactionId))
+&& getAfter(commissionEntryPath(nd().lastTransactionId)).data.type == 'claim'
+&& getAfter(commissionEntryPath(nd().lastTransactionId)).data.uid == uid
+&& getAfter(commissionEntryPath(nd().lastTransactionId)).data.amountCoins == -od().get('balanceCoins', 0)
+&& getAfter(commissionEntryPath(nd().lastTransactionId)).data.senderUid == au()
+&& getAfter(walletPath(au())).data.get('lastTransactionId', '') == nd().lastTransactionId)
+);
+allow delete: if false;
+}
+match /commissionEntries/{entryId} {
+allow read: if signedIn() && (od().uid == au() || isOwnerActor());
+allow create: if signedIn()
+&& kh(['uid','role','type','amountCoins','percent','giftCoins','giftId','senderUid','hostUid','sourceRoleUid','fallbackReason','monthKey','label','createdAt'])
+&& nd().label is string && nd().label.size() >= 1 && nd().label.size() <= 180
+&& nd().fallbackReason is string && nd().fallbackReason.size() <= 240
+&& nd().monthKey is string && nd().monthKey.size() == 7
+&& (
+(nd().type == 'gift_commission'
+&& nd().role in ['owner','agency','admin','superadmin','manager','globalmanager','bd']
+&& entryId == nd().giftId + '_' + nd().role
+&& newGift(nd().giftId)
+&& getAfter(giftPath(nd().giftId)).data.senderUid == au()
+&& nd().senderUid == au()
+&& nd().hostUid == getAfter(giftPath(nd().giftId)).data.recipientUid
+&& nd().sourceRoleUid == nd().hostUid
+&& nd().uid == getAfter(giftPath(nd().giftId)).data.commissionUids.get(nd().role, '')
+&& nd().amountCoins == getAfter(giftPath(nd().giftId)).data.commissionAmounts.get(nd().role, -1)
+&& nd().amountCoins >= 1
+&& nd().percent == commissionPercent(nd().role)
+&& nd().giftCoins == getAfter(giftPath(nd().giftId)).data.totalCoins
+&& nd().monthKey == getAfter(giftPath(nd().giftId)).data.commissionMonthKey
+&& ((nd().role in getAfter(giftPath(nd().giftId)).data.commissionFallbackRoles
+&& nd().fallbackReason.size() >= 1)
+|| (!(nd().role in getAfter(giftPath(nd().giftId)).data.commissionFallbackRoles)
+&& nd().fallbackReason == '')))
+|| (nd().type == 'withdraw_fee'
+&& nd().role == 'owner'
+&& entryId == nd().giftId + '_withdraw_fee'
+&& existsAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().giftId))
+&& getAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().giftId)).data.uid == au()
+&& nd().senderUid == au()
+&& nd().uid == getAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().giftId)).data.get('ownerUid', '')
+&& nd().amountCoins == getAfter(/databases/$(database)/documents/withdrawalRequests/$(nd().giftId)).data.get('ownerFeeCoins', -1)
+&& nd().amountCoins >= 1
+&& nd().percent == commissionFeePercent()
+&& nd().giftCoins == 0
+&& nd().hostUid == '')
+|| (nd().type == 'claim'
+&& (isSelf(nd().uid) || (nd().uid == 'owner' && isOwnerActor()))
+&& nd().senderUid == au()
+&& nd().sourceRoleUid == nd().uid
+&& nd().amountCoins <= -1
+&& nd().percent == 0 && nd().giftCoins == 0 && nd().giftId == ''
+&& exists(commissionWalletPath(nd().uid))
+&& get(commissionWalletPath(nd().uid)).data.get('balanceCoins', 0) == -nd().amountCoins
+&& getAfter(commissionWalletPath(nd().uid)).data.get('balanceCoins', -1) == 0
+&& getAfter(commissionWalletPath(nd().uid)).data.get('lastTransactionId', '') == entryId
+&& getAfter(walletPath(au())).data.get('lastTransactionId', '') == entryId
+&& newLedger(entryId)
+&& getAfter(ledgerPath(entryId)).data.type == 'commission_claim')
+);
+allow update, delete: if false;
 }
 match /appConfig/{configId} {
 allow read: if signedIn();

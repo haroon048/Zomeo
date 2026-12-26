@@ -23,6 +23,9 @@ class UserProfile {
   final String agencyId;
   final String bdId;
   final String hostAgencyId;
+  final String hierarchyRole;
+  final String hierarchyParentUid;
+  final String hierarchyParentRole;
   final String currentRoomId;
   final int vipTier;
   final int svipTier;
@@ -53,6 +56,9 @@ class UserProfile {
     this.agencyId = '',
     this.bdId = '',
     this.hostAgencyId = '',
+    this.hierarchyRole = '',
+    this.hierarchyParentUid = '',
+    this.hierarchyParentRole = '',
     this.currentRoomId = '',
     this.vipTier = 0,
     this.svipTier = 0,
@@ -101,6 +107,9 @@ class UserProfile {
     agencyId: agencyId,
     bdId: bdId,
     hostAgencyId: hostAgencyId,
+    hierarchyRole: hierarchyRole,
+    hierarchyParentUid: hierarchyParentUid,
+    hierarchyParentRole: hierarchyParentRole,
     vipTier: vipTier,
     svipTier: svipTier,
     goldenId: goldenId,
@@ -232,6 +241,9 @@ class UserProfile {
       agencyId: str('agencyId'),
       bdId: str('bdId'),
       hostAgencyId: str('hostAgencyId'),
+      hierarchyRole: str('hierarchyRole'),
+      hierarchyParentUid: str('hierarchyParentUid'),
+      hierarchyParentRole: str('hierarchyParentRole'),
       currentRoomId: str('currentRoomId'),
       vipTier: num_('vipTier').clamp(0, 8),
       svipTier: num_('svipTier').clamp(0, 5),

@@ -1,14 +1,15 @@
-/// Mini Voice Party final salary policy (client posters,
-/// Dec 25, 2026): salary in USD, sending in diamonds.
+/// Mini Voice Party salary policy: salary in USD, sending in
+/// diamonds. Commission split updated to the client hierarchy
+/// spec of Dec 26, 2026 (supersedes the Dec 25 split).
 ///
 /// - 1 Dollar = 40,000 Coins
 /// - Coins to diamonds 2:1 (5,000 coins = 2,500 diamonds),
 ///   so 20,000 diamonds = $1 salary value.
 /// - Every gift's sending distributes automatically to 100%:
-///   Host 50%, Agency 15%, Manager 10%, Backup 10%, BD 5%,
-///   Admin 5%, Super Admin 5%.
+///   Host 50%, Owner 18%, Agency 12%, Admin 6%, Super Admin 5%,
+///   Manager 4%, Global Manager 3%, BD 2%.
 /// - Salary Target Chart T1-T25: host salary $2..$1,500,
-///   agency salary is 15% of sending (= 30% of host salary).
+///   agency salary is 12% of sending (= 24% of host salary).
 ///
 /// Real-money payout is still not live (no payment method);
 /// dollars shown are salary value earned, not cash sent.
@@ -47,23 +48,33 @@ class DollarMath {
     int share(int percent) => (giftCoins * percent) ~/ 100;
     final host = share(GiftDistribution.hostPercent);
     final agency = share(GiftDistribution.agencyPercent);
-    final manager = share(GiftDistribution.managerPercent);
-    final backup = share(GiftDistribution.backupPercent);
-    final bd = share(GiftDistribution.bdPercent);
+    final agencyShare = agency;
     final admin = share(GiftDistribution.adminPercent);
-    // Super Admin takes the rounding remainder so the shares
-    // always add back to exactly the gift coins (100%).
-    final superAdmin =
-        giftCoins - host - agency - manager - backup - bd - admin;
+    final superAdmin = share(GiftDistribution.superAdminPercent);
+    final manager = share(GiftDistribution.managerPercent);
+    final globalManager = share(GiftDistribution.globalManagerPercent);
+    final bd = share(GiftDistribution.bdPercent);
+    // Owner takes the rounding remainder so the shares always
+    // add back to exactly the gift coins (100%).
+    final owner =
+        giftCoins -
+        host -
+        agencyShare -
+        admin -
+        superAdmin -
+        manager -
+        globalManager -
+        bd;
     return GiftDistribution(
       giftCoins: giftCoins,
       hostDiamonds: host,
-      agencyCoins: agency,
-      managerCoins: manager,
-      backupCoins: backup,
-      bdCoins: bd,
+      ownerCoins: owner,
+      agencyCoins: agencyShare,
       adminCoins: admin,
       superAdminCoins: superAdmin,
+      managerCoins: manager,
+      globalManagerCoins: globalManager,
+      bdCoins: bd,
     );
   }
 
@@ -79,45 +90,49 @@ class GiftDistribution {
 
   /// Host share, credited automatically as diamonds (beans).
   final int hostDiamonds;
+  final int ownerCoins;
   final int agencyCoins;
-  final int managerCoins;
-  final int backupCoins;
-  final int bdCoins;
   final int adminCoins;
   final int superAdminCoins;
+  final int managerCoins;
+  final int globalManagerCoins;
+  final int bdCoins;
 
   const GiftDistribution({
     required this.giftCoins,
     required this.hostDiamonds,
+    required this.ownerCoins,
     required this.agencyCoins,
-    required this.managerCoins,
-    required this.backupCoins,
-    required this.bdCoins,
     required this.adminCoins,
     required this.superAdminCoins,
+    required this.managerCoins,
+    required this.globalManagerCoins,
+    required this.bdCoins,
   });
 
   static const int hostPercent = 50;
-  static const int agencyPercent = 15;
-  static const int managerPercent = 10;
-  static const int backupPercent = 10;
-  static const int bdPercent = 5;
-  static const int adminPercent = 5;
+  static const int ownerPercent = 18;
+  static const int agencyPercent = 12;
+  static const int adminPercent = 6;
   static const int superAdminPercent = 5;
+  static const int managerPercent = 4;
+  static const int globalManagerPercent = 3;
+  static const int bdPercent = 2;
 
   int get total =>
       hostDiamonds +
+      ownerCoins +
       agencyCoins +
-      managerCoins +
-      backupCoins +
-      bdCoins +
       adminCoins +
-      superAdminCoins;
+      superAdminCoins +
+      managerCoins +
+      globalManagerCoins +
+      bdCoins;
 }
 
 /// One row of the Salary Target Chart. [hostSalaryUsd] is the
 /// host's monthly salary at this target; the agency salary is
-/// 15% of sending, which is 30% of the host's 50% salary.
+/// 12% of sending, which is 24% of the host's 50% salary.
 /// The target is reached when the host's (or team's) diamonds
 /// this month are worth at least the host salary.
 class SalaryTargetTier {
@@ -126,7 +141,7 @@ class SalaryTargetTier {
 
   const SalaryTargetTier({required this.id, required this.hostSalaryUsd});
 
-  double get agencySalaryUsd => hostSalaryUsd * 0.30;
+  double get agencySalaryUsd => hostSalaryUsd * 0.24;
   double get totalSalaryUsd => hostSalaryUsd + agencySalaryUsd;
 
   /// Host diamonds needed this month to reach this target.

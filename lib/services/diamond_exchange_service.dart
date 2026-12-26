@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 
+import '../models/commission_plan.dart';
+import '../models/salary_plan.dart';
 import '../models/user_profile.dart';
 
 class DiamondExchangeException implements Exception {
@@ -80,9 +82,31 @@ class DiamondExchangeService {
 
   static const int withdrawMinimum = 80000;
 
-  /// Coins the Coin Seller receives: Diamonds x 2
+  /// Gross coin value: Diamonds x 2
   /// (20,000 Diamonds = $1, 1 Dollar = 40,000 Coins).
   static int coinsForWithdraw(int diamonds) => diamonds * 2;
+
+  static int feeDiamonds(
+    int diamonds, [
+    int feePercent = CommissionPlan.defaultWithdrawFeePercent,
+  ]) => CommissionPlan.withdrawFeeDiamonds(diamonds, feePercent);
+
+  static int netDiamonds(
+    int diamonds, [
+    int feePercent = CommissionPlan.defaultWithdrawFeePercent,
+  ]) => diamonds - feeDiamonds(diamonds, feePercent);
+
+  /// Coins the Coin Seller actually receives after the Owner fee.
+  static int sellerCoinsForWithdraw(
+    int diamonds, [
+    int feePercent = CommissionPlan.defaultWithdrawFeePercent,
+  ]) => netDiamonds(diamonds, feePercent) * 2;
+
+  /// Owner fee in commission coins (fee diamonds x 2).
+  static int ownerFeeCoins(
+    int diamonds, [
+    int feePercent = CommissionPlan.defaultWithdrawFeePercent,
+  ]) => feeDiamonds(diamonds, feePercent) * 2;
 
   static int usdForWithdraw(int diamonds) => diamonds ~/ 20000;
 
@@ -132,11 +156,12 @@ class DiamondExchangeService {
     return UserProfile.fromMap(doc.id, doc.data());
   }
 
-  /// Withdraw a package: diamonds leave the user's wallet and
-  /// Coins = Diamonds x 2 land in the Coin Seller portal wallet
-  /// in one transaction, with a completed withdrawal record,
-  /// ledger entries on both sides and a seller notification.
-  /// Returns the coins credited to the Coin Seller.
+  /// Withdraw a package: gross diamonds leave the user's wallet,
+  /// the Owner fee (5% default) lands in the Owner commission
+  /// wallet with history, and net Diamonds x 2 coins land in the
+  /// Coin Seller portal wallet, all in one transaction with a
+  /// completed withdrawal record and ledger entries.
+  /// Returns the net coins credited to the Coin Seller.
   Future<int> withdrawPackage({
     required UserProfile profile,
     required UserProfile coinSeller,
@@ -153,7 +178,7 @@ class DiamondExchangeService {
         'Enter a Coin Seller ID other than your own ID.',
       );
     }
-    final coins = coinsForWithdraw(diamonds);
+    var coins = sellerCoinsForWithdraw(diamonds);
     final requestRef = firestore.collection('withdrawalRequests').doc();
     final walletRef = firestore.collection('wallets').doc(profile.uid);
     final ledgerRef = firestore.collection('walletLedger').doc(requestRef.id);
@@ -177,6 +202,22 @@ class DiamondExchangeService {
         firestore.collection('users').doc(coinSeller.uid),
       );
       final sellerWallet = await transaction.get(sellerWalletRef);
+      final settingsSnap = await transaction.get(
+        firestore.collection('commissionSettings').doc('global'),
+      );
+      final settings = CommissionSettings.fromMap(settingsSnap.data());
+      final feePercent = settings.withdrawFeePercent;
+      final fee = feeDiamonds(diamonds, feePercent);
+      final net = diamonds - fee;
+      coins = net * 2;
+      final ownerFee = fee * 2;
+      final ownerUid = settings.effectiveOwnerUid;
+      final ownerWalletRef = firestore
+          .collection('commissionWallets')
+          .doc(ownerUid);
+      final ownerWallet = ownerFee > 0
+          ? await transaction.get(ownerWalletRef)
+          : null;
       if (!wallet.exists) {
         throw const DiamondExchangeException('Your wallet is not ready yet.');
       }
@@ -213,7 +254,9 @@ class DiamondExchangeService {
       transaction.set(ledgerRef, {
         'uid': profile.uid,
         'type': 'withdrawal_hold',
-        'label': 'Withdraw $diamonds diamonds via Coin Seller',
+        'label':
+            'Withdraw $diamonds diamonds via Coin Seller '
+            '(fee $fee, net $net)',
         'amountCoins': 0,
         'amountBeans': -diamonds,
         'relatedId': requestRef.id,
@@ -224,6 +267,11 @@ class DiamondExchangeService {
         'nickname': ownName,
         'beansAmount': diamonds,
         'coinsAmount': coins,
+        'feePercent': feePercent,
+        'feeDiamonds': fee,
+        'netDiamonds': net,
+        'ownerFeeCoins': ownerFee,
+        'ownerUid': ownerUid,
         'method': 'Coin Seller',
         'accountLastDigits': '',
         'accountTitle': '',
@@ -271,13 +319,67 @@ class DiamondExchangeService {
         'relatedId': requestRef.id,
         'createdAt': FieldValue.serverTimestamp(),
       });
+      if (ownerFee > 0 && ownerWallet != null) {
+        if (ownerWallet.exists) {
+          transaction.update(ownerWalletRef, {
+            'balanceCoins':
+                ((ownerWallet.data()?['balanceCoins'] as num?)?.toInt() ?? 0) +
+                ownerFee,
+            'totalEarnedCoins':
+                ((ownerWallet.data()?['totalEarnedCoins'] as num?)?.toInt() ??
+                    0) +
+                ownerFee,
+            'totalClaimedCoins':
+                (ownerWallet.data()?['totalClaimedCoins'] as num?)?.toInt() ??
+                0,
+            'lastTransactionId': requestRef.id,
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+        } else {
+          transaction.set(ownerWalletRef, {
+            'uid': ownerUid,
+            'balanceCoins': ownerFee,
+            'totalEarnedCoins': ownerFee,
+            'totalClaimedCoins': 0,
+            'lastTransactionId': requestRef.id,
+            'createdAt': FieldValue.serverTimestamp(),
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+        }
+        transaction.set(
+          firestore
+              .collection('commissionEntries')
+              .doc('${requestRef.id}_withdraw_fee'),
+          {
+            'uid': ownerUid,
+            'role': 'owner',
+            'type': 'withdraw_fee',
+            'amountCoins': ownerFee,
+            'percent': feePercent,
+            'giftCoins': 0,
+            'giftId': requestRef.id,
+            'senderUid': profile.uid,
+            'hostUid': '',
+            'sourceRoleUid': coinSeller.uid,
+            'fallbackReason': settings.ownerUid.trim().isEmpty
+                ? 'Owner account not set in commission settings; '
+                      'fee kept in Owner pool.'
+                : '',
+            'monthKey': DollarMath.monthKeyPkt(DateTime.now().toUtc()),
+            'label':
+                'Withdraw fee $feePercent% from $diamonds diamonds '
+                '($fee diamonds)',
+            'createdAt': FieldValue.serverTimestamp(),
+          },
+        );
+      }
       final actorName = ownName.length > 40
           ? ownName.substring(0, 40)
           : ownName;
       var body =
           '$actorName withdrew $diamonds diamonds through your '
-          'Coin Seller account. $coins coins were added to your '
-          'Coin Seller wallet.';
+          'Coin Seller account. After the $feePercent% Owner fee, '
+          '$coins coins were added to your Coin Seller wallet.';
       if (body.length > 180) body = body.substring(0, 180);
       transaction.set(notificationRef, {
         'recipientUid': coinSeller.uid,

@@ -15,32 +15,34 @@ void main() {
     expect(DollarMath.usdFromDiamonds(150000), '\$7.50');
     final d = DollarMath.distribute(40000);
     expect(d.hostDiamonds, 20000);
-    expect(d.agencyCoins, 6000);
-    expect(d.managerCoins, 4000);
-    expect(d.backupCoins, 4000);
-    expect(d.bdCoins, 2000);
-    expect(d.adminCoins, 2000);
+    expect(d.ownerCoins, 7200);
+    expect(d.agencyCoins, 4800);
+    expect(d.adminCoins, 2400);
     expect(d.superAdminCoins, 2000);
+    expect(d.managerCoins, 1600);
+    expect(d.globalManagerCoins, 1200);
+    expect(d.bdCoins, 800);
     expect(d.total, 40000);
     expect(DollarMath.distribute(999).total, 999);
     // Gift credit and agency salary follow the same policy.
     expect(EconomyCatalog.beansForGift(40000), 20000);
     expect(AgencyMath.hostBeansIncome(40000), 20000);
-    expect(AgencyMath.commissionEarnedBeans(40000), 6000);
-    expect(AgencyMath.commissionPercent, 15);
+    expect(AgencyMath.commissionEarnedBeans(40000), 4800);
+    expect(AgencyMath.commissionPercent, 12);
+    expect(AgencyMath.legacyCommissionEarnedBeans(40000), 6000);
   });
 
   test('salary target chart T1-T25 matches the poster', () {
     expect(SalaryTargets.chart.length, 25);
     expect(SalaryTargets.chart.first.id, 'T1');
     expect(SalaryTargets.chart.first.hostSalaryUsd, 2);
-    expect(SalaryTargets.chart.first.agencySalaryUsd, 0.60);
+    expect(SalaryTargets.chart.first.agencySalaryUsd, 0.48);
     expect(SalaryTargets.chart[9].id, 'T10');
     expect(SalaryTargets.chart[9].hostSalaryUsd, 40);
     expect(SalaryTargets.chart.last.id, 'T25');
     expect(SalaryTargets.chart.last.hostSalaryUsd, 1500);
-    expect(SalaryTargets.chart.last.agencySalaryUsd, 450);
-    expect(SalaryTargets.chart.last.totalSalaryUsd, 1950);
+    expect(SalaryTargets.chart.last.agencySalaryUsd, 360);
+    expect(SalaryTargets.chart.last.totalSalaryUsd, 1860);
     // 150,000 diamonds = $7.50 host salary: T3 reached, T4 next.
     expect(SalaryTargets.achieved(150000)?.id, 'T3');
     expect(SalaryTargets.next(150000)?.id, 'T4');
@@ -89,14 +91,16 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  test('rules distribute host 50% and agency salary 15%', () {
+  test('rules distribute hierarchy commission, agency 12%', () {
     final rules = File('firestore.rules').readAsStringSync();
     expect(
       rules.contains(
-        'beansEarned == math.floor(nd().totalCoins * 50 / 100)',
+        "nd().beansEarned == commissionAmount(nd().totalCoins, 'host')",
       ),
       isTrue,
     );
+    expect(rules.contains('validGiftCommission(nd())'), isTrue);
+    // Legacy agency cap stays 15% for pre-commission gifts only.
     expect(rules.contains('return math.floor(total * 15 / 100);'), isTrue);
     final service = File('lib/services/agency_service.dart').readAsStringSync();
     expect(service.contains('hostMonthGiftBeans'), isTrue);

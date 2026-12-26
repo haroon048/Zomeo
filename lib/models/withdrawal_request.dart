@@ -18,6 +18,10 @@ class WithdrawalRequest {
   final String coinSellerUid;
   final String coinSellerName;
   final String coinSellerZomeoId;
+  final int feePercent;
+  final int feeDiamonds;
+  final int netDiamonds;
+  final int ownerFeeCoins;
   final DateTime? createdAt;
 
   const WithdrawalRequest({
@@ -34,6 +38,10 @@ class WithdrawalRequest {
     this.coinSellerUid = '',
     this.coinSellerName = '',
     this.coinSellerZomeoId = '',
+    this.feePercent = 0,
+    this.feeDiamonds = 0,
+    this.netDiamonds = 0,
+    this.ownerFeeCoins = 0,
     this.createdAt,
   });
 
@@ -85,6 +93,10 @@ class WithdrawalRequest {
       coinSellerUid: data['coinSellerUid'] as String? ?? '',
       coinSellerName: data['coinSellerName'] as String? ?? '',
       coinSellerZomeoId: '${data['coinSellerZomeoId'] ?? ''}',
+      feePercent: (data['feePercent'] as num?)?.toInt() ?? 0,
+      feeDiamonds: (data['feeDiamonds'] as num?)?.toInt() ?? 0,
+      netDiamonds: (data['netDiamonds'] as num?)?.toInt() ?? 0,
+      ownerFeeCoins: (data['ownerFeeCoins'] as num?)?.toInt() ?? 0,
       createdAt: created is DateTime ? created : null,
     );
   }

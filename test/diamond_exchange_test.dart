@@ -60,7 +60,7 @@ void main() {
     expect(parsed.coinSellerZomeoId, '1001');
   });
 
-  test('withdraw diamonds packages coins = diamonds x 2', () {
+  test('withdraw packages net coins after 5 percent owner fee', () {
     expect(DiamondExchangeService.withdrawPackages, [
       80000,
       100000,
@@ -90,10 +90,12 @@ void main() {
       rules,
       contains('[80000, 100000, 200000, 400000, 1000000, 2000000]'),
     );
-    expect(
-      rules,
-      contains('[160000, 200000, 400000, 800000, 2000000, 4000000]'),
-    );
+    expect(DiamondExchangeService.feeDiamonds(80000), 4000);
+    expect(DiamondExchangeService.netDiamonds(80000), 76000);
+    expect(DiamondExchangeService.sellerCoinsForWithdraw(80000), 152000);
+    expect(DiamondExchangeService.ownerFeeCoins(80000), 8000);
+    expect(rules, contains('commissionFeePercent()'));
+    expect(rules, contains("'ownerFeeCoins'"));
   });
 
   test('diamond exchange and coin seller withdraw wiring in rules', () {

@@ -648,12 +648,27 @@ class Phase5Service {
           }
         }
       }
-      if ((tag.isNotEmpty && !tags.contains(tag)) ||
-          hostAgencyId != (user['hostAgencyId'] as String? ?? '')) {
+      if (tag.isNotEmpty || hostAgencyId.isNotEmpty) {
+        // Commission parent link: agency/BD parent is the
+        // approving admin; host parent is its agency when the
+        // invitation code found one, otherwise the approver.
+        final parentUid =
+            type == 'host' &&
+                hostAgencyId.isNotEmpty &&
+                hostAgencyId != targetUid
+            ? hostAgencyId
+            : adminUid;
         batch.update(firestore.collection('users').doc(targetUid), {
           if (tag.isNotEmpty && !tags.contains(tag)) 'tags': [...tags, tag],
           if (hostAgencyId != (user['hostAgencyId'] as String? ?? ''))
             'hostAgencyId': hostAgencyId,
+          if (type == 'agency' || type == 'bd' || type == 'host') ...{
+            'hierarchyRole': type,
+            'hierarchyParentUid': parentUid,
+            'hierarchyParentRole': parentUid == hostAgencyId && type == 'host'
+                ? 'agency'
+                : '',
+          },
           'updatedAt': FieldValue.serverTimestamp(),
         });
       }

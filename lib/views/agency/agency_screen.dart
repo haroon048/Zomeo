@@ -22,7 +22,7 @@ import '../wallet/wallet_screen.dart';
 
 /// Agency Center (client reference "My Agency"): agency header
 /// with the exact Agency badge, agency code and member count,
-/// Agency Data / Weekly Tasks tabs, claimable 15% salary from
+/// Agency Data / Weekly Tasks tabs, claimable 12% hierarchy commission salary from
 /// real host gift income, beans-to-coins exchange, withdrawal
 /// requests, host income overview (all time / this month),
 /// hosts overview and quick actions (host management with
@@ -286,6 +286,15 @@ class _AgencyScreenState extends State<AgencyScreen> {
     try {
       weekly = await _agency.weeklyClaims(profile.uid);
     } catch (_) {}
+    var commissionWalletBalance = 0;
+    var commissionGiftCoinsByHost = const <String, int>{};
+    var monthCommissionBeans = 0;
+    try {
+      final summary = await _agency.commissionSummary(profile.uid);
+      commissionWalletBalance = summary.walletBalance;
+      commissionGiftCoinsByHost = summary.giftCoinsByHost;
+      monthCommissionBeans = summary.monthCommission;
+    } catch (_) {}
     return _AgencyData(
       wallets: wallets,
       withdrawals: withdrawals,
@@ -293,6 +302,9 @@ class _AgencyScreenState extends State<AgencyScreen> {
       claimedByHost: claimed,
       weeklyClaims: weekly,
       ownerUid: profile.uid,
+      commissionWalletBalance: commissionWalletBalance,
+      commissionGiftCoinsByHost: commissionGiftCoinsByHost,
+      monthCommissionBeans: monthCommissionBeans,
     );
   }
 
@@ -638,7 +650,8 @@ class _AgencyScreenState extends State<AgencyScreen> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '15% of your hosts\' sending, '
+                      '12% hierarchy commission of your hosts\' sending '
+                      '(older gifts at the previous rate), '
                       'minus salary already claimed.',
                       style: AppTheme.body(11.5, color: AppTheme.muted),
                     ),
@@ -800,7 +813,7 @@ class _AgencyScreenState extends State<AgencyScreen> {
           ),
           const Divider(height: 18),
           row(
-            'My Salary (15%)',
+            'My Salary (12%)',
             _period == 0 ? data.monthSalaryBeans : data.salaryBeans,
             bold: true,
           ),
@@ -1543,6 +1556,9 @@ class _AgencyData {
   final Map<String, int> claimedByHost;
   final Map<String, AgencyWeeklyClaim> weeklyClaims;
   final String ownerUid;
+  final int commissionWalletBalance;
+  final Map<String, int> commissionGiftCoinsByHost;
+  final int monthCommissionBeans;
 
   const _AgencyData({
     required this.wallets,
@@ -1551,6 +1567,9 @@ class _AgencyData {
     this.claimedByHost = const {},
     this.weeklyClaims = const {},
     this.ownerUid = '',
+    this.commissionWalletBalance = 0,
+    this.commissionGiftCoinsByHost = const {},
+    this.monthCommissionBeans = 0,
   });
 
   const _AgencyData.empty()
@@ -1559,27 +1578,40 @@ class _AgencyData {
       gifts = const [],
       claimedByHost = const {},
       weeklyClaims = const {},
-      ownerUid = '';
+      ownerUid = '',
+      commissionWalletBalance = 0,
+      commissionGiftCoinsByHost = const {},
+      monthCommissionBeans = 0;
 
   int get hostIncomeBeans => wallets.values.fold(
     0,
     (sum, wallet) => sum + AgencyMath.hostBeansIncome(wallet.totalGiftReceived),
   );
 
-  int get salaryBeans => wallets.values.fold(
-    0,
-    (sum, wallet) =>
-        sum + AgencyMath.commissionEarnedBeans(wallet.totalGiftReceived),
-  );
+  int get salaryBeans =>
+      commissionWalletBalance +
+      claimedSalaryBeans +
+      wallets.entries.fold(0, (sum, entry) {
+        final legacyTotal =
+            entry.value.totalGiftReceived -
+            (commissionGiftCoinsByHost[entry.key] ?? 0);
+        return sum +
+            AgencyMath.legacyCommissionEarnedBeans(
+              legacyTotal < 0 ? 0 : legacyTotal,
+            );
+      });
 
   int get claimedSalaryBeans =>
       claimedByHost.values.fold(0, (sum, value) => sum + value);
 
   int get availableSalaryBeans {
-    var total = 0;
+    var total = commissionWalletBalance;
     for (final entry in wallets.entries) {
-      final earned = AgencyMath.commissionEarnedBeans(
-        entry.value.totalGiftReceived,
+      final legacyTotal =
+          entry.value.totalGiftReceived -
+          (commissionGiftCoinsByHost[entry.key] ?? 0);
+      final earned = AgencyMath.legacyCommissionEarnedBeans(
+        legacyTotal < 0 ? 0 : legacyTotal,
       );
       final claimed = claimedByHost[entry.key] ?? 0;
       if (earned > claimed) total += earned - claimed;
@@ -1597,7 +1629,9 @@ class _AgencyData {
   int get monthHostIncomeBeans =>
       _monthGifts.fold(0, (sum, g) => sum + g.beansEarned);
 
-  int get monthSalaryBeans => (monthHostIncomeBeans * 30) ~/ 100;
+  int get monthSalaryBeans => monthCommissionBeans > 0
+      ? monthCommissionBeans
+      : (monthHostIncomeBeans * 24) ~/ 100;
 
   bool _inMonth(DateTime? date) {
     if (date == null) return false;

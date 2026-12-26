@@ -3,10 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_localization.dart';
+import '../../models/commission_plan.dart';
 import '../../models/salary_plan.dart';
 import '../../models/user_profile.dart';
 import '../../models/withdrawal_request.dart';
 import '../../providers/app_state.dart';
+import '../../services/commission_service.dart';
 import '../../services/diamond_exchange_service.dart';
 import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
@@ -17,9 +19,10 @@ import '../../widgets/pro_widgets.dart';
 /// packages 80,000 = $4 First Package up to 2,000,000 = $100,
 /// a blue Withdraw button on every row and no big bottom button.
 /// Tapping Withdraw asks for the Coin Seller ID, confirms the
-/// seller name, then diamonds leave the user and Coins =
-/// Diamonds x 2 land in the Coin Seller portal wallet
-/// (20,000 Diamonds = $1, 1 Dollar = 40,000 Coins).
+/// seller name, then gross diamonds leave the user, the 5%
+/// Owner fee is shown and credited to the Owner commission
+/// wallet, and net Diamonds x 2 coins land in the Coin Seller
+/// portal wallet (20,000 Diamonds = $1, 1 Dollar = 40,000 Coins).
 class WithdrawScreen extends StatelessWidget {
   const WithdrawScreen({super.key});
 
@@ -47,6 +50,23 @@ class WithdrawScreen extends StatelessWidget {
                     color: AppTheme.muted,
                   ),
                 ),
+              ),
+              const SizedBox(height: 8),
+              StreamBuilder<CommissionSettings>(
+                stream: CommissionService().settingsStream(),
+                builder: (context, snap) {
+                  final fee = snap.data?.withdrawFeePercent ?? 5;
+                  return Text(
+                    'Withdraw fee: $fee% to Owner, shown on every '
+                    'package before you confirm.',
+                    textAlign: TextAlign.center,
+                    style: AppTheme.body(
+                      12,
+                      weight: FontWeight.w700,
+                      color: AppTheme.muted,
+                    ),
+                  );
+                },
               ),
               const SizedBox(height: 14),
               for (
@@ -218,6 +238,30 @@ class WithdrawScreen extends StatelessWidget {
                               color: const Color(0xFF90CAF9),
                             ),
                           ),
+                          StreamBuilder<CommissionSettings>(
+                            stream: CommissionService().settingsStream(),
+                            builder: (context, snap) {
+                              final feePercent =
+                                  snap.data?.withdrawFeePercent ?? 5;
+                              final fee = DiamondExchangeService.feeDiamonds(
+                                diamonds,
+                                feePercent,
+                              );
+                              final net = DiamondExchangeService.netDiamonds(
+                                diamonds,
+                                feePercent,
+                              );
+                              return Text(
+                                'Fee $feePercent% (${state.formatNumber(fee)})'
+                                ' • Net ${state.formatNumber(net)}',
+                                style: AppTheme.body(
+                                  10.5,
+                                  weight: FontWeight.w700,
+                                  color: AppTheme.muted,
+                                ),
+                              );
+                            },
+                          ),
                         ],
                       ),
                       const SizedBox(width: 10),
@@ -352,6 +396,7 @@ class WithdrawScreen extends StatelessWidget {
                           'diamonds • '
                           '${DollarMath.usdFromBeans(item.beansAmount)}'
                           '${item.coinsAmount > 0 ? ' • ${state.formatNumber(item.coinsAmount)} coins to Coin Seller' : ''}'
+                          '${item.feeDiamonds > 0 ? '\nOwner fee ${item.feePercent}%: ${state.formatNumber(item.feeDiamonds)} diamonds • Net ${state.formatNumber(item.netDiamonds)} diamonds' : ''}'
                           '${item.coinSellerName.isEmpty ? '' : '\nCoin Seller ${item.coinSellerName}'}',
                           style: AppTheme.body(13, weight: FontWeight.w700),
                         ),
@@ -432,9 +477,23 @@ class _CoinSellerConfirmSheetState extends State<_CoinSellerConfirmSheet> {
   final _idCtrl = TextEditingController();
   final _service = DiamondExchangeService();
   UserProfile? _seller;
+  int _feePercent = CommissionPlan.defaultWithdrawFeePercent;
   bool _searching = false;
   bool _sending = false;
   String? _message;
+
+  @override
+  void initState() {
+    super.initState();
+    CommissionService()
+        .settings()
+        .then((settings) {
+          if (mounted) {
+            setState(() => _feePercent = settings.withdrawFeePercent);
+          }
+        })
+        .catchError((_) {});
+  }
 
   @override
   void dispose() {
@@ -445,7 +504,18 @@ class _CoinSellerConfirmSheetState extends State<_CoinSellerConfirmSheet> {
   @override
   Widget build(BuildContext context) {
     final state = widget.state;
-    final coins = DiamondExchangeService.coinsForWithdraw(widget.diamonds);
+    final fee = DiamondExchangeService.feeDiamonds(
+      widget.diamonds,
+      _feePercent,
+    );
+    final net = DiamondExchangeService.netDiamonds(
+      widget.diamonds,
+      _feePercent,
+    );
+    final coins = DiamondExchangeService.sellerCoinsForWithdraw(
+      widget.diamonds,
+      _feePercent,
+    );
     final usd = DiamondExchangeService.usdForWithdraw(widget.diamonds);
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -465,9 +535,14 @@ class _CoinSellerConfirmSheetState extends State<_CoinSellerConfirmSheet> {
           ),
           const SizedBox(height: 6),
           Text(
-            'Enter the Coin Seller ID. The Coin Seller will receive '
-            '${state.formatNumber(coins)} coins in the Coin Seller '
-            'portal wallet.',
+            'Package: ${state.formatNumber(widget.diamonds)} diamonds '
+            '(\$$usd). Owner fee $_feePercent%: '
+            '${state.formatNumber(fee)} diamonds '
+            '(${DollarMath.usdFromBeans(fee)}). You receive net '
+            '${state.formatNumber(net)} diamonds '
+            '(${DollarMath.usdFromBeans(net)}), so the Coin Seller '
+            'receives ${state.formatNumber(coins)} coins in the '
+            'Coin Seller portal wallet.',
             style: AppTheme.body(13, color: AppTheme.muted),
           ),
           const SizedBox(height: 14),
@@ -675,9 +750,9 @@ class _CoinSellerConfirmSheetState extends State<_CoinSellerConfirmSheet> {
           content: Text(
             'Withdraw successful. '
             '${widget.state.formatNumber(widget.diamonds)} diamonds '
-            'sent to Coin Seller ${seller.nickname}, '
-            '${widget.state.formatNumber(coins)} coins added to the '
-            'Coin Seller wallet.',
+            'withdrawn via Coin Seller ${seller.nickname} after the '
+            'Owner fee; ${widget.state.formatNumber(coins)} net coins '
+            'added to the Coin Seller wallet.',
           ),
         ),
       );

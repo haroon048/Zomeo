@@ -142,15 +142,20 @@ class AgencyWeeklyClaim {
 }
 
 class AgencyMath {
-  static const int commissionPercent = 15;
-
-  /// Final policy: host share is 50% of sending (diamonds),
-  /// agency salary is 15% of sending.
+  /// Client hierarchy spec (Dec 26, 2026): agency salary is
+  /// 12% of sending. The old 15% rate only applies to gifts
+  /// received before hierarchy commission entries existed, so
+  /// old unclaimed salary is never lost or double-counted.
+  static const int commissionPercent = 12;
+  static const int legacyCommissionPercent = 15;
   static int hostBeansIncome(int totalGiftReceivedCoins) =>
       (totalGiftReceivedCoins * 50) ~/ 100;
 
   static int commissionEarnedBeans(int totalGiftReceivedCoins) =>
       (totalGiftReceivedCoins * commissionPercent) ~/ 100;
+
+  static int legacyCommissionEarnedBeans(int totalGiftReceivedCoins) =>
+      (totalGiftReceivedCoins * legacyCommissionPercent) ~/ 100;
 
   static DateTime weekStartPkt(DateTime nowUtc) {
     final pkt = nowUtc.toUtc().add(const Duration(hours: 5));

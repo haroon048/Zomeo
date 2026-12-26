@@ -107,6 +107,24 @@ class ManagerService {
   // limited panel role granted by the Global Manager.
   bool isOwner(AdminUser manager) => manager.isGlobalManager;
 
+  /// Commission hierarchy parent role for the actor. The role doc
+  /// is the source; tag-only centers keep their center role.
+  String hierarchyActorRole(AdminUser manager) {
+    final role = AdminUser.normalizeRole(manager.role);
+    return role.isEmpty ? 'globalmanager' : role;
+  }
+
+  static const Map<String, String> hierarchyTagRoles = {
+    'owner': 'owner',
+    'global manager': 'globalmanager',
+    'manager': 'manager',
+    'super admin': 'superadmin',
+    'admin': 'admin',
+    'bd': 'bd',
+    'agency': 'agency',
+    'host': 'host',
+  };
+
   /// Role tag+frame bundles a Super Admin may give. Host is not
   /// available to a Super Admin. Giving Admin/BD/Agency also opens
   /// that center.
@@ -731,12 +749,39 @@ class ManagerService {
         .map((t) => t.trim().toLowerCase())
         .toSet()
         .difference(effectiveTags.map((t) => t.trim().toLowerCase()).toSet());
+    final addedTags = effectiveTags
+        .map((t) => t.trim().toLowerCase())
+        .toSet()
+        .difference(target.tags.map((t) => t.trim().toLowerCase()).toSet());
+    String? addedHierarchyRole;
+    for (final tag in hierarchyTagRoles.keys) {
+      if (addedTags.contains(tag)) {
+        addedHierarchyRole = hierarchyTagRoles[tag];
+        break;
+      }
+    }
+    final removedHierarchyRole = hierarchyTagRoles.entries
+        .where((e) => removedTags.contains(e.key))
+        .map((e) => e.value)
+        .contains(target.hierarchyRole);
     await _db.collection('users').doc(target.uid).update({
       'tags': cleanTags(effectiveTags),
       'agencyId': removedTags.contains('agency') ? '' : agencyId.trim(),
       'bdId': removedTags.contains('bd') ? '' : bdId.trim(),
       if (removedTags.contains('host') && manager.isGlobalManager)
         'hostAgencyId': '',
+      // Commission parent link: whoever grants the role tag is
+      // the parent commission flows up to. Removing that role
+      // clears only its own link; access itself is unchanged.
+      if (addedHierarchyRole != null) ...{
+        'hierarchyRole': addedHierarchyRole,
+        'hierarchyParentUid': manager.uid,
+        'hierarchyParentRole': hierarchyActorRole(manager),
+      } else if (removedHierarchyRole) ...{
+        'hierarchyRole': '',
+        'hierarchyParentUid': '',
+        'hierarchyParentRole': '',
+      },
       'updatedAt': FieldValue.serverTimestamp(),
     });
     if (!syncRoles || !syncSuperAdmin) return;
@@ -865,6 +910,12 @@ class ManagerService {
             : refreshed.bdId,
       );
       final afterTags = await findUser(target.uid) ?? refreshed;
+      await _db.collection('users').doc(target.uid).update({
+        'hierarchyRole': role,
+        'hierarchyParentUid': manager.uid,
+        'hierarchyParentRole': hierarchyActorRole(manager),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
       await grantItem(
         manager: manager,
         target: afterTags,
@@ -1676,19 +1727,21 @@ class ManagerService {
       'grantedBy': manager.uid,
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
-    if (cleanRole == 'globalmanager' ||
-        cleanRole == 'manager' ||
-        cleanRole == 'superadmin') {
-      // Always rewrite the tags with the role, not only when the
-      // tag is missing: granting Manager to an ID that wrongly
-      // carries the Global Manager tag must remove that tag in
-      // the same batch as the role change, and granting Global
-      // Manager must remove the Manager tag.
-      batch.update(_db.collection('users').doc(target.uid), {
+    // Always record the commission parent link with the role:
+    // whoever created this center is who commission flows up to.
+    // Panel roles also rewrite tags in the same batch, so
+    // granting Manager to an ID that wrongly carries the Global
+    // Manager tag removes that tag with the role change.
+    batch.update(_db.collection('users').doc(target.uid), {
+      if (cleanRole == 'globalmanager' ||
+          cleanRole == 'manager' ||
+          cleanRole == 'superadmin')
         'tags': tagsForPanelRole(target.tags, cleanRole),
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
-    }
+      'hierarchyRole': cleanRole,
+      'hierarchyParentUid': manager.uid,
+      'hierarchyParentRole': hierarchyActorRole(manager),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
     batch.set(_db.collection('adminAuditLog').doc(), {
       'action': 'grant_role',
       'actorUid': manager.uid,
@@ -1812,6 +1865,86 @@ class ManagerService {
         syncSuperAdmin: false,
       );
     }
+  }
+
+  /// Safe repair for old IDs created before parent links were
+  /// recorded. Derives the parent from adminUsers.grantedBy,
+  /// hostAgencyId, or the agency/BD code owner, and writes only
+  /// hierarchy link fields. Tags, roles and access never change,
+  /// so nobody is downgraded by a repair.
+  Future<String> repairHierarchyLink({
+    required AdminUser manager,
+    required UserProfile target,
+  }) async {
+    if (!manager.isGlobalManager) {
+      throw Exception('Only the Global Manager can repair hierarchy links.');
+    }
+    final adminSnap = await _db.collection('adminUsers').doc(target.uid).get();
+    final adminData = adminSnap.data() ?? const <String, dynamic>{};
+    final role = AdminUser.normalizeRole(
+      adminData['role'] is String ? adminData['role'] as String : '',
+    );
+    final tags = target.tags.map((t) => t.trim().toLowerCase()).toSet();
+    final hierarchyRole = role.isNotEmpty
+        ? role
+        : hierarchyTagRoles.entries
+                  .where((e) => tags.contains(e.key))
+                  .map((e) => e.value)
+                  .firstOrNull ??
+              '';
+    var parentUid = '';
+    final grantedBy = adminData['grantedBy'] is String
+        ? adminData['grantedBy'] as String
+        : '';
+    if (grantedBy.isNotEmpty && grantedBy != target.uid) {
+      parentUid = grantedBy;
+    } else if (target.hostAgencyId.trim().isNotEmpty &&
+        target.hostAgencyId.trim() != target.uid &&
+        target.hostAgencyId.trim().length >= 20) {
+      parentUid = target.hostAgencyId.trim();
+    } else if (target.agencyId.trim().isNotEmpty && hierarchyRole == 'host') {
+      final snap = await _db
+          .collection('users')
+          .where('agencyId', isEqualTo: target.agencyId.trim())
+          .limit(1)
+          .get();
+      if (snap.docs.isNotEmpty) parentUid = snap.docs.first.id;
+    }
+    if (parentUid.isEmpty) {
+      throw Exception(
+        'No parent link found for ${target.nickname}. Grant the role '
+        'again from the parent panel, or the share will stay in the '
+        'Owner pool with the reason in history.',
+      );
+    }
+    final parent = await findUser(parentUid);
+    final parentAdminSnap = await _db
+        .collection('adminUsers')
+        .doc(parentUid)
+        .get();
+    final parentRoleRaw = parentAdminSnap.data()?['role'];
+    var parentRole = AdminUser.normalizeRole(
+      parentRoleRaw is String ? parentRoleRaw : '',
+    );
+    if (parentRole.isEmpty && parent != null) {
+      final parentTags = parent.tags.map((t) => t.trim().toLowerCase()).toSet();
+      parentRole =
+          hierarchyTagRoles.entries
+              .where((e) => parentTags.contains(e.key))
+              .map((e) => e.value)
+              .firstOrNull ??
+          '';
+    }
+    await _db.collection('users').doc(target.uid).update({
+      'hierarchyRole': hierarchyRole,
+      'hierarchyParentUid': parentUid,
+      'hierarchyParentRole': parentRole,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+    return 'Hierarchy link repaired for ${target.nickname}: '
+        'parent ${parent?.nickname ?? parentUid}'
+        '${parentRole.isEmpty ? '' : ' ($parentRole)'}. '
+        'Access was not changed.';
   }
 
   Future<ManagerDashboard> dashboard() async {

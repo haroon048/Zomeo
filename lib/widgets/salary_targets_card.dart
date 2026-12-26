@@ -10,7 +10,7 @@ import 'pro_widgets.dart';
 /// [progressDiamonds] is this month's real host diamonds
 /// (host: own; agency: whole team). [salaryDiamonds] is the
 /// viewer's own salary diamonds this month (host: same as
-/// progress; agency: 15% share). Dollars are salary value at
+/// progress; agency: 12% share). Dollars are salary value at
 /// 20,000 diamonds = $1; payout itself is not live yet.
 class SalaryTargetsCard extends StatelessWidget {
   final String scope;
@@ -64,20 +64,25 @@ class SalaryTargetsCard extends StatelessWidget {
           Text('Coin distribution (100%)', style: AppTheme.display(15)),
           const SizedBox(height: 6),
           _row('Host', GiftDistribution.hostPercent, example.hostDiamonds),
+          _row('Owner', GiftDistribution.ownerPercent, example.ownerCoins),
           _row('Agency', GiftDistribution.agencyPercent, example.agencyCoins),
-          _row(
-            'Manager',
-            GiftDistribution.managerPercent,
-            example.managerCoins,
-          ),
-          _row('Backup', GiftDistribution.backupPercent, example.backupCoins),
-          _row('BD', GiftDistribution.bdPercent, example.bdCoins),
           _row('Admin', GiftDistribution.adminPercent, example.adminCoins),
           _row(
             'Super Admin',
             GiftDistribution.superAdminPercent,
             example.superAdminCoins,
           ),
+          _row(
+            'Manager',
+            GiftDistribution.managerPercent,
+            example.managerCoins,
+          ),
+          _row(
+            'Global Manager',
+            GiftDistribution.globalManagerPercent,
+            example.globalManagerCoins,
+          ),
+          _row('BD', GiftDistribution.bdPercent, example.bdCoins),
           Text(
             'Example: 40,000 coins (\$1) sending gives the host '
             '${formatNumber(example.hostDiamonds)} diamonds automatically, '
