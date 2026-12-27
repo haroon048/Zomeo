@@ -221,14 +221,9 @@ class _TransferCoinsScreenState extends State<TransferCoinsScreen> {
     final profile = state.myProfile;
     return Scaffold(
       backgroundColor: AppTheme.bg,
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF1C0508), Color(0xFF0D0305), Color(0xFF180307)],
-          ),
-        ),
+      // Same pink glitter hearts background as every screen;
+      // the dark cards keep the text readable on it.
+      body: ProBackground(
         child: SafeArea(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
@@ -243,8 +238,7 @@ class _TransferCoinsScreenState extends State<TransferCoinsScreen> {
                       _sellerCoins,
                       error:
                           'Coin Seller wallet could not load. '
-                          'Please check your connection and try again.'
-                          'then reopen.',
+                          'Please check your connection, then reopen this screen.',
                     );
                   }
                   if (snapshot.connectionState == ConnectionState.waiting &&
@@ -540,8 +534,15 @@ class _TransferCoinsScreenState extends State<TransferCoinsScreen> {
               textInputAction: TextInputAction.search,
               onSubmitted: (_) => _search(),
               onChanged: (_) {
-                if (_recipient != null) {
-                  setState(() => _recipient = null);
+                // Typing a new ID cancels any search still in
+                // flight, so a stale result can never become
+                // the recipient for the new ID.
+                _searchSeq++;
+                if (_recipient != null || _searching) {
+                  setState(() {
+                    _recipient = null;
+                    _searching = false;
+                  });
                 }
               },
               style: AppTheme.body(15, color: Colors.white),
