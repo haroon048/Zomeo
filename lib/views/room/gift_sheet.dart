@@ -52,6 +52,12 @@ class _GiftSheetState extends State<GiftSheet> {
   int? _expPopup;
 
   static const _tabs = ['Popular', 'Lucky', 'Couple', 'RelationShip'];
+
+  /// Category tabs, plus 'New' when a live custom gift uses it.
+  List<String> _tabsFor(AppState state) => [
+    ..._tabs,
+    if (state.gifts.any((g) => g.category == 'New')) 'New',
+  ];
   static const _quantities = [1, 7, 10, 99, 520, 1314];
 
   @override
@@ -233,7 +239,7 @@ class _GiftSheetState extends State<GiftSheet> {
                             scrollDirection: Axis.horizontal,
                             child: Row(
                               children: [
-                                for (final tab in _tabs)
+                                for (final tab in _tabsFor(state))
                                   Padding(
                                     padding: const EdgeInsets.only(right: 18),
                                     child: GestureDetector(

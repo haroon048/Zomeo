@@ -416,7 +416,10 @@ class AppConfig {
   int giftPrice(GiftModel gift) => giftOverrides[gift.id]?.price ?? gift.price;
 
   /// The gift as it should be shown and charged right now.
-  GiftModel pricedGift(GiftModel gift) => gift.copyWith(price: giftPrice(gift));
+  /// Custom gifts keep their panel price exactly; catalog
+  /// overrides never reprice them.
+  GiftModel pricedGift(GiftModel gift) =>
+      gift.isCustom ? gift : gift.copyWith(price: giftPrice(gift));
 
   /// Catalog gifts the gift panel may show: OFF gifts removed, panel
   /// prices applied. Art, name and category stay as in the catalog.

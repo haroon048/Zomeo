@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../models/gift_model.dart';
+import '../services/cloudinary_service.dart';
 
 /// Premium photorealistic per-gift artwork bundled as transparent WebP
 /// assets (one detailed render per catalog gift, emoji gifts included).
@@ -14,6 +15,42 @@ class GiftArt extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Custom gift from the Global Manager Panel: exact uploaded
+    // media. A video gift shows its poster frame here; the
+    // centre popup plays the video itself.
+    if (gift.mediaUrl.isNotEmpty) {
+      final url = gift.isVideo
+          ? CloudinaryService.videoPosterUrl(gift.mediaUrl)
+          : gift.mediaUrl;
+      return SizedBox(
+        width: size,
+        height: size,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Image.network(
+              url,
+              cacheWidth: (size * 2).round(),
+              width: size,
+              height: size,
+              fit: BoxFit.contain,
+              filterQuality: FilterQuality.medium,
+              errorBuilder: (context, error, stackTrace) => Icon(
+                Icons.card_giftcard,
+                size: size * 0.7,
+                color: const Color(0xFFFFD54F),
+              ),
+            ),
+            if (gift.isVideo)
+              Icon(
+                Icons.play_circle_fill,
+                size: size * 0.34,
+                color: Colors.white.withValues(alpha: 0.9),
+              ),
+          ],
+        ),
+      );
+    }
     return SizedBox(
       width: size,
       height: size,

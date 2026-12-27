@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import 'package:video_player/video_player.dart';
 import '../../data/economy_catalog.dart';
 import '../../data/emoji_reactions.dart';
 import '../../models/app_user.dart';
@@ -3745,6 +3746,36 @@ class _RoomScreenState extends State<RoomScreen> {
   /// "sent", then the gift itself (Lion shows the Lion, a rose
   /// shows the rose, a heart shows the heart), then its name,
   /// quantity, recipient and coins in text.
+  /// Gift art source for a gift line: live gift list first
+  /// (custom gifts included), then the media snapshot saved
+  /// with the line (history after hide/delete), then catalog.
+  GiftModel? _giftForMessage(AppState state, ChatMessage m, String giftName) {
+    final live = state.gifts
+        .where(
+          (g) =>
+              (m.giftId.isNotEmpty && g.id == m.giftId) ||
+              g.name.toLowerCase() == giftName.toLowerCase(),
+        )
+        .firstOrNull;
+    if (live != null) return live;
+    if (m.giftMediaUrl.isNotEmpty) {
+      return GiftModel(
+        id: m.giftId,
+        name: giftName,
+        icon: 'gift',
+        price: 0,
+        category: 'New',
+        mediaUrl: m.giftMediaUrl,
+        mediaType: m.giftMediaType,
+        animation: m.giftAnimation,
+        isCustom: true,
+      );
+    }
+    return EconomyCatalog.gifts
+        .where((g) => g.name.toLowerCase() == giftName.toLowerCase())
+        .firstOrNull;
+  }
+
   Widget _giftChatLine(ChatMessage m) {
     final match = RegExp(
       r'^sent (.+) x(\d+) to (.+) \((\d+) coins\)(?: rebate (\d+))?$',
@@ -3760,9 +3791,7 @@ class _RoomScreenState extends State<RoomScreen> {
         : (match?.group(3) ?? '');
     final coins = match?.group(4) ?? '';
     final rebate = match?.group(5);
-    final item = EconomyCatalog.gifts
-        .where((g) => g.name.toLowerCase() == giftName.toLowerCase())
-        .firstOrNull;
+    final item = _giftForMessage(context.read<AppState>(), m, giftName);
     final tail = StringBuffer();
     if (recipient.isNotEmpty) tail.write(' to $recipient');
     if (coins.isNotEmpty) tail.write(' ($coins coins)');
@@ -3822,9 +3851,11 @@ class _RoomScreenState extends State<RoomScreen> {
     final giftName = match?.group(1) ?? 'Gift';
     final qty = match?.group(2) ?? '1';
     final receiver = match?.group(3) ?? '';
-    final giftItem = EconomyCatalog.gifts
-        .where((g) => g.name.toLowerCase() == giftName.toLowerCase())
-        .firstOrNull;
+    final giftItem = _giftForMessage(
+      context.read<AppState>(),
+      gift,
+      giftName,
+    );
     return Row(
       children: [
         const Icon(Icons.workspace_premium, size: 20, color: Color(0xFFFFD54F)),
@@ -8452,9 +8483,33 @@ class _GiftCentrePopupState extends State<_GiftCentrePopup>
       quantity = int.tryParse(match?.group(2) ?? '') ?? 1;
     }
     if (quantity < 1) quantity = 1;
-    final item = EconomyCatalog.gifts
-        .where((g) => g.name.toLowerCase() == giftName.toLowerCase())
+    final state = context.watch<AppState>();
+    final live = state.gifts
+        .where(
+          (g) =>
+              (gift.giftId.isNotEmpty && g.id == gift.giftId) ||
+              g.name.toLowerCase() == giftName.toLowerCase(),
+        )
         .firstOrNull;
+    final item =
+        live ??
+        (gift.giftMediaUrl.isNotEmpty
+            ? GiftModel(
+                id: gift.giftId,
+                name: giftName,
+                icon: 'gift',
+                price: 0,
+                category: 'New',
+                mediaUrl: gift.giftMediaUrl,
+                mediaType: gift.giftMediaType,
+                animation: gift.giftAnimation,
+                isCustom: true,
+              )
+            : EconomyCatalog.gifts
+                  .where(
+                    (g) => g.name.toLowerCase() == giftName.toLowerCase(),
+                  )
+                  .firstOrNull);
     final coins = AppState.giftCoinsOf(gift);
     final who = gift.recipientName.isEmpty
         ? gift.sender
@@ -8479,13 +8534,56 @@ class _GiftCentrePopupState extends State<_GiftCentrePopup>
             animation: _pulse,
             builder: (_, _) {
               final t = Curves.easeInOut.transform(_pulse.value);
-              return Transform.scale(
-                scale: 1 + 0.045 * t,
-                // Only the actual gift art, never a generic
-                // gift-box icon (Haroon photo 24 Dec).
-                child: item != null
-                    ? GiftArt(gift: item, size: 190)
-                    : const SizedBox.shrink(),
+              final animation = item?.animation ?? 'none';
+              // Panel-chosen animation: pop scales, float rises,
+              // sparkle adds star sparkles around the gift.
+              final scale = animation == 'pop'
+                  ? 1 + 0.16 * t
+                  : 1 + 0.045 * t;
+              final dy = animation == 'float' ? -14 * t : 0.0;
+              return Transform.translate(
+                offset: Offset(0, dy),
+                child: Transform.scale(
+                  scale: scale,
+                  // Only the actual gift art, never a generic
+                  // gift-box icon (Haroon photo 24 Dec). A video
+                  // gift plays its video here.
+                  child: item == null
+                      ? const SizedBox.shrink()
+                      : Stack(
+                          alignment: Alignment.center,
+                          clipBehavior: Clip.none,
+                          children: [
+                            item.isVideo
+                                ? _CustomGiftVideo(
+                                    key: ValueKey('giftvideo_${item.id}'),
+                                    url: item.mediaUrl,
+                                    size: 190,
+                                  )
+                                : GiftArt(gift: item, size: 190),
+                            if (animation == 'sparkle') ...[
+                              Positioned(
+                                left: -8,
+                                top: 12,
+                                child: Icon(
+                                  Icons.auto_awesome,
+                                  size: 26 + 8 * t,
+                                  color: const Color(0xFFFFD54F),
+                                ),
+                              ),
+                              Positioned(
+                                right: -8,
+                                bottom: 18,
+                                child: Icon(
+                                  Icons.auto_awesome,
+                                  size: 22 + 8 * (1 - t),
+                                  color: const Color(0xFFFF8FAB),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                ),
               );
             },
           ),
@@ -8561,9 +8659,15 @@ class _GlobalGiftMarqueeState extends State<_GlobalGiftMarquee>
   Widget build(BuildContext context) {
     if (!_visible) return const SizedBox.shrink();
     final b = widget.banner;
-    final gift = EconomyCatalog.gifts
-        .where((g) => g.id == b.giftId || g.name == b.giftName)
-        .firstOrNull;
+    final gift =
+        context
+            .watch<AppState>()
+            .gifts
+            .where((g) => g.id == b.giftId || g.name == b.giftName)
+            .firstOrNull ??
+        EconomyCatalog.gifts
+            .where((g) => g.id == b.giftId || g.name == b.giftName)
+            .firstOrNull;
     final recipient = b.recipientZomeoId.isEmpty
         ? b.recipientName
         : '${b.recipientName} (ID ${b.recipientZomeoId})';
@@ -8778,6 +8882,83 @@ class _ComboMilestone extends StatelessWidget {
             Shadow(color: color.withValues(alpha: 0.8), blurRadius: 34),
             const Shadow(color: Colors.black87, blurRadius: 10),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+
+/// Short custom-gift video in the centre popup: muted,
+/// looping, exact uploaded media. Falls back to the poster
+/// frame while loading or if playback fails.
+class _CustomGiftVideo extends StatefulWidget {
+  final String url;
+  final double size;
+
+  const _CustomGiftVideo({super.key, required this.url, required this.size});
+
+  @override
+  State<_CustomGiftVideo> createState() => _CustomGiftVideoState();
+}
+
+class _CustomGiftVideoState extends State<_CustomGiftVideo> {
+  VideoPlayerController? _controller;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final controller = VideoPlayerController.networkUrl(
+      Uri.parse(widget.url),
+    );
+    _controller = controller;
+    controller
+        .initialize()
+        .then((_) async {
+          if (!mounted) return;
+          await controller.setLooping(true);
+          await controller.setVolume(0);
+          await controller.play();
+          if (mounted) setState(() {});
+        })
+        .catchError((Object _) {
+          if (mounted) setState(() => _failed = true);
+        });
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _controller;
+    if (_failed || controller == null || !controller.value.isInitialized) {
+      return Image.network(
+        CloudinaryService.videoPosterUrl(widget.url),
+        width: widget.size,
+        height: widget.size,
+        fit: BoxFit.contain,
+        errorBuilder: (_, _, _) => Icon(
+          Icons.card_giftcard,
+          size: widget.size * 0.6,
+          color: const Color(0xFFFFD54F),
+        ),
+      );
+    }
+    final aspect = controller.value.aspectRatio <= 0
+        ? 1.0
+        : controller.value.aspectRatio;
+    return SizedBox(
+      width: widget.size,
+      height: widget.size,
+      child: Center(
+        child: AspectRatio(
+          aspectRatio: aspect,
+          child: VideoPlayer(controller),
         ),
       ),
     );

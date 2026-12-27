@@ -19,12 +19,15 @@ import '../../services/commission_service.dart';
 import '../../services/manager_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/pro_widgets.dart';
+import '../../widgets/downline_card.dart';
 import '../../widgets/panel_records_card.dart';
+import '../../widgets/settlement_card.dart';
 import '../../widgets/vip_decor.dart';
 import '../../widgets/decoration_frame.dart';
 import '../../widgets/entry_effect.dart';
 import '../../widgets/profile_badges.dart';
 import '../commission/commission_screen.dart';
+import 'panel_content_cards.dart';
 import '../../widgets/app_popup.dart';
 
 class ManagerPanelScreen extends StatefulWidget {
@@ -439,6 +442,11 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                 const PanelRecordsCard(role: 'globalmanager'),
               if (manager.isGlobalManager)
                 CommissionSettingsCard(service: CommissionService()),
+              if (manager.isGlobalManager)
+                const SettlementCard(canRun: true),
+              if (manager.isGlobalManager) const DownlineCard(),
+              if (manager.isGlobalManager) const GiftCreationCard(),
+              if (manager.isGlobalManager) const HomeBannerCard(),
               if (manager.isGlobalManager) _hierarchyRepairCard(manager),
               if (manager.isGlobalManager) _panelAccessCard(manager),
               _card('Tag & Frame Powers (All Tags + Frames)', [

@@ -32,6 +32,12 @@ class CloudinaryService {
   static Uri get musicUploadUri =>
       Uri.https('api.cloudinary.com', '/v1_1/$cloudName/auto/upload');
 
+  static Uri get videoUploadUri =>
+      Uri.https('api.cloudinary.com', '/v1_1/$cloudName/video/upload');
+
+  static const int maxGiftMediaBytes = 5 * 1024 * 1024;
+  static const int maxBannerBytes = 8 * 1024 * 1024;
+
   static String folderFor(String uid) => 'zomeo/profiles/$uid';
 
   /// Sharp face-centred avatar rendition. A plain square fill
@@ -60,6 +66,96 @@ class CloudinaryService {
 
   Future<String> uploadProfileImage(XFile file, String uid) =>
       uploadImage(file, folderFor(uid));
+
+  /// Custom gift media from the Global Manager Panel. Free
+  /// unsigned preset only; no secret ever ships in the app.
+  /// Video duration is checked by the caller before upload and
+  /// again from Cloudinary's response here, so an over-long
+  /// video can never become a live gift.
+  Future<String> uploadGiftMedia({
+    required XFile file,
+    required String uid,
+    required bool isVideo,
+  }) async {
+    final bytes = await file.readAsBytes();
+    if (bytes.isEmpty) {
+      throw const CloudinaryException(
+        'Gift media empty hai. Dobara choose karein.',
+      );
+    }
+    if (bytes.length > maxGiftMediaBytes) {
+      throw CloudinaryException(
+        'Gift ${isVideo ? 'video' : 'image'} 5 MB se zyada hai. '
+        'Choti file choose karein.',
+      );
+    }
+    try {
+      return await _upload(
+        bytes,
+        file.name,
+        'zomeo/gifts/$uid',
+        uri: isVideo ? videoUploadUri : uploadUri,
+        label: 'Gift media',
+        maxVideoSeconds: isVideo ? 10 : null,
+      );
+    } on CloudinaryException catch (error) {
+      if (!error.message.toLowerCase().contains('folder')) rethrow;
+      return _upload(
+        bytes,
+        file.name,
+        null,
+        uri: isVideo ? videoUploadUri : uploadUri,
+        label: 'Gift media',
+        maxVideoSeconds: isVideo ? 10 : null,
+      );
+    }
+  }
+
+  /// Home banner image from the Global Manager Panel.
+  Future<String> uploadBannerImage({
+    required XFile file,
+    required String uid,
+  }) async {
+    final bytes = await file.readAsBytes();
+    if (bytes.isEmpty) {
+      throw const CloudinaryException('Banner image empty hai.');
+    }
+    if (bytes.length > maxBannerBytes) {
+      throw const CloudinaryException(
+        'Banner image 8 MB se zyada hai. Choti image choose karein.',
+      );
+    }
+    try {
+      return await _upload(bytes, file.name, 'zomeo/banners/$uid',
+          label: 'Banner image');
+    } on CloudinaryException catch (error) {
+      if (!error.message.toLowerCase().contains('folder')) rethrow;
+      return _upload(bytes, file.name, null, label: 'Banner image');
+    }
+  }
+
+  /// Sharp banner rendition: wide, high quality, no upscale
+  /// blur beyond the uploaded image.
+  static String sharpBannerUrl(String url) {
+    if (!isValidAvatarUrl(url) || !url.contains('/upload/')) return url;
+    return url.replaceFirst(
+      '/upload/',
+      '/upload/w_1200,c_limit,f_auto,q_auto:best/',
+    );
+  }
+
+  /// Poster frame for a Cloudinary video gift.
+  static String videoPosterUrl(String url) {
+    if (!isValidAvatarUrl(url) || !url.contains('/video/upload/')) {
+      return url;
+    }
+    var poster = url.replaceFirst(
+      '/video/upload/',
+      '/video/upload/w_400,h_400,c_fill,f_jpg,q_auto:best,so_0/',
+    );
+    poster = poster.replaceAll(RegExp(r'\.(mp4|mov|webm|mkv)(\?.*)?$'), '.jpg');
+    return poster;
+  }
 
   Future<String> uploadImage(XFile file, String folder) async {
     final bytes = await file.readAsBytes();
@@ -184,6 +280,7 @@ class CloudinaryService {
     Uri? uri,
     Duration timeout = uploadTimeout,
     String label = 'Photo',
+    int? maxVideoSeconds,
   }) async {
     final request = http.MultipartRequest('POST', uri ?? uploadUri)
       ..fields['upload_preset'] = uploadPreset
@@ -222,7 +319,18 @@ class CloudinaryService {
       );
     }
     final url = decoded['secure_url'];
-    if (url is String && isValidAvatarUrl(url)) return url;
+    if (url is String && isValidAvatarUrl(url)) {
+      final duration = decoded['duration'];
+      if (maxVideoSeconds != null &&
+          duration is num &&
+          duration > maxVideoSeconds) {
+        throw CloudinaryException(
+          'Gift video maximum $maxVideoSeconds seconds ki ho '
+          'sakti hai. Choti video choose karein.',
+        );
+      }
+      return url;
+    }
     throw CloudinaryException(
       'Your ${label.toLowerCase()} could not be uploaded. '
       'Please try again in a moment.',

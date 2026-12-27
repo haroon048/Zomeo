@@ -28,6 +28,13 @@ class ChatMessage {
   final String giftName;
   final int giftQuantity;
 
+  /// Custom-gift snapshot saved with the gift line, so hiding
+  /// or deleting the gift later never breaks old history art.
+  final String giftId;
+  final String giftMediaUrl;
+  final String giftMediaType;
+  final String giftAnimation;
+
   ChatMessage({
     this.id = '',
     this.senderUid = '',
@@ -57,6 +64,10 @@ class ChatMessage {
     this.recipientName = '',
     this.giftName = '',
     this.giftQuantity = 0,
+    this.giftId = '',
+    this.giftMediaUrl = '',
+    this.giftMediaType = '',
+    this.giftAnimation = 'none',
   });
 
   bool get hasReply => replyToSender.isNotEmpty && replyToText.isNotEmpty;
