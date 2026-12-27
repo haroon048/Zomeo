@@ -492,7 +492,7 @@ class LevelScreen extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                '$title  Lv $level',
+                state.ownWalletReady ? '$title  Lv $level' : '$title  Lv --',
                 style: AppTheme.body(
                   15,
                   weight: FontWeight.w800,
@@ -501,7 +501,9 @@ class LevelScreen extends StatelessWidget {
               ),
             ),
             Text(
-              isMax
+              !state.ownWalletReady
+                  ? 'Loading...'
+                  : isMax
                   ? '${state.formatNumber(coins)} coins'
                   : '${state.formatNumber(coins)} / ${state.formatNumber(next)} coins',
               style: AppTheme.body(
@@ -524,7 +526,9 @@ class LevelScreen extends StatelessWidget {
         ),
         const SizedBox(height: 7),
         Text(
-          isMax
+          !state.ownWalletReady
+              ? 'Loading your level...'
+              : isMax
               ? 'Maximum level reached.'
               : '${state.formatNumber((next - coins).clamp(0, next))} more ${receiving ? 'received' : 'sent'} gift coins for Lv ${level + 1} badge.',
           style: AppTheme.body(12.5, color: AppTheme.muted),

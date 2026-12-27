@@ -534,7 +534,7 @@ class _GiftSheetState extends State<GiftSheet> {
                         ),
                       ),
                       Text(
-                        'Lv.$level',
+                        state.ownWalletReady ? 'Lv.$level' : 'Lv.--',
                         maxLines: 1,
                         style: AppTheme.body(
                           19,

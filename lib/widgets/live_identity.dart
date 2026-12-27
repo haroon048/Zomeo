@@ -186,7 +186,15 @@ class LiveWalletLevels extends StatelessWidget {
     return StreamBuilder<WalletModel?>(
       stream: state.economyService.walletStream(uid),
       builder: (context, snapshot) {
-        if (!snapshot.hasData) return builder(context, null, null, null);
+        // A loaded wallet with no document emits null data with
+        // an active connection: that is a genuine LV 0 / heart 0
+        // for a fresh ID. hasData is false for null data, so the
+        // old check left fresh IDs on the LV -- placeholder
+        // forever. Only waiting/error are unknown.
+        if (snapshot.hasError ||
+            snapshot.connectionState == ConnectionState.waiting) {
+          return builder(context, null, null, null);
+        }
         final wallet = snapshot.data;
         return builder(
           context,

@@ -10,6 +10,7 @@ import '../../providers/app_state.dart';
 import '../../services/auth_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/gold_button.dart';
+import '../../widgets/live_identity.dart';
 import '../../widgets/pro_widgets.dart';
 import '../auth/login_screen.dart';
 import 'blocked_screen.dart';
@@ -788,10 +789,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         overflow: TextOverflow.ellipsis,
                         style: AppTheme.body(15, weight: FontWeight.w700),
                       ),
-                      subtitle: Text(
-                        'Level ${user.level}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      // Live Sending level from the wallet, never
+                      // the static profile/member level.
+                      subtitle: LiveLevelText(
+                        uid: user.uid,
                         style: AppTheme.body(
                           12,
                           weight: FontWeight.w600,

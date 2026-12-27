@@ -10,6 +10,7 @@ import '../../models/user_profile.dart';
 import '../../models/withdrawal_request.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/live_identity.dart';
 import '../../widgets/pro_widgets.dart';
 import 'role_bundle_creator.dart';
 import '../../widgets/app_popup.dart';
@@ -231,8 +232,15 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
         ..._users.map(
           (user) => _card(
             title: user.nickname,
-            body:
-                'UID: ${user.uid}\nCountry: ${user.country} • Level ${user.level}',
+            body: 'UID: ${user.uid}\nCountry: ${user.country}',
+            bodyWidget: LiveWalletLevels(
+              uid: user.uid,
+              builder: (context, senderLevel, receiverLevel, _) => Text(
+                'Sending Lv ${senderLevel ?? '--'} • '
+                'Receiving Lv ${receiverLevel ?? '--'}',
+                style: AppTheme.body(13, color: AppTheme.muted),
+              ),
+            ),
             actions: [
               _action('Suspend', () => _suspendDialog(state, user)),
               _action('Unsuspend', () async {
@@ -457,6 +465,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
   Widget _card({
     required String title,
     required String body,
+    Widget? bodyWidget,
     required List<Widget> actions,
   }) {
     return PanelCard(
@@ -464,6 +473,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
       dense: true,
       children: [
         Text(body, style: AppTheme.body(13, color: AppTheme.muted)),
+        if (bodyWidget != null) ...[const SizedBox(height: 4), bodyWidget],
         const SizedBox(height: 12),
         Wrap(spacing: 8, runSpacing: 8, children: actions),
       ],
@@ -476,7 +486,9 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
         try {
           await onTap();
         } catch (_) {
-          _snack('This action could not be completed. Please try again in a moment.');
+          _snack(
+            'This action could not be completed. Please try again in a moment.',
+          );
         }
       },
       child: Text(label),
