@@ -170,7 +170,7 @@ void main() {
     expect(
       rules,
       contains(
-        'allow create,update:if z32(u)&&y in z94()',
+        'allow create,update:if z32(u)&&(z26()||!z136(u))&&y in z94()',
       ),
     );
     expect(

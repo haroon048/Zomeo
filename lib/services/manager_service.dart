@@ -685,6 +685,107 @@ class ManagerService {
     'moderator': 'Moderator',
   };
 
+  /// Role frame for every panel/center role that has one.
+  /// Manager has no supplied frame artwork, so it has no entry:
+  /// a Manager ID must never wear the Global Manager frame.
+  static const Map<String, String> roleFrameIds = {
+    'owner': 'owner-frame',
+    'globalmanager': 'global-manager-frame',
+    'superadmin': 'super-admin-frame',
+    'admin': 'admin-frame',
+    'bd': 'bd-frame',
+    'agency': 'agency-frame',
+    'host': 'host-frame',
+  };
+
+  /// Role frames that must come off when [role] is granted: every
+  /// frame belonging to a higher role than the new one. A
+  /// downgrade (Owner/Global Manager to Manager, Admin to BD,
+  /// and so on) used to clean the tag but leave the higher role
+  /// frame equipped and owned, so the old rank kept showing on
+  /// the profile, seat and chat of the other phone.
+  static List<String> roleFramesToRemoveOnGrant(String role) {
+    final cleanRole = AdminUser.normalizeRole(role);
+    const rank = <String, int>{
+      'owner': 110,
+      'globalmanager': 100,
+      'manager': 90,
+      'superadmin': 80,
+      'admin': 70,
+      'bd': 50,
+      'agency': 40,
+      'host': 30,
+    };
+    final newRank = rank[cleanRole];
+    if (newRank == null) return const [];
+    return [
+      for (final entry in roleFrameIds.entries)
+        if ((rank[entry.key] ?? 0) > newRank) entry.value,
+    ];
+  }
+
+  /// Role frame that belongs to a removed profile [tag], if any.
+  static String? roleFrameForRemovedTag(String tag) {
+    final clean = tag.trim().toLowerCase();
+    for (final entry in roleTags.entries) {
+      if (entry.value.toLowerCase() == clean) {
+        return roleFrameIds[entry.key];
+      }
+    }
+    if (clean == 'owner') return roleFrameIds['owner'];
+    if (clean == 'host') return roleFrameIds['host'];
+    return null;
+  }
+
+  /// Expire and unequip [frameIds] on [target] when the ID owns
+  /// or wears them. A lower panel may not be allowed to expire
+  /// an Owner/Global Manager frame in inventory; the frame must
+  /// still come off the profile, so a failed revoke falls back
+  /// to clearing the equipped field alone. Never throws: the
+  /// role/tag change that called this has already landed.
+  Future<void> _expireRoleFrames(
+    AdminUser manager,
+    UserProfile target,
+    Iterable<String> frameIds,
+  ) async {
+    for (final frameId in frameIds.toSet()) {
+      try {
+        final frameRef = _db
+            .collection('users')
+            .doc(target.uid)
+            .collection('inventory')
+            .doc(frameId);
+        final refreshed = await findUser(target.uid) ?? target;
+        final wearing =
+            refreshed.equippedFrameId == frameId ||
+            refreshed.equippedSeatFrameId == frameId;
+        if (!(await frameRef.get()).exists && !wearing) continue;
+        final frame = EconomyCatalog.storeItems.firstWhere(
+          (item) => item.id == frameId,
+        );
+        try {
+          await revokeItem(
+            manager: manager,
+            target: refreshed,
+            item: frame,
+            syncSuperAdmin: false,
+          );
+        } catch (_) {
+          if (wearing) {
+            await _db.collection('users').doc(target.uid).update({
+              if (refreshed.equippedFrameId == frameId) 'equippedFrameId': '',
+              if (refreshed.equippedSeatFrameId == frameId)
+                'equippedSeatFrameId': '',
+              'updatedAt': FieldValue.serverTimestamp(),
+            });
+          }
+        }
+      } catch (_) {
+        // Role and tag are already corrected.
+      }
+    }
+  }
+
   /// Tags after granting [role] as the ID's one panel/center role.
   /// The new role's tag is added and every higher hierarchy tag is
   /// removed in the same write, so a downgrade (for example Global
@@ -986,6 +1087,18 @@ class ManagerService {
       },
       'updatedAt': FieldValue.serverTimestamp(),
     });
+    // A removed role tag takes its role frame with it, even
+    // when there was no role doc to revoke (tag-only Admin/BD/
+    // Agency/Host grants): otherwise the tag disappeared but
+    // the frame kept showing the old rank everywhere.
+    final removedFrames = removedTags
+        .map(roleFrameForRemovedTag)
+        .whereType<String>()
+        .toList();
+    if (removedFrames.isNotEmpty) {
+      final refreshed = await findUser(target.uid) ?? target;
+      await _expireRoleFrames(manager, refreshed, removedFrames);
+    }
   }
 
   /// Give or remove one hierarchy tag+frame bundle. Admin opens
@@ -1393,6 +1506,7 @@ class ManagerService {
         if (value is num) return value.toInt();
         return int.tryParse('$value') ?? 0;
       }
+
       final data = {
         'uid': target.uid,
         'coins': num_('coins') + amount,
@@ -1513,6 +1627,7 @@ class ManagerService {
         if (value is num) return value.toInt();
         return int.tryParse('$value') ?? 0;
       }
+
       final data = {
         'uid': target.uid,
         'coins': num_('coins') + coins,
@@ -1694,6 +1809,18 @@ class ManagerService {
           agencyId: refreshed.agencyId,
           bdId: refreshed.bdId,
         );
+        // Owner tag and Owner frame together, like every other
+        // role bundle; the Global Manager frame alone left the
+        // Owner ID looking like a plain Global Manager.
+        final ownerTarget = await findUser(target.uid) ?? refreshed;
+        await grantItem(
+          manager: manager,
+          target: ownerTarget,
+          item: EconomyCatalog.storeItems.firstWhere(
+            (item) => item.id == 'owner-frame',
+          ),
+          equip: true,
+        );
         return '${target.nickname} is now Owner (Global Manager).';
       case 'superadmin':
         await grantRole(
@@ -1798,37 +1925,7 @@ class ManagerService {
           });
         }
         // Role frames go with the role, when the ID owns them.
-        for (final frameId in const [
-          'global-manager-frame',
-          'super-admin-frame',
-          'admin-frame',
-          'bd-frame',
-          'agency-frame',
-          'host-frame',
-          'owner-frame',
-        ]) {
-          try {
-            final frameRef = _db
-                .collection('users')
-                .doc(target.uid)
-                .collection('inventory')
-                .doc(frameId);
-            if ((await frameRef.get()).exists ||
-                after.equippedFrameId == frameId) {
-              final frame = EconomyCatalog.storeItems.firstWhere(
-                (item) => item.id == frameId,
-              );
-              await revokeItem(
-                manager: manager,
-                target: after,
-                item: frame,
-                syncSuperAdmin: false,
-              );
-            }
-          } catch (_) {
-            // Role and tags are already removed.
-          }
-        }
+        await _expireRoleFrames(manager, after, roleFrameIds.values);
         return 'The role/tag has been removed from ${target.nickname}.';
       default:
         throw Exception('Select a valid role.');
@@ -1933,6 +2030,14 @@ class ManagerService {
       'tags': tags,
       'updatedAt': FieldValue.serverTimestamp(),
     });
+    if (value.trim().isEmpty) {
+      // Removing the assignment also removes its role frame.
+      final frameId = roleFrameForRemovedTag(tag);
+      if (frameId != null) {
+        final refreshed = await findUser(target.uid) ?? target;
+        await _expireRoleFrames(manager, refreshed, [frameId]);
+      }
+    }
   }
 
   Stream<List<AdminUser>> panelUsersStream() {
@@ -2069,45 +2174,26 @@ class ManagerService {
       'createdAt': FieldValue.serverTimestamp(),
     });
     await batch.commit();
-    // A downgrade must not keep the higher role frame either:
-    // expire and unequip the Global Manager frame on any role
-    // below Global Manager, and the Super Admin frame on any
-    // role below Super Admin, when this ID owns them.
-    for (final frameId in [
-      if (cleanRole != 'globalmanager') 'global-manager-frame',
-      if (cleanRole != 'superadmin' &&
-          (manager.isGlobalManager || manager.isPanelManager))
-        'super-admin-frame',
-    ]) {
-      try {
-        final frameRef = _db
-            .collection('users')
-            .doc(target.uid)
-            .collection('inventory')
-            .doc(frameId);
-        if ((await frameRef.get()).exists ||
-            target.equippedFrameId == frameId) {
-          final frame = EconomyCatalog.storeItems.firstWhere(
-            (item) => item.id == frameId,
-          );
-          await revokeItem(
-            manager: manager,
-            target: target,
-            item: frame,
-            syncSuperAdmin: false,
-          );
-        }
-      } catch (_) {
-        // Role and tag are already corrected; a frame cleanup
-        // failure must not report the whole grant as failed.
-      }
-    }
-    if (cleanRole == 'superadmin') {
-      // Panel + tag + frame together: the Super Admin frame is
-      // granted and equipped with the panel access.
+    // A downgrade must not keep a higher role frame either:
+    // expire and unequip every frame above the new role (Owner,
+    // Global Manager, Super Admin, Admin, BD, Agency) when this
+    // ID owns or wears it.
+    await _expireRoleFrames(
+      manager,
+      target,
+      roleFramesToRemoveOnGrant(cleanRole),
+    );
+    // Panel Access gives role + tag + frame together, the same
+    // as the tag bundles: Super Admin, Admin, BD, Agency and
+    // Global Manager frames are granted and equipped with the
+    // access. Manager has no frame artwork, so nothing is
+    // equipped for Manager and the Global Manager frame above
+    // has already been taken off a downgraded ID.
+    final roleFrameId = roleFrameIds[cleanRole];
+    if (roleFrameId != null) {
       final refreshed = await findUser(target.uid) ?? target;
       final frame = EconomyCatalog.storeItems.firstWhere(
-        (item) => item.id == 'super-admin-frame',
+        (item) => item.id == roleFrameId,
       );
       await grantItem(
         manager: manager,
@@ -2159,8 +2245,16 @@ class ManagerService {
       await setTags(
         manager: manager,
         target: target,
+        // Removing Global Manager access also removes the Owner
+        // tag: Owner is Global Manager plus that tag, and a
+        // leftover Owner tag kept Owner power with no panel.
         tags: target.tags
-            .where((t) => t.trim().toLowerCase() != roleTag.toLowerCase())
+            .where(
+              (t) =>
+                  t.trim().toLowerCase() != roleTag.toLowerCase() &&
+                  !(existingRole == 'globalmanager' &&
+                      t.trim().toLowerCase() == 'owner'),
+            )
             .toList(),
         agencyId: existingRole == 'agency' ? '' : target.agencyId,
         bdId: existingRole == 'bd' ? '' : target.bdId,
@@ -2182,30 +2276,17 @@ class ManagerService {
         // Access and tag are already removed.
       }
     }
-    // Removing the panel also removes its role frame, so a
-    // removed Global Manager/Super Admin frame cannot stay
-    // equipped on the profile.
-    final frameId = switch (existingRole) {
-      'globalmanager' when manager.isGlobalManager => 'global-manager-frame',
-      'superadmin' when manager.isGlobalManager || manager.isPanelManager =>
-        'super-admin-frame',
-      _ => null,
-    };
-    if (frameId != null && target != null) {
-      try {
-        final refreshed = await findUser(targetUid) ?? target;
-        final frame = EconomyCatalog.storeItems.firstWhere(
-          (item) => item.id == frameId,
-        );
-        await revokeItem(
-          manager: manager,
-          target: refreshed,
-          item: frame,
-          syncSuperAdmin: false,
-        );
-      } catch (_) {
-        // Access and tag are already removed.
-      }
+    // Removing the panel also removes its role frame (Admin,
+    // BD and Agency frames included, not only Global Manager
+    // and Super Admin), so a removed center cannot keep
+    // showing its frame on the profile. Removing Global
+    // Manager also removes the Owner frame with the Owner tag.
+    if (target != null) {
+      final refreshed = await findUser(targetUid) ?? target;
+      await _expireRoleFrames(manager, refreshed, [
+        if (roleFrameIds[existingRole] != null) roleFrameIds[existingRole]!,
+        if (existingRole == 'globalmanager') 'owner-frame',
+      ]);
     }
   }
 
