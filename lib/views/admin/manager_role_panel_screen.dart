@@ -9,6 +9,7 @@ import '../../services/error_text.dart';
 import '../../services/manager_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/decoration_frame.dart';
+import '../../widgets/downline_card.dart';
 import '../../widgets/panel_records_card.dart';
 import '../../widgets/pro_widgets.dart';
 import '../../widgets/profile_badges.dart';
@@ -157,6 +158,8 @@ class _ManagerRolePanelScreenState extends State<ManagerRolePanelScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const PanelRecordsCard(role: 'manager'),
+              const SizedBox(height: 14),
+              const DownlineCard(),
               const SizedBox(height: 14),
               _card('Find User by Email / ID', [
                 TextField(

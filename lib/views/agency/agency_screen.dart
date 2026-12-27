@@ -14,6 +14,7 @@ import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../widgets/gold_button.dart';
+import '../../widgets/downline_card.dart';
 import '../../widgets/panel_records_card.dart';
 import '../../widgets/pro_widgets.dart';
 import '../../widgets/profile_badges.dart';
@@ -228,6 +229,8 @@ class _AgencyScreenState extends State<AgencyScreen> {
                       _weeklyTasks(context, state, profile, hosts, data)
                     else ...[
                       const PanelRecordsCard(role: 'agency'),
+                      const SizedBox(height: 14),
+                      const DownlineCard(title: 'My Hosts (Downline)'),
                       const SizedBox(height: 14),
                       _salaryCard(context, state, profile, hosts, data),
                       const SizedBox(height: 14),

@@ -11,6 +11,7 @@ import '../../models/withdrawal_request.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/live_identity.dart';
+import '../../widgets/downline_card.dart';
 import '../../widgets/panel_records_card.dart';
 import '../../widgets/pro_widgets.dart';
 import 'role_bundle_creator.dart';
@@ -82,7 +83,13 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                     height: 300,
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                      child: const PanelRecordsCard(role: 'admin'),
+                      child: const Column(
+                        children: [
+                          PanelRecordsCard(role: 'admin'),
+                          SizedBox(height: 14),
+                          DownlineCard(title: 'My Team (Downline)'),
+                        ],
+                      ),
                     ),
                   ),
                   Expanded(

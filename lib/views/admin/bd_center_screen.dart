@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../models/admin_user.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/downline_card.dart';
 import '../../widgets/panel_records_card.dart';
 import '../../widgets/pro_widgets.dart';
 import 'role_bundle_creator.dart';
@@ -54,7 +55,13 @@ class BdCenterScreen extends StatelessWidget {
               height: 300,
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                child: const PanelRecordsCard(role: 'bd'),
+                child: const Column(
+                  children: [
+                    PanelRecordsCard(role: 'bd'),
+                    SizedBox(height: 14),
+                    DownlineCard(title: 'My Agencies (Downline)'),
+                  ],
+                ),
               ),
             ),
             Expanded(
