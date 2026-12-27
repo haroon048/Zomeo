@@ -1,3 +1,7 @@
+// AudioManager session APIs are experimental in livekit_client 2.15
+// (pinned in pubspec.lock); the communication-session re-apply in
+// _applySpeakerRoute is the only use.
+// ignore_for_file: experimental_member_use
 import 'dart:async';
 import 'dart:convert';
 import 'dart:developer' as developer;
@@ -404,7 +408,10 @@ class LiveKitVoiceService {
   }) async {
     final grant =
         prefetchedGrant ??
-        await _fetchTokenWithSeatRetry(generation, publisher: _desiredCanPublish);
+        await _fetchTokenWithSeatRetry(
+          generation,
+          publisher: _desiredCanPublish,
+        );
     if (generation != _generation) {
       throw StateError('Voice join superseded');
     }
@@ -763,8 +770,20 @@ class LiveKitVoiceService {
     } catch (error) {
       _logEvent('token refresh failed type=${error.runtimeType}');
       _lastError = 'Voice token refresh failed: $error';
+      // A refresh that failed after disconnecting left _room null
+      // with _joined still true and the old connected/muted status
+      // showing for a full minute: voice was dead with no sign.
+      // Surface reconnecting at once and retry in seconds.
+      if (_room == null) {
+        _publishing = false;
+        _audioPlaybackPlaying = false;
+        _setStatus(
+          VoiceStatus.connecting,
+          'Voice reconnecting: please wait...',
+        );
+      }
       _tokenRefreshTimer?.cancel();
-      _tokenRefreshTimer = Timer(const Duration(minutes: 1), () {
+      _tokenRefreshTimer = Timer(const Duration(seconds: 15), () {
         if (generation == _generation && _joined) {
           unawaited(_enqueueSync(() => _refreshTokenNow(generation)));
         }
@@ -1084,13 +1103,19 @@ class LiveKitVoiceService {
   }
 
   Future<void> _syncPublishNow({bool forceGrantAttempt = false}) async {
-    if (!_joined || _room == null) return;
+    if (!_joined) return;
+    if (_room == null) {
+      // Joined flag with no room = token-refresh reconnect failed.
+      // Counting retries here surfaces the honest error (with Retry
+      // voice) instead of a silent dead mic.
+      _schedulePublishRetry(StateError('Voice room reconnect pending'));
+      return;
+    }
     if (_localSeated && !_localMuted && !_hostMuted && !_permissionGranted) {
       _permissionGranted = await _refreshMicPermission();
     }
     try {
-      if (_tokenCanPublish != null &&
-          _tokenCanPublish != _desiredCanPublish) {
+      if (_tokenCanPublish != null && _tokenCanPublish != _desiredCanPublish) {
         // Seat taken/left: the publish grant lives in the token,
         // so re-issue through the server (which re-checks the
         // Firestore seat) and reconnect with the new grant.
@@ -1240,7 +1265,10 @@ class LiveKitVoiceService {
   }
 
   void setMuted(bool muted) {
-    _localMuted = muted;
+    // Host mute always wins: a local unmute tap must never clear
+    // it in voice state (the grant is subscribe-only until the
+    // host removes the mute, then updateMembers restores it).
+    _localMuted = muted || _hostMuted;
     if (_joined) {
       unawaited(_syncPublish());
       _refreshStatus();
@@ -1268,6 +1296,23 @@ class LiveKitVoiceService {
 
   Future<void> _applySpeakerRoute() async {
     try {
+      // Re-apply the communication audio session itself, not only
+      // the speaker preference: room music plays on the media
+      // stream and can leave the platform session on media, after
+      // which remote voice is silent even though tracks are
+      // subscribed and playing. setAudioSessionOptions switches
+      // the SDK to manual mode, so hand control straight back to
+      // automatic (which re-applies the same policy and lets the
+      // SDK release the session when the room disconnects).
+      await lk.AudioManager.instance.setAudioSessionOptions(
+        const lk.AudioSessionOptions.communication(),
+      );
+      if (lk.AudioManager.instance.managementMode ==
+          lk.AudioSessionManagementMode.manual) {
+        await lk.AudioManager.instance.setAudioSessionManagementMode(
+          lk.AudioSessionManagementMode.automatic,
+        );
+      }
       await lk.AudioManager.instance.setSpeakerOutputPreferred(
         _speakerOn,
         force: _speakerOn,

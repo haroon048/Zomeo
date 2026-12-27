@@ -68,6 +68,7 @@ class VoiceService {
   String? _myUid;
   bool _localSeated = false;
   bool _localMuted = true;
+  bool _hostMuted = false;
   bool _localAllowed = false;
   VoiceStatus _status = VoiceStatus.idle;
   MediaStream? _localStream;
@@ -311,6 +312,7 @@ class VoiceService {
     _lastMembers = members;
     _localSeated = localSeated;
     // Host mute wins on the WebRTC engine too.
+    _hostMuted = hostMuted;
     _localMuted = localMuted || hostMuted;
     localMuted = _localMuted;
     if (_roomId == null || _myUid == null) {
@@ -473,8 +475,9 @@ class VoiceService {
   }
 
   void setMuted(bool muted) {
-    _localMuted = muted;
-    _setLocalTrackEnabled(_localSeated && !muted && !_limitReached);
+    // Host mute always wins over a local unmute tap.
+    _localMuted = muted || _hostMuted;
+    _setLocalTrackEnabled(_localSeated && !_localMuted && !_limitReached);
     _refreshStatus();
     _syncMeter();
     if (muted) unawaited(_pollSpeaking());
@@ -1297,6 +1300,7 @@ class VoiceService {
     _myUid = null;
     _localSeated = false;
     _localMuted = true;
+    _hostMuted = false;
     _localAllowed = false;
     _appliedAnswers.clear();
     _appliedOffers.clear();

@@ -224,7 +224,10 @@ class HybridVoiceService {
   }
 
   void setMuted(bool muted) {
-    _lastMuted = muted;
+    // Host mute wins in the stored replay state too, so a retry
+    // can never replay an unmute against a host mute.
+    _lastMuted = muted || _lastHostMuted;
+    muted = _lastMuted;
     if (_preferLiveKit) {
       _livekit.setMuted(muted);
     } else {
