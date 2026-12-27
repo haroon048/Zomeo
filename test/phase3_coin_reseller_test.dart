@@ -81,7 +81,7 @@ void main() {
   test('tag shows profile chat room, rules collections complete', () {
     final badges = File('lib/widgets/profile_badges.dart').readAsStringSync();
     expect(badges, contains("'coin reseller' => ("));
-    expect(chat, contains("label: 'Coin Reseller'"));
+    expect(chat, contains('tags: _profile.tags'));
     expect(rules, contains('match /coinResellerWallets/{u}'));
     expect(rules, contains('match /coinResellerWalletLedger/{x}'));
     expect(rules, contains('match /coinResellerSales/{ue}'));

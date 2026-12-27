@@ -16,7 +16,6 @@ import '../profile/user_profile_screen.dart';
 import '../room/gift_sheet.dart';
 import '../room/room_screen.dart';
 import '../../widgets/app_popup.dart';
-import '../../widgets/profile_badges.dart';
 
 /// Private chat in the supplied Mini Voice Party gold design:
 /// avatar header, pinned Track card, gold own bubbles, dark other
@@ -237,7 +236,7 @@ class _ChatScreenState extends State<ChatScreen> {
         backgroundColor: const Color(0xFF2B050B),
         elevation: 0,
         scrolledUnderElevation: 0,
-        toolbarHeight: 72,
+        toolbarHeight: 92,
         leadingWidth: 52,
         leading: IconButton(
           icon: _goldIcon('caret-left', 26),
@@ -265,30 +264,25 @@ class _ChatScreenState extends State<ChatScreen> {
                       overflow: TextOverflow.ellipsis,
                       style: AppTheme.display(21).copyWith(color: _gold),
                     ),
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            subtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTheme.body(
-                              13,
-                              color: const Color(0xFFD9B8A6),
-                            ),
-                          ),
-                        ),
-                        if (_profile.tags.any(
-                          (t) => t.trim().toLowerCase() == 'coin reseller',
-                        )) ...[
-                          const SizedBox(width: 8),
-                          const RoleTagPill(
-                            label: 'Coin Reseller',
-                            height: 18,
-                            compact: true,
-                          ),
-                        ],
-                      ],
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTheme.body(
+                        13,
+                        color: const Color(0xFFD9B8A6),
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    // Same LV + heart + every role tag as profile,
+                    // room and Home (not only Coin Reseller).
+                    LiveProfileTags(
+                      uid: _profile.uid,
+                      vipTier: _profile.vipTier,
+                      svipTier: _profile.svipTier,
+                      tags: _profile.tags,
+                      compact: true,
+                      alignment: WrapAlignment.start,
                     ),
                   ],
                 ),

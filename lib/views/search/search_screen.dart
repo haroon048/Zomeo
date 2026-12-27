@@ -11,8 +11,8 @@ import '../../services/room_service.dart';
 import '../../services/social_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/pro_widgets.dart';
-import '../../widgets/avatar_widget.dart';
 import '../../widgets/golden_id_badge.dart';
+import '../../widgets/live_identity.dart';
 import '../../widgets/room_card.dart';
 import '../profile/user_profile_screen.dart';
 import '../../widgets/app_popup.dart';
@@ -327,7 +327,7 @@ class _SearchScreenState extends State<SearchScreen> {
       child: Material(
         color: Colors.transparent,
         child: ListTile(
-          leading: AvatarWidget(user: user, size: 44, framed: true),
+          leading: LiveProfileAvatar(uid: profile.uid, fallback: user, size: 44, framed: true),
           title: Text(
             profile.nickname,
             style: AppTheme.body(14, weight: FontWeight.w700),
@@ -343,6 +343,14 @@ class _SearchScreenState extends State<SearchScreen> {
               ),
               if (profile.goldenId)
                 GoldenIdBadge(id: profile.zomeoId, scale: 0.7),
+              LiveProfileTags(
+                uid: profile.uid,
+                vipTier: profile.vipTier,
+                svipTier: profile.svipTier,
+                tags: profile.tags,
+                compact: true,
+                alignment: WrapAlignment.start,
+              ),
             ],
           ),
           trailing: isMe

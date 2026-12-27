@@ -7,6 +7,7 @@ import '../providers/app_state.dart';
 import '../services/cloudinary_service.dart';
 import '../theme/app_theme.dart';
 import '../views/room/room_screen.dart';
+import 'live_identity.dart';
 import 'pro_widgets.dart';
 import 'app_popup.dart';
 
@@ -268,7 +269,7 @@ class RoomCard extends StatelessWidget {
               children: [
                 Stack(
                   children: [
-                    _cover(host, height: 96),
+                    _cover(host, height: 74),
                     Positioned(left: 8, bottom: 8, child: _livePill()),
                     Positioned(right: 8, bottom: 8, child: _modePill()),
                     if (pinned)
@@ -298,7 +299,15 @@ class RoomCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: AppTheme.display(15, color: Colors.white),
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 3),
+                      // Host identity, same LV + heart as profile.
+                      if (room.hostUid.isNotEmpty)
+                        LiveProfileTags(
+                          uid: room.hostUid,
+                          compact: true,
+                          alignment: WrapAlignment.start,
+                        ),
+                      const SizedBox(height: 5),
                       Row(
                         children: [
                           const Icon(
@@ -442,6 +451,13 @@ class RoomCard extends StatelessWidget {
                               color: AppTheme.gold2,
                             ),
                           ),
+                          if (room.hostUid.isNotEmpty)
+                            LiveProfileTags(
+                              uid: room.hostUid,
+                              tags: const ['Host'],
+                              compact: true,
+                              alignment: WrapAlignment.start,
+                            ),
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [

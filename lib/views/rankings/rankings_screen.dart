@@ -407,10 +407,23 @@ class RankingsScreen extends StatelessWidget {
                     stream: RelationshipService().profileStream(uid),
                     builder: (_, snap) {
                       final prof = snap.data;
-                      if (prof == null || !prof.goldenId) {
-                        return const SizedBox.shrink();
-                      }
-                      return GoldenIdBadge(id: prof.zomeoId, scale: 0.65);
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (prof != null && prof.goldenId)
+                            GoldenIdBadge(id: prof.zomeoId, scale: 0.65),
+                          // Same LV + heart + role identity as
+                          // profile/room/chat, live from wallet.
+                          LiveProfileTags(
+                            uid: uid,
+                            vipTier: prof?.vipTier ?? vipTier,
+                            svipTier: prof?.svipTier ?? 0,
+                            tags: prof?.tags ?? const [],
+                            compact: true,
+                            alignment: WrapAlignment.start,
+                          ),
+                        ],
+                      );
                     },
                   ),
                 const SizedBox(height: 2),

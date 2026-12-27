@@ -24,6 +24,8 @@ import '../room/create_room_screen.dart';
 import '../search/search_screen.dart';
 import '../vip/vip_screen.dart';
 import '../../widgets/app_popup.dart';
+import '../../widgets/home_banner_carousel.dart';
+import '../../widgets/live_identity.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -100,9 +102,20 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                   ),
+                  const SizedBox(height: 5),
+                  // Same identity everywhere: Sending LV, Receiving
+                  // heart and role tags, live from the wallet.
+                  LiveProfileTags(
+                    uid: state.myProfile?.uid ?? state.authUid ?? '',
+                    vipTier: state.vipTier,
+                    svipTier: state.svipTier,
+                    tags: state.myProfile?.tags ?? const [],
+                    compact: true,
+                    alignment: WrapAlignment.start,
+                  ),
                   Container(
                     height: 2,
-                    margin: const EdgeInsets.only(top: 3, right: 10),
+                    margin: const EdgeInsets.only(top: 5, right: 10),
                     decoration: BoxDecoration(
                       gradient: nameGradient,
                       borderRadius: BorderRadius.circular(999),
@@ -719,6 +732,7 @@ class _HomeScreenState extends State<HomeScreen> {
               slivers: [
                 SliverToBoxAdapter(child: _header(state)),
                 SliverToBoxAdapter(child: _searchBar()),
+                const SliverToBoxAdapter(child: HomeBannerCarousel()),
                 SliverToBoxAdapter(child: _tabs(state)),
                 if (state.appConfig.hasBanner)
                   SliverToBoxAdapter(child: _panelNotice(state)),
