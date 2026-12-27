@@ -141,6 +141,8 @@ class _HomeScreenState extends State<HomeScreen> {
       country: me.country,
       bio: me.bio,
       equippedFrameId: profile?.equippedFrameId ?? me.equippedFrameId,
+      equippedSeatFrameId:
+          profile?.equippedSeatFrameId ?? me.equippedSeatFrameId,
       avatarPreset: profile?.avatarPreset ?? me.avatarPreset,
       avatarUrl: profile?.avatarUrl.isNotEmpty == true
           ? profile!.avatarUrl

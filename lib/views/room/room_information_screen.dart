@@ -127,6 +127,7 @@ class RoomInformationScreen extends StatelessWidget {
                     avatarUrl: m.avatarUrl,
                     avatarPreset: m.avatarPreset,
                     equippedFrameId: m.equippedFrameId,
+                    equippedSeatFrameId: m.equippedSeatFrameId,
                     vipTier: m.vipTier,
                     svipTier: m.svipTier,
                     zomeoId: m.zomeoId,

@@ -2023,6 +2023,8 @@ class _RoomScreenState extends State<RoomScreen> {
                           bio: '',
                           avatarUrl: avatarUrl,
                           equippedFrameId: frameId,
+                          equippedSeatFrameId:
+                              member?.equippedSeatFrameId ?? '',
                           vipTier: vipTier,
                           svipTier: svipTier,
                         ),

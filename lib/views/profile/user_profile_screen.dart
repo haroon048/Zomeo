@@ -228,6 +228,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
             avatarUrl: profile!.avatarUrl,
             avatarPreset: profile!.avatarPreset,
             equippedFrameId: profile!.equippedFrameId,
+            equippedSeatFrameId: profile!.equippedSeatFrameId,
             vipTier: profile!.vipTier,
             svipTier: profile!.svipTier,
             goldenId: profile!.goldenId,

@@ -391,6 +391,7 @@ class _ProfileStatsScreenState extends State<ProfileStatsScreen> {
       avatarUrl: profile?.avatarUrl ?? '',
       avatarPreset: profile?.avatarPreset ?? '',
       equippedFrameId: profile?.equippedFrameId ?? '',
+      equippedSeatFrameId: profile?.equippedSeatFrameId ?? '',
       vipTier: profile?.vipTier ?? 0,
       svipTier: profile?.svipTier ?? 0,
       goldenId: profile?.goldenId ?? false,

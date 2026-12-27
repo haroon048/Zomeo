@@ -16,6 +16,7 @@ AppUser relationshipAppUser(UserProfile profile) => AppUser(
   avatarUrl: profile.avatarUrl,
   avatarPreset: profile.avatarPreset,
   equippedFrameId: profile.equippedFrameId,
+  equippedSeatFrameId: profile.equippedSeatFrameId,
   vipTier: profile.vipTier,
   svipTier: profile.svipTier,
 );

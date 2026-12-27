@@ -310,6 +310,7 @@ class _SearchScreenState extends State<SearchScreen> {
       avatarUrl: profile.avatarUrl,
       avatarPreset: profile.avatarPreset,
       equippedFrameId: profile.equippedFrameId,
+      equippedSeatFrameId: profile.equippedSeatFrameId,
       vipTier: profile.vipTier,
       svipTier: profile.svipTier,
       goldenId: profile.goldenId,

@@ -141,7 +141,12 @@ class _MyDressScreenState extends State<MyDressScreen> {
                       .firstOrNull;
                   return InkWell(
                     onTap: () async {
-                      if (!owned) {
+                      // An equipped frame can always be removed
+                      // from My Dress, including a panel-granted
+                      // official frame whose inventory entry has
+                      // expired or is missing. Only equipping a
+                      // frame the ID does not own goes to Store.
+                      if (!owned && !using) {
                         Navigator.of(context).push(
                           MaterialPageRoute(
                             builder: (_) => const StoreScreen(),

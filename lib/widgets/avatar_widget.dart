@@ -149,9 +149,23 @@ class AvatarWidget extends StatelessWidget {
             ),
           )
         : fallback;
-    final effectiveFrameId = normalizeEquippedId(
-      frameId ?? user.equippedFrameId,
-    );
+    // Priority everywhere: an explicit valid frame (CP card /
+    // ranking override, Dress preview) first, then the frame
+    // equipped on the ID, then an equipped seat frame, then
+    // SVIP, then VIP below. Before, only equippedFrameId was
+    // read here, so a seat-frame-only ID showed its tier frame
+    // (or plain DP) on profile, chat, Home and every list while
+    // the mic seat showed the seat frame. An empty or unknown
+    // legacy override never blocks the equipped/seat frame.
+    final overrideFrameId = normalizeEquippedId(frameId ?? '');
+    final effectiveFrameId =
+        overrideFrameId.isNotEmpty &&
+            AnimatedDecorationFrame.isSuppliedFrame(overrideFrameId)
+        ? overrideFrameId
+        : resolveFrameId(
+            equippedFrameId: user.equippedFrameId,
+            equippedSeatFrameId: user.equippedSeatFrameId,
+          );
     final effectiveSvip = svipTier > 0 ? svipTier : user.svipTier;
     // One frame at a time, and the frame the user actually
     // equipped wins: SVIP used to override the equipped frame

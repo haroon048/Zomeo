@@ -698,9 +698,12 @@ class _AgencyScreenState extends State<AgencyScreen> {
                   ? 'Claim salary to wallet'
                   : 'No salary to claim yet',
               onPressed: available > 0 && !_busy
-                  ? () => _run('Your salary has been claimed to your wallet.', () async {
-                      await _agency.claimSalary(profile, hosts);
-                    })
+                  ? () => _run(
+                      'Your salary has been claimed to your wallet.',
+                      () async {
+                        await _agency.claimSalary(profile, hosts);
+                      },
+                    )
                   : null,
             ),
           ),
@@ -1021,6 +1024,7 @@ class _AgencyScreenState extends State<AgencyScreen> {
                         avatarUrl: host.avatarUrl,
                         avatarPreset: host.avatarPreset,
                         equippedFrameId: host.equippedFrameId,
+                        equippedSeatFrameId: host.equippedSeatFrameId,
                         vipTier: host.vipTier,
                         svipTier: host.svipTier,
                         goldenId: host.goldenId,

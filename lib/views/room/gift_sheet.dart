@@ -747,6 +747,9 @@ class _GiftSheetState extends State<GiftSheet> {
         equippedFrameId: isSelf
             ? (state.myProfile?.equippedFrameId ?? '')
             : (member?.equippedFrameId ?? ''),
+        equippedSeatFrameId: isSelf
+            ? (state.myProfile?.equippedSeatFrameId ?? '')
+            : (member?.equippedSeatFrameId ?? ''),
         vipTier: isSelf ? state.vipTier : (member?.vipTier ?? 0),
         svipTier: isSelf ? state.svipTier : (member?.svipTier ?? 0),
         zomeoId: zomeoId,
