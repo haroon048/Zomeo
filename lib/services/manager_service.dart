@@ -1280,6 +1280,7 @@ class ManagerService {
     required AdminUser manager,
     required UserProfile target,
     required RewardPackage package,
+    String? idempotencyKey,
   }) async {
     _requireGlobal(manager, 'send reward packages');
     _scope(manager, target);
@@ -1287,8 +1288,12 @@ class ManagerService {
       throw Exception('This reward package is not available.');
     }
     final item = EconomyCatalog.vipItem(package.vipTier);
-    final txId =
-        'global_reward_${manager.uid}_${DateTime.now().millisecondsSinceEpoch}';
+    // One confirm intent = one package. A double-tap or timeout
+    // retry with the same key finds its ledger entry and does
+    // not credit the coins/VIP twice.
+    final txId = (idempotencyKey == null || idempotencyKey.isEmpty)
+        ? 'global_reward_${manager.uid}_${DateTime.now().millisecondsSinceEpoch}'
+        : idempotencyKey;
     final walletRef = _db.collection('wallets').doc(target.uid);
     final ledgerRef = _db.collection('walletLedger').doc(txId);
     final profileRef = _db.collection('users').doc(target.uid);
@@ -1299,6 +1304,20 @@ class ManagerService {
         .collection('items')
         .doc(txId);
     await _db.runTransaction((transaction) async {
+      final existingReward = await transaction.get(ledgerRef);
+      if (existingReward.exists) {
+        final data = existingReward.data() ?? const {};
+        final moved = data['amountCoins'] is num
+            ? (data['amountCoins'] as num).toInt()
+            : int.tryParse('${data['amountCoins']}') ?? 0;
+        if (moved != package.coins || data['uid'] != target.uid) {
+          throw Exception(
+            'This reward was already sent with different details. '
+            'Please start a new send.',
+          );
+        }
+        return;
+      }
       final wallet = await transaction.get(walletRef);
       final profile = await transaction.get(profileRef);
       final inventory = await transaction.get(inventoryRef);
@@ -1468,6 +1487,11 @@ class ManagerService {
     final profileRef = _db.collection('users').doc(target.uid);
     final walletRef = _db.collection('coinSellerWallets').doc(target.uid);
     final ledgerRef = _db.collection('coinSellerWalletLedger').doc(txId);
+    final notificationRef = _db
+        .collection('notifications')
+        .doc(target.uid)
+        .collection('items')
+        .doc(txId);
     await _db.runTransaction((transaction) async {
       final existingLoad = await transaction.get(ledgerRef);
       if (existingLoad.exists) {
@@ -1531,6 +1555,25 @@ class ManagerService {
         'relatedId': txId,
         'createdAt': FieldValue.serverTimestamp(),
       });
+      if (target.uid != manager.uid) {
+        transaction.set(notificationRef, {
+          'recipientUid': target.uid,
+          'actorUid': manager.uid,
+          'actorName': manager.nickname.trim().isEmpty
+              ? 'Global Manager'
+              : (manager.nickname.trim().length > 40
+                    ? manager.nickname.trim().substring(0, 40)
+                    : manager.nickname.trim()),
+          'type': 'coin_seller_load',
+          'title': 'Coin Seller wallet loaded',
+          'body':
+              '$amount coins were added to your Coin Seller wallet. '
+              'Your Coin Seller portal is open in the Me menu.',
+          'relatedId': txId,
+          'read': false,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
     });
   }
 

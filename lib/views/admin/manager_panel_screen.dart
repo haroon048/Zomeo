@@ -95,6 +95,8 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
   String? _sellerLoadIntent;
   String? _sellerRechargeKey;
   String? _sellerRechargeIntent;
+  String? _rewardKey;
+  String? _rewardIntent;
   String _role = 'agency';
   String _roleCountry = 'PK';
   static const _allTags = [
@@ -1574,29 +1576,29 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                 await _refreshTarget();
               },
       ),
-      const SizedBox(height: 8),
-      _goldButton(
-        'Load Coin Seller Wallet',
-        _target == null || _busy || !manager.isGlobalManager
-            ? null
-            : () async {
-                final amount = int.tryParse(_coinsCtrl.text.trim()) ?? 0;
-                final loadIntent = 'load|${_target!.uid}|$amount';
-                if (_sellerLoadIntent != loadIntent) {
-                  _sellerLoadIntent = loadIntent;
-                  _sellerLoadKey =
-                      'coin_seller_load_${manager.uid}_${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
-                }
-                final ok = await _confirm(
-                  'Load Coin Seller wallet?',
-                  '$amount coins will be loaded into the separate '
-                      'Coin Seller wallet of ${_target!.nickname} '
-                      '(ID ${_target!.zomeoId}). Their personal wallet '
-                      'will not change.',
-                );
-                if (!ok || !mounted) return;
-                await _run(
-                  () async {
+      if (manager.isGlobalManager) ...[
+        const SizedBox(height: 8),
+        _goldButton(
+          'Load Coin Seller Wallet',
+          _target == null || _busy || !manager.isGlobalManager
+              ? null
+              : () async {
+                  final amount = int.tryParse(_coinsCtrl.text.trim()) ?? 0;
+                  final loadIntent = 'load|${_target!.uid}|$amount';
+                  if (_sellerLoadIntent != loadIntent) {
+                    _sellerLoadIntent = loadIntent;
+                    _sellerLoadKey =
+                        'coin_seller_load_${manager.uid}_${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
+                  }
+                  final ok = await _confirm(
+                    'Load Coin Seller wallet?',
+                    '$amount coins will be loaded into the separate '
+                        'Coin Seller wallet of ${_target!.nickname} '
+                        '(ID ${_target!.zomeoId}). Their personal wallet '
+                        'will not change.',
+                  );
+                  if (!ok || !mounted) return;
+                  await _run(() async {
                     await _service.loadCoinSellerWallet(
                       manager: manager,
                       target: _target!,
@@ -1605,16 +1607,15 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                     );
                     _sellerLoadKey = null;
                     _sellerLoadIntent = null;
-                  },
-                  'Coin Seller wallet loaded with $amount coins.',
-                );
-                await _refreshTarget();
-              },
-      ),
-      _note(
-        'Coin Seller wallet is separate from the personal wallet. '
-        'Recharge and Transfer deduct only from the Coin Seller wallet.',
-      ),
+                  }, 'Coin Seller wallet loaded with $amount coins.');
+                  await _refreshTarget();
+                },
+        ),
+        _note(
+          'Coin Seller wallet is separate from the personal wallet. '
+          'Recharge and Transfer deduct only from the Coin Seller wallet.',
+        ),
+      ],
     ]);
   }
 
@@ -1914,14 +1915,39 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
       if (target == null)
         _note('No ID searched yet.')
       else
-        Text(
-          '${target.nickname} • ID '
-          '${target.zomeoId.isEmpty ? target.uid : target.zomeoId}',
-          style: AppTheme.body(
-            14,
-            color: AppTheme.champagne,
-            weight: FontWeight.w800,
-          ),
+        Row(
+          children: [
+            CircleAvatar(
+              radius: 24,
+              backgroundColor: AppTheme.card2,
+              backgroundImage: target.avatarUrl.isEmpty
+                  ? null
+                  : NetworkImage(target.avatarUrl),
+              child: target.avatarUrl.isEmpty
+                  ? const Icon(Icons.person, color: AppTheme.champagne)
+                  : null,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    target.nickname,
+                    style: AppTheme.body(
+                      15,
+                      color: AppTheme.champagne,
+                      weight: FontWeight.w800,
+                    ),
+                  ),
+                  Text(
+                    'ID ${target.zomeoId.isEmpty ? target.uid : target.zomeoId}',
+                    style: AppTheme.body(12, color: Colors.white70),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       const SizedBox(height: 12),
       Wrap(
@@ -2014,6 +2040,13 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
         target == null || _busy
             ? null
             : () async {
+                final rewardIntent =
+                    'reward|${target.uid}|${_rewardPackage.name}';
+                if (_rewardIntent != rewardIntent) {
+                  _rewardIntent = rewardIntent;
+                  _rewardKey =
+                      'global_reward_${manager.uid}_${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
+                }
                 final ok = await _confirm(
                   'Send ${_rewardPackage.name}?',
                   '${_fmtCoins(_rewardPackage.coins)} coins and '
@@ -2025,13 +2058,17 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                       'wallet.',
                 );
                 if (!ok || !mounted) return;
-                await _runMessage(
-                  () => _service.sendRewardPackage(
+                await _runMessage(() async {
+                  final message = await _service.sendRewardPackage(
                     manager: manager,
                     target: target,
                     package: _rewardPackage,
-                  ),
-                );
+                    idempotencyKey: _rewardKey,
+                  );
+                  _rewardKey = null;
+                  _rewardIntent = null;
+                  return message;
+                });
               },
       ),
     ]);
