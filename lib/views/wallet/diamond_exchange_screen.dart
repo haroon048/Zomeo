@@ -27,6 +27,8 @@ class DiamondExchangeScreen extends StatefulWidget {
 class _DiamondExchangeScreenState extends State<DiamondExchangeScreen> {
   final _service = DiamondExchangeService();
   int _busyTier = 0;
+  String? _exchangeKey;
+  String? _exchangeIntent;
 
   @override
   Widget build(BuildContext context) {
@@ -52,6 +54,8 @@ class _DiamondExchangeScreenState extends State<DiamondExchangeScreen> {
                     ],
                     const SizedBox(height: 4),
                     _withdrawButton(context),
+                    const SizedBox(height: 18),
+                    _history(state),
                     const SizedBox(height: 14),
                     Text(
                       'FAST  •  SECURE  •  INSTANT EXCHANGE',
@@ -69,6 +73,59 @@ class _DiamondExchangeScreenState extends State<DiamondExchangeScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _history(AppState state) {
+    final entries = state.ledgerEntries
+        .where((e) => e.type == 'diamond_exchange')
+        .take(10)
+        .toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Exchange History', style: AppTheme.display(16)),
+        const SizedBox(height: 8),
+        if (entries.isEmpty)
+          Text(
+            'No diamond exchanges yet.',
+            style: AppTheme.body(13, color: AppTheme.muted),
+          )
+        else
+          for (final entry in entries)
+            Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.35),
+                border: Border.all(color: AppTheme.line),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                children: [
+                  const _DiamondIcon(size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '${state.formatNumber(-entry.amountBeans)} diamonds '
+                      'exchanged',
+                      style: AppTheme.body(13, weight: FontWeight.w700),
+                    ),
+                  ),
+                  const CoinIcon(size: 18),
+                  const SizedBox(width: 4),
+                  Text(
+                    '+${state.formatNumber(entry.amountCoins)}',
+                    style: AppTheme.body(
+                      13,
+                      weight: FontWeight.w900,
+                      color: AppTheme.gold2,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+      ],
     );
   }
 
@@ -358,14 +415,26 @@ class _DiamondExchangeScreenState extends State<DiamondExchangeScreen> {
       ),
     );
     if (ok != true || !mounted) return;
+    final intent = '${profile.uid}|$diamonds';
+    if (_exchangeIntent != intent) {
+      _exchangeIntent = intent;
+      _exchangeKey =
+          'diamond_exchange_${profile.uid}_'
+          '${DateTime.now().microsecondsSinceEpoch}';
+    }
     setState(() => _busyTier = diamonds);
     try {
       final added = await _service.exchange(
         profile: profile,
         diamonds: diamonds,
+        idempotencyKey: _exchangeKey,
       );
+      _exchangeKey = null;
+      _exchangeIntent = null;
       if (!mounted) return;
-      _snack('${state.formatNumber(added)} coins have been added to your balance.');
+      _snack(
+        '${state.formatNumber(added)} coins have been added to your balance.',
+      );
     } catch (error) {
       if (!mounted) return;
       _snack(friendlyErrorText('Exchange could not be completed', error));

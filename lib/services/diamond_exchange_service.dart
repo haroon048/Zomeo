@@ -418,17 +418,35 @@ class DiamondExchangeService {
   Future<int> exchange({
     required UserProfile profile,
     required int diamonds,
+    String? idempotencyKey,
   }) async {
     if (!isTier(diamonds)) {
       throw const DiamondExchangeException('Choose an exchange amount.');
     }
     final coins = coinsFor(diamonds);
-    final ledgerId =
-        'diamond_exchange_${profile.uid}_'
-        '${DateTime.now().microsecondsSinceEpoch}';
+    // One confirm intent = one exchange: a double-tap or retry
+    // with the same key finds its ledger entry and does not
+    // deduct diamonds twice.
+    final ledgerId = (idempotencyKey == null || idempotencyKey.isEmpty)
+        ? 'diamond_exchange_${profile.uid}_'
+              '${DateTime.now().microsecondsSinceEpoch}'
+        : idempotencyKey;
     final walletRef = firestore.collection('wallets').doc(profile.uid);
     final ledgerRef = firestore.collection('walletLedger').doc(ledgerId);
     await firestore.runTransaction((transaction) async {
+      final existingExchange = await transaction.get(ledgerRef);
+      if (existingExchange.exists) {
+        final data = existingExchange.data() ?? const {};
+        if (data['uid'] != profile.uid ||
+            _storedInt(data, 'amountBeans') != -diamonds ||
+            _storedInt(data, 'amountCoins') != coins) {
+          throw const DiamondExchangeException(
+            'This exchange was already completed with different '
+            'details. Please start a new exchange.',
+          );
+        }
+        return;
+      }
       final wallet = await transaction.get(walletRef);
       if (!wallet.exists) {
         throw const DiamondExchangeException('Your wallet is not ready yet.');

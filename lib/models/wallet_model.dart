@@ -54,16 +54,21 @@ class WalletModel {
       return int.tryParse('$value') ?? 0;
     }
 
+    String text(String key, String fallback) {
+      final value = data[key];
+      return value is String && value.isNotEmpty ? value : fallback;
+    }
+
     return WalletModel(
       uid: uid,
-      nickname: data['nickname'] as String? ?? 'Mini Voice Party user',
-      country: data['country'] as String? ?? 'PK',
+      nickname: text('nickname', 'Mini Voice Party user'),
+      country: text('country', 'PK'),
       level: amount('level') == 0 ? 1 : amount('level'),
       coins: amount('coins'),
       beans: amount('beans'),
       totalGiftSent: amount('totalGiftSent'),
       totalGiftReceived: amount('totalGiftReceived'),
-      lastDailyCheckInDate: data['lastDailyCheckInDate'] as String? ?? '',
+      lastDailyCheckInDate: text('lastDailyCheckInDate', ''),
       vipTier: amount('vipTier').clamp(0, 8),
     );
   }
@@ -90,18 +95,34 @@ class LedgerEntry {
 
   factory LedgerEntry.fromMap(String id, Map<String, dynamic> data) {
     final created = data['createdAt'];
+    DateTime? createdAt;
+    if (created is DateTime) {
+      createdAt = created;
+    } else if (created != null) {
+      try {
+        // Firestore Timestamp without importing Firestore here.
+        createdAt = (created as dynamic).toDate() as DateTime;
+      } catch (_) {
+        createdAt = null;
+      }
+    }
+    String text(String key, String fallback) {
+      final value = data[key];
+      return value is String && value.isNotEmpty ? value : fallback;
+    }
+
     return LedgerEntry(
       id: id,
-      type: data['type'] as String? ?? '',
-      label: data['label'] as String? ?? 'Wallet activity',
+      type: text('type', ''),
+      label: text('label', 'Wallet activity'),
       amountCoins: data['amountCoins'] is num
           ? (data['amountCoins'] as num).toInt()
           : int.tryParse('${data['amountCoins']}') ?? 0,
       amountBeans: data['amountBeans'] is num
           ? (data['amountBeans'] as num).toInt()
           : int.tryParse('${data['amountBeans']}') ?? 0,
-      relatedId: data['relatedId'] as String? ?? '',
-      createdAt: created is DateTime ? created : null,
+      relatedId: text('relatedId', ''),
+      createdAt: createdAt,
     );
   }
 }
