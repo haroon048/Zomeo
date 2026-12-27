@@ -175,4 +175,31 @@ void main() {
       );
     });
   });
+
+  group('Phase 1 message', () {
+    test('chat card identity, swipe reply and profile tap are wired', () {
+      final screen = read('lib/views/room/room_screen.dart');
+      expect(screen, contains('_SwipeToReply('));
+      expect(screen, contains('onReply: () => _startReply(m)'));
+      expect(
+        screen,
+        contains('onTap: m.senderUid.isEmpty ? null : openProfile'),
+      );
+      // Profile fallback carries identity before the live profile
+      // stream lands (or after the sender left the room).
+      expect(screen, contains('goldenId: member?.goldenId ?? m.goldenId'));
+      expect(screen, contains(': m.senderZomeoId'));
+      expect(screen, contains('tags: roleTags'));
+    });
+
+    test('send path has no latency reads on the happy path', () {
+      final room = read('lib/services/room_service.dart');
+      expect(room, contains('Write first, repair only on denial'));
+      expect(room, contains('knownConfig'));
+      final state = read('lib/providers/app_state.dart');
+      expect(state, contains('knownConfig: appConfig'));
+      // Optimistic gift line carries sender identity at once.
+      expect(state, contains('senderTags: myProfile!.tags'));
+    });
+  });
 }

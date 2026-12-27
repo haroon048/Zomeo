@@ -191,9 +191,9 @@ void main() {
     expect(state, contains('_membersRetryTimer = Timer(delay'));
     // Seat write goes to Firestore immediately on sit/leave/mute,
     // never waiting for the 90s presence heartbeat.
-    expect(state, contains('_syncSeat(index, startMuted);'));
-    expect(state, contains('_syncSeat(-1, true);'));
-    expect(state, contains('_syncSeat(seat, true);'));
+    expect(state, contains('_syncSeat(index, startMuted).then((ok) {'));
+    expect(state, contains('_syncSeat(-1, true).then((ok) {'));
+    expect(state, contains('_syncSeat(seat, true).then((ok) {'));
   });
 
   test('send path has no pre-read latency, identity rides the message', () {

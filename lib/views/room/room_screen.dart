@@ -1956,9 +1956,20 @@ class _RoomScreenState extends State<RoomScreen> {
               bio: '',
               muted: member?.muted ?? false,
               equippedFrameId: frameId,
+              equippedSeatFrameId: member?.equippedSeatFrameId ?? '',
+              equippedMicWaveId:
+                  member?.equippedMicWaveId ?? m.equippedMicWaveId,
+              equippedVehicleId:
+                  member?.equippedVehicleId ?? m.equippedVehicleId,
+              equippedEntryId: member?.equippedEntryId ?? m.equippedEntryId,
               avatarUrl: avatarUrl,
               vipTier: vipTier,
               svipTier: svipTier,
+              goldenId: member?.goldenId ?? m.goldenId,
+              zomeoId: (member?.zomeoId ?? '').isNotEmpty
+                  ? member!.zomeoId
+                  : m.senderZomeoId,
+              tags: roleTags,
             ),
       );
     }
