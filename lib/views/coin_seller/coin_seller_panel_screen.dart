@@ -12,6 +12,7 @@ import '../../services/manager_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_popup.dart';
 import '../../widgets/gold_button.dart';
+import '../../widgets/panel_records_card.dart';
 import '../../widgets/pro_widgets.dart';
 import 'transfer_coins_screen.dart';
 
@@ -20,7 +21,7 @@ import 'transfer_coins_screen.dart';
 /// ID from their separate Coin Seller wallet: Dollar Coin Reward
 /// Sheet packs with
 /// commission coins + automatic VIP reward, custom dollar/coin
-/// recharge at 1 Dollar = 40,000 Coins, and VIP 1 to VIP 4 grant.
+/// recharge at 1 Dollar = 60,000 Coins, and VIP 1 to VIP 4 grant.
 class CoinSellerPanelScreen extends StatefulWidget {
   const CoinSellerPanelScreen({super.key});
 
@@ -179,7 +180,7 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
             '${_num(pack.totalCoins)} coins, with ${pack.vipReward}.',
       _RechargeMode.dollars =>
         '\$$_customAmount recharge: ${_num(_summaryCoins)} coins '
-            '(1 Dollar = 40,000 Coins).',
+            '(1 Dollar = 60,000 Coins).',
       _RechargeMode.coins => '${_num(_summaryCoins)} coins recharge.',
     };
     final ok = await _confirm(
@@ -384,6 +385,11 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
                 ],
                 _sellerHeader(state, profile, sellerWallet),
                 const SizedBox(height: 14),
+                const PanelRecordsCard(
+                  role: 'coinseller',
+                  title: 'Coin Seller Record',
+                ),
+                const SizedBox(height: 14),
                 _moveCoinsCard(state),
                 const SizedBox(height: 14),
                 InkWell(
@@ -459,7 +465,7 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
                 PanelCard(
                   title: 'Coins Recharge',
                   subtitle:
-                      '1 Dollar = 40,000 Coins • paid from Coin Seller wallet',
+                      '1 Dollar = 60,000 Coins • paid from Coin Seller wallet',
                   coinIcon: true,
                   children: [
                     Wrap(
@@ -803,7 +809,7 @@ class _CoinSellerPanelScreenState extends State<CoinSellerPanelScreen> {
                     ),
                     Text(
                       'ID ${profile?.zomeoId.isNotEmpty == true ? profile!.zomeoId : '-'}'
-                      ' • 1 Dollar = 40,000 Coins',
+                      ' • 1 Dollar = 60,000 Coins',
                       style: AppTheme.body(
                         12.5,
                         weight: FontWeight.w700,

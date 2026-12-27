@@ -11,6 +11,7 @@ import '../../models/withdrawal_request.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/live_identity.dart';
+import '../../widgets/panel_records_card.dart';
 import '../../widgets/pro_widgets.dart';
 import 'role_bundle_creator.dart';
 import '../../widgets/app_popup.dart';
@@ -75,17 +76,30 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
         body: ProBackground(
           child: TabBarView(
             children: [
-              RoleBundleCreator(
-                manager:
-                    state.adminUser ??
-                    AdminUser(
-                      uid: state.authUid ?? state.myProfile?.uid ?? '',
-                      role: 'admin',
-                      country: state.myProfile?.country ?? '',
-                      nickname: state.myProfile?.nickname ?? '',
+              Column(
+                children: [
+                  SizedBox(
+                    height: 300,
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                      child: const PanelRecordsCard(role: 'admin'),
                     ),
-                roles: const ['bd', 'agency'],
-                heading: 'Create BD Center / Agency Center',
+                  ),
+                  Expanded(
+                    child: RoleBundleCreator(
+                      manager:
+                          state.adminUser ??
+                          AdminUser(
+                            uid: state.authUid ?? state.myProfile?.uid ?? '',
+                            role: 'admin',
+                            country: state.myProfile?.country ?? '',
+                            nickname: state.myProfile?.nickname ?? '',
+                          ),
+                      roles: const ['bd', 'agency'],
+                      heading: 'Create BD Center / Agency Center',
+                    ),
+                  ),
+                ],
               ),
               _reportsTab(state),
               _supportTab(state),

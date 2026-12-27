@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../models/admin_user.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/panel_records_card.dart';
 import '../../widgets/pro_widgets.dart';
 import 'role_bundle_creator.dart';
 
@@ -47,10 +48,23 @@ class BdCenterScreen extends StatelessWidget {
         icon: Icons.handshake_outlined,
       ),
       body: ProBackground(
-        child: RoleBundleCreator(
-          manager: manager,
-          roles: const ['agency'],
-          heading: 'Create Agency Center',
+        child: Column(
+          children: [
+            SizedBox(
+              height: 300,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                child: const PanelRecordsCard(role: 'bd'),
+              ),
+            ),
+            Expanded(
+              child: RoleBundleCreator(
+                manager: manager,
+                roles: const ['agency'],
+                heading: 'Create Agency Center',
+              ),
+            ),
+          ],
         ),
       ),
     );

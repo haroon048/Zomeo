@@ -10,6 +10,7 @@ import '../../services/manager_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_popup.dart';
 import '../../widgets/profile_badges.dart';
+import '../../widgets/panel_records_card.dart';
 import '../../widgets/pro_widgets.dart';
 
 /// Coin Reseller Panel (new role, Dec 27, 2026). Only an ID
@@ -229,6 +230,11 @@ class _CoinResellerPanelScreenState extends State<CoinResellerPanelScreen> {
                   const SizedBox(height: 14),
                 ],
                 _walletCard(profile, wallet),
+                const SizedBox(height: 14),
+                const PanelRecordsCard(
+                  role: 'reseller',
+                  title: 'Coin Reseller Record',
+                ),
                 const SizedBox(height: 14),
                 _transferCard(),
                 const SizedBox(height: 14),

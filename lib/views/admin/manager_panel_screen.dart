@@ -19,6 +19,7 @@ import '../../services/commission_service.dart';
 import '../../services/manager_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/pro_widgets.dart';
+import '../../widgets/panel_records_card.dart';
 import '../../widgets/vip_decor.dart';
 import '../../widgets/decoration_frame.dart';
 import '../../widgets/entry_effect.dart';
@@ -434,6 +435,8 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
               if (manager.isGlobalManager) _rechargeCard(manager),
               if (manager.isGlobalManager) _rewardPackagesCard(manager),
               if (manager.isGlobalManager) _coinResellerCard(manager),
+              if (manager.isGlobalManager)
+                const PanelRecordsCard(role: 'globalmanager'),
               if (manager.isGlobalManager)
                 CommissionSettingsCard(service: CommissionService()),
               if (manager.isGlobalManager) _hierarchyRepairCard(manager),
@@ -1678,7 +1681,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
 
   /// Recharge / Send (Global Manager only): search an ID above,
   /// select dollars, Send. The ID gets the Coin Seller portal
-  /// (Coin Seller Panel row in its Me menu) and dollars x 40,000
+  /// (Coin Seller Panel row in its Me menu) and dollars x 60,000
   /// coins in its separate Coin Seller wallet. No payment is
   /// taken in the app; send only after payment is confirmed
   /// outside the app.
@@ -1698,7 +1701,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
     return _card('Recharge / Send — Coin Seller Portal', [
       _note(
         'Search for a user ID above first, then select the '
-        'recharge dollars and tap Send. Rate: 1 Dollar = 40,000 '
+        'recharge dollars and tap Send. Rate: 1 Dollar = 60,000 '
         'Coins. Send opens the Coin Seller portal on that ID '
         '(Coin Seller Panel in its Me menu) and adds the coins '
         'to its separate Coin Seller wallet. The personal wallet '
@@ -1905,7 +1908,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
   /// wallet and the VIP tier + duration apply in the same
   /// transaction. This is separate from Recharge / Send above:
   /// recharge loads the Coin Seller portal wallet at
-  /// 1 Dollar = 40,000 Coins, a reward package is coins + VIP.
+  /// 1 Dollar = 60,000 Coins, a reward package is coins + VIP.
   Widget _rewardPackagesCard(AdminUser manager) {
     final target = _target;
     return _card('Reward Packages — Coins + VIP', [

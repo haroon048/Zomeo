@@ -7,6 +7,7 @@ import '../../models/host_stats.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/gold_button.dart';
+import '../../widgets/panel_records_card.dart';
 import '../../widgets/pro_widgets.dart';
 import '../../widgets/week_chart.dart';
 import '../agency/agency_screen.dart';
@@ -65,6 +66,8 @@ class _HostCenterScreenState extends State<HostCenterScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                const PanelRecordsCard(role: 'host'),
+                const SizedBox(height: 14),
                 ProCard(
                   gradient: AppTheme.brandGradient,
                   padding: const EdgeInsets.symmetric(

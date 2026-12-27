@@ -14,6 +14,7 @@ import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../widgets/gold_button.dart';
+import '../../widgets/panel_records_card.dart';
 import '../../widgets/pro_widgets.dart';
 import '../../widgets/profile_badges.dart';
 import '../profile/user_profile_screen.dart';
@@ -23,7 +24,7 @@ import '../../widgets/app_popup.dart';
 
 /// Agency Center (client reference "My Agency"): agency header
 /// with the exact Agency badge, agency code and member count,
-/// Agency Data / Weekly Tasks tabs, claimable 12% hierarchy commission salary from
+/// Agency Data / Weekly Tasks tabs, claimable hierarchy commission salary from
 /// real host gift income, beans-to-coins exchange, withdrawal
 /// requests, host income overview (all time / this month),
 /// hosts overview and quick actions (host management with
@@ -226,6 +227,8 @@ class _AgencyScreenState extends State<AgencyScreen> {
                     if (_tab == 1)
                       _weeklyTasks(context, state, profile, hosts, data)
                     else ...[
+                      const PanelRecordsCard(role: 'agency'),
+                      const SizedBox(height: 14),
                       _salaryCard(context, state, profile, hosts, data),
                       const SizedBox(height: 14),
                       _incomeCard(state, data),
@@ -643,7 +646,7 @@ class _AgencyScreenState extends State<AgencyScreen> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '12% hierarchy commission of your hosts\' sending '
+                      'Hierarchy commission of your hosts\' sending '
                       '(older gifts at the previous rate), '
                       'minus salary already claimed.',
                       style: AppTheme.body(11.5, color: AppTheme.muted),
@@ -809,7 +812,7 @@ class _AgencyScreenState extends State<AgencyScreen> {
           ),
           const Divider(height: 18),
           row(
-            'My Salary (12%)',
+            'My Salary (commission)',
             _period == 0 ? data.monthSalaryBeans : data.salaryBeans,
             bold: true,
           ),
