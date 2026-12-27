@@ -1222,6 +1222,17 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   int bannerIndex = 0;
   String gameTab = 'Game center';
   int get coins => wallet?.coins ?? 0;
+
+  /// Coins a new gift may spend: wallet balance minus combo taps
+  /// still in flight (their deduction has not landed in the
+  /// wallet stream yet). Checking the raw balance let a fresh
+  /// multi/whole-room send start against coins a combo tap was
+  /// already spending, so it half-sent and then failed on coins.
+  int get availableGiftCoins {
+    final available = coins - _giftComboReservedCoins;
+    return available < 0 ? 0 : available;
+  }
+
   int get beans => wallet?.beans ?? 0;
   int get xp => effectiveTotalGiftSent + effectiveTotalGiftReceived;
 
@@ -5730,9 +5741,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     final capturedGift = appConfig.pricedGift(gifts[selectedGiftIndex!]);
     final capturedQuantity = giftQuantity;
     final total = capturedGift.price * capturedQuantity * targets.length;
-    if (total > coins) {
+    if (total > availableGiftCoins) {
       throw EconomyException(
-        'Not enough coins. You need ${formatNumber(total - coins)} more.',
+        'Not enough coins. You need '
+        '${formatNumber(total - availableGiftCoins)} more.',
       );
     }
     // Every selected seat shows its sending box at once, not one
@@ -5824,14 +5836,14 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (capturedGift != null) {
       final wholeTotal =
           capturedGift.price * capturedQuantity * recipients.length;
-      if (wholeTotal > coins) {
+      if (wholeTotal > availableGiftCoins) {
         clearSeatSending(
           recipients.map((m) => m.uid),
           amountEach: capturedGift.price * capturedQuantity,
         );
         throw EconomyException(
           'Not enough coins. You need '
-          '${formatNumber(wholeTotal - coins)} more.',
+          '${formatNumber(wholeTotal - availableGiftCoins)} more.',
         );
       }
     }

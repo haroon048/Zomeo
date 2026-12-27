@@ -44,9 +44,9 @@ void main() {
       state.indexOf('Future<int> sendGiftToWholeRoom'),
       state.indexOf('void claimTreasureBox'),
     );
-    expect(whole, contains('wholeTotal > coins'));
+    expect(whole, contains('wholeTotal > availableGiftCoins'));
     expect(
-      whole.indexOf('wholeTotal > coins'),
+      whole.indexOf('wholeTotal > availableGiftCoins'),
       lessThan(whole.indexOf('await sendGiftTo(')),
     );
   });

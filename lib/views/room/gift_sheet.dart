@@ -1078,11 +1078,15 @@ class _GiftSheetState extends State<GiftSheet> {
                 setState(() => _error = 'Select at least one person.');
                 return;
               }
-              if (total > state.coins) {
-                setState(
-                  () => _error =
-                      'Not enough coins. You need ${state.formatNumber(total - state.coins)} more.',
-                );
+              if (total > state.availableGiftCoins) {
+                final message =
+                    'Not enough coins. You need '
+                    '${state.formatNumber(total - state.availableGiftCoins)} '
+                    'more.';
+                setState(() => _error = message);
+                // Professional popup, not only a small inline line
+                // under the gift grid that is easy to miss.
+                AppPopup.show(context, message);
                 return;
               }
               // Instant: close the sheet on tap so the centre popup,
