@@ -16,6 +16,14 @@ import '../models/private_chat.dart';
 import '../models/support_message.dart';
 import '../models/user_profile.dart';
 
+class FamilyException implements Exception {
+  final String message;
+  const FamilyException(this.message);
+
+  @override
+  String toString() => message;
+}
+
 class Phase2Service {
   Phase2Service({FirebaseFirestore? firestore}) : _firestore = firestore;
 
@@ -211,10 +219,30 @@ class Phase2Service {
     UserProfile author,
     String text, {
     String imageUrl = '',
-  }) {
+  }) async {
     final clean = text.trim();
-    if (clean.isEmpty && imageUrl.isEmpty) return Future.value();
-    return firestore.collection('moments').add({
+    if (clean.isEmpty && imageUrl.isEmpty) return;
+    // Family DP snapshot for Moments (item 20); a lookup
+    // failure never blocks the moment itself.
+    var familyName = '';
+    var familyAvatarUrl = '';
+    if (author.familyId.isNotEmpty) {
+      try {
+        final snap = await firestore
+            .collection('families')
+            .doc(author.familyId)
+            .get();
+        familyName = snap.data()?['name'] is String
+            ? snap.data()!['name'] as String
+            : '';
+        familyAvatarUrl = safeAvatarUrl(
+          snap.data()?['avatarUrl'] is String
+              ? snap.data()!['avatarUrl'] as String
+              : '',
+        );
+      } catch (_) {}
+    }
+    await firestore.collection('moments').add({
       'authorUid': author.uid,
       'authorName': safeName(author.nickname),
       'authorCountry': author.country,
@@ -222,6 +250,11 @@ class Phase2Service {
       'authorAvatarUrl': safeAvatarUrl(author.avatarUrl),
       'text': clean.length > 280 ? clean.substring(0, 280) : clean,
       'imageUrl': safeAvatarUrl(imageUrl),
+      'familyId': author.familyId,
+      'familyName': familyName.length > 30
+          ? familyName.substring(0, 30)
+          : familyName,
+      'familyAvatarUrl': familyAvatarUrl,
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
     });
@@ -352,8 +385,7 @@ class Phase2Service {
                   : null;
               if (lastAt is Timestamp &&
                   data['lastSenderUid'] != uid &&
-                  (lastReadAt == null ||
-                      lastAt.toDate().isAfter(lastReadAt))) {
+                  (lastReadAt == null || lastAt.toDate().isAfter(lastReadAt))) {
                 final messages = await doc.reference
                     .collection('messages')
                     .where(
@@ -594,6 +626,24 @@ class Phase2Service {
     await batch.commit();
   }
 
+  /// Family banane ki qeemat (client spec item 20).
+  static const int familyCreateCoins = 200000;
+
+  static String familyNameKey(String name) =>
+      name.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+
+  /// Professional validation, raw wording kabhi nahi.
+  static String? familyNameError(String name) {
+    final clean = name.trim();
+    if (clean.length < 3 || clean.length > 30) {
+      return 'Family name must be 3 to 30 characters.';
+    }
+    if (familyNameKey(clean) == 'sweet family') {
+      return 'This family name is already taken. Please choose another name.';
+    }
+    return null;
+  }
+
   Future<void> ensureDefaultFamily(UserProfile creator) async {
     if (!isReady) return;
     final ref = firestore.collection('families').doc(defaultFamilyId);
@@ -602,12 +652,15 @@ class Phase2Service {
       if (snapshot.exists) return;
       transaction.set(ref, {
         'name': 'Sweet Family',
-        'description': 'A friendly Mini Voice Party family for hosts and listeners.',
+        'nameLower': 'sweet family',
+        'description':
+            'A friendly Mini Voice Party family for hosts and listeners.',
         'ownerUid': creator.uid,
         'announcement':
             'Family night every Friday at 9 PM. Be kind and support hosts.',
         'backgroundIndex': 0,
         'backgroundImageUrl': '',
+        'avatarUrl': '',
         'level': 1,
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
@@ -615,11 +668,11 @@ class Phase2Service {
     });
   }
 
-  Stream<FamilyModel?> familyStream() {
-    if (!isReady) return Stream.value(null);
+  Stream<FamilyModel?> familyStream([String familyId = defaultFamilyId]) {
+    if (!isReady || familyId.isEmpty) return Stream.value(null);
     return firestore
         .collection('families')
-        .doc(defaultFamilyId)
+        .doc(familyId)
         .snapshots()
         .map(
           (snapshot) => snapshot.exists && snapshot.data() != null
@@ -628,11 +681,27 @@ class Phase2Service {
         );
   }
 
-  Stream<List<GroupMember>> familyMembersStream() {
-    if (!isReady) return Stream.value([]);
+  /// All families (rankings + family list), newest first.
+  Stream<List<FamilyModel>> familiesStream() {
+    if (!isReady) return Stream.value(const []);
+    return firestore.collection('families').limit(50).snapshots().map((
+      snapshot,
+    ) {
+      final families = snapshot.docs
+          .map((doc) => FamilyModel.fromMap(doc.id, doc.data()))
+          .toList();
+      families.sort((a, b) => a.name.compareTo(b.name));
+      return families;
+    });
+  }
+
+  Stream<List<GroupMember>> familyMembersStream([
+    String familyId = defaultFamilyId,
+  ]) {
+    if (!isReady || familyId.isEmpty) return Stream.value([]);
     return firestore
         .collection('families')
-        .doc(defaultFamilyId)
+        .doc(familyId)
         .collection('members')
         .limit(100)
         .snapshots()
@@ -645,29 +714,154 @@ class Phase2Service {
         });
   }
 
+  /// Create a family for exactly 200,000 coins (item 20):
+  /// wallet deduct + ledger + unique name + owner member +
+  /// user familyId, one transaction. Idempotent per key:
+  /// double-tap/retry never deducts twice. Balance kam ho to
+  /// professional message, koi partial write nahi.
+  Future<String> createFamily({
+    required UserProfile profile,
+    required String name,
+    String description = '',
+    String avatarUrl = '',
+    required String idempotencyKey,
+  }) async {
+    if (!isReady) {
+      throw const FamilyException('Family is not ready yet. Please try again.');
+    }
+    final nameError = familyNameError(name);
+    if (nameError != null) throw FamilyException(nameError);
+    final cleanName = name.trim();
+    final nameKey = familyNameKey(cleanName);
+    final familyId = 'fam_$idempotencyKey';
+    final ledgerId = 'family_create_$idempotencyKey';
+    final familyRef = firestore.collection('families').doc(familyId);
+    final nameRef = firestore.collection('familyNames').doc(nameKey);
+    final walletRef = firestore.collection('wallets').doc(profile.uid);
+    final userRef = firestore.collection('users').doc(profile.uid);
+    final ledgerRef = firestore.collection('walletLedger').doc(ledgerId);
+    final memberRef = familyRef.collection('members').doc(profile.uid);
+    await firestore.runTransaction((transaction) async {
+      final reads = await Future.wait([
+        transaction.get(familyRef),
+        transaction.get(nameRef),
+        transaction.get(walletRef),
+        transaction.get(userRef),
+      ]);
+      if (reads[0].exists) {
+        // Same intent retry: already created, no second deduct.
+        if ((reads[0].data()?['ownerUid'] ?? '') == profile.uid) return;
+        throw const FamilyException(
+          'This family could not be created. Please try again.',
+        );
+      }
+      if (reads[1].exists) {
+        throw const FamilyException(
+          'This family name is already taken. Please choose another name.',
+        );
+      }
+      final currentFamilyId = reads[3].data()?['familyId'];
+      if (currentFamilyId is String && currentFamilyId.isNotEmpty) {
+        throw const FamilyException(
+          'You are already in a family. Leave it first, then create '
+          'your own family.',
+        );
+      }
+      if (!reads[2].exists) {
+        throw const FamilyException(
+          'Your wallet is not ready yet. Open Wallet once, then try again.',
+        );
+      }
+      final coinsRaw = reads[2].data()?['coins'];
+      final coins = coinsRaw is num
+          ? coinsRaw.toInt()
+          : int.tryParse('$coinsRaw') ?? 0;
+      if (coins < familyCreateCoins) {
+        throw FamilyException(
+          'Creating a family needs 200,000 coins. You have $coins '
+          'coins — ${familyCreateCoins - coins} more are needed.',
+        );
+      }
+      transaction.update(walletRef, {
+        'coins': coins - familyCreateCoins,
+        'lastTransactionId': ledgerId,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      transaction.set(ledgerRef, {
+        'uid': profile.uid,
+        'type': 'family_create',
+        'label': 'Family created: $cleanName',
+        'amountCoins': -familyCreateCoins,
+        'amountBeans': 0,
+        'relatedId': familyId,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      transaction.set(familyRef, {
+        'name': cleanName,
+        'nameLower': nameKey,
+        'description': clampText(description, 160),
+        'ownerUid': profile.uid,
+        'announcement': '',
+        'backgroundIndex': 0,
+        'backgroundImageUrl': '',
+        'avatarUrl': safeAvatarUrl(avatarUrl),
+        'level': 1,
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      transaction.set(nameRef, {
+        'familyId': familyId,
+        'ownerUid': profile.uid,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      transaction.set(memberRef, {
+        'uid': profile.uid,
+        'nickname': safeName(profile.nickname),
+        'country': profile.country,
+        'level': profile.level,
+        'role': 'owner',
+        'avatarUrl': safeAvatarUrl(profile.avatarUrl),
+        'lastCheckInDate': '',
+        'checkInCount': 0,
+        'joinedAt': FieldValue.serverTimestamp(),
+      });
+      transaction.update(userRef, {
+        'familyId': familyId,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    });
+    return familyId;
+  }
+
   Future<void> joinFamily(UserProfile profile, FamilyModel family) async {
-    await ensureDefaultFamily(profile);
+    if (family.id == defaultFamilyId) await ensureDefaultFamily(profile);
+    if (profile.familyId.isNotEmpty && profile.familyId != family.id) {
+      throw const FamilyException(
+        'You are already in a family. Leave it first, then join '
+        'another family.',
+      );
+    }
     final batch = firestore.batch();
     batch.set(
       firestore
           .collection('families')
-          .doc(defaultFamilyId)
+          .doc(family.id)
           .collection('members')
           .doc(profile.uid),
       {
         'uid': profile.uid,
-        'nickname': profile.nickname,
+        'nickname': safeName(profile.nickname),
         'country': profile.country,
         'level': profile.level,
         'role': family.ownerUid == profile.uid ? 'owner' : 'member',
-        'avatarUrl': profile.avatarUrl,
+        'avatarUrl': safeAvatarUrl(profile.avatarUrl),
         'lastCheckInDate': '',
         'checkInCount': 0,
         'joinedAt': FieldValue.serverTimestamp(),
       },
     );
     batch.update(firestore.collection('users').doc(profile.uid), {
-      'familyId': defaultFamilyId,
+      'familyId': family.id,
       'updatedAt': FieldValue.serverTimestamp(),
     });
     _addNotification(
@@ -676,18 +870,21 @@ class Phase2Service {
       actor: profile,
       type: 'family_join',
       title: 'New family member',
-      body: '${profile.nickname} joined Sweet Family.',
-      relatedId: defaultFamilyId,
+      body: '${profile.nickname} joined ${family.name}.',
+      relatedId: family.id,
     );
     await batch.commit();
   }
 
-  Future<void> leaveFamily(UserProfile profile) async {
+  Future<void> leaveFamily(
+    UserProfile profile, [
+    String familyId = defaultFamilyId,
+  ]) async {
     final batch = firestore.batch();
     batch.delete(
       firestore
           .collection('families')
-          .doc(defaultFamilyId)
+          .doc(familyId)
           .collection('members')
           .doc(profile.uid),
     );
@@ -698,10 +895,46 @@ class Phase2Service {
     await batch.commit();
   }
 
-  Future<bool> checkInFamily(UserProfile profile) async {
+  /// Owner disbands own family: members, name reservation and
+  /// family doc removed together; owner familyId cleared.
+  /// Sweet Family (default) can never be disbanded.
+  Future<void> disbandFamily(UserProfile profile, FamilyModel family) async {
+    if (family.id == defaultFamilyId) {
+      throw const FamilyException('Sweet Family cannot be disbanded.');
+    }
+    if (family.ownerUid != profile.uid) {
+      throw const FamilyException(
+        'Only the family owner can disband this family.',
+      );
+    }
+    final members = await firestore
+        .collection('families')
+        .doc(family.id)
+        .collection('members')
+        .limit(100)
+        .get();
+    final batch = firestore.batch();
+    for (final doc in members.docs) {
+      batch.delete(doc.reference);
+    }
+    batch.delete(
+      firestore.collection('familyNames').doc(familyNameKey(family.name)),
+    );
+    batch.delete(firestore.collection('families').doc(family.id));
+    batch.update(firestore.collection('users').doc(profile.uid), {
+      'familyId': '',
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+    await batch.commit();
+  }
+
+  Future<bool> checkInFamily(
+    UserProfile profile, [
+    String familyId = defaultFamilyId,
+  ]) async {
     final ref = firestore
         .collection('families')
-        .doc(defaultFamilyId)
+        .doc(familyId)
         .collection('members')
         .doc(profile.uid);
     final today = dateKey(DateTime.now());
@@ -720,12 +953,15 @@ class Phase2Service {
 
   Future<bool> summonFamily(
     UserProfile profile,
-    List<GroupMember> members,
-  ) async {
+    List<GroupMember> members, [
+    FamilyModel? family,
+  ]) async {
+    final familyId = family?.id ?? defaultFamilyId;
+    final familyName = family?.name ?? 'Sweet Family';
     final today = dateKey(DateTime.now());
     final ref = firestore
         .collection('families')
-        .doc(defaultFamilyId)
+        .doc(familyId)
         .collection('summons')
         .doc('${profile.uid}_$today');
     final existing = await ref.get();
@@ -733,8 +969,8 @@ class Phase2Service {
     final batch = firestore.batch();
     batch.set(ref, {
       'senderUid': profile.uid,
-      'senderName': profile.nickname,
-      'message': '${profile.nickname} is calling Sweet Family to the room.',
+      'senderName': safeName(profile.nickname),
+      'message': '${profile.nickname} is calling $familyName to the room.',
       'dateKey': today,
       'createdAt': FieldValue.serverTimestamp(),
     });
@@ -745,19 +981,22 @@ class Phase2Service {
         actor: profile,
         type: 'family_summon',
         title: 'Clan summon',
-        body: '${profile.nickname} is calling Sweet Family to the room.',
-        relatedId: defaultFamilyId,
+        body: '${profile.nickname} is calling $familyName to the room.',
+        relatedId: familyId,
       );
     }
     await batch.commit();
     return true;
   }
 
-  Stream<bool> familySummonedTodayStream(String uid) {
+  Stream<bool> familySummonedTodayStream(
+    String uid, [
+    String familyId = defaultFamilyId,
+  ]) {
     if (!isReady || uid.isEmpty) return Stream.value(false);
     return firestore
         .collection('families')
-        .doc(defaultFamilyId)
+        .doc(familyId)
         .collection('summons')
         .doc('${uid}_${dateKey(DateTime.now())}')
         .snapshots()
@@ -765,13 +1004,16 @@ class Phase2Service {
   }
 
   Future<void> updateFamilySettings({
+    String familyId = defaultFamilyId,
     required int backgroundIndex,
     required String announcement,
     String? backgroundImageUrl,
+    String? avatarUrl,
   }) {
-    return firestore.collection('families').doc(defaultFamilyId).update({
+    return firestore.collection('families').doc(familyId).update({
       'backgroundIndex': backgroundIndex,
       if (backgroundImageUrl != null) 'backgroundImageUrl': backgroundImageUrl,
+      if (avatarUrl != null) 'avatarUrl': safeAvatarUrl(avatarUrl),
       'announcement': announcement.trim().length > 240
           ? announcement.trim().substring(0, 240)
           : announcement.trim(),

@@ -9,15 +9,16 @@ import 'package:zomeo/services/diamond_exchange_service.dart';
 
 void main() {
   test('hierarchy commission split is exact 100 percent', () {
+    // Latest Owner Commission Settings screenshot defaults.
     expect(CommissionPlan.defaultPercents, {
-      'host': 50,
-      'owner': 18,
-      'agency': 12,
+      'host': 35,
+      'owner': 20,
+      'agency': 20,
       'admin': 6,
       'superadmin': 5,
       'manager': 4,
-      'globalmanager': 3,
-      'bd': 2,
+      'globalmanager': 5,
+      'bd': 5,
     });
     expect(
       CommissionPlan.validatePercents(CommissionPlan.defaultPercents),
@@ -27,14 +28,14 @@ void main() {
       40000,
       CommissionPlan.defaultPercents,
     );
-    expect(amounts['host'], 20000);
-    expect(amounts['owner'], 7200);
-    expect(amounts['agency'], 4800);
+    expect(amounts['host'], 14000);
+    expect(amounts['owner'], 8000);
+    expect(amounts['agency'], 8000);
     expect(amounts['admin'], 2400);
     expect(amounts['superadmin'], 2000);
     expect(amounts['manager'], 1600);
-    expect(amounts['globalmanager'], 1200);
-    expect(amounts['bd'], 800);
+    expect(amounts['globalmanager'], 2000);
+    expect(amounts['bd'], 2000);
     expect(amounts.values.fold(0, (a, b) => a + b), 40000);
     // Rounding remainder goes to Owner, total stays exact.
     final odd = CommissionPlan.amountsFor(999, CommissionPlan.defaultPercents);
@@ -64,24 +65,29 @@ void main() {
     expect(settings.effectiveOwnerUid, 'owner');
   });
 
-  test('agency salary 12 percent new, legacy 15 preserved', () {
-    expect(AgencyMath.commissionPercent, 12);
-    expect(AgencyMath.commissionEarnedBeans(40000), 4800);
+  test('agency salary 20 percent new, legacy 15 preserved', () {
+    expect(AgencyMath.commissionPercent, 20);
+    expect(AgencyMath.commissionEarnedBeans(100000), 7000);
     expect(AgencyMath.legacyCommissionPercent, 15);
     expect(AgencyMath.legacyCommissionEarnedBeans(40000), 6000);
-    // Salary chart agency column follows 12% of sending.
-    expect(SalaryTargets.chart.first.agencySalaryUsd, 0.48);
-    expect(SalaryTargets.chart.last.agencySalaryUsd, 360);
-    expect(SalaryTargets.chart.last.totalSalaryUsd, 1860);
+    // Salary chart agency column follows 20/35 ratio.
+    expect(
+      SalaryTargets.chart.first.agencySalaryUsd,
+      closeTo(2 * 20 / 35, 0.0001),
+    );
+    expect(
+      SalaryTargets.chart.last.agencySalaryUsd,
+      closeTo(1500 * 20 / 35, 0.0001),
+    );
   });
 
   test('withdraw fee 5 percent owner example is exact', () {
     expect(DiamondExchangeService.feeDiamonds(80000), 4000);
     expect(DiamondExchangeService.netDiamonds(80000), 76000);
-    expect(DiamondExchangeService.sellerCoinsForWithdraw(80000), 152000);
-    expect(DiamondExchangeService.ownerFeeCoins(80000), 8000);
+    expect(DiamondExchangeService.sellerCoinsForWithdraw(80000), 228000);
+    expect(DiamondExchangeService.ownerFeeCoins(80000), 12000);
     expect(DiamondExchangeService.feeDiamonds(2000000), 100000);
-    expect(DiamondExchangeService.sellerCoinsForWithdraw(2000000), 3800000);
+    expect(DiamondExchangeService.sellerCoinsForWithdraw(2000000), 5700000);
   });
 
   test('gift split, parent links and settings are wired', () {
@@ -138,7 +144,7 @@ void main() {
         CommissionPlan.defaultPercents,
       );
       expect(amounts.values.fold(0, (a, b) => a + b), gift);
-      expect(amounts['host'], gift * 50 ~/ 100);
+      expect(amounts['host'], gift * 35 ~/ 100);
     }
   });
 
@@ -149,8 +155,8 @@ void main() {
     });
     // Non-integer stored percents fall back to defaults in
     // rules, so the app must not use them either.
-    expect(settings.percentFor('host'), 50);
-    expect(settings.percentFor('owner'), 18);
+    expect(settings.percentFor('host'), 35);
+    expect(settings.percentFor('owner'), 20);
     expect(settings.percentFor('agency'), 12);
     expect(settings.effectiveOwnerUid, 'owner');
   });
@@ -170,7 +176,10 @@ void main() {
       CommissionService.monthUsdFromEntries(entries, '2026-12', asBeans: true),
       1,
     );
-    expect(CommissionService.monthUsdFromEntries(entries, '2026-12'), 0.5);
+    expect(
+      CommissionService.monthUsdFromEntries(entries, '2026-12'),
+      closeTo(1 / 3, 0.0001),
+    );
     expect(
       CommissionService.monthUsdFromEntries(entries, '2026-11', asBeans: true),
       0,

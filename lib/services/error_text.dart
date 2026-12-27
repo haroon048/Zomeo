@@ -42,6 +42,7 @@ String friendlyErrorText(String action, Object error) {
       'DiamondExchangeException: ',
       'AgencyException: ',
       'CommissionException: ',
+      'FamilyException: ',
       'CloudinaryException: ',
       'RoomJoinException: ',
       'Exception: ',

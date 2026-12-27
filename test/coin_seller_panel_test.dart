@@ -45,11 +45,11 @@ void main() {
 
   test('recharge packs carry exact coins commission and VIP reward', () {
     final expected = <(int, int, int, int, int)>[
-      (150, 6000000, 300000, 6, 30),
-      (300, 12000000, 600000, 6, 90),
-      (500, 20000000, 1000000, 7, 7),
-      (1000, 40000000, 2000000, 7, 30),
-      (1500, 60000000, 3000000, 7, 0),
+      (150, 9000000, 450000, 6, 30),
+      (300, 18000000, 900000, 6, 90),
+      (500, 30000000, 1500000, 7, 7),
+      (1000, 60000000, 3000000, 7, 30),
+      (1500, 90000000, 4500000, 7, 0),
     ];
     expect(DepositReward.sheet.length, expected.length);
     for (var i = 0; i < expected.length; i++) {
@@ -62,9 +62,9 @@ void main() {
       expect(pack.vipTier, want.$4);
       expect(pack.vipDays, want.$5);
     }
-    // Custom dollar recharge: 1 Dollar = 40,000 Coins.
-    expect(CoinSellerService.coinsForDollars(1), 40000);
-    expect(CoinSellerService.coinsForDollars(25), 1000000);
+    // Custom dollar recharge: 1 Dollar = 60,000 Coins.
+    expect(CoinSellerService.coinsForDollars(1), 60000);
+    expect(CoinSellerService.coinsForDollars(25), 1500000);
   });
 
   test('coin seller manual VIP is capped at VIP 4', () {
@@ -98,7 +98,7 @@ void main() {
     expect(rules, contains("z19('Coin Seller')"));
     expect(rules, contains('match /coinSellerSales/{ue}{'));
     expect(rules, contains('function z79(a)'));
-    expect(rules, contains('a.baseCoins==a.depositUsd*40000'));
+    expect(rules, contains('a.baseCoins==a.depositUsd*z141()'));
     expect(rules, contains('a.vipTier>=1&&a.vipTier<=4'));
     expect(rules, contains("'coin_seller_recharge'"));
     // Separate Coin Seller wallet: sale deducts there, never the
@@ -144,11 +144,8 @@ void main() {
     // Pack amounts in rules match the app sheet exactly.
     for (final pack in DepositReward.sheet) {
       expect(rules, contains('a.depositUsd==${pack.depositUsd}'));
-      expect(rules, contains('a.baseCoins==${pack.baseCoins}'));
-      expect(
-        rules,
-        contains('a.commissionCoins==${pack.commissionCoins}'),
-      );
+      // Pack base = deposit x live rate in rules (z141).
+      expect(rules, contains('a.commissionCoins==math.floor(a.baseCoins / 20)'));
     }
   });
 

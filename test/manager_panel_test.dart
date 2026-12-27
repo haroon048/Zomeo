@@ -177,10 +177,10 @@ void main() {
     expect(send, contains("'coins': 100000 + package.coins"));
   });
   test('Recharge opens Coin Seller portal, Global only, exact rate', () {
-    expect(ManagerService.rechargeCoinsPerDollar, 40000);
-    expect(ManagerService.rechargeCoinsForDollars(1), 40000);
-    expect(ManagerService.rechargeCoinsForDollars(150), 6000000);
-    expect(ManagerService.rechargeMaxDollars, 2500);
+    expect(ManagerService.rechargeCoinsPerDollar, 60000);
+    expect(ManagerService.rechargeCoinsForDollars(1), 60000);
+    expect(ManagerService.rechargeCoinsForDollars(150), 9000000);
+    expect(ManagerService.rechargeMaxDollars, 1666);
     final service = File(
       'lib/services/manager_service.dart',
     ).readAsStringSync();
@@ -226,13 +226,13 @@ void main() {
       globalScreen,
       contains('if (manager.isGlobalManager) _rechargeCard(manager)'),
     );
-    expect(globalScreen, contains('1 Dollar = 40,000'));
+    expect(globalScreen, contains('1 Dollar = 60,000'));
     expect(globalScreen, contains("'Send Recharge'"));
     // Rules: seller wallet load/recharge + notification Global
-    // only, recharge amount must be whole dollars x 40,000.
+    // only, recharge amount must be whole dollars x rate.
     final rules = File('firestore.rules').readAsStringSync();
     expect(rules, contains("ga(z78(lt())).type=='manager_recharge'"));
-    expect(rules, contains('nd().coins%40000==0'));
+    expect(rules, contains('nd().coins%z141()==0'));
     expect(rules, contains("nd().type!='coin_seller_recharge'||(z26()"));
     expect(rules, contains("ga(z78(lt())).type=='manager_load'"));
     // Coin Seller panel shows only the separate seller wallet.

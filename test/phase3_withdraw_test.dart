@@ -17,11 +17,11 @@ void main() {
     expect(DiamondExchangeService.usdForWithdraw(2000000), 100);
   });
 
-  test('80,000 gross, 5% owner fee, net x2 coins to seller', () {
+  test('80,000 gross, 5% owner fee, net x3 coins to seller', () {
     expect(DiamondExchangeService.feeDiamonds(80000), 4000);
     expect(DiamondExchangeService.netDiamonds(80000), 76000);
-    expect(DiamondExchangeService.sellerCoinsForWithdraw(80000), 152000);
-    expect(DiamondExchangeService.ownerFeeCoins(80000), 8000);
+    expect(DiamondExchangeService.sellerCoinsForWithdraw(80000), 228000);
+    expect(DiamondExchangeService.ownerFeeCoins(80000), 12000);
   });
 
   test('idempotent withdraw, seller variants app and rules same', () {

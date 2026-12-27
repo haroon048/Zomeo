@@ -924,7 +924,15 @@ class SvipPill extends StatelessWidget {
 class FamilyPill extends StatelessWidget {
   final String name;
   final bool compact;
-  const FamilyPill({super.key, required this.name, this.compact = false});
+
+  /// Family DP (gallery photo); empty keeps the crest/sweet art.
+  final String avatarUrl;
+  const FamilyPill({
+    super.key,
+    required this.name,
+    this.compact = false,
+    this.avatarUrl = '',
+  });
 
   static const String sweetFamilyAsset = 'assets/tags/sweet-family-tag.jpg';
 
@@ -960,7 +968,19 @@ class FamilyPill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (_isSweetFamily)
+          if (avatarUrl.startsWith('https://res.cloudinary.com/'))
+            ClipRRect(
+              borderRadius: BorderRadius.circular(compact ? 5 : 6),
+              child: Image.network(
+                avatarUrl,
+                width: compact ? 18 : 24,
+                height: compact ? 18 : 24,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) =>
+                    PremiumFamilyCrest(size: compact ? 16 : 21),
+              ),
+            )
+          else if (_isSweetFamily)
             ClipRRect(
               borderRadius: BorderRadius.circular(compact ? 5 : 6),
               child: Image.asset(

@@ -7,6 +7,11 @@ class MomentModel {
   final String text;
   final String authorAvatarUrl;
   final String imageUrl;
+
+  /// Author family snapshot so the family DP shows in Moments.
+  final String familyId;
+  final String familyName;
+  final String familyAvatarUrl;
   final DateTime? createdAt;
 
   const MomentModel({
@@ -18,6 +23,9 @@ class MomentModel {
     required this.text,
     this.authorAvatarUrl = '',
     this.imageUrl = '',
+    this.familyId = '',
+    this.familyName = '',
+    this.familyAvatarUrl = '',
     this.createdAt,
   });
 
@@ -32,6 +40,9 @@ class MomentModel {
       text: data['text'] as String? ?? '',
       authorAvatarUrl: data['authorAvatarUrl'] as String? ?? '',
       imageUrl: data['imageUrl'] as String? ?? '',
+      familyId: data['familyId'] as String? ?? '',
+      familyName: data['familyName'] as String? ?? '',
+      familyAvatarUrl: data['familyAvatarUrl'] as String? ?? '',
       createdAt: created is DateTime ? created : null,
     );
   }

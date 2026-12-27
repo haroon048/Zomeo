@@ -41,6 +41,8 @@ class _FamilyScreenState extends State<FamilyScreen> {
   ];
   bool _ensured = false;
   bool _busy = false;
+  String? _selectedFamilyId;
+  String _createKey = '';
 
   @override
   void didChangeDependencies() {
@@ -84,31 +86,52 @@ class _FamilyScreenState extends State<FamilyScreen> {
       body: ProBackground(
         child: profile == null
             ? _empty('Sign in to join Sweet Family.')
-            : StreamBuilder<FamilyModel?>(
-                stream: state.phase2Service.familyStream(),
-                builder: (context, familySnapshot) {
-                  if (familySnapshot.hasError) {
+            : StreamBuilder<List<FamilyModel>>(
+                stream: state.phase2Service.familiesStream(),
+                builder: (context, familiesSnapshot) {
+                  if (familiesSnapshot.hasError) {
                     return _empty(
                       'Family could not load. Please check your internet connection and try again.',
                     );
                   }
-                  if (!familySnapshot.hasData) {
+                  if (!familiesSnapshot.hasData) {
                     return const ProLoading(label: 'Loading family…');
                   }
-                  final family = familySnapshot.data;
+                  final families = familiesSnapshot.data!;
+                  final wantedId =
+                      _selectedFamilyId ??
+                      (profile.familyId.isNotEmpty
+                          ? profile.familyId
+                          : Phase2Service.defaultFamilyId);
+                  FamilyModel? family;
+                  for (final f in families) {
+                    if (f.id == wantedId) family = f;
+                  }
+                  family ??= families.isEmpty ? null : families.first;
                   if (family == null) {
                     return _empty(
-                      'Sweet Family is being created. Pull to reopen this page in a moment.',
+                      'No family yet. Create your family for '
+                      '200,000 coins from the button below.',
                     );
                   }
+                  final selected = family;
                   return StreamBuilder<List<GroupMember>>(
-                    stream: state.phase2Service.familyMembersStream(),
+                    stream: state.phase2Service.familyMembersStream(
+                      selected.id,
+                    ),
                     builder: (context, memberSnapshot) {
                       if (memberSnapshot.hasError) {
                         return _empty('Family members could not load.');
                       }
                       final members = memberSnapshot.data ?? [];
-                      return _content(context, state, profile, family, members);
+                      return _content(
+                        context,
+                        state,
+                        profile,
+                        selected,
+                        members,
+                        families,
+                      );
                     },
                   );
                 },
@@ -131,6 +154,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
     UserProfile profile,
     FamilyModel family,
     List<GroupMember> members,
+    List<FamilyModel> families,
   ) {
     final me = members.where((member) => member.uid == profile.uid).firstOrNull;
     final joined = me != null;
@@ -149,6 +173,32 @@ class _FamilyScreenState extends State<FamilyScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       children: [
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final f in families)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: Text(f.name),
+                    selected: f.id == family.id,
+                    onSelected: (_) => setState(() => _selectedFamilyId = f.id),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          width: double.infinity,
+          child: GoldButton(
+            label: 'Create Family — 200,000 coins',
+            ghost: true,
+            onPressed: _busy ? null : () => _createFamilySheet(state, profile),
+          ),
+        ),
+        const SizedBox(height: 14),
         Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
@@ -184,7 +234,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const PremiumFamilyCrest(size: 64),
+                  _familyDp(family, 64),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -255,6 +305,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                     : () => _run(() async {
                         final done = await state.phase2Service.checkInFamily(
                           profile,
+                          family.id,
                         );
                         if (mounted) {
                           _message(
@@ -271,6 +322,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
               child: StreamBuilder<bool>(
                 stream: state.phase2Service.familySummonedTodayStream(
                   profile.uid,
+                  family.id,
                 ),
                 builder: (context, snapshot) {
                   final summoned = snapshot.data ?? false;
@@ -283,6 +335,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                             final sent = await state.phase2Service.summonFamily(
                               profile,
                               members,
+                              family,
                             );
                             if (mounted) {
                               _message(
@@ -321,23 +374,41 @@ class _FamilyScreenState extends State<FamilyScreen> {
                     ? null
                     : () => _run(() async {
                         if (joined) {
-                          await state.phase2Service.leaveFamily(profile);
-                          if (mounted) _message('Left Sweet Family.');
+                          await state.phase2Service.leaveFamily(
+                            profile,
+                            family.id,
+                          );
+                          if (mounted) _message('Left ${family.name}.');
                         } else {
                           await state.phase2Service.joinFamily(profile, family);
-                          if (mounted) _message('Joined Sweet Family.');
+                          if (mounted) _message('Joined ${family.name}.');
                         }
                       }),
               ),
             ),
           ],
         ),
-        if (joined && isOwner)
+        if (joined && isOwner && family.id != Phase2Service.defaultFamilyId)
           Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              'Family owner cannot leave until ownership transfer is added.',
-              style: AppTheme.body(12, color: AppTheme.muted),
+            padding: const EdgeInsets.only(top: 10),
+            child: SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _busy
+                    ? null
+                    : () => _run(() async {
+                        await state.phase2Service.disbandFamily(
+                          profile,
+                          family,
+                        );
+                        if (mounted) {
+                          setState(() => _selectedFamilyId = null);
+                          _message('${family.name} has been disbanded.');
+                        }
+                      }),
+                icon: const Icon(Icons.delete_outline),
+                label: const Text('Disband family'),
+              ),
             ),
           ),
         const ProSectionHeader(
@@ -367,6 +438,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                       ? null
                       : () => _run(
                           () => state.phase2Service.updateFamilySettings(
+                            familyId: family.id,
                             backgroundIndex: entry.key,
                             announcement: family.announcement,
                             backgroundImageUrl: '',
@@ -440,6 +512,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                           'zomeo/family/${profile.uid}',
                         );
                         await state.phase2Service.updateFamilySettings(
+                          familyId: family.id,
                           backgroundIndex: family.backgroundIndex,
                           announcement: family.announcement,
                           backgroundImageUrl: url,
@@ -452,6 +525,54 @@ class _FamilyScreenState extends State<FamilyScreen> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
+            ),
+          ),
+        ],
+        if (isOwner) ...[
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: _busy
+                  ? null
+                  : () async {
+                      XFile? picked;
+                      try {
+                        picked = await ImagePicker().pickImage(
+                          source: ImageSource.gallery,
+                          maxWidth: 1024,
+                          imageQuality: 82,
+                        );
+                      } catch (error) {
+                        if (mounted) {
+                          AppPopup.show(
+                            context,
+                            friendlyErrorText(
+                              'Photo picker could not open',
+                              error,
+                            ),
+                          );
+                        }
+                        return;
+                      }
+                      if (picked == null) return;
+                      final file = picked;
+                      await _run(() async {
+                        final url = await CloudinaryService().uploadImage(
+                          file,
+                          'zomeo/family-dp/${profile.uid}',
+                        );
+                        await state.phase2Service.updateFamilySettings(
+                          familyId: family.id,
+                          backgroundIndex: family.backgroundIndex,
+                          announcement: family.announcement,
+                          avatarUrl: url,
+                        );
+                        if (mounted) _message('Family DP updated.');
+                      });
+                    },
+              icon: const Icon(Icons.photo_camera_outlined),
+              label: const Text('Change Family DP'),
             ),
           ),
         ],
@@ -609,12 +730,190 @@ class _FamilyScreenState extends State<FamilyScreen> {
     );
   }
 
+  Widget _familyDp(FamilyModel family, double size) {
+    if (CloudinaryService.isValidAvatarUrl(family.avatarUrl)) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(size / 3),
+        child: Image.network(
+          family.avatarUrl,
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => PremiumFamilyCrest(size: size),
+        ),
+      );
+    }
+    return PremiumFamilyCrest(size: size);
+  }
+
+  void _createFamilySheet(AppState state, UserProfile profile) {
+    if (profile.familyId.isNotEmpty) {
+      _message(
+        'You are already in a family. Leave it first, then create '
+        'your own family.',
+      );
+      return;
+    }
+    final nameCtrl = TextEditingController();
+    final descCtrl = TextEditingController();
+    String dpUrl = '';
+    _createKey = '${profile.uid}_${DateTime.now().microsecondsSinceEpoch}';
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppTheme.card,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            4,
+            20,
+            MediaQuery.of(sheetContext).viewInsets.bottom + 20,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Create Family', style: AppTheme.display(20)),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  const CoinIcon(size: 20),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      '200,000 coins will be deducted from your balance.',
+                      style: AppTheme.body(13, color: AppTheme.muted),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: nameCtrl,
+                maxLength: 30,
+                decoration: const InputDecoration(
+                  labelText: 'Family name',
+                  hintText: '3 to 30 characters, unique name',
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: descCtrl,
+                maxLength: 160,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: 'Description (optional)',
+                ),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () async {
+                    XFile? picked;
+                    try {
+                      picked = await ImagePicker().pickImage(
+                        source: ImageSource.gallery,
+                        maxWidth: 1024,
+                        imageQuality: 82,
+                      );
+                    } catch (error) {
+                      if (mounted) {
+                        AppPopup.show(
+                          context,
+                          friendlyErrorText(
+                            'Photo picker could not open',
+                            error,
+                          ),
+                        );
+                      }
+                      return;
+                    }
+                    if (picked == null) return;
+                    try {
+                      final url = await CloudinaryService().uploadImage(
+                        picked,
+                        'zomeo/family-dp/${profile.uid}',
+                      );
+                      setSheetState(() => dpUrl = url);
+                    } catch (error) {
+                      if (mounted) {
+                        AppPopup.show(
+                          context,
+                          friendlyErrorText(
+                            'Family DP could not upload',
+                            error,
+                          ),
+                        );
+                      }
+                    }
+                  },
+                  icon: const Icon(Icons.photo_camera_outlined),
+                  label: Text(
+                    dpUrl.isEmpty
+                        ? 'Choose Family DP from gallery'
+                        : 'Family DP selected — tap to change',
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: GoldButton(
+                  label: 'Create for 200,000 coins',
+                  onPressed: _busy
+                      ? null
+                      : () async {
+                          final name = nameCtrl.text.trim();
+                          final error = Phase2Service.familyNameError(name);
+                          if (error != null) {
+                            _message(error);
+                            return;
+                          }
+                          Navigator.of(sheetContext).pop();
+                          await _run(() async {
+                            final familyId = await state.phase2Service
+                                .createFamily(
+                                  profile: profile,
+                                  name: name,
+                                  description: descCtrl.text,
+                                  avatarUrl: dpUrl,
+                                  idempotencyKey: _createKey,
+                                );
+                            if (mounted) {
+                              setState(() => _selectedFamilyId = familyId);
+                              _message(
+                                '$name family created. '
+                                '200,000 coins deducted.',
+                              );
+                            }
+                          });
+                        },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ).whenComplete(() {
+      nameCtrl.dispose();
+      descCtrl.dispose();
+    });
+  }
+
   Future<void> _run(Future<void> Function() action) async {
     setState(() => _busy = true);
     try {
       await action();
-    } catch (_) {
-      if (mounted) _message('Family update failed. Try again.');
+    } catch (error) {
+      if (mounted) {
+        _message(friendlyErrorText('Family update could not complete', error));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -675,6 +974,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                   Navigator.of(sheetContext).pop();
                   await _run(
                     () => state.phase2Service.updateFamilySettings(
+                      familyId: family.id,
                       backgroundIndex: family.backgroundIndex,
                       announcement: controller.text,
                     ),

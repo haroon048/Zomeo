@@ -16,14 +16,14 @@ void main() {
     return service.substring(start, end);
   }
 
-  test('recharge rate is exact policy 1 Dollar = 40,000 Coins', () {
-    expect(ManagerService.rechargeCoinsPerDollar, 40000);
-    expect(ManagerService.rechargeCoinsForDollars(1), 40000);
-    expect(ManagerService.rechargeCoinsForDollars(150), 6000000);
-    expect(ManagerService.rechargeCoinsForDollars(1000), 40000000);
+  test('recharge rate is exact policy 1 Dollar = 60,000 Coins', () {
+    expect(ManagerService.rechargeCoinsPerDollar, 60000);
+    expect(ManagerService.rechargeCoinsForDollars(1), 60000);
+    expect(ManagerService.rechargeCoinsForDollars(150), 9000000);
+    expect(ManagerService.rechargeCoinsForDollars(1000), 60000000);
     expect(
       ManagerService.rechargeCoinsForDollars(ManagerService.rechargeMaxDollars),
-      100000000,
+      99960000,
     );
     expect(ManagerService.rechargeQuickDollars, contains(150));
   });
@@ -45,7 +45,7 @@ void main() {
 
   test('rules enforce global-only exact-rate recharge', () {
     expect(rules, contains("nd().type=='manager_recharge'"));
-    expect(rules, contains('nd().amountCoins%40000==0'));
+    expect(rules, contains('nd().amountCoins%z141()==0'));
     expect(rules, contains("'coin_seller_recharge'"));
     // Minified rules: the manager_recharge ledger branch itself
     // requires the Global Manager check (z26) and exact rate.
@@ -53,7 +53,7 @@ void main() {
       rules,
       contains(
         "(nd().type=='manager_recharge'&&z26()&&"
-        'x==nd().relatedId&&nd().amountCoins%40000==0',
+        'x==nd().relatedId&&nd().amountCoins%z141()==0',
       ),
     );
   });

@@ -71,8 +71,8 @@ void main() {
       2000000,
     ]);
     expect(DiamondExchangeService.withdrawMinimum, 80000);
-    expect(DiamondExchangeService.coinsForWithdraw(80000), 160000);
-    expect(DiamondExchangeService.coinsForWithdraw(2000000), 4000000);
+    expect(DiamondExchangeService.coinsForWithdraw(80000), 240000);
+    expect(DiamondExchangeService.coinsForWithdraw(2000000), 6000000);
     expect(DiamondExchangeService.usdForWithdraw(80000), 4);
     expect(DiamondExchangeService.usdForWithdraw(100000), 5);
     expect(DiamondExchangeService.usdForWithdraw(200000), 10);
@@ -90,8 +90,8 @@ void main() {
     expect(rules, contains('[80000,100000,200000,400000,1000000,2000000]'));
     expect(DiamondExchangeService.feeDiamonds(80000), 4000);
     expect(DiamondExchangeService.netDiamonds(80000), 76000);
-    expect(DiamondExchangeService.sellerCoinsForWithdraw(80000), 152000);
-    expect(DiamondExchangeService.ownerFeeCoins(80000), 8000);
+    expect(DiamondExchangeService.sellerCoinsForWithdraw(80000), 228000);
+    expect(DiamondExchangeService.ownerFeeCoins(80000), 12000);
     expect(rules, contains("ng('feePercent',-1)==z43()"));
     expect(rules, contains("'ownerFeeCoins'"));
   });
@@ -202,7 +202,7 @@ void main() {
       expect(
         DiamondExchangeService.sellerCoinsForWithdraw(diamonds) +
             DiamondExchangeService.ownerFeeCoins(diamonds),
-        diamonds * 2,
+        diamonds * 3,
       );
       expect(
         DiamondExchangeService.usdForWithdraw(diamonds),

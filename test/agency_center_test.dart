@@ -69,8 +69,8 @@ void main() {
   });
 
   test('agency salary math is real commission of host gift income', () {
-    expect(AgencyMath.hostBeansIncome(10000), 5000);
-    expect(AgencyMath.commissionEarnedBeans(10000), 1200);
+    expect(AgencyMath.hostBeansIncome(100000), 12250);
+    expect(AgencyMath.commissionEarnedBeans(100000), 7000);
     expect(AgencyMath.commissionEarnedBeans(0), 0);
     final monday = AgencyMath.weekStartPkt(DateTime.utc(2026, 12, 24, 10));
     expect(monday, DateTime.utc(2026, 12, 20, 19));

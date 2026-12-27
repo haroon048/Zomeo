@@ -37,8 +37,8 @@ void main() {
     expect(DiamondExchangeService.withdrawError(80000, 2294948), isNull);
     expect(DiamondExchangeService.feeDiamonds(80000), 4000);
     expect(DiamondExchangeService.netDiamonds(80000), 76000);
-    expect(DiamondExchangeService.sellerCoinsForWithdraw(80000), 152000);
-    expect(DiamondExchangeService.ownerFeeCoins(80000), 8000);
+    expect(DiamondExchangeService.sellerCoinsForWithdraw(80000), 228000);
+    expect(DiamondExchangeService.ownerFeeCoins(80000), 12000);
 
     final service = File(
       'lib/services/diamond_exchange_service.dart',
@@ -49,7 +49,7 @@ void main() {
     // (80,000 x 2) while the transaction writes net coins after
     // the Owner fee (76,000 x 2). That mismatch denied withdraw.
     expect(rules, isNot(contains('== -nd().amountBeans * 2')));
-    expect(rules, contains("get('netDiamonds',0)*2"));
+    expect(rules, contains("get('netDiamonds',0)*math.floor(z141() / 20000)"));
     // A normal user cannot read the Coin Seller / Owner wallets,
     // so withdraw must credit them with increments, not reads.
     expect(service, contains("'coins': FieldValue.increment(coins)"));

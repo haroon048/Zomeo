@@ -13,6 +13,7 @@ import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/live_identity.dart';
 import '../../widgets/gold_button.dart';
+import '../../widgets/profile_badges.dart';
 import '../../widgets/pro_widgets.dart';
 import '../community/community_screen.dart';
 import '../profile/user_profile_screen.dart';
@@ -196,6 +197,16 @@ class MomentsScreen extends StatelessWidget {
                             style: AppTheme.body(15, weight: FontWeight.w700),
                           ),
                         ),
+                        if (moment.familyName.isNotEmpty) ...[
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: FamilyPill(
+                              name: moment.familyName,
+                              avatarUrl: moment.familyAvatarUrl,
+                              compact: true,
+                            ),
+                          ),
+                        ],
                         const SizedBox(width: 6),
                         LiveWalletLevels(
                           uid: moment.authorUid,

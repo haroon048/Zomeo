@@ -4,6 +4,7 @@ import '../../models/app_user.dart';
 import '../../models/family_model.dart';
 import '../../models/group_member.dart';
 import '../../providers/app_state.dart';
+import '../../services/cloudinary_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/live_identity.dart';
 import '../../widgets/profile_badges.dart';
@@ -18,12 +19,21 @@ class FamilyRankingScreen extends StatelessWidget {
     return Scaffold(
       body: ProBackground(
         child: SafeArea(
-          child: StreamBuilder<FamilyModel?>(
-            stream: state.phase2Service.familyStream(),
+          child: StreamBuilder<List<FamilyModel>>(
+            stream: state.phase2Service.familiesStream(),
             builder: (context, familySnapshot) {
-              final family = familySnapshot.data;
+              final families = familySnapshot.data ?? const <FamilyModel>[];
+              final myId = state.myProfile?.familyId ?? '';
+              FamilyModel? family;
+              for (final f in families) {
+                if (f.id == myId) family = f;
+              }
+              family ??= families.isEmpty ? null : families.first;
+              final selectedFamily = family;
               return StreamBuilder<List<GroupMember>>(
-                stream: state.phase2Service.familyMembersStream(),
+                stream: state.phase2Service.familyMembersStream(
+                  family?.id ?? '',
+                ),
                 builder: (context, memberSnapshot) {
                   final members = memberSnapshot.data ?? const <GroupMember>[];
                   return Column(
@@ -43,6 +53,7 @@ class FamilyRankingScreen extends StatelessWidget {
                           family,
                           memberSnapshot,
                           members,
+                          families,
                         ),
                       ),
                       Container(
@@ -51,12 +62,12 @@ class FamilyRankingScreen extends StatelessWidget {
                         child: SizedBox(
                           width: double.infinity,
                           child: ElevatedButton(
-                            onPressed: family == null
+                            onPressed: selectedFamily == null
                                 ? null
                                 : () => _myFamilySheet(
                                     context,
                                     state,
-                                    family,
+                                    selectedFamily,
                                     members,
                                   ),
                             style: ElevatedButton.styleFrom(
@@ -180,13 +191,30 @@ class FamilyRankingScreen extends StatelessWidget {
     );
   }
 
+  Widget _familyDp(FamilyModel family, double size) {
+    if (CloudinaryService.isValidAvatarUrl(family.avatarUrl)) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(size / 3),
+        child: Image.network(
+          family.avatarUrl,
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => PremiumFamilyCrest(size: size),
+        ),
+      );
+    }
+    return PremiumFamilyCrest(size: size);
+  }
+
   Widget _body(
     BuildContext context,
     AppState state,
-    AsyncSnapshot<FamilyModel?> familySnapshot,
+    AsyncSnapshot<List<FamilyModel>> familySnapshot,
     FamilyModel? family,
     AsyncSnapshot<List<GroupMember>> memberSnapshot,
     List<GroupMember> members,
+    List<FamilyModel> families,
   ) {
     if (familySnapshot.hasError) {
       return _empty(
@@ -204,7 +232,7 @@ class FamilyRankingScreen extends StatelessWidget {
       return _empty(
         Icons.family_restroom,
         'No family yet',
-        'Sweet Family will appear here once it is created.',
+        'Create a family for 200,000 coins from the Family screen.',
       );
     }
     final podiumWidth = (MediaQuery.sizeOf(context).width - 48).clamp(
@@ -229,7 +257,7 @@ class FamilyRankingScreen extends StatelessWidget {
                 alignment: Alignment.center,
                 clipBehavior: Clip.none,
                 children: [
-                  const PremiumFamilyCrest(size: 72),
+                  _familyDp(family, 72),
                   Positioned(
                     bottom: -6,
                     child: Container(
@@ -288,6 +316,46 @@ class FamilyRankingScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
+        if (families.length > 1)
+          SizedBox(
+            height: 86,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              children: [
+                for (final f in families)
+                  Container(
+                    width: 84,
+                    margin: const EdgeInsets.only(right: 10),
+                    child: Column(
+                      children: [
+                        _familyDp(f, 48),
+                        const SizedBox(height: 4),
+                        Text(
+                          f.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: AppTheme.body(
+                            11,
+                            weight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
+                        Text(
+                          'Lv ${f.level}',
+                          style: AppTheme.body(
+                            10,
+                            weight: FontWeight.w700,
+                            color: const Color(0xFFFFD54F),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
         Expanded(
           child: Container(
             decoration: const BoxDecoration(
@@ -590,9 +658,9 @@ class FamilyRankingScreen extends StatelessWidget {
               const SizedBox(height: 12),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: const CircleAvatar(
+                leading: CircleAvatar(
                   backgroundColor: AppTheme.champagne,
-                  child: Icon(Icons.family_restroom, color: AppTheme.darkGold),
+                  child: _familyDp(family, 24),
                 ),
                 title: Text(
                   family.name,

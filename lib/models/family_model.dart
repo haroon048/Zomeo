@@ -6,6 +6,9 @@ class FamilyModel {
   final String announcement;
   final int backgroundIndex;
   final String backgroundImageUrl;
+
+  /// Family DP (apni marzi ki photo, gallery se Cloudinary).
+  final String avatarUrl;
   final int level;
 
   const FamilyModel({
@@ -16,6 +19,7 @@ class FamilyModel {
     required this.announcement,
     required this.backgroundIndex,
     this.backgroundImageUrl = '',
+    this.avatarUrl = '',
     required this.level,
   });
 
@@ -28,6 +32,7 @@ class FamilyModel {
       announcement: data['announcement'] as String? ?? '',
       backgroundIndex: (data['backgroundIndex'] as num?)?.toInt() ?? 0,
       backgroundImageUrl: data['backgroundImageUrl'] as String? ?? '',
+      avatarUrl: data['avatarUrl'] as String? ?? '',
       level: (data['level'] as num?)?.toInt() ?? 1,
     );
   }
