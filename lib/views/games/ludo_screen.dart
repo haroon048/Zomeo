@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../../models/app_user.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_widget.dart';
+import '../../widgets/pro_widgets.dart';
 import 'ludo_engine.dart';
 
 class _LudoPlayer {
@@ -323,14 +324,7 @@ class _LudoScreenState extends State<LudoScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF180307), Color(0xFF4A060D), Color(0xFF2B0B10)],
-          ),
-        ),
+      body: ProBackground(
         child: SafeArea(child: _started ? _gameView() : _setupView()),
       ),
     );

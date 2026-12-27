@@ -304,7 +304,7 @@ class _ChatScreenState extends State<ChatScreen> {
         fit: StackFit.expand,
         children: [
           Image.asset(
-            'assets/theme/chat_background.webp',
+            AppTheme.royalBgAsset,
             fit: BoxFit.cover,
             filterQuality: FilterQuality.high,
           ),

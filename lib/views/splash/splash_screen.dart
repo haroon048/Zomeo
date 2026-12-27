@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../providers/app_state.dart';
 import '../../services/auth_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/pro_widgets.dart';
 import '../auth/login_screen.dart';
 import '../auth/profile_setup_screen.dart';
 import '../shell/app_shell.dart';
@@ -64,7 +65,7 @@ class _SplashScreenState extends State<SplashScreen> {
   Widget build(BuildContext context) {
     return const Scaffold(
       backgroundColor: AppTheme.bg,
-      body: SizedBox.expand(),
+      body: ProBackground(child: SizedBox.expand()),
     );
   }
 }

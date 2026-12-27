@@ -33,7 +33,7 @@ class ProBackground extends StatelessWidget {
     AppTheme.royalBgAsset,
     fit: BoxFit.cover,
     alignment: Alignment.center,
-    cacheWidth: 720,
+    cacheWidth: 1080,
     errorBuilder: (_, _, _) => const ColoredBox(color: AppTheme.bg),
   );
 
@@ -69,9 +69,9 @@ class ProBackground extends StatelessWidget {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                Colors.black.withValues(alpha: 0.42),
-                const Color(0xFF180307).withValues(alpha: 0.30),
-                Colors.black.withValues(alpha: 0.55),
+                const Color(0xFF2B0714).withValues(alpha: 0.36),
+                const Color(0xFF3D0A1E).withValues(alpha: 0.26),
+                const Color(0xFF2B0714).withValues(alpha: 0.48),
               ],
               stops: const [0, 0.45, 1],
             ),

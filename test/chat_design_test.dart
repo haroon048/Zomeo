@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('chat screen uses supplied gold design assets', () {
     const assets = [
-      'assets/theme/chat_background.webp',
+      'assets/theme/pink_glitter_bg.webp',
       'assets/icons/chat-caret-left.webp',
       'assets/icons/chat-dots-three-vertical.webp',
       'assets/icons/chat-image.webp',
@@ -23,7 +23,7 @@ void main() {
     final source = File(
       'lib/views/messages/chat_screen.dart',
     ).readAsStringSync();
-    expect(source, contains('assets/theme/chat_background.webp'));
+    expect(source, contains('AppTheme.royalBgAsset'));
     expect(source, contains("'Mini Voice Party'"));
     expect(source, contains("'Track'"));
     expect(source, contains("hintText: 'Say hi~'"));

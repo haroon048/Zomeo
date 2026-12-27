@@ -124,7 +124,7 @@ class _BountyFootballScreenState extends State<BountyFootballScreen> {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          const CustomPaint(painter: _StadiumPainter()),
+          const ProBackground(child: SizedBox.expand()),
           SafeArea(
             child: LayoutBuilder(
               builder: (context, c) {
@@ -1269,131 +1269,6 @@ class _BountyFootballScreenState extends State<BountyFootballScreen> {
 }
 
 // ---- Painters: stadium, ribbon, ball, shield, chip, stand, grid ----
-
-class _StadiumPainter extends CustomPainter {
-  const _StadiumPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    // Night sky / stadium roof.
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF0A1E5E), Color(0xFF123A8F), Color(0xFF1B6B2A)],
-          stops: [0, 0.34, 0.55],
-        ).createShader(Offset.zero & size),
-    );
-    // Roof geometry facets.
-    final facet = Paint()..color = Colors.white.withValues(alpha: 0.06);
-    for (var i = 0; i < 5; i++) {
-      final path = Path()
-        ..moveTo(w * i / 5, 0)
-        ..lineTo(w * (i + 1) / 5, 0)
-        ..lineTo(w / 2, h * 0.16)
-        ..close();
-      canvas.drawPath(path, facet);
-    }
-    // Crowd band with speckles.
-    final crowdTop = h * 0.20;
-    final crowdBottom = h * 0.36;
-    canvas.drawRect(
-      Rect.fromLTRB(0, crowdTop, w, crowdBottom),
-      Paint()..color = const Color(0xFF2A3F7A),
-    );
-    final random = Random(42);
-    final dot = Paint();
-    for (var i = 0; i < 900; i++) {
-      dot.color = Colors.white.withValues(
-        alpha: 0.25 + random.nextDouble() * 0.6,
-      );
-      canvas.drawCircle(
-        Offset(
-          random.nextDouble() * w,
-          crowdTop + random.nextDouble() * (crowdBottom - crowdTop),
-        ),
-        1.1,
-        dot,
-      );
-    }
-    // Floodlights and beams.
-    for (final fx in [0.06, 0.28, 0.5, 0.72, 0.94]) {
-      final origin = Offset(w * fx, h * 0.17);
-      final beam = Path()
-        ..moveTo(origin.dx, origin.dy)
-        ..lineTo(origin.dx - w * 0.09, h * 0.40)
-        ..lineTo(origin.dx + w * 0.09, h * 0.40)
-        ..close();
-      canvas.drawPath(
-        beam,
-        Paint()..color = Colors.white.withValues(alpha: 0.13),
-      );
-      canvas.drawCircle(
-        origin,
-        7,
-        Paint()
-          ..color = Colors.white
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
-      );
-      canvas.drawCircle(origin, 3.5, Paint()..color = Colors.white);
-    }
-    // Pitch with mowing stripes.
-    final pitchTop = h * 0.36;
-    for (var i = 0; i < 8; i++) {
-      canvas.drawRect(
-        Rect.fromLTRB(
-          0,
-          pitchTop + (h - pitchTop) * i / 8,
-          w,
-          pitchTop + (h - pitchTop) * (i + 1) / 8,
-        ),
-        Paint()
-          ..color = i.isEven
-              ? const Color(0xFF2E8B3A)
-              : const Color(0xFF27802F),
-      );
-    }
-    // Grass speckle.
-    for (var i = 0; i < 1400; i++) {
-      dot.color = (random.nextBool() ? Colors.white : Colors.black).withValues(
-        alpha: 0.08,
-      );
-      canvas.drawCircle(
-        Offset(
-          random.nextDouble() * w,
-          pitchTop + random.nextDouble() * (h - pitchTop),
-        ),
-        1,
-        dot,
-      );
-    }
-    // Pitch white lines.
-    final line = Paint()
-      ..color = Colors.white.withValues(alpha: 0.75)
-      ..strokeWidth = 2.5
-      ..style = PaintingStyle.stroke;
-    canvas.drawLine(Offset(0, h * 0.52), Offset(w, h * 0.52), line);
-    canvas.drawLine(Offset(0, h * 0.86), Offset(w, h * 0.86), line);
-    canvas.drawArc(
-      Rect.fromCenter(
-        center: Offset(w / 2, h * 0.86),
-        width: w * 0.72,
-        height: h * 0.16,
-      ),
-      pi,
-      pi,
-      false,
-      line,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
 
 class _RibbonPainter extends CustomPainter {
   const _RibbonPainter(this.color);

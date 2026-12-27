@@ -7,6 +7,7 @@ import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/live_identity.dart';
 import '../../widgets/profile_badges.dart';
+import '../../widgets/pro_widgets.dart';
 
 class FamilyRankingScreen extends StatelessWidget {
   const FamilyRankingScreen({super.key});
@@ -15,15 +16,7 @@ class FamilyRankingScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFFB71C1C), Color(0xFF7A0E18), Color(0xFF3D050A)],
-            stops: [0.0, 0.55, 1.0],
-          ),
-        ),
+      body: ProBackground(
         child: SafeArea(
           child: StreamBuilder<FamilyModel?>(
             stream: state.phase2Service.familyStream(),

@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 class AppTheme {
   static const String displayFont = 'Baloo2';
   static const String bodyFont = 'Nunito';
-  static const String royalBgAsset = 'assets/theme/royal_bg.jpg';
+  static const String royalBgAsset = 'assets/theme/pink_glitter_bg.webp';
   static const String logoAsset = 'assets/theme/app_logo.jpg';
   static const Color bg = Color(0xFF180307);
   static const double radiusLg = 20;
