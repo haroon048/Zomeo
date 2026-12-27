@@ -31,10 +31,9 @@ void main() {
       ManagerService.roleFramesToRemoveOnGrant('bd'),
       isNot(contains('agency-frame')),
     );
-    expect(
-      ManagerService.roleFramesToRemoveOnGrant('globalmanager'),
-      ['owner-frame'],
-    );
+    expect(ManagerService.roleFramesToRemoveOnGrant('globalmanager'), [
+      'owner-frame',
+    ]);
     expect(ManagerService.roleFramesToRemoveOnGrant('host'), isNotEmpty);
     expect(ManagerService.roleFramesToRemoveOnGrant('cs'), isEmpty);
   });
@@ -95,9 +94,6 @@ void main() {
       contains("allow create:if!z26()&&z31(ng('role',''))&&u!=au()&&!z136(u)"),
     );
     // Lower centers still cannot create Manager/Global roles.
-    expect(
-      rules,
-      contains("nd().role in['superadmin','admin','agency','bd']"),
-    );
+    expect(rules, contains("nd().role in['superadmin','admin','agency','bd']"));
   });
 }

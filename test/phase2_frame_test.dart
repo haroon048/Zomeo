@@ -32,7 +32,12 @@ Future<String?> _shownFrame(
   await tester.pumpWidget(
     MaterialApp(
       home: Scaffold(
-        body: AvatarWidget(user: user, size: 64, framed: true, frameId: frameId),
+        body: AvatarWidget(
+          user: user,
+          size: 64,
+          framed: true,
+          frameId: frameId,
+        ),
       ),
     ),
   );

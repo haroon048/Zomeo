@@ -74,8 +74,12 @@ class RelationshipService {
       }
       final a = record.members[0];
       final b = record.members[1];
-      if (uids.contains(a)) partners[a] = b;
-      if (uids.contains(b)) partners[b] = a;
+      // A self-pair or a second legacy active record for the
+      // same ID never replaces the first partner, so the seat
+      // heart/frame cannot flip between two partners.
+      if (a == b) continue;
+      if (uids.contains(a)) partners.putIfAbsent(a, () => b);
+      if (uids.contains(b)) partners.putIfAbsent(b, () => a);
     }
     return partners;
   }
