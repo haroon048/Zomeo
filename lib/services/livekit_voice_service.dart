@@ -1282,7 +1282,7 @@ class LiveKitVoiceService {
   /// starts and whenever remote playback is not confirmed.
   Future<void> refreshAudioRoute() async {
     if (!_joined) return;
-    await _applySpeakerRoute();
+    await _applySpeakerRoute(reapplySession: true);
     await _ensureRemoteMicSubscriptions();
     final room = _room;
     if (room != null) {
@@ -1294,7 +1294,7 @@ class LiveKitVoiceService {
     onDiagnostic?.call(diagnostic);
   }
 
-  Future<void> _applySpeakerRoute() async {
+  Future<void> _applySpeakerRoute({bool reapplySession = false}) async {
     try {
       // Re-apply the communication audio session itself, not only
       // the speaker preference: room music plays on the media
@@ -1304,14 +1304,16 @@ class LiveKitVoiceService {
       // the SDK to manual mode, so hand control straight back to
       // automatic (which re-applies the same policy and lets the
       // SDK release the session when the room disconnects).
-      await lk.AudioManager.instance.setAudioSessionOptions(
-        const lk.AudioSessionOptions.communication(),
-      );
-      if (lk.AudioManager.instance.managementMode ==
-          lk.AudioSessionManagementMode.manual) {
-        await lk.AudioManager.instance.setAudioSessionManagementMode(
-          lk.AudioSessionManagementMode.automatic,
+      if (reapplySession) {
+        await lk.AudioManager.instance.setAudioSessionOptions(
+          const lk.AudioSessionOptions.communication(),
         );
+        if (lk.AudioManager.instance.managementMode ==
+            lk.AudioSessionManagementMode.manual) {
+          await lk.AudioManager.instance.setAudioSessionManagementMode(
+            lk.AudioSessionManagementMode.automatic,
+          );
+        }
       }
       await lk.AudioManager.instance.setSpeakerOutputPreferred(
         _speakerOn,

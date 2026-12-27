@@ -2946,6 +2946,21 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
                   ownUid: authUid ?? '',
                 );
                 _roomChatBaselineAnchored = anchor != null;
+                if (anchor != null && _entranceBaselineDone) {
+                  // Entrances marked seen under the provisional
+                  // baseline that actually arrived after entry
+                  // should still play their entry effect once.
+                  final refined = _roomChatBaselineIds ?? const <String>{};
+                  final senderById = {
+                    for (final e in entrances) e.id: e.senderUid,
+                  };
+                  _seenEntranceIds.removeWhere(
+                    (id) =>
+                        !refined.contains(id) &&
+                        senderById[id] != authUid &&
+                        senderById.containsKey(id),
+                  );
+                }
               }
             }
             if (fromServer && !_entranceBaselineDone) {
@@ -4559,19 +4574,21 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       if (index < seats.length && seats[index]?.uid == authUid) {
         seats[index] = null;
       }
-      micIndex = previousIndex;
-      muted = previousMuted || mutedByHost;
+      final restoreIndex =
+          previousIndex >= 0 &&
+              previousIndex < seats.length &&
+              seats[previousIndex] == null
+          ? previousIndex
+          : -1;
+      micIndex = restoreIndex;
+      muted = restoreIndex >= 0 ? (previousMuted || mutedByHost) : true;
       me.muted = muted;
-      if (previousIndex >= 0 &&
-          previousIndex < seats.length &&
-          seats[previousIndex] == null) {
-        seats[previousIndex] = me;
-      }
-      _markSeatIntent(previousIndex, muted);
+      if (restoreIndex >= 0) seats[restoreIndex] = me;
+      _markSeatIntent(restoreIndex, muted);
       if (authUid != null) {
-        _patchLocalMember(authUid!, seatIndex: previousIndex, muted: muted);
+        _patchLocalMember(authUid!, seatIndex: restoreIndex, muted: muted);
       }
-      _updateVoice(localSeated: previousIndex >= 0, localMuted: muted);
+      _updateVoice(localSeated: restoreIndex >= 0, localMuted: muted);
       notifyListeners();
     });
     _updateVoice(
