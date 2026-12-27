@@ -16,6 +16,7 @@ import '../profile/user_profile_screen.dart';
 import '../room/gift_sheet.dart';
 import '../room/room_screen.dart';
 import '../../widgets/app_popup.dart';
+import '../../widgets/profile_badges.dart';
 
 /// Private chat in the supplied Mini Voice Party gold design:
 /// avatar header, pinned Track card, gold own bubbles, dark other
@@ -264,11 +265,30 @@ class _ChatScreenState extends State<ChatScreen> {
                       overflow: TextOverflow.ellipsis,
                       style: AppTheme.display(21).copyWith(color: _gold),
                     ),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTheme.body(13, color: const Color(0xFFD9B8A6)),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTheme.body(
+                              13,
+                              color: const Color(0xFFD9B8A6),
+                            ),
+                          ),
+                        ),
+                        if (_profile.tags.any(
+                          (t) => t.trim().toLowerCase() == 'coin reseller',
+                        )) ...[
+                          const SizedBox(width: 8),
+                          const RoleTagPill(
+                            label: 'Coin Reseller',
+                            height: 18,
+                            compact: true,
+                          ),
+                        ],
+                      ],
                     ),
                   ],
                 ),

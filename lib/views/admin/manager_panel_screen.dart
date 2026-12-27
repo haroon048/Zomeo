@@ -40,6 +40,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
   final _newIdCtrl = TextEditingController();
   final _coinsCtrl = TextEditingController();
   final _rechargeCtrl = TextEditingController();
+  final _resellerLoadCtrl = TextEditingController();
   final _roomTitleCtrl = TextEditingController();
   final _roomAnnouncementCtrl = TextEditingController();
   final _roomBgCtrl = TextEditingController();
@@ -97,6 +98,8 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
   String? _sellerRechargeIntent;
   String? _rewardKey;
   String? _rewardIntent;
+  String? _resellerLoadKey;
+  String? _resellerLoadIntent;
   String _role = 'agency';
   String _roleCountry = 'PK';
   static const _allTags = [
@@ -107,6 +110,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
     'Manager',
     'Official Live Voice',
     'Coin Seller',
+    'Coin Reseller',
     'Assistant',
     'CS Leader',
     'CS',
@@ -166,6 +170,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
       _newIdCtrl,
       _coinsCtrl,
       _rechargeCtrl,
+      _resellerLoadCtrl,
       _roomTitleCtrl,
       _roomAnnouncementCtrl,
       _roomBgCtrl,
@@ -428,6 +433,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
               if (manager.isGlobalManager) _assignLevelCard(manager, state),
               if (manager.isGlobalManager) _rechargeCard(manager),
               if (manager.isGlobalManager) _rewardPackagesCard(manager),
+              if (manager.isGlobalManager) _coinResellerCard(manager),
               if (manager.isGlobalManager)
                 CommissionSettingsCard(service: CommissionService()),
               if (manager.isGlobalManager) _hierarchyRepairCard(manager),
@@ -2069,6 +2075,169 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                   _rewardIntent = null;
                   return message;
                 });
+              },
+      ),
+    ]);
+  }
+
+  /// Coin Reseller (Global Manager only, new role Dec 27,
+  /// 2026): search an ID above, give or remove the Coin
+  /// Reseller tag, and load the separate reseller wallet.
+  /// The tag opens the Coin Reseller Panel in that ID's Me
+  /// menu and shows on profile, chat and room; removing it
+  /// closes the panel. A lower panel can never give it.
+  Widget _coinResellerCard(AdminUser manager) {
+    final target = _target;
+    final isReseller =
+        target != null &&
+        target.tags.any((t) => t.trim().toLowerCase() == 'coin reseller');
+    return _card('Coin Reseller — Tag & Wallet', [
+      _note(
+        'Global Manager only. Search for a user ID above first. '
+        'Give the Coin Reseller tag and the Coin Reseller Panel '
+        'opens in their Me menu; remove the tag and the panel '
+        'closes. Load coins into their separate Coin Reseller '
+        'wallet here — their personal wallet is not touched.',
+      ),
+      const SizedBox(height: 10),
+      if (target == null)
+        _note('No ID searched yet.')
+      else
+        Row(
+          children: [
+            CircleAvatar(
+              radius: 24,
+              backgroundColor: AppTheme.card2,
+              backgroundImage: target.avatarUrl.isEmpty
+                  ? null
+                  : NetworkImage(target.avatarUrl),
+              child: target.avatarUrl.isEmpty
+                  ? const Icon(Icons.person, color: AppTheme.champagne)
+                  : null,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    target.nickname,
+                    style: AppTheme.body(
+                      15,
+                      color: AppTheme.champagne,
+                      weight: FontWeight.w800,
+                    ),
+                  ),
+                  Text(
+                    'ID ${target.zomeoId.isEmpty ? target.uid : target.zomeoId}',
+                    style: AppTheme.body(12, color: Colors.white70),
+                  ),
+                  Text(
+                    isReseller
+                        ? 'Coin Reseller panel is open on this ID.'
+                        : 'Coin Reseller panel is not open on this ID.',
+                    style: AppTheme.body(
+                      12,
+                      color: AppTheme.selection,
+                      weight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const RoleTagPill(label: 'Coin Reseller', height: 22),
+          ],
+        ),
+      const SizedBox(height: 12),
+      Row(
+        children: [
+          Expanded(
+            child: _goldButton(
+              'Give Coin Reseller Tag',
+              target == null || _busy || isReseller
+                  ? null
+                  : () async {
+                      final ok = await _confirm(
+                        'Give Coin Reseller tag?',
+                        '${target.nickname} (ID ${target.zomeoId}) will '
+                            'get the Coin Reseller tag and the Coin '
+                            'Reseller Panel will open in their Me menu.',
+                      );
+                      if (!ok || !mounted) return;
+                      await _runMessage(
+                        () => _service.setCoinResellerTag(
+                          manager: manager,
+                          target: target,
+                          grant: true,
+                        ),
+                      );
+                      await _refreshTarget();
+                    },
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: _redButton(
+              'Remove Tag',
+              target == null || _busy || !isReseller
+                  ? null
+                  : () async {
+                      final ok = await _confirm(
+                        'Remove Coin Reseller tag?',
+                        'The Coin Reseller Panel will close on '
+                            '${target.nickname} (ID ${target.zomeoId}). '
+                            'Their reseller wallet balance is kept.',
+                      );
+                      if (!ok || !mounted) return;
+                      await _runMessage(
+                        () => _service.setCoinResellerTag(
+                          manager: manager,
+                          target: target,
+                          grant: false,
+                        ),
+                      );
+                      await _refreshTarget();
+                    },
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 12),
+      _label('Load Coin Reseller Wallet (coins)'),
+      _field(_resellerLoadCtrl, 'Coins amount, for example 500000'),
+      const SizedBox(height: 8),
+      _goldButton(
+        'Load Coin Reseller Wallet',
+        target == null || _busy
+            ? null
+            : () async {
+                final amount = int.tryParse(_resellerLoadCtrl.text.trim()) ?? 0;
+                final loadIntent = 'reseller_load|${target.uid}|$amount';
+                if (_resellerLoadIntent != loadIntent) {
+                  _resellerLoadIntent = loadIntent;
+                  _resellerLoadKey =
+                      'coin_reseller_load_${manager.uid}_${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
+                }
+                final ok = await _confirm(
+                  'Load Coin Reseller wallet?',
+                  '$amount coins will be loaded into the separate '
+                      'Coin Reseller wallet of ${target.nickname} '
+                      '(ID ${target.zomeoId}).'
+                      '${isReseller ? '' : ' The Coin Reseller tag will also be given so their panel opens.'} '
+                      'Their personal wallet will not change.',
+                );
+                if (!ok || !mounted) return;
+                await _run(() async {
+                  await _service.loadCoinResellerWallet(
+                    manager: manager,
+                    target: target,
+                    amount: amount,
+                    idempotencyKey: _resellerLoadKey,
+                  );
+                  _resellerLoadKey = null;
+                  _resellerLoadIntent = null;
+                }, 'Coin Reseller wallet loaded with $amount coins.');
+                await _refreshTarget();
               },
       ),
     ]);

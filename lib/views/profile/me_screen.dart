@@ -21,6 +21,7 @@ import '../admin/bd_center_screen.dart';
 import '../admin/manager_panel_screen.dart';
 import '../admin/manager_role_panel_screen.dart';
 import '../admin/super_admin_panel_screen.dart';
+import '../coin_reseller/coin_reseller_panel_screen.dart';
 import '../coin_seller/coin_seller_panel_screen.dart';
 import '../commission/commission_screen.dart';
 import '../community/community_screen.dart';
@@ -419,6 +420,18 @@ class MeScreen extends StatelessWidget {
                                 color: Color(0xFFB9B9C4),
                               ),
                             ],
+                          ),
+                          coinIcon: true,
+                        ),
+                      if (state.canSeeCoinResellerPanel)
+                        _menuRow(
+                          context,
+                          Icons.storefront_outlined,
+                          'Coin Reseller Panel',
+                          () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const CoinResellerPanelScreen(),
+                            ),
                           ),
                           coinIcon: true,
                         ),

@@ -548,6 +548,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       hasRoleTag('coin seller') ||
       hasRoleTag('coin seller vip') ||
       myProfile?.equippedFrameId == 'coin-seller-frame';
+  // Coin Reseller panel: only the ID with the Coin Reseller
+  // tag (given by the Global Manager) sees it in Me. Removing
+  // the tag hides the row again. The Global Manager can also
+  // open it to check the panel shape.
+  bool get canSeeCoinResellerPanel =>
+      isGlobalManager || hasRoleTag('coin reseller');
 
   /// Maintenance mode from the Global Manager Panel. Normal users see
   /// the maintenance screen; a global manager keeps full access so

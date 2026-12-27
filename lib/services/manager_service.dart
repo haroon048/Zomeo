@@ -935,6 +935,24 @@ class ManagerService {
         'Only a Global Manager or Manager can grant or remove the Super Admin tag.',
       );
     }
+    // Coin Seller and Coin Reseller tags open money panels:
+    // only the Global Manager can give or remove them. A lower
+    // panel (Manager, Super Admin, Admin, BD, Agency) can
+    // never grant them, even by ticking the tag tile.
+    for (final moneyTag in const [
+      'coin seller',
+      'coin seller vip',
+      'coin reseller',
+    ]) {
+      final has = tags.any((t) => t.trim().toLowerCase() == moneyTag);
+      final had = target.tags.any((t) => t.trim().toLowerCase() == moneyTag);
+      if (has != had && !manager.isGlobalManager) {
+        throw Exception(
+          'Only a Global Manager can grant or remove the '
+          '${moneyTag == 'coin reseller' ? 'Coin Reseller' : 'Coin Seller'} tag.',
+        );
+      }
+    }
     final hasManager = tags.any((t) => t.trim().toLowerCase() == 'manager');
     final hadManager = target.tags.any(
       (t) => t.trim().toLowerCase() == 'manager',
@@ -1715,6 +1733,150 @@ class ManagerService {
       }
     });
     return (coins: coins, portalOpened: portalOpened);
+  }
+
+  /// Give or remove the Coin Reseller tag (Global Manager
+  /// only). The tag opens the Coin Reseller Panel in that
+  /// ID's Me menu and shows on profile, chat and room;
+  /// removing it closes the panel again. The separate
+  /// reseller wallet balance is kept, so re-granting the tag
+  /// restores the same wallet.
+  Future<String> setCoinResellerTag({
+    required AdminUser manager,
+    required UserProfile target,
+    required bool grant,
+  }) async {
+    _requireGlobal(manager, 'grant or remove the Coin Reseller tag');
+    _scope(manager, target);
+    final profileRef = _db.collection('users').doc(target.uid);
+    await _db.runTransaction((transaction) async {
+      final profile = await transaction.get(profileRef);
+      if (!profile.exists) throw Exception('User ID not found.');
+      final storedTags = profile.data()?['tags'];
+      final tags = storedTags is List
+          ? storedTags.map((t) => '$t').toList()
+          : <String>[];
+      final next = grant
+          ? cleanTags([...tags, 'Coin Reseller'])
+          : cleanTags(
+              tags.where((t) => t.trim().toLowerCase() != 'coin reseller').toList(),
+            );
+      transaction.update(profileRef, {
+        'tags': next,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    });
+    return grant
+        ? 'Coin Reseller tag given to ${target.nickname}. '
+              'The Coin Reseller Panel is now open in their Me menu.'
+        : 'Coin Reseller tag removed from ${target.nickname}. '
+              'Their Coin Reseller Panel is closed.';
+  }
+
+  /// Load a Coin Reseller's separate selling wallet (Global
+  /// Manager only). Loading also gives the Coin Reseller tag
+  /// if it is missing, so the loaded coins are never stranded
+  /// without a panel. The personal wallet is never touched.
+  Future<void> loadCoinResellerWallet({
+    required AdminUser manager,
+    required UserProfile target,
+    required int amount,
+    String? idempotencyKey,
+  }) async {
+    _requireGlobal(manager, 'load a Coin Reseller wallet');
+    _scope(manager, target);
+    if (amount < 1 || amount > 100000000) {
+      throw Exception('Coins must be between 1 and 100,000,000.');
+    }
+    final txId = (idempotencyKey == null || idempotencyKey.isEmpty)
+        ? 'coin_reseller_load_${manager.uid}_${DateTime.now().millisecondsSinceEpoch}'
+        : idempotencyKey;
+    final profileRef = _db.collection('users').doc(target.uid);
+    final walletRef = _db.collection('coinResellerWallets').doc(target.uid);
+    final ledgerRef = _db.collection('coinResellerWalletLedger').doc(txId);
+    final notificationRef = _db
+        .collection('notifications')
+        .doc(target.uid)
+        .collection('items')
+        .doc(txId);
+    await _db.runTransaction((transaction) async {
+      final existingLoad = await transaction.get(ledgerRef);
+      if (existingLoad.exists) {
+        final data = existingLoad.data() ?? const {};
+        final moved = data['amountCoins'] is num
+            ? (data['amountCoins'] as num).toInt()
+            : int.tryParse('${data['amountCoins']}') ?? 0;
+        if (moved != amount || data['uid'] != target.uid) {
+          throw Exception(
+            'This load was already completed with different details. '
+            'Please start a new load.',
+          );
+        }
+        return;
+      }
+      final profile = await transaction.get(profileRef);
+      final wallet = await transaction.get(walletRef);
+      if (!profile.exists) throw Exception('User ID not found.');
+      final storedTags = profile.data()?['tags'];
+      final tags = storedTags is List
+          ? storedTags.map((t) => '$t').toList()
+          : <String>[];
+      if (!tags.any((t) => t.trim().toLowerCase() == 'coin reseller')) {
+        transaction.update(profileRef, {
+          'tags': cleanTags([...tags, 'Coin Reseller']),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+      int num_(String key) {
+        final value = wallet.data()?[key];
+        if (value is num) return value.toInt();
+        return int.tryParse('$value') ?? 0;
+      }
+
+      final data = {
+        'uid': target.uid,
+        'coins': num_('coins') + amount,
+        'totalLoaded': num_('totalLoaded') + amount,
+        'totalSold': num_('totalSold'),
+        'lastTransactionId': txId,
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+      if (wallet.exists) {
+        transaction.update(walletRef, data);
+      } else {
+        transaction.set(walletRef, {
+          ...data,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
+      transaction.set(ledgerRef, {
+        'uid': target.uid,
+        'type': 'manager_load',
+        'label': 'Coin Reseller wallet loaded by Global Manager',
+        'amountCoins': amount,
+        'relatedId': txId,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      if (target.uid != manager.uid) {
+        transaction.set(notificationRef, {
+          'recipientUid': target.uid,
+          'actorUid': manager.uid,
+          'actorName': manager.nickname.trim().isEmpty
+              ? 'Global Manager'
+              : (manager.nickname.trim().length > 40
+                    ? manager.nickname.trim().substring(0, 40)
+                    : manager.nickname.trim()),
+          'type': 'coin_reseller_load',
+          'title': 'Coin Reseller wallet loaded',
+          'body':
+              '$amount coins were added to your Coin Reseller wallet. '
+              'Your Coin Reseller Panel is open in the Me menu.',
+          'relatedId': txId,
+          'read': false,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
+    });
   }
 
   /// Lifetime Exp total that puts an ID exactly on [level].

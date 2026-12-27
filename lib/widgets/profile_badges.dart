@@ -1150,6 +1150,12 @@ class RoleTagPill extends StatelessWidget {
         const [Color(0xFF60A5FA), Color(0xFF1E40AF)],
       ),
       'host' => (Icons.mic, const [Color(0xFF34D399), Color(0xFF065F46)]),
+      // No supplied artwork yet: professional text tag, deep
+      // teal with gold rim, readable on the pink background.
+      'coin reseller' => (
+        Icons.storefront,
+        const [Color(0xFF0F766E), Color(0xFF134E4A)],
+      ),
       _ => (Icons.verified, const [Color(0xFF78909C), Color(0xFF37474F)]),
     };
     return BadgePill(
@@ -1268,6 +1274,7 @@ class ProfileTags extends StatelessWidget {
       'official live voice',
       'coin seller',
       'coin seller vip',
+      'coin reseller',
       'assistant',
       'supervisor',
     ];
