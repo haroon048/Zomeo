@@ -207,10 +207,14 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         await roomService.joinRoom(room, profile);
         if (session != _roomSession || currentRoom?.id != room.id) {
           // Switched/left while repairing: do not leave a ghost
-          // presence (and seat) behind in the old room.
-          try {
-            await roomService.leaveRoom(room.id, profile.uid);
-          } catch (_) {}
+          // presence (and seat) behind in the old room -- unless
+          // the user is already back in that same room, where this
+          // stale leave would kill the fresh presence.
+          if (currentRoom?.id != room.id) {
+            try {
+              await roomService.leaveRoom(room.id, profile.uid);
+            } catch (_) {}
+          }
           return;
         }
         if (micIndex >= 0) {
@@ -638,7 +642,6 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   // First time this session saw each member on their current seat:
   // stable duplicate-seat ordering when seatSinceAt is missing
   // (older published rules), instead of heartbeat times that move.
-  final Map<String, ({int seatIndex, DateTime at})> _memberSeatFirstSeen = {};
   String _lastDecorSyncKey = '';
   DateTime? _lastDecorSyncAt;
   final Set<String> _localSentRoomMessageIds = {};
@@ -2659,7 +2662,6 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _roomDocRetryAttempt = 0;
     _selfMemberRetryAttempt = 0;
     _roomMusicRetryAttempt = 0;
-    _memberSeatFirstSeen.clear();
     _localSentRoomMessageIds.clear();
     _pendingRoomChat.clear();
     currentRoom = room;
@@ -3389,7 +3391,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         }
       }
       if (currentRoom?.id != room.id || session != _roomSession) {
-        await roomService.leaveRoom(room.id, authUid!);
+        if (currentRoom?.id != room.id) {
+          await roomService.leaveRoom(room.id, authUid!);
+        }
         return;
       }
       // Subscribe to members/chat history before starting voice, so a
@@ -3403,8 +3407,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       _subscribeRoomMembers(room, session);
       _subscribeRoomMessages(room, session);
       if (currentRoom?.id != room.id || session != _roomSession) {
-        if (voiceService.roomId == room.id) await voiceService.stop();
-        await roomService.leaveRoom(room.id, authUid!);
+        if (voiceService.roomId == room.id && currentRoom?.id != room.id) {
+          await voiceService.stop();
+        }
+        if (currentRoom?.id != room.id) {
+          await roomService.leaveRoom(room.id, authUid!);
+        }
         return;
       }
       if (roomMembers.isNotEmpty) {
@@ -3653,30 +3661,17 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         (key, _) => !key.startsWith('name:') && !currentUids.contains(key),
       );
     }
-    // Stable seat times: server seatSinceAt when present, else the
-    // first time this session saw the member on that seat. The old
-    // heartbeat fallback moved every 90s, so the duplicate-seat
-    // winner could flip between snapshots on the same phone.
-    final seatSince = <String, DateTime?>{};
-    final presentUids = rawMembers.map((m) => m.uid).toSet();
-    _memberSeatFirstSeen.removeWhere((uid, _) => !presentUids.contains(uid));
-    for (final member in rawMembers) {
-      if (member.seatIndex < 0) {
-        _memberSeatFirstSeen.remove(member.uid);
-        continue;
-      }
-      final seen = _memberSeatFirstSeen[member.uid];
-      if (seen == null || seen.seatIndex != member.seatIndex) {
-        _memberSeatFirstSeen[member.uid] = (
-          seatIndex: member.seatIndex,
-          at: now,
-        );
-      }
-      seatSince[member.uid] =
-          member.seatSinceAt ??
-          _memberSeatSince[member.uid] ??
-          _memberSeatFirstSeen[member.uid]?.at;
-    }
+    // Duplicate-seat winner from the SERVER seat time only. The
+    // old first-seen-on-this-phone fallback differed per phone, so
+    // two phones could pick different winners for the same seat
+    // (legacy members with no seatSinceAt). Missing server time
+    // loses to a known one; both missing breaks the tie by uid --
+    // identical on every phone.
+    final seatSince = <String, DateTime?>{
+      for (final member in rawMembers)
+        if (member.seatIndex >= 0)
+          member.uid: member.seatSinceAt ?? _memberSeatSince[member.uid],
+    };
     final loserUids = duplicateSeatLosers(rawMembers, seatSince, seatCount);
     var members = rawMembers
         .map(
@@ -3950,7 +3945,6 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       _roomChatBaselineAnchored = false;
       _roomChatSessionStart = null;
       _lastRawMembers = [];
-      _memberSeatFirstSeen.clear();
       roomChatMuted = false;
       inRoom = false;
       roomMinimised = false;
@@ -3959,10 +3953,18 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       mutedByHost = false;
     }
     await _stopLiveSession();
-    await roomMusicService.stopLocal();
+    // Room switch: enterRoomModel does not await this leave, so by
+    // now a new room may already be playing its song locally.
+    // Stopping local music here killed the new room's song with no
+    // new snapshot to restart it. The new room's music listener
+    // syncs (or stops) playback itself.
+    if (session == _roomSession) {
+      await roomMusicService.stopLocal();
+    }
     if (wasMusicOwner &&
         leaving != null &&
         leaving.isReal &&
+        currentRoom?.id != leaving.id &&
         Firebase.apps.isNotEmpty) {
       try {
         await roomMusicService.stopBroadcast(leaving.id);
@@ -3974,6 +3976,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (leaving != null &&
         leaving.isReal &&
         authUid != null &&
+        // Back in the same room already (A -> B -> A switch): this
+        // stale leave must not set the fresh presence offline.
+        currentRoom?.id != leaving.id &&
         Firebase.apps.isNotEmpty) {
       try {
         await roomService.leaveRoom(leaving.id, authUid!);
@@ -4156,10 +4161,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           await roomService.joinRoom(room, profile);
           if (session != _roomSession || currentRoom?.id != room.id) {
             // Left/switched during repair: no ghost seat/presence
-            // in the old room.
-            try {
-              await roomService.leaveRoom(room.id, targetUid);
-            } catch (_) {}
+            // in the old room, and no stale leave over a fresh
+            // presence when already back in that room.
+            if (currentRoom?.id != room.id) {
+              try {
+                await roomService.leaveRoom(room.id, targetUid);
+              } catch (_) {}
+            }
             return false;
           }
           await roomService.updateSeat(
@@ -4522,6 +4530,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       return;
     }
     final previousIndex = micIndex;
+    final previousMuted = muted;
+    final seatSession = _roomSession;
     if (micIndex >= 0 && micIndex < seats.length) seats[micIndex] = null;
     seats[index] = me;
     micIndex = index;
@@ -4535,7 +4545,35 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     // Seat must reach Firestore immediately: the other phone only
     // builds a voice peer when it sees this member seated. Waiting for
     // mic-permission/voice setup first left peers unbuilt (no awaz).
-    _syncSeat(index, startMuted);
+    _syncSeat(index, startMuted).then((ok) {
+      // Seat write failed for good (repair already retried): revert
+      // at once to the seat the server still holds, instead of
+      // showing a seat the other phone never got for 15 seconds
+      // while voice asks for a grant the token server must refuse.
+      if (ok ||
+          seatSession != _roomSession ||
+          micIndex != index ||
+          _seatIntentIndex != index) {
+        return;
+      }
+      if (index < seats.length && seats[index]?.uid == authUid) {
+        seats[index] = null;
+      }
+      micIndex = previousIndex;
+      muted = previousMuted || mutedByHost;
+      me.muted = muted;
+      if (previousIndex >= 0 &&
+          previousIndex < seats.length &&
+          seats[previousIndex] == null) {
+        seats[previousIndex] = me;
+      }
+      _markSeatIntent(previousIndex, muted);
+      if (authUid != null) {
+        _patchLocalMember(authUid!, seatIndex: previousIndex, muted: muted);
+      }
+      _updateVoice(localSeated: previousIndex >= 0, localMuted: muted);
+      notifyListeners();
+    });
     _updateVoice(
       localSeated: true,
       localMuted: startMuted,
@@ -4566,6 +4604,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   void leaveMic() {
     if (micIndex < 0) return;
+    final previousIndex = micIndex;
+    final seatSession = _roomSession;
     if (micIndex < seats.length) seats[micIndex] = null;
     micIndex = -1;
     muted = true;
@@ -4574,9 +4614,52 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (authUid != null) {
       _patchLocalMember(authUid!, seatIndex: -1, muted: true);
     }
-    _syncSeat(-1, true);
+    _syncSeat(-1, true).then((ok) {
+      // Leave never landed: the server (and other phone) still
+      // hold this seat, so show it again muted and let the user
+      // retry, instead of a phantom empty seat here.
+      if (ok ||
+          seatSession != _roomSession ||
+          micIndex != -1 ||
+          _seatIntentIndex != -1 ||
+          previousIndex >= seats.length ||
+          seats[previousIndex] != null) {
+        return;
+      }
+      micIndex = previousIndex;
+      muted = true;
+      me.muted = true;
+      seats[previousIndex] = me;
+      _markSeatIntent(previousIndex, true);
+      if (authUid != null) {
+        _patchLocalMember(authUid!, seatIndex: previousIndex, muted: true);
+      }
+      _updateVoice(localSeated: true, localMuted: true);
+      notifyListeners();
+    });
     _updateVoice(localSeated: false, localMuted: true);
     notifyListeners();
+  }
+
+  /// A mute write that failed must never flip back to unmuted by
+  /// intent expiry: the mic stays muted locally and the seat sync
+  /// retries a bounded number of times.
+  void _retrySeatMuteSync(int seat, int session, int attempt) {
+    Timer(const Duration(seconds: 3), () {
+      if (session != _roomSession ||
+          micIndex != seat ||
+          !muted ||
+          _seatIntentIndex != seat ||
+          !_seatIntentMuted) {
+        return;
+      }
+      _markSeatIntent(seat, true);
+      _syncSeat(seat, true).then((ok) {
+        if (!ok && attempt < 2) {
+          _retrySeatMuteSync(seat, session, attempt + 1);
+        }
+      });
+    });
   }
 
   void toggleMic() {
@@ -4608,7 +4691,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       me.muted = true;
       _markSeatIntent(seat, true);
       if (authUid != null) _patchLocalMember(authUid!, muted: true);
-      _syncSeat(seat, true);
+      final muteSession = _roomSession;
+      _syncSeat(seat, true).then((ok) {
+        if (!ok) _retrySeatMuteSync(seat, muteSession, 0);
+      });
       voiceService.setMuted(true);
       _updateVoice(localSeated: true, localMuted: true);
       notifyListeners();
@@ -4619,7 +4705,27 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _markSeatIntent(seat, false);
     if (authUid != null) _patchLocalMember(authUid!, muted: false);
     notifyListeners();
-    _syncSeat(seat, false);
+    final unmuteSession = _roomSession;
+    _syncSeat(seat, false).then((ok) {
+      // Unmute never landed: other phones still show muted, so
+      // mute locally too instead of publishing against a muted
+      // seat card.
+      if (ok ||
+          unmuteSession != _roomSession ||
+          micIndex != seat ||
+          muted ||
+          _seatIntentIndex != seat ||
+          _seatIntentMuted) {
+        return;
+      }
+      muted = true;
+      me.muted = true;
+      _markSeatIntent(seat, true);
+      if (authUid != null) _patchLocalMember(authUid!, muted: true);
+      voiceService.setMuted(true);
+      _updateVoice(localSeated: true, localMuted: true);
+      notifyListeners();
+    });
     _updateVoice(
       localSeated: true,
       localMuted: false,
@@ -4749,6 +4855,14 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (index < 0 || index >= seats.length) return;
     final u = seats[index];
     if (u == null) return;
+    // Own seat: this is the local mic toggle, never a moderator
+    // write. Writing mutedByHost on your own member doc is denied
+    // by rules (self-update must keep mutedByHost unchanged) and
+    // the seat repair then recreated the member doc.
+    if (u.uid.isNotEmpty && u.uid == authUid) {
+      toggleMic();
+      return;
+    }
     if (currentRoom?.isReal == true &&
         u.uid != authUid &&
         !canModerateMember(
@@ -4756,19 +4870,28 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         )) {
       return;
     }
+    final member = roomMembers.where((m) => m.uid == u.uid).firstOrNull;
+    final wasHostMuted = member?.mutedByHost ?? false;
     final previousMuted = u.muted;
-    u.muted = !u.muted;
+    // Host mute enforces muted+mutedByHost. Removing the host
+    // mute restores the publish grant but keeps the mic muted:
+    // the user opens their own mic, a moderator never force-opens
+    // it. (The old unmute wrote muted=false, so the mic went live
+    // on its own seconds later.)
+    final nextMuted = true;
+    final nextHostMuted = !wasHostMuted;
+    u.muted = nextMuted;
     if (u.uid.isNotEmpty) {
-      _patchLocalMember(u.uid, muted: u.muted, mutedByHost: u.muted);
-      // Moderator mute writes the enforced mutedByHost field;
-      // moderator unmute clears it. Self mute never touches it.
-      _syncSeat(index, u.muted, uid: u.uid, mutedByHost: u.muted).then((ok) {
-        if (!ok && u.muted != previousMuted) {
+      _patchLocalMember(u.uid, muted: nextMuted, mutedByHost: nextHostMuted);
+      _syncSeat(index, nextMuted, uid: u.uid, mutedByHost: nextHostMuted).then((
+        ok,
+      ) {
+        if (!ok) {
           u.muted = previousMuted;
           _patchLocalMember(
             u.uid,
             muted: previousMuted,
-            mutedByHost: previousMuted,
+            mutedByHost: wasHostMuted,
           );
           notifyListeners();
         }

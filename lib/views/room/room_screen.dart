@@ -6065,7 +6065,13 @@ class _RoomScreenState extends State<RoomScreen> {
                                 _modBtn(
                                   context,
                                   'assets/icons/profile-mute.webp',
-                                  user.muted ? 'Unmute voice' : 'Mute voice',
+                                  isSelf
+                                      ? (user.muted
+                                            ? 'Unmute voice'
+                                            : 'Mute voice')
+                                      : (liveMember?.mutedByHost == true
+                                            ? 'Remove host mute'
+                                            : 'Mute voice'),
                                   liveCanVoiceMute,
                                   seat == null
                                       ? 'User is not on a seat'
@@ -6441,7 +6447,13 @@ class _RoomScreenState extends State<RoomScreen> {
                   ListTile(
                     leading: const Icon(Icons.mic_off, color: AppTheme.gold),
                     title: Text(
-                      user.muted ? 'Unmute speaker' : 'Mute speaker',
+                      state.roomMembers
+                                  .where((m) => m.uid == user.uid)
+                                  .firstOrNull
+                                  ?.mutedByHost ==
+                              true
+                          ? 'Remove host mute'
+                          : 'Mute speaker',
                       style: AppTheme.body(14),
                     ),
                     onTap: () {

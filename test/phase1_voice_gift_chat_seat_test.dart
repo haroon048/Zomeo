@@ -136,4 +136,43 @@ void main() {
       expect(state, contains("imageUrl: data['imageUrl']"));
     });
   });
+
+  group('Phase 1 mic seat', () {
+    test('duplicate seat winner is deterministic on every phone', () {
+      final state = read('lib/providers/app_state.dart');
+      // No per-phone first-seen fallback in winner selection.
+      expect(state, isNot(contains('_memberSeatFirstSeen')));
+      expect(state, contains('member.seatSinceAt ?? _memberSeatSince'));
+    });
+
+    test('host unmute restores grant, mic stays muted, self is local', () {
+      final state = read('lib/providers/app_state.dart');
+      final toggle = state.substring(
+        state.indexOf('void toggleMuteUser'),
+        state.indexOf('void kickFromSeat'),
+      );
+      expect(toggle, contains('if (u.uid.isNotEmpty && u.uid == authUid)'));
+      expect(toggle, contains('toggleMic();'));
+      expect(toggle, contains('final nextHostMuted = !wasHostMuted;'));
+      expect(toggle, contains('final nextMuted = true;'));
+      final screen = read('lib/views/room/room_screen.dart');
+      expect(screen, contains("'Remove host mute'"));
+    });
+
+    test('seat sync failure reverts, mute failure retries muted', () {
+      final state = read('lib/providers/app_state.dart');
+      expect(state, contains('Seat write failed for good'));
+      expect(state, contains('Leave never landed'));
+      expect(state, contains('_retrySeatMuteSync'));
+      expect(state, contains('Unmute never landed'));
+      // Room switch ghost guards.
+      expect(state, contains('A -> B -> A switch'));
+      expect(
+        state,
+        contains(
+          'if (session == _roomSession) {\n      await roomMusicService.stopLocal();',
+        ),
+      );
+    });
+  });
 }
