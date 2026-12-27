@@ -614,6 +614,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   int _roomSession = 0;
   DateTime? _roomChatSessionStart;
   Set<String>? _roomChatBaselineIds;
+
+  /// True once the baseline is anchored on this join's own
+  /// entrance server time. Until then it is provisional (phone
+  /// clock) and is refined when the entrance lands, because the
+  /// entrance write is unawaited and can miss the first snapshot.
+  bool _roomChatBaselineAnchored = false;
   Timer? _messagesRetryTimer;
   int _messagesRetryAttempt = 0;
   int _messagesGeneration = 0;
@@ -2530,30 +2536,47 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   /// does not hide new chat or replay the previous visit's chat.
   /// No entrance this join (invisible visit / already-fresh member):
   /// fall back to the phone session start.
+  /// Session start translated into server time via this join's
+  /// own entrance message, or null when that entrance is not in
+  /// [messages] yet (its write is unawaited, so it can land after
+  /// the first server snapshot; invisible/fresh rejoins write no
+  /// entrance at all).
+  static DateTime? roomChatEntranceAnchor(
+    List<ChatMessage> messages, {
+    required DateTime sessionStart,
+    required String ownUid,
+  }) {
+    if (ownUid.isEmpty) return null;
+    DateTime? anchor;
+    for (final m in messages) {
+      if (!m.isEntrance || m.senderUid != ownUid || m.createdAt == null) {
+        continue;
+      }
+      final stamp = int.tryParse(m.id.split('_').last);
+      if (stamp == null) continue;
+      final stampAt = DateTime.fromMillisecondsSinceEpoch(stamp);
+      // Only this join's entrance: stamped at/just after entering.
+      if (stampAt.isBefore(sessionStart.subtract(const Duration(seconds: 2)))) {
+        continue;
+      }
+      // Session start translated into server time.
+      anchor = m.createdAt!.subtract(stampAt.difference(sessionStart));
+    }
+    return anchor;
+  }
+
   static Set<String> roomChatBaselineIds(
     List<ChatMessage> messages, {
     required DateTime sessionStart,
     required String ownUid,
   }) {
-    var anchor = sessionStart;
-    if (ownUid.isNotEmpty) {
-      for (final m in messages) {
-        if (!m.isEntrance || m.senderUid != ownUid || m.createdAt == null) {
-          continue;
-        }
-        final stamp = int.tryParse(m.id.split('_').last);
-        if (stamp == null) continue;
-        final stampAt = DateTime.fromMillisecondsSinceEpoch(stamp);
-        // Only this join's entrance: stamped at/just after entering.
-        if (stampAt.isBefore(
-          sessionStart.subtract(const Duration(seconds: 2)),
-        )) {
-          continue;
-        }
-        // Session start translated into server time.
-        anchor = m.createdAt!.subtract(stampAt.difference(sessionStart));
-      }
-    }
+    final anchor =
+        roomChatEntranceAnchor(
+          messages,
+          sessionStart: sessionStart,
+          ownUid: ownUid,
+        ) ??
+        sessionStart;
     return {
       for (final m in messages)
         if (m.createdAt != null && m.createdAt!.isBefore(anchor)) m.id,
@@ -2630,6 +2653,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     clearSeatSendingSession();
     _roomChatSessionStart = DateTime.now();
     _roomChatBaselineIds = null;
+    _roomChatBaselineAnchored = false;
     _messagesRetryAttempt = 0;
     _membersRetryAttempt = 0;
     _roomDocRetryAttempt = 0;
@@ -2898,12 +2922,29 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
             // partial, and history arriving after it would then look
             // like new live chat (or replay old entrances).
             final fromServer = !snapshot.metadata.isFromCache;
-            if (fromServer && _roomChatBaselineIds == null) {
-              _roomChatBaselineIds = roomChatBaselineIds(
+            if (fromServer &&
+                (_roomChatBaselineIds == null || !_roomChatBaselineAnchored)) {
+              // Provisional baseline (phone clock) until this
+              // join's entrance is seen: the entrance write is
+              // unawaited and can miss the first snapshot, and a
+              // frozen phone-clock baseline on a skewed phone hid
+              // messages sent during the join window for the whole
+              // session (or replayed pre-entry chat). Refine once
+              // the entrance lands; live-only logic is unchanged.
+              final sessionStart = _roomChatSessionStart ?? DateTime.now();
+              final anchor = roomChatEntranceAnchor(
                 ordered,
-                sessionStart: _roomChatSessionStart ?? DateTime.now(),
+                sessionStart: sessionStart,
                 ownUid: authUid ?? '',
               );
+              if (_roomChatBaselineIds == null || anchor != null) {
+                _roomChatBaselineIds = roomChatBaselineIds(
+                  ordered,
+                  sessionStart: sessionStart,
+                  ownUid: authUid ?? '',
+                );
+                _roomChatBaselineAnchored = anchor != null;
+              }
             }
             if (fromServer && !_entranceBaselineDone) {
               _entranceBaselineDone = true;
@@ -3906,6 +3947,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       _pendingRoomChat.clear();
       _localSentRoomMessageIds.clear();
       _roomChatBaselineIds = null;
+      _roomChatBaselineAnchored = false;
       _roomChatSessionStart = null;
       _lastRawMembers = [];
       _memberSeatFirstSeen.clear();

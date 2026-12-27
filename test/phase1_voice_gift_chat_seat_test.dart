@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:zomeo/models/chat_message.dart';
+import 'package:zomeo/providers/app_state.dart';
 
 String read(String path) => File(path).readAsStringSync();
 
@@ -71,6 +73,67 @@ void main() {
       final state = read('lib/providers/app_state.dart');
       expect(state, contains('_giftQuotaBlockedUntil'));
       expect(state, contains('Today’s service limit'));
+    });
+  });
+
+  group('Phase 1 room chat', () {
+    test('baseline refines when entrance lands after first snapshot', () {
+      final t = DateTime(2026, 12, 27, 23, 0);
+      ChatMessage msg(String id, int serverSeconds) => ChatMessage(
+        id: id,
+        senderUid: 'other',
+        sender: 'Farhan',
+        text: id,
+        createdAt: t.add(Duration(seconds: serverSeconds)),
+      );
+      // Phone clock 10 minutes ahead of server: sessionStart t,
+      // server entry moment t-600. A message sent 5s after entry
+      // (server t-595) is in the first snapshot, entrance is not.
+      final firstSnapshot = [msg('old', -660), msg('during-join', -595)];
+      final provisional = AppState.roomChatBaselineIds(
+        firstSnapshot,
+        sessionStart: t,
+        ownUid: 'me',
+      );
+      // Provisional phone-clock baseline would hide it...
+      expect(provisional, contains('during-join'));
+      expect(
+        AppState.roomChatEntranceAnchor(
+          firstSnapshot,
+          sessionStart: t,
+          ownUid: 'me',
+        ),
+        isNull,
+      );
+      // ...until the entrance lands and the baseline refines.
+      final entrance = ChatMessage(
+        id: 'entrance_me_${t.add(const Duration(seconds: 1)).millisecondsSinceEpoch}',
+        senderUid: 'me',
+        sender: 'Haroon',
+        text: 'Haroon entered the room',
+        isSystem: true,
+        isEntrance: true,
+        createdAt: t.add(const Duration(seconds: -599)),
+      );
+      final refined = AppState.roomChatBaselineIds(
+        [...firstSnapshot, entrance],
+        sessionStart: t,
+        ownUid: 'me',
+      );
+      expect(refined, {'old'});
+      final state = read('lib/providers/app_state.dart');
+      expect(state, contains('_roomChatBaselineAnchored'));
+    });
+
+    test('entrance and chat identity survive a tags denial', () {
+      final room = read('lib/services/room_service.dart');
+      expect(room, contains("mirrored['senderTags'] = storedData['tags']"));
+      // Entrance goes through the repair path, not a silent set.
+      expect(room, contains("messageId: 'entrance_"));
+      expect(room, contains('_writeMessageWithRepair('));
+      // Image messages carry the photo url to the receiver.
+      final state = read('lib/providers/app_state.dart');
+      expect(state, contains("imageUrl: data['imageUrl']"));
     });
   });
 }

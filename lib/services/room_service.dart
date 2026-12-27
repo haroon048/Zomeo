@@ -822,31 +822,37 @@ class RoomService {
         // Unique id per join: re-entering must create a new entrance
         // message so the entry effect plays again for everyone.
         final stamp = DateTime.now().millisecondsSinceEpoch;
+        // Through the same repair path as chat: a direct set that
+        // was denied (stored-tags mismatch) silently lost the
+        // entrance, so the other phone never played the entry
+        // effect and this phone's chat baseline never anchored.
         unawaited(
-          roomRef
-              .collection('messages')
-              .doc('entrance_${profile.uid}_$stamp')
-              .set({
-                'senderUid': profile.uid,
-                'senderName': Phase2Service.safeName(profile.nickname),
-                'senderCountry': _messageCountry(profile.country),
-                'senderLevel': profile.level.clamp(1, 100),
-                'text':
-                    '${Phase2Service.safeName(profile.nickname)} entered the room',
-                'type': 'entrance',
-                'equippedFrameId': safeEquippedId(profile.equippedFrameId),
-                'equippedMicWaveId': safeEquippedId(profile.equippedMicWaveId),
-                'equippedVehicleId': safeEquippedId(profile.equippedVehicleId),
-                'equippedEntryId': safeEquippedId(profile.equippedEntryId),
-                'vipTier': profile.vipTier.clamp(0, 8),
-                'svipTier': profile.svipTier.clamp(0, 5),
-                'goldenId': profile.goldenId,
-                'senderTags': rulesTags(profile.tags),
-                'senderZomeoId': profile.zomeoId,
-                'avatarUrl': Phase2Service.safeAvatarUrl(profile.avatarUrl),
-                'createdAt': FieldValue.serverTimestamp(),
-              })
-              .catchError((_) {}),
+          _writeMessageWithRepair(
+            roomId: room.id,
+            sender: profile,
+            hostUid: room.hostUid,
+            messageId: 'entrance_${profile.uid}_$stamp',
+            data: {
+              'senderUid': profile.uid,
+              'senderName': Phase2Service.safeName(profile.nickname),
+              'senderCountry': _messageCountry(profile.country),
+              'senderLevel': profile.level.clamp(1, 100),
+              'text':
+                  '${Phase2Service.safeName(profile.nickname)} entered the room',
+              'type': 'entrance',
+              'equippedFrameId': safeEquippedId(profile.equippedFrameId),
+              'equippedMicWaveId': safeEquippedId(profile.equippedMicWaveId),
+              'equippedVehicleId': safeEquippedId(profile.equippedVehicleId),
+              'equippedEntryId': safeEquippedId(profile.equippedEntryId),
+              'vipTier': profile.vipTier.clamp(0, 8),
+              'svipTier': profile.svipTier.clamp(0, 5),
+              'goldenId': profile.goldenId,
+              'senderTags': rulesTags(profile.tags),
+              'senderZomeoId': profile.zomeoId,
+              'avatarUrl': Phase2Service.safeAvatarUrl(profile.avatarUrl),
+              'createdAt': FieldValue.serverTimestamp(),
+            },
+          ).catchError((_) {}),
         );
       } catch (_) {}
     }
@@ -1420,9 +1426,9 @@ class RoomService {
     bool chatMessage = false,
   }) async {
     final messages = _rooms.doc(roomId).collection('messages');
-    Future<void> write() => messageId.isEmpty
-        ? messages.add(data)
-        : messages.doc(messageId).set(data);
+    Future<void> write([Map<String, dynamic>? payload]) => messageId.isEmpty
+        ? messages.add(payload ?? data)
+        : messages.doc(messageId).set(payload ?? data);
     // Write first, repair only on denial. The old path read the
     // member doc before EVERY message (a round-trip + a quota read
     // per message) even though presence/heartbeat already keeps it
@@ -1467,6 +1473,31 @@ class RoomService {
         await write();
       } on FirebaseException catch (error2) {
         if (error2.code != 'permission-denied') rethrow;
+        // Rules require senderTags to equal the stored profile doc
+        // tags exactly; the in-memory profile can carry auto-added
+        // tags or a different order. Mirror the stored tags (one
+        // read, failure path only, so send latency is unchanged)
+        // and retry with frame/DP/tags/reply intact, instead of
+        // stripping the sender identity off the message.
+        try {
+          final stored = await firestore
+              .collection('users')
+              .doc(sender.uid)
+              .get();
+          final storedData = stored.data();
+          if (storedData != null && data.containsKey('senderTags')) {
+            final mirrored = Map<String, dynamic>.from(data);
+            if (storedData.containsKey('tags')) {
+              mirrored['senderTags'] = storedData['tags'];
+            } else {
+              mirrored['senderTags'] = <String>[];
+            }
+            await write(mirrored);
+            return;
+          }
+        } on FirebaseException catch (error3) {
+          if (error3.code != 'permission-denied') rethrow;
+        } catch (_) {}
         // Older published rules may not know the golden-ID fields
         // yet; the message itself must still go through.
         final stripped = Map<String, dynamic>.from(data)
