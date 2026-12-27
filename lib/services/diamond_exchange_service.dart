@@ -398,7 +398,10 @@ class DiamondExchangeService {
       if (ownerFee > 0) {
         transaction.set(ownerWalletRef, {
           'uid': ownerUid,
-          'balanceCoins': FieldValue.increment(ownerFee),
+          // Withdraw-fee commission is pending too: it becomes
+          // claimable only after monthly settlement.
+          'balanceCoins': FieldValue.increment(0),
+          'pendingCoins': FieldValue.increment(ownerFee),
           'totalEarnedCoins': FieldValue.increment(ownerFee),
           'lastTransactionId': requestRef.id,
           'updatedAt': FieldValue.serverTimestamp(),

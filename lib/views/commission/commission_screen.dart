@@ -9,6 +9,8 @@ import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/pro_widgets.dart';
 import '../../widgets/app_popup.dart';
+import '../../widgets/settlement_card.dart';
+import '../admin/panel_content_cards.dart';
 
 /// Commission wallet, history, monthly target and (Owner only)
 /// commission settings. Every role sees only its own wallet and
@@ -85,6 +87,8 @@ class _CommissionScreenState extends State<CommissionScreen> {
                       const SizedBox(height: 12),
                       _targetCard(state, settings, role, profile.uid),
                       const SizedBox(height: 12),
+                      SettlementCard(canRun: canManage),
+                      const SizedBox(height: 12),
                       _splitCard(state, settings),
                       if (canManage) ...[
                         const SizedBox(height: 12),
@@ -97,6 +101,10 @@ class _CommissionScreenState extends State<CommissionScreen> {
                         ),
                         const SizedBox(height: 12),
                         CommissionSettingsCard(service: _service),
+                        const SizedBox(height: 12),
+                        GiftCreationCard(canCreate: state.isGlobalManager),
+                        const SizedBox(height: 12),
+                        HomeBannerCard(canCreate: state.isGlobalManager),
                       ],
                       const SizedBox(height: 18),
                       Text('Commission History', style: AppTheme.display(17)),
@@ -128,6 +136,7 @@ class _CommissionScreenState extends State<CommissionScreen> {
       builder: (context, snap) {
         final wallet = snap.data;
         final balance = wallet?.balanceCoins ?? 0;
+        final pending = wallet?.pendingCoins ?? 0;
         return ProCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -152,6 +161,13 @@ class _CommissionScreenState extends State<CommissionScreen> {
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Valid diamonds (claim ho sakte hain) • '
+                'Pending: ${state.formatNumber(pending)} diamonds '
+                '(monthly settlement ke baad valid)',
+                style: AppTheme.body(12, weight: FontWeight.w700),
               ),
               const SizedBox(height: 6),
               Text(
@@ -200,7 +216,7 @@ class _CommissionScreenState extends State<CommissionScreen> {
     String role,
     String uid,
   ) {
-    final target = CommissionPlan.monthlyTargetsUsd[role];
+    final target = settings.targetFor(role);
     if (target == null) {
       return ProCard(
         child: Text(
@@ -460,6 +476,7 @@ class CommissionSettingsCard extends StatefulWidget {
 class _CommissionSettingsCardState extends State<CommissionSettingsCard> {
   final Map<String, TextEditingController> _percentCtrls = {};
   final Map<String, TextEditingController> _bonusCtrls = {};
+  final Map<String, TextEditingController> _targetCtrls = {};
   final TextEditingController _feeCtrl = TextEditingController();
   final TextEditingController _ownerUidCtrl = TextEditingController();
   final TextEditingController _rateCtrl = TextEditingController();
@@ -481,6 +498,9 @@ class _CommissionSettingsCardState extends State<CommissionSettingsCard> {
     for (final c in _bonusCtrls.values) {
       c.dispose();
     }
+    for (final c in _targetCtrls.values) {
+      c.dispose();
+    }
     _feeCtrl.dispose();
     _ownerUidCtrl.dispose();
     _rateCtrl.dispose();
@@ -499,6 +519,9 @@ class _CommissionSettingsCardState extends State<CommissionSettingsCard> {
     for (final role in CommissionPlan.monthlyTargetsUsd.keys) {
       _bonusCtrls[role] = TextEditingController(
         text: '${settings.bonusFor(role)}',
+      );
+      _targetCtrls[role] = TextEditingController(
+        text: '${settings.targetFor(role) ?? 0}',
       );
     }
     _feeCtrl.text = '${settings.withdrawFeePercent}';
@@ -607,6 +630,43 @@ class _CommissionSettingsCardState extends State<CommissionSettingsCard> {
                 ),
               ),
               const SizedBox(height: 14),
+              Text('Monthly Settlement Targets (USD)',
+                  style: AppTheme.display(15)),
+              const SizedBox(height: 4),
+              Text(
+                'Pending diamonds tab valid hote hain jab ye target '
+                'complete ho. BD/Owner ka target policy mein nahi '
+                'diya gaya, is liye un ka settlement bina target '
+                'gate ke valid hota hai.',
+                style: AppTheme.body(12, color: AppTheme.muted),
+              ),
+              const SizedBox(height: 10),
+              for (final role in CommissionPlan.monthlyTargetsUsd.keys)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${CommissionPlan.labelForRole(role)} target',
+                          style: AppTheme.body(13, weight: FontWeight.w700),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 110,
+                        child: TextField(
+                          controller: _targetCtrls[role],
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            prefixText: '\$',
+                            isDense: true,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 6),
               Text('Monthly Target Bonus (USD)', style: AppTheme.display(15)),
               const SizedBox(height: 4),
               Text(
@@ -721,6 +781,12 @@ class _CommissionSettingsCardState extends State<CommissionSettingsCard> {
           bonusUsd: {
             for (final role in CommissionPlan.monthlyTargetsUsd.keys)
               role: int.tryParse(_bonusCtrls[role]?.text.trim() ?? '') ?? 0,
+          },
+          targetsUsd: {
+            for (final role in CommissionPlan.monthlyTargetsUsd.keys)
+              role:
+                  int.tryParse(_targetCtrls[role]?.text.trim() ?? '') ??
+                  CommissionPlan.monthlyTargetsUsd[role]!,
           },
           ownerUid: _ownerUidCtrl.text.trim(),
           withdrawFeePercent: int.tryParse(_feeCtrl.text.trim()) ?? 5,

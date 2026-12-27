@@ -43,8 +43,11 @@ class WithdrawScreen extends StatelessWidget {
               const SizedBox(height: 10),
               Center(
                 child: Text(
-                  'Your Diamonds: ${state.formatNumber(state.beans)}'
-                  '  •  ${DollarMath.usdFromBeans(state.beans)}',
+                  'Your valid Diamonds: ${state.formatNumber(state.beans)}'
+                  '  •  ${DollarMath.usdFromBeans(state.beans)}'
+                  '\nPending: ${state.formatNumber(state.pendingBeans)} '
+                  'diamonds (monthly settlement ke baad withdraw '
+                  'ho sakenge)',
                   style: AppTheme.body(
                     13,
                     weight: FontWeight.w800,

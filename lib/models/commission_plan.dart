@@ -113,6 +113,24 @@ class CommissionPlan {
     };
   }
 
+  /// Editable monthly settlement targets (USD). Rules only
+  /// accept an integer stored value, so anything else falls
+  /// back to the client-spec default here exactly like rules.
+  /// BD and Owner have no supplied target: they are absent on
+  /// purpose and settlement validates them without a target
+  /// instead of trapping their diamonds in pending forever.
+  static Map<String, int> cleanTargetsUsd(Object? raw) {
+    final map = raw is Map ? raw : const {};
+    return {
+      for (final role in monthlyTargetsUsd.keys)
+        role: map[role] is int &&
+                (map[role] as int) >= 0 &&
+                (map[role] as int) <= 1000000
+            ? map[role] as int
+            : monthlyTargetsUsd[role]!,
+    };
+  }
+
   static int _intValue(Object? value, int fallback) {
     if (value is num) return value.toInt();
     return int.tryParse('$value') ?? fallback;
@@ -154,6 +172,9 @@ class CommissionPlan {
 class CommissionSettings {
   final Map<String, int> percents;
   final Map<String, int> bonusUsd;
+
+  /// Monthly settlement target per role in USD (editable).
+  final Map<String, int> targetsUsd;
   final String ownerUid;
   final int withdrawFeePercent;
   final String updatedBy;
@@ -167,6 +188,7 @@ class CommissionSettings {
   const CommissionSettings({
     this.percents = CommissionPlan.defaultPercents,
     this.bonusUsd = const {},
+    this.targetsUsd = CommissionPlan.monthlyTargetsUsd,
     this.ownerUid = '',
     this.withdrawFeePercent = CommissionPlan.defaultWithdrawFeePercent,
     this.updatedBy = '',
@@ -187,6 +209,7 @@ class CommissionSettings {
     return CommissionSettings(
       percents: CommissionPlan.cleanPercents(data['percents']),
       bonusUsd: CommissionPlan.cleanBonusUsd(data['bonusUsd']),
+      targetsUsd: CommissionPlan.cleanTargetsUsd(data['targetsUsd']),
       ownerUid: data['ownerUid'] is String ? data['ownerUid'] as String : '',
       withdrawFeePercent: feeValue != null && feeValue >= 0 && feeValue <= 20
           ? feeValue
@@ -207,6 +230,10 @@ class CommissionSettings {
       for (final role in CommissionPlan.monthlyTargetsUsd.keys)
         role: bonusUsd[role] ?? 0,
     },
+    'targetsUsd': {
+      for (final role in CommissionPlan.monthlyTargetsUsd.keys)
+        role: targetsUsd[role] ?? CommissionPlan.monthlyTargetsUsd[role]!,
+    },
     'ownerUid': ownerUid,
     'withdrawFeePercent': withdrawFeePercent,
     'updatedBy': updatedBy,
@@ -220,13 +247,28 @@ class CommissionSettings {
   int bonusFor(String role) =>
       bonusUsd[CommissionPlan.normalizeRole(role)] ?? 0;
 
+  /// Settlement target for [role], or null when the policy has
+  /// no target for it (Owner/BD): no target means settlement
+  /// validates pending diamonds without a target gate.
+  int? targetFor(String role) =>
+      targetsUsd[CommissionPlan.normalizeRole(role)] ??
+      CommissionPlan.monthlyTargetsUsd[CommissionPlan.normalizeRole(role)];
+
   String get effectiveOwnerUid =>
       ownerUid.length >= 5 ? ownerUid : CommissionPlan.ownerPoolUid;
 }
 
 class CommissionWallet {
   final String uid;
+
+  /// Valid (settled) commission diamonds: only these can be
+  /// claimed. Legacy balances stay here, so no old diamonds
+  /// disappear when pending/valid starts.
   final int balanceCoins;
+
+  /// Pending commission diamonds waiting for monthly
+  /// settlement. New gift/withdraw-fee commission lands here.
+  final int pendingCoins;
   final int totalEarnedCoins;
   final int totalClaimedCoins;
   final String lastTransactionId;
@@ -234,6 +276,7 @@ class CommissionWallet {
   const CommissionWallet({
     required this.uid,
     this.balanceCoins = 0,
+    this.pendingCoins = 0,
     this.totalEarnedCoins = 0,
     this.totalClaimedCoins = 0,
     this.lastTransactionId = '',
@@ -244,6 +287,7 @@ class CommissionWallet {
     return CommissionWallet(
       uid: uid,
       balanceCoins: value('balanceCoins'),
+      pendingCoins: value('pendingCoins'),
       totalEarnedCoins: value('totalEarnedCoins'),
       totalClaimedCoins: value('totalClaimedCoins'),
       lastTransactionId: data['lastTransactionId'] is String

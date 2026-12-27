@@ -231,7 +231,7 @@ void main() {
     // Coin Seller portal or Owner commission wallet, so a read
     // here would permission-deny every withdrawal.
     expect(service, contains("'coins': FieldValue.increment(coins)"));
-    expect(service, contains("'balanceCoins': FieldValue.increment(ownerFee)"));
+    expect(service, contains("'pendingCoins': FieldValue.increment(ownerFee)"));
     expect(service, isNot(contains('transaction.get(sellerWalletRef)')));
     expect(service, isNot(contains('transaction.get(ownerWalletRef)')));
   });

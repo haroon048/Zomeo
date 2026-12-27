@@ -88,6 +88,14 @@ class CommissionService {
         'Withdraw fee must be between 0% and 20%.',
       );
     }
+    for (final entry in settings.targetsUsd.entries) {
+      if (entry.value < 0 || entry.value > 1000000) {
+        throw CommissionException(
+          '${CommissionPlan.labelForRole(entry.key)} monthly target '
+          'must be between \$0 and \$1,000,000.',
+        );
+      }
+    }
     for (final entry in settings.bonusUsd.entries) {
       if (entry.value < 0 || entry.value > 100000) {
         throw CommissionException(
@@ -329,7 +337,14 @@ class CommissionService {
 
       final balance = stored(commission.data(), 'balanceCoins');
       if (balance <= 0) {
-        throw const CommissionException('No commission to claim yet.');
+        // Only valid (settled) commission can be claimed.
+        final pending = stored(commission.data(), 'pendingCoins');
+        throw CommissionException(
+          pending > 0
+              ? 'No valid commission yet. $pending diamonds are '
+                    'pending monthly settlement.'
+              : 'No commission to claim yet.',
+        );
       }
       claimed = balance;
       final totalClaimed = stored(commission.data(), 'totalClaimedCoins');

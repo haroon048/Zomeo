@@ -4,7 +4,13 @@ class WalletModel {
   final String country;
   final int level;
   final int coins;
+
+  /// Valid (settled) diamonds: only these can be withdrawn or
+  /// exchanged. Legacy balances stay here (migration safe).
   final int beans;
+
+  /// Pending host diamonds waiting for monthly settlement.
+  final int pendingBeans;
   final int totalGiftSent;
   final int totalGiftReceived;
   final String lastDailyCheckInDate;
@@ -17,6 +23,7 @@ class WalletModel {
     required this.level,
     required this.coins,
     required this.beans,
+    this.pendingBeans = 0,
     required this.totalGiftSent,
     required this.totalGiftReceived,
     required this.lastDailyCheckInDate,
@@ -26,6 +33,7 @@ class WalletModel {
   WalletModel copyWith({
     int? coins,
     int? beans,
+    int? pendingBeans,
     int? totalGiftSent,
     int? totalGiftReceived,
   }) {
@@ -36,6 +44,7 @@ class WalletModel {
       level: level,
       coins: coins ?? this.coins,
       beans: beans ?? this.beans,
+      pendingBeans: pendingBeans ?? this.pendingBeans,
       totalGiftSent: totalGiftSent ?? this.totalGiftSent,
       totalGiftReceived: totalGiftReceived ?? this.totalGiftReceived,
       lastDailyCheckInDate: lastDailyCheckInDate,
@@ -66,6 +75,7 @@ class WalletModel {
       level: amount('level') == 0 ? 1 : amount('level'),
       coins: amount('coins'),
       beans: amount('beans'),
+      pendingBeans: amount('pendingBeans'),
       totalGiftSent: amount('totalGiftSent'),
       totalGiftReceived: amount('totalGiftReceived'),
       lastDailyCheckInDate: text('lastDailyCheckInDate', ''),

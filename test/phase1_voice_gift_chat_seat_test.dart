@@ -64,7 +64,7 @@ void main() {
     test('gift transaction deducts, credits host, splits commission', () {
       final economy = read('lib/services/economy_service.dart');
       expect(economy, contains("'coins': senderCoins - total + rebate"));
-      expect(economy, contains("'beans': _intValue(recipientWallet"));
+      expect(economy, contains("['pendingBeans']) + beans"));
       expect(economy, contains('commissionEntries'));
       expect(economy, contains('commissionWallets'));
       expect(economy, contains("'totalGiftSent':"));

@@ -113,7 +113,11 @@ class EconomyService {
       'country': clip(profile.country, 40),
       'level': profile.level.clamp(0, 100),
       'coins': coins,
-      'beans': beans,
+      // Host gift diamonds start pending; valid beans stay 0
+      // on a fresh wallet until monthly settlement. The
+      // [beans] argument is that pending amount.
+      'beans': 0,
+      'pendingBeans': beans,
       'totalGiftSent': totalGiftSent,
       'totalGiftReceived': totalGiftReceived,
       'lastDailyCheckInDate': '',
@@ -391,7 +395,48 @@ class EconomyService {
     final catalogGift = EconomyCatalog.giftById(gift.id) ?? gift;
     var effectiveGift = catalogGift;
     var giftConfig = knownConfig ?? const AppConfig();
-    try {
+    if (gift.isCustom) {
+      // Custom gift: price/name/media come fresh from its live
+      // document, exactly what the rules validate against. A
+      // hidden/deleted gift cannot be sent any more.
+      final snap = await firestore
+          .collection('customGifts')
+          .doc(gift.id)
+          .get();
+      final data = snap.data();
+      if (!snap.exists || data == null || data['enabled'] == false) {
+        throw const EconomyException(
+          'This gift is not available right now. Please choose another gift.',
+        );
+      }
+      effectiveGift = GiftModel(
+        id: gift.id,
+        name: data['name'] is String ? data['name'] as String : gift.name,
+        icon: 'gift',
+        price: data['price'] is num
+            ? (data['price'] as num).toInt()
+            : gift.price,
+        category: data['category'] is String
+            ? data['category'] as String
+            : gift.category,
+        badge: 'New',
+        mediaUrl: data['mediaUrl'] is String
+            ? data['mediaUrl'] as String
+            : gift.mediaUrl,
+        mediaType: data['mediaType'] is String
+            ? data['mediaType'] as String
+            : gift.mediaType,
+        animation: data['animation'] is String
+            ? data['animation'] as String
+            : gift.animation,
+        isCustom: true,
+      );
+      if (effectiveGift.price < 10) {
+        throw const EconomyException(
+          'This gift is not available right now. Please choose another gift.',
+        );
+      }
+    } else try {
       // AppState already streams appConfig/global live, so the
       // caller passes it in and Send pays no extra read for it.
       final config =
@@ -661,7 +706,8 @@ class EconomyService {
         // branch for exactly this shape.
         transaction.update(senderWalletRef, {
           'coins': senderCoins - total + rebate,
-          'beans': _intValue(senderWallet.data()?['beans']) + beans,
+          'pendingBeans':
+              _intValue(senderWallet.data()?['pendingBeans']) + beans,
           'totalGiftSent':
               _intValue(senderWallet.data()?['totalGiftSent']) + total,
           'totalGiftReceived':
@@ -680,7 +726,10 @@ class EconomyService {
       }
       if (!isSelfGift && recipientWallet.exists) {
         transaction.update(recipientWalletRef, {
-          'beans': _intValue(recipientWallet.data()?['beans']) + beans,
+          // Pending until monthly settlement; valid beans are
+          // untouched so withdraw/exchange only use settled.
+          'pendingBeans':
+              _intValue(recipientWallet.data()?['pendingBeans']) + beans,
           'totalGiftReceived':
               _intValue(recipientWallet.data()?['totalGiftReceived']) + total,
           'lastTransactionId': giftId,
@@ -742,7 +791,11 @@ class EconomyService {
         // permission-deny the whole gift for a normal sender.
         transaction.set(firestore.collection('commissionWallets').doc(uid), {
           'uid': uid,
-          'balanceCoins': FieldValue.increment(amount),
+          // Pending until monthly settlement; the valid
+          // balanceCoins is not touched by a new gift, so old
+          // settled commission stays claimable exactly as before.
+          'balanceCoins': FieldValue.increment(0),
+          'pendingCoins': FieldValue.increment(amount),
           'totalEarnedCoins': FieldValue.increment(amount),
           'totalClaimedCoins': FieldValue.increment(0),
           'lastTransactionId': giftId,
@@ -817,6 +870,12 @@ class EconomyService {
           'recipientName': recipientDisplayName,
           'giftName': gift.name,
           'giftQuantity': quantity,
+          // Custom-gift media snapshot: old history keeps its
+          // art even after the gift is hidden or deleted.
+          if (gift.isCustom) 'giftId': gift.id,
+          if (gift.isCustom) 'giftMediaUrl': gift.mediaUrl,
+          if (gift.isCustom) 'giftMediaType': gift.mediaType,
+          if (gift.isCustom) 'giftAnimation': gift.animation,
           // Message text is capped at 500 by rules: a very long
           // legacy nickname in the line denied the whole gift.
           // Only the chat line clips the name; recipientUid/name

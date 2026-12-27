@@ -12,6 +12,7 @@ import '../models/app_user.dart';
 import '../models/room_model.dart';
 import '../models/gift_model.dart';
 import '../models/global_gift_banner.dart';
+import '../models/panel_content.dart';
 import '../models/chat_message.dart';
 import '../models/equipped_id.dart';
 import '../models/transaction_model.dart';
@@ -34,6 +35,7 @@ import '../services/hybrid_voice_service.dart';
 import '../services/voice_service.dart';
 import '../services/room_music_service.dart';
 import '../services/economy_service.dart';
+import '../services/panel_content_service.dart';
 import '../services/phase5_service.dart';
 import '../services/push_service.dart';
 import '../services/host_stats_service.dart';
@@ -1218,6 +1220,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _profileSub;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _globalGiftBannerSub;
   List<GlobalGiftBanner> globalGiftBanners = [];
+  StreamSubscription<List<CustomGift>>? _customGiftsSub;
+
+  /// Live custom gifts from the Global Manager Panel. A gift
+  /// confirmed in the panel appears in the room gift bar on
+  /// every phone without an app update; hide/delete removes it.
+  List<CustomGift> customGifts = [];
   DateTime? _lastGlobalBannerAt;
 
   /// Latest fresh big-gift banner for the room-top marquee.
@@ -1248,7 +1256,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     return available < 0 ? 0 : available;
   }
 
+  /// Valid (settled) diamonds only: withdraw/exchange use this.
   int get beans => wallet?.beans ?? 0;
+
+  /// Pending host diamonds waiting for monthly settlement.
+  int get pendingBeans => wallet?.pendingBeans ?? 0;
   int get xp => effectiveTotalGiftSent + effectiveTotalGiftReceived;
 
   /// Lifetime gift Exp including gifts still in flight. The wallet
@@ -1509,8 +1521,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   final List<RoomModel> myRooms = [];
 
   /// Gifts for the gift panel: panel OFF gifts removed and panel
-  /// prices applied, straight from appConfig.
-  List<GiftModel> get gifts => appConfig.visibleGifts(EconomyCatalog.gifts);
+  /// prices applied, plus live custom gifts (enabled only).
+  List<GiftModel> get gifts => [
+    ...appConfig.visibleGifts(EconomyCatalog.gifts),
+    for (final gift in customGifts)
+      if (gift.enabled) gift.toGift(),
+  ];
   List<TransactionModel> get transactions => ledgerEntries
       .map(
         (entry) => TransactionModel(
@@ -2282,6 +2298,16 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
             // Banner is best-effort until rules are published.
           },
         );
+    _customGiftsSub?.cancel();
+    _customGiftsSub = PanelContentService().customGiftsStream().listen(
+      (gifts) {
+        customGifts = gifts;
+        notifyListeners();
+      },
+      onError: (Object error) {
+        // Custom gifts are best-effort until rules publish.
+      },
+    );
     _adminSub?.cancel();
     _moderationSub?.cancel();
     _configSub?.cancel();
@@ -2400,6 +2426,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _inventorySub?.cancel();
     _profileSub?.cancel();
     _globalGiftBannerSub?.cancel();
+    _customGiftsSub?.cancel();
     _adminSub?.cancel();
     _configSub?.cancel();
     _moderationSub?.cancel();
@@ -2914,6 +2941,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
                 giftName: data['giftName'] as String? ?? '',
                 giftQuantity: ((data['giftQuantity'] as num?)?.toInt() ?? 0)
                     .clamp(0, 100000),
+                giftId: data['giftId'] as String? ?? '',
+                giftMediaUrl: data['giftMediaUrl'] as String? ?? '',
+                giftMediaType: data['giftMediaType'] as String? ?? '',
+                giftAnimation: data['giftAnimation'] as String? ?? 'none',
                 replyToId: data['replyToId'] as String? ?? '',
                 replyToSender: data['replyToSender'] as String? ?? '',
                 replyToText: data['replyToText'] as String? ?? '',

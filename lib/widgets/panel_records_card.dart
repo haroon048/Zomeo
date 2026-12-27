@@ -153,10 +153,19 @@ class PanelRecordsCard extends StatelessWidget {
         ),
         StreamBuilder<CommissionWallet?>(
           stream: service.walletStream(uid),
-          builder: (context, snap) => _row(
-            state,
-            'Commission wallet (claim = diamonds)',
-            '${state.formatNumber(snap.data?.balanceCoins ?? 0)} diamonds',
+          builder: (context, snap) => Column(
+            children: [
+              _row(
+                state,
+                'Valid diamonds (claim ho sakte hain)',
+                '${state.formatNumber(snap.data?.balanceCoins ?? 0)} diamonds',
+              ),
+              _row(
+                state,
+                'Pending diamonds (settlement ke baad valid)',
+                '${state.formatNumber(snap.data?.pendingCoins ?? 0)} diamonds',
+              ),
+            ],
           ),
         ),
       ],

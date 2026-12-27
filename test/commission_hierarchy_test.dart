@@ -122,7 +122,7 @@ void main() {
     // A normal sender cannot read other users' admin role docs
     // or commission wallets; reading either denied the gift.
     expect(economy, isNot(contains("collection('adminUsers')")));
-    expect(economy, contains("'balanceCoins': FieldValue.increment(amount)"));
+    expect(economy, contains("'pendingCoins': FieldValue.increment(amount)"));
     expect(economy, contains("tags.contains('Global Manager')"));
     final rules = File('firestore.rules').readAsStringSync();
     // Rules classify by exact tag and walk the same parents.

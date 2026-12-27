@@ -190,8 +190,12 @@ class _WalletScreenState extends State<WalletScreen> {
                         ),
                         if (!gold)
                           Text(
-                            'Diamonds are your gift earnings (beans) • '
-                            '${DollarMath.usdFromBeans(state.beans)} salary value.',
+                            'Valid diamonds (withdraw/exchange ho sakte '
+                            'hain) • '
+                            '${DollarMath.usdFromBeans(state.beans)} salary '
+                            'value. Pending: '
+                            '${state.formatNumber(state.pendingBeans)} '
+                            'diamonds (monthly settlement ke baad valid).',
                             style: AppTheme.body(
                               11.5,
                               weight: FontWeight.w600,

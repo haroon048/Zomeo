@@ -53,7 +53,7 @@ void main() {
     // A normal user cannot read the Coin Seller / Owner wallets,
     // so withdraw must credit them with increments, not reads.
     expect(service, contains("'coins': FieldValue.increment(coins)"));
-    expect(service, contains("'balanceCoins': FieldValue.increment(ownerFee)"));
+    expect(service, contains("'pendingCoins': FieldValue.increment(ownerFee)"));
     expect(service, isNot(contains('transaction.get(sellerWalletRef)')));
     expect(service, isNot(contains('transaction.get(ownerWalletRef)')));
     // Identity fields mirror stored types exactly like rules.
