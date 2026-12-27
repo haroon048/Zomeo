@@ -481,6 +481,8 @@ class _CoinSellerConfirmSheetState extends State<_CoinSellerConfirmSheet> {
   int _feePercent = CommissionPlan.defaultWithdrawFeePercent;
   bool _searching = false;
   bool _sending = false;
+  String? _withdrawKey;
+  String? _withdrawIntent;
 
   set _message(String? value) {
     if (value != null && value.trim().isNotEmpty && mounted) {
@@ -544,7 +546,7 @@ class _CoinSellerConfirmSheetState extends State<_CoinSellerConfirmSheet> {
             'Package: ${state.formatNumber(widget.diamonds)} diamonds '
             '(\$$usd). Owner fee $_feePercent%: '
             '${state.formatNumber(fee)} diamonds '
-            '(${DollarMath.usdFromBeans(fee)}). You receive net '
+            '(${DollarMath.usdFromBeans(fee)}). Net after fee: '
             '${state.formatNumber(net)} diamonds '
             '(${DollarMath.usdFromBeans(net)}), so the Coin Seller '
             'receives ${state.formatNumber(coins)} coins in the '
@@ -737,13 +739,23 @@ class _CoinSellerConfirmSheetState extends State<_CoinSellerConfirmSheet> {
       setState(() => _message = error);
       return;
     }
+    final intent = '${seller.uid}|${widget.diamonds}';
+    if (_withdrawIntent != intent) {
+      _withdrawIntent = intent;
+      _withdrawKey =
+          'withdraw_${widget.profile.uid}_'
+          '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
+    }
     setState(() => _sending = true);
     try {
       await _service.withdrawPackage(
         profile: widget.profile,
         coinSeller: seller,
         diamonds: widget.diamonds,
+        idempotencyKey: _withdrawKey,
       );
+      _withdrawKey = null;
+      _withdrawIntent = null;
       if (!mounted) return;
       Navigator.of(context).pop();
       AppPopup.success(

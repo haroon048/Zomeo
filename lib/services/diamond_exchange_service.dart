@@ -186,6 +186,7 @@ class DiamondExchangeService {
     required UserProfile profile,
     required UserProfile coinSeller,
     required int diamonds,
+    String? idempotencyKey,
   }) async {
     if (!isWithdrawPackage(diamonds)) {
       throw const DiamondExchangeException(
@@ -199,7 +200,12 @@ class DiamondExchangeService {
       );
     }
     var coins = sellerCoinsForWithdraw(diamonds);
-    final requestRef = firestore.collection('withdrawalRequests').doc();
+    // One confirm intent = one withdrawal: a double-tap or
+    // timeout retry with the same key returns the completed
+    // record instead of deducting diamonds twice.
+    final requestRef = (idempotencyKey == null || idempotencyKey.isEmpty)
+        ? firestore.collection('withdrawalRequests').doc()
+        : firestore.collection('withdrawalRequests').doc(idempotencyKey);
     final walletRef = firestore.collection('wallets').doc(profile.uid);
     final ledgerRef = firestore.collection('walletLedger').doc(requestRef.id);
     final sellerWalletRef = firestore
@@ -214,6 +220,20 @@ class DiamondExchangeService {
         .collection('items')
         .doc(requestRef.id);
     await firestore.runTransaction((transaction) async {
+      final existingRequest = await transaction.get(requestRef);
+      if (existingRequest.exists) {
+        final data = existingRequest.data() ?? const {};
+        if (data['uid'] != profile.uid ||
+            _storedInt(data, 'beansAmount') != diamonds ||
+            data['coinSellerUid'] != coinSeller.uid) {
+          throw const DiamondExchangeException(
+            'This withdrawal was already completed with different '
+            'details. Please start a new withdrawal.',
+          );
+        }
+        coins = _storedInt(data, 'coinsAmount');
+        return;
+      }
       final wallet = await transaction.get(walletRef);
       final ownProfile = await transaction.get(
         firestore.collection('users').doc(profile.uid),
@@ -394,13 +414,19 @@ class DiamondExchangeService {
         .collection('users')
         .where(
           'tags',
+          // Same tag variants the Firestore rules accept for a
+          // withdraw Coin Seller, so no valid seller is hidden.
           arrayContainsAny: [
             'Coin Seller',
             'coin seller',
             'COIN SELLER',
+            'Coin seller',
+            'coin Seller',
+            ' Coin Seller ',
             'Coin Seller VIP',
             'coin seller vip',
             'COIN SELLER VIP',
+            ' Coin Seller VIP ',
           ],
         )
         .limit(30)
