@@ -5,7 +5,9 @@ import '../../models/app_user.dart';
 import '../../models/gift_model.dart';
 import '../../models/room_member.dart';
 import '../../providers/app_state.dart';
+import '../../models/commission_plan.dart';
 import '../../services/cloudinary_service.dart';
+import '../../services/commission_service.dart';
 import '../../services/error_text.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/gift_art.dart';
@@ -169,6 +171,45 @@ class _GiftSheetState extends State<GiftSheet> {
                         ],
                       ),
                     ),
+                    // Percentage hisaab live settings se (item 19):
+                    // selected gift ki sending par Host/Agency ko
+                    // kitna banta hai, hardcode kabhi nahi.
+                    if (selected != null)
+                      StreamBuilder<CommissionSettings>(
+                        stream: CommissionService().settingsStream(),
+                        builder: (context, snap) {
+                          final settings =
+                              snap.data ?? const CommissionSettings();
+                          final perRecipient =
+                              selected.price * state.giftQuantity;
+                          final amounts = CommissionPlan.amountsForSending(
+                            perRecipient,
+                            settings.percents,
+                            poolPercent: settings.diamondPoolPercent,
+                          );
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              'Sending ${state.formatNumber(perRecipient)} '
+                              '(diamond pool '
+                              '${state.formatNumber(CommissionPlan.diamondPoolFor(perRecipient, settings.diamondPoolPercent))}): '
+                              'Host ${settings.percentFor('host')}% = '
+                              '${state.formatNumber(amounts['host'] ?? 0)} '
+                              'diamonds • Agency '
+                              '${settings.percentFor('agency')}% = '
+                              '${state.formatNumber(amounts['agency'] ?? 0)} '
+                              'diamonds',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTheme.body(
+                                11.5,
+                                weight: FontWeight.w700,
+                                color: Colors.white70,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
                     if (!widget.personal && seated.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),

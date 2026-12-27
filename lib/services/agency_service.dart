@@ -193,7 +193,7 @@ class AgencyService {
     await batch.commit();
   }
 
-  /// New hierarchy commission (12% default) lands in the agency
+  /// New hierarchy commission lands in the agency
   /// commission wallet at gift time. This summary also returns
   /// the gift coins already covered by commission entries per
   /// host, so legacy 15% salary is only paid on older gifts and
@@ -264,7 +264,7 @@ class AgencyService {
       ),
     );
     var totalClaimed = 0;
-    // New 12% hierarchy commission wallet first.
+    // New hierarchy commission wallet first.
     try {
       totalClaimed += await CommissionService().claim(
         actor: profile,
@@ -332,7 +332,7 @@ class AgencyService {
           (hostWallet.data()?['totalGiftReceived'] as num?)?.toInt() ?? 0;
       // Legacy salary only: gifts already split into the
       // commission wallet are excluded, so the same gift is
-      // never paid at both 12% and the old 15%.
+      // never paid at both the new rate and the old 15%.
       final legacyTotal = totalReceived > commissionGiftCoins
           ? totalReceived - commissionGiftCoins
           : 0;

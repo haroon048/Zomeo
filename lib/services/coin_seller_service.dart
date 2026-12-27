@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../data/economy_catalog.dart';
 import '../models/salary_plan.dart';
+import 'commission_service.dart';
 import '../models/user_profile.dart';
 
 class CoinSellerException implements Exception {
@@ -116,7 +117,7 @@ class CoinSellerWallet {
 /// buyer notification. Coins are never minted here, and the
 /// seller's personal wallet balance never changes in a sale.
 ///
-/// Recharge follows the final policy: 1 Dollar = 40,000 Coins.
+/// Recharge follows the final policy: 1 Dollar = 60,000 Coins.
 /// The Dollar Coin Reward Sheet packs credit base coins +
 /// commission coins and grant their VIP reward automatically.
 /// A Coin Seller may also grant VIP 1 to VIP 4 (30 days).
@@ -168,7 +169,7 @@ class CoinSellerService {
         profile.equippedFrameId == 'coin-seller-frame';
   }
 
-  /// Coins a custom dollar recharge credits: 1 Dollar = 40,000.
+  /// Coins a custom dollar recharge credits: 1 Dollar = 60,000.
   static int coinsForDollars(int dollars) =>
       dollars * DollarMath.coinsPerDollar;
 
@@ -344,36 +345,39 @@ class CoinSellerService {
     required UserProfile buyer,
     required DepositReward pack,
     String? idempotencyKey,
-  }) {
+  }) async {
+    final rate = (await CommissionService().settings()).coinsPerDollar;
+    final base = pack.depositUsd * rate;
     return _recharge(
       seller: seller,
       buyer: buyer,
       depositUsd: pack.depositUsd,
-      baseCoins: pack.baseCoins,
-      commissionCoins: pack.commissionCoins,
+      baseCoins: base,
+      commissionCoins: base ~/ 20,
       vipTier: pack.vipTier,
       vipDays: pack.vipDays,
       idempotencyKey: idempotencyKey,
     );
   }
 
-  /// Custom recharge by dollar amount at 1 Dollar = 40,000 Coins.
+  /// Custom recharge by dollar amount at 1 Dollar = 60,000 Coins.
   Future<CoinSellerSale> rechargeDollars({
     required UserProfile seller,
     required UserProfile buyer,
     required int dollars,
     String? idempotencyKey,
-  }) {
+  }) async {
     if (dollars < 1 || dollars > maxCustomDollars) {
       throw const CoinSellerException(
         'Enter a dollar amount between 1 and 1,500.',
       );
     }
+    final rate = (await CommissionService().settings()).coinsPerDollar;
     return _recharge(
       seller: seller,
       buyer: buyer,
       depositUsd: dollars,
-      baseCoins: coinsForDollars(dollars),
+      baseCoins: dollars * rate,
       commissionCoins: 0,
       vipTier: 0,
       vipDays: 0,

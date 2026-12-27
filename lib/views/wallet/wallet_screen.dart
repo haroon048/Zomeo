@@ -28,7 +28,7 @@ class _WalletScreenState extends State<WalletScreen> {
   int _selectedPack = 0;
 
   // Dollar Coin Reward Sheet: deposit + commission coins,
-  // 1 Dollar = 40,000 Coins. Recharge itself is not live.
+  // 1 Dollar = 60,000 Coins. Recharge itself is not live.
   static final _packs = <(int, String)>[
     for (final r in DepositReward.sheet)
       (r.totalCoins, '\$${r.depositUsd} • ${r.vipReward}'),
@@ -317,7 +317,7 @@ class _WalletScreenState extends State<WalletScreen> {
       ),
       const SizedBox(height: 16),
       Text(
-        'Dollar Coin Reward Sheet • 1 Dollar = 40,000 Coins',
+        'Dollar Coin Reward Sheet • 1 Dollar = 60,000 Coins',
         textAlign: TextAlign.center,
         style: AppTheme.body(12.5, color: AppTheme.muted),
       ),

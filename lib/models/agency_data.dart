@@ -142,17 +142,21 @@ class AgencyWeeklyClaim {
 }
 
 class AgencyMath {
-  /// Client hierarchy spec (Dec 26, 2026): agency salary is
-  /// 12% of sending. The old 15% rate only applies to gifts
+  /// Latest settings screenshot (Dec 27, 2026): agency salary
+  /// is 20% of sending by default (editable in Owner settings;
+  /// live crediting uses CommissionSettings). Old 15% only
+  /// applies to gifts
   /// received before hierarchy commission entries existed, so
   /// old unclaimed salary is never lost or double-counted.
-  static const int commissionPercent = 12;
+  static const int commissionPercent = 20;
   static const int legacyCommissionPercent = 15;
+  /// Host share of diamond pool: pool 35% x host 35%.
   static int hostBeansIncome(int totalGiftReceivedCoins) =>
-      (totalGiftReceivedCoins * 50) ~/ 100;
+      (((totalGiftReceivedCoins * 35) ~/ 100) * 35) ~/ 100;
 
+  /// Agency share of diamond pool: pool 35% x agency 20%.
   static int commissionEarnedBeans(int totalGiftReceivedCoins) =>
-      (totalGiftReceivedCoins * commissionPercent) ~/ 100;
+      (((totalGiftReceivedCoins * 35) ~/ 100) * commissionPercent) ~/ 100;
 
   static int legacyCommissionEarnedBeans(int totalGiftReceivedCoins) =>
       (totalGiftReceivedCoins * legacyCommissionPercent) ~/ 100;

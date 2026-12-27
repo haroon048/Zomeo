@@ -7,7 +7,9 @@ class EconomyCatalog {
   static const welcomeCoins = 100000;
   static const testTopUpCoins = 100000;
   static const dailyRewardCoins = 50;
-  static const hostBeansPercent = 50;
+  /// Default host share (Dec 27 settings screenshot). Live gift
+  /// crediting always uses CommissionSettings, never this.
+  static const hostBeansPercent = 35;
   static const luckyRebatePercent = 80;
 
   static bool isLuckyRebateGift(GiftModel gift) =>
@@ -25,8 +27,9 @@ class EconomyCatalog {
       isLuckyRebateGift(gift) ? (totalCoins * luckyRebatePercent) ~/ 100 : 0;
   static const rentalDays = 7;
 
+  /// Host diamonds: diamond pool (coins x 35%) ka host share.
   static int beansForGift(int totalCoins) =>
-      (totalCoins * hostBeansPercent) ~/ 100;
+      (((totalCoins * 35) ~/ 100) * hostBeansPercent) ~/ 100;
 
   static String pktDateKey(DateTime nowUtc) {
     final pkt = nowUtc.toUtc().add(const Duration(hours: 5));

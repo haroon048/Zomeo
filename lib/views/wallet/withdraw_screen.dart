@@ -21,9 +21,9 @@ import '../../widgets/app_popup.dart';
 /// a blue Withdraw button on every row and no big bottom button.
 /// Tapping Withdraw asks for the Coin Seller ID, confirms the
 /// seller name, then gross diamonds leave the user, the 5%
-/// Owner fee is shown and credited to the Owner commission
+/// Commission fee is shown and credited to the Owner commission
 /// wallet, and net Diamonds x 2 coins land in the Coin Seller
-/// portal wallet (20,000 Diamonds = $1, 1 Dollar = 40,000 Coins).
+/// portal wallet (20,000 Diamonds = $1, 1 Dollar = 60,000 Coins).
 class WithdrawScreen extends StatelessWidget {
   const WithdrawScreen({super.key});
 
@@ -397,7 +397,7 @@ class WithdrawScreen extends StatelessWidget {
                           'diamonds • '
                           '${DollarMath.usdFromBeans(item.beansAmount)}'
                           '${item.coinsAmount > 0 ? ' • ${state.formatNumber(item.coinsAmount)} coins to Coin Seller' : ''}'
-                          '${item.feeDiamonds > 0 ? '\nOwner fee ${item.feePercent}%: ${state.formatNumber(item.feeDiamonds)} diamonds • Net ${state.formatNumber(item.netDiamonds)} diamonds' : ''}'
+                          '${item.feeDiamonds > 0 ? '\nCommission fee ${item.feePercent}%: ${state.formatNumber(item.feeDiamonds)} diamonds • Net ${state.formatNumber(item.netDiamonds)} diamonds' : ''}'
                           '${item.coinSellerName.isEmpty ? '' : '\nCoin Seller ${item.coinSellerName}'}',
                           style: AppTheme.body(13, weight: FontWeight.w700),
                         ),
@@ -544,7 +544,7 @@ class _CoinSellerConfirmSheetState extends State<_CoinSellerConfirmSheet> {
           const SizedBox(height: 6),
           Text(
             'Package: ${state.formatNumber(widget.diamonds)} diamonds '
-            '(\$$usd). Owner fee $_feePercent%: '
+            '(\$$usd). Commission fee $_feePercent%: '
             '${state.formatNumber(fee)} diamonds '
             '(${DollarMath.usdFromBeans(fee)}). Net after fee: '
             '${state.formatNumber(net)} diamonds '

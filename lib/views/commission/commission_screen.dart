@@ -79,7 +79,7 @@ class _CommissionScreenState extends State<CommissionScreen> {
                         title:
                             '${CommissionPlan.labelForRole(role)} '
                             'Commission Wallet',
-                        asBeans: role == 'agency',
+                        asBeans: true,
                         canClaimOwnerPool: canManage,
                       ),
                       const SizedBox(height: 12),
@@ -92,7 +92,7 @@ class _CommissionScreenState extends State<CommissionScreen> {
                           state,
                           walletUid: CommissionPlan.ownerPoolUid,
                           title: 'Owner Pool (missing parent shares)',
-                          asBeans: false,
+                          asBeans: true,
                           canClaimOwnerPool: true,
                         ),
                         const SizedBox(height: 12),
@@ -144,9 +144,7 @@ class _CommissionScreenState extends State<CommissionScreen> {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    asBeans
-                        ? DollarMath.usdFromBeans(balance)
-                        : DollarMath.usdFromCoins(balance),
+                    DollarMath.usdFromBeans(balance),
                     style: AppTheme.body(
                       13,
                       weight: FontWeight.w800,
@@ -184,11 +182,7 @@ class _CommissionScreenState extends State<CommissionScreen> {
                     foregroundColor: AppTheme.darkText,
                   ),
                   child: Text(
-                    _claiming
-                        ? 'Claiming...'
-                        : asBeans
-                        ? 'Claim to Agency Diamonds'
-                        : 'Claim to My Coins',
+                    _claiming ? 'Claiming...' : 'Claim to My Diamonds',
                     style: AppTheme.body(14, weight: FontWeight.w900),
                   ),
                 ),
@@ -282,7 +276,7 @@ class _CommissionScreenState extends State<CommissionScreen> {
                 CommissionService.monthUsdFromEntries(
                   snap.data ?? const [],
                   _service.currentMonthKey,
-                  asBeans: role == 'agency',
+                  asBeans: true,
                 ),
               ),
             ),
@@ -297,7 +291,11 @@ class _CommissionScreenState extends State<CommissionScreen> {
           Text('Gift Commission Split', style: AppTheme.display(16)),
           const SizedBox(height: 4),
           Text(
-            '1 Dollar = 40,000 Coins. Every gift splits automatically '
+            '1 Dollar = ${state.formatNumber(settings.coinsPerDollar)} '
+            'Coins. Diamond pool is ${settings.diamondPoolPercent}% of '
+            'sending (100,000 sending = '
+            '${state.formatNumber(CommissionPlan.diamondPoolFor(100000, settings.diamondPoolPercent))} '
+            'diamonds), split automatically '
             'through Owner > Global Manager > Manager > Super Admin > '
             'Admin > BD > Agency > Host.',
             style: AppTheme.body(12, color: AppTheme.muted),
@@ -327,9 +325,12 @@ class _CommissionScreenState extends State<CommissionScreen> {
             ),
           const Divider(height: 20),
           Text(
-            'Withdraw fee: ${settings.withdrawFeePercent}% to Owner. '
-            'A missing parent share goes to the Owner pool and the '
-            'reason is written in history.',
+            'Withdraw fee: ${settings.withdrawFeePercent}% to your '
+            'upper level (Agency to BD, BD to Super Admin, and so '
+            'on; Owner pool when no upper level is linked). '
+            'Commission claims as diamonds, so withdraw can be '
+            'placed on it. A missing parent share goes to the '
+            'Owner pool and the reason is written in history.',
             style: AppTheme.body(12, color: AppTheme.muted),
           ),
         ],
@@ -431,7 +432,7 @@ class _CommissionScreenState extends State<CommissionScreen> {
       if (!mounted) return;
       AppPopup.success(
         context,
-        '${state.formatNumber(claimed)} coins in commission have been claimed.',
+        '${state.formatNumber(claimed)} diamonds in commission have been claimed.',
       );
     } catch (error) {
       if (!mounted) return;
@@ -461,6 +462,8 @@ class _CommissionSettingsCardState extends State<CommissionSettingsCard> {
   final Map<String, TextEditingController> _bonusCtrls = {};
   final TextEditingController _feeCtrl = TextEditingController();
   final TextEditingController _ownerUidCtrl = TextEditingController();
+  final TextEditingController _rateCtrl = TextEditingController();
+  final TextEditingController _poolCtrl = TextEditingController();
   bool _loaded = false;
   bool _saving = false;
 
@@ -480,6 +483,8 @@ class _CommissionSettingsCardState extends State<CommissionSettingsCard> {
     }
     _feeCtrl.dispose();
     _ownerUidCtrl.dispose();
+    _rateCtrl.dispose();
+    _poolCtrl.dispose();
     super.dispose();
   }
 
@@ -498,6 +503,8 @@ class _CommissionSettingsCardState extends State<CommissionSettingsCard> {
     }
     _feeCtrl.text = '${settings.withdrawFeePercent}';
     _ownerUidCtrl.text = settings.ownerUid;
+    _rateCtrl.text = '${settings.coinsPerDollar}';
+    _poolCtrl.text = '${settings.diamondPoolPercent}';
   }
 
   int get _total => CommissionPlan.roles.fold(
@@ -550,6 +557,47 @@ class _CommissionSettingsCardState extends State<CommissionSettingsCard> {
                     ],
                   ),
                 ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Coin rate (coins per 1 Dollar)',
+                      style: AppTheme.body(13, weight: FontWeight.w700),
+                    ),
+                  ),
+                  SizedBox(
+                    width: 110,
+                    child: TextField(
+                      controller: _rateCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(isDense: true),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Diamond pool (% of sending)',
+                      style: AppTheme.body(13, weight: FontWeight.w700),
+                    ),
+                  ),
+                  SizedBox(
+                    width: 86,
+                    child: TextField(
+                      controller: _poolCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        suffixText: '%',
+                        isDense: true,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
               Text(
                 'Total: $_total%',
                 style: AppTheme.body(
@@ -562,7 +610,8 @@ class _CommissionSettingsCardState extends State<CommissionSettingsCard> {
               Text('Monthly Target Bonus (USD)', style: AppTheme.display(15)),
               const SizedBox(height: 4),
               Text(
-                'Leave 0 until the bonus amount is confirmed. Targets: '
+                'Bonus amount is not confirmed yet — leave 0 until '
+                'the client confirms it. Targets: '
                 'Host \$200, Agency \$1000, Admin \$5000, Super Admin '
                 '\$20000, Manager \$50000, Global Manager \$100000.',
                 style: AppTheme.body(12, color: AppTheme.muted),
@@ -675,6 +724,12 @@ class _CommissionSettingsCardState extends State<CommissionSettingsCard> {
           },
           ownerUid: _ownerUidCtrl.text.trim(),
           withdrawFeePercent: int.tryParse(_feeCtrl.text.trim()) ?? 5,
+          coinsPerDollar:
+              int.tryParse(_rateCtrl.text.trim()) ??
+              CommissionPlan.defaultCoinsPerDollar,
+          diamondPoolPercent:
+              int.tryParse(_poolCtrl.text.trim()) ??
+              CommissionPlan.defaultDiamondPoolPercent,
         ),
       );
       if (!mounted) return;

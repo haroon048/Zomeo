@@ -1,20 +1,21 @@
 /// Mini Voice Party salary policy: salary in USD, sending in
-/// diamonds. Commission split updated to the client hierarchy
-/// spec of Dec 26, 2026 (supersedes the Dec 25 split).
+/// diamonds. Commission defaults are the Dec 27, 2026 Owner
+/// Commission Settings screenshot (editable; see
+/// CommissionPlan for the Dec 26 conflict flag).
 ///
-/// - 1 Dollar = 40,000 Coins
+/// - 1 Dollar = 60,000 Coins (editable rate, default)
 /// - Coins to diamonds 2:1 (5,000 coins = 2,500 diamonds),
 ///   so 20,000 diamonds = $1 salary value.
 /// - Every gift's sending distributes automatically to 100%:
-///   Host 50%, Owner 18%, Agency 12%, Admin 6%, Super Admin 5%,
-///   Manager 4%, Global Manager 3%, BD 2%.
+///   Host 35%, Owner 20%, Agency 20%, Admin 6%, Super Admin 5%,
+///   Manager 4%, Global Manager 5%, BD 5%.
 /// - Salary Target Chart T1-T25: host salary $2..$1,500,
-///   agency salary is 12% of sending (= 24% of host salary).
+///   agency salary follows the agency/host percentage ratio.
 ///
 /// Real-money payout is still not live (no payment method);
 /// dollars shown are salary value earned, not cash sent.
 class DollarMath {
-  static const int coinsPerDollar = 40000;
+  static const int coinsPerDollar = 60000;
   static const int diamondsPerDollar = 20000;
   static const int coinsPerDiamond = 2;
 
@@ -44,16 +45,29 @@ class DollarMath {
   static String usdFromDiamonds(int diamonds) =>
       formatUsd(usdForDiamonds(diamonds));
 
-  static GiftDistribution distribute(int giftCoins) {
+  /// [percents] are the live CommissionSettings percentages;
+  /// defaults only when settings have not loaded yet.
+  static GiftDistribution distribute(
+    int giftCoins, [
+    Map<String, int>? percents,
+    int poolPercent = 35,
+  ]) {
+    // Split diamond pool (coins x pool%) par lagta hai.
+    giftCoins = (giftCoins * poolPercent) ~/ 100;
+    int pct(String role, int fallback) => percents?[role] ?? fallback;
     int share(int percent) => (giftCoins * percent) ~/ 100;
-    final host = share(GiftDistribution.hostPercent);
-    final agency = share(GiftDistribution.agencyPercent);
+    final host = share(pct('host', GiftDistribution.hostPercent));
+    final agency = share(pct('agency', GiftDistribution.agencyPercent));
     final agencyShare = agency;
-    final admin = share(GiftDistribution.adminPercent);
-    final superAdmin = share(GiftDistribution.superAdminPercent);
-    final manager = share(GiftDistribution.managerPercent);
-    final globalManager = share(GiftDistribution.globalManagerPercent);
-    final bd = share(GiftDistribution.bdPercent);
+    final admin = share(pct('admin', GiftDistribution.adminPercent));
+    final superAdmin = share(
+      pct('superadmin', GiftDistribution.superAdminPercent),
+    );
+    final manager = share(pct('manager', GiftDistribution.managerPercent));
+    final globalManager = share(
+      pct('globalmanager', GiftDistribution.globalManagerPercent),
+    );
+    final bd = share(pct('bd', GiftDistribution.bdPercent));
     // Owner takes the rounding remainder so the shares always
     // add back to exactly the gift coins (100%).
     final owner =
@@ -110,14 +124,14 @@ class GiftDistribution {
     required this.bdCoins,
   });
 
-  static const int hostPercent = 50;
-  static const int ownerPercent = 18;
-  static const int agencyPercent = 12;
+  static const int hostPercent = 35;
+  static const int ownerPercent = 20;
+  static const int agencyPercent = 20;
   static const int adminPercent = 6;
   static const int superAdminPercent = 5;
   static const int managerPercent = 4;
-  static const int globalManagerPercent = 3;
-  static const int bdPercent = 2;
+  static const int globalManagerPercent = 5;
+  static const int bdPercent = 5;
 
   int get total =>
       hostDiamonds +
@@ -132,7 +146,8 @@ class GiftDistribution {
 
 /// One row of the Salary Target Chart. [hostSalaryUsd] is the
 /// host's monthly salary at this target; the agency salary is
-/// 12% of sending, which is 24% of the host's 50% salary.
+/// 20% of sending, which is 20/35 of the host's 35% salary
+/// (default percentages; conflict flagged in CommissionPlan).
 /// The target is reached when the host's (or team's) diamonds
 /// this month are worth at least the host salary.
 class SalaryTargetTier {
@@ -141,7 +156,7 @@ class SalaryTargetTier {
 
   const SalaryTargetTier({required this.id, required this.hostSalaryUsd});
 
-  double get agencySalaryUsd => hostSalaryUsd * 0.24;
+  double get agencySalaryUsd => hostSalaryUsd * 20 / 35;
   double get totalSalaryUsd => hostSalaryUsd + agencySalaryUsd;
 
   /// Host diamonds needed this month to reach this target.
@@ -236,40 +251,40 @@ class DepositReward {
   static const List<DepositReward> sheet = [
     DepositReward(
       depositUsd: 150,
-      baseCoins: 6000000,
-      commissionCoins: 300000,
+      baseCoins: 9000000,
+      commissionCoins: 450000,
       vipReward: 'VIP6 • 30 days',
       vipTier: 6,
       vipDays: 30,
     ),
     DepositReward(
       depositUsd: 300,
-      baseCoins: 12000000,
-      commissionCoins: 600000,
+      baseCoins: 18000000,
+      commissionCoins: 900000,
       vipReward: 'VIP6 • 90 days',
       vipTier: 6,
       vipDays: 90,
     ),
     DepositReward(
       depositUsd: 500,
-      baseCoins: 20000000,
-      commissionCoins: 1000000,
+      baseCoins: 30000000,
+      commissionCoins: 1500000,
       vipReward: 'VIP7 • 7 days',
       vipTier: 7,
       vipDays: 7,
     ),
     DepositReward(
       depositUsd: 1000,
-      baseCoins: 40000000,
-      commissionCoins: 2000000,
+      baseCoins: 60000000,
+      commissionCoins: 3000000,
       vipReward: 'VIP7 • 30 days',
       vipTier: 7,
       vipDays: 30,
     ),
     DepositReward(
       depositUsd: 1500,
-      baseCoins: 60000000,
-      commissionCoins: 3000000,
+      baseCoins: 90000000,
+      commissionCoins: 4500000,
       vipReward: 'VIP7 • Permanent',
       vipTier: 7,
       vipDays: 0,

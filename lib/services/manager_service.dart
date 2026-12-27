@@ -3,6 +3,7 @@ import 'package:firebase_core/firebase_core.dart';
 import '../data/economy_catalog.dart';
 import '../models/admin_user.dart';
 import '../models/app_config.dart';
+import '../models/commission_plan.dart';
 import '../models/report_item.dart';
 import '../models/room_member.dart';
 import '../models/room_model.dart';
@@ -1596,11 +1597,11 @@ class ManagerService {
   }
 
   /// Exact recharge rate from the final policy sheet.
-  static const int rechargeCoinsPerDollar = 40000;
+  static const int rechargeCoinsPerDollar = 60000;
 
   /// Abuse guard only: one Send can load at most 100,000,000
-  /// coins (the existing Coin Seller wallet cap), i.e. $2,500.
-  static const int rechargeMaxDollars = 2500;
+  /// coins (the existing Coin Seller wallet cap) at 60,000/$1.
+  static const int rechargeMaxDollars = 1666;
 
   static const List<int> rechargeQuickDollars = [
     10,
@@ -1617,7 +1618,7 @@ class ManagerService {
 
   /// Recharge / Send from the Global Manager Panel: the searched
   /// ID gets the Coin Seller portal (Coin Seller tag, so the Me
-  /// menu shows the Coin Seller Panel row) and dollars x 40,000
+  /// menu shows the Coin Seller Panel row) and dollars x 60,000
   /// coins in the separate Coin Seller wallet, in one
   /// transaction. The personal wallet is never touched. An ID
   /// that is already a Coin Seller keeps its portal and only the
@@ -1637,7 +1638,7 @@ class ManagerService {
         'Recharge must be between \$1 and \$$rechargeMaxDollars.',
       );
     }
-    final coins = rechargeCoinsForDollars(dollars);
+    var coins = rechargeCoinsForDollars(dollars);
     final txId = (idempotencyKey == null || idempotencyKey.isEmpty)
         ? 'coin_seller_recharge_${manager.uid}_${DateTime.now().millisecondsSinceEpoch}'
         : idempotencyKey;
@@ -1651,6 +1652,13 @@ class ManagerService {
         .doc(txId);
     var portalOpened = false;
     await _db.runTransaction((transaction) async {
+      // Live Owner rate (default 60,000), ek hi rate sab jagah.
+      final settingsSnap = await transaction.get(
+        _db.collection('commissionSettings').doc('global'),
+      );
+      coins =
+          dollars *
+          CommissionSettings.fromMap(settingsSnap.data()).coinsPerDollar;
       final existingRecharge = await transaction.get(ledgerRef);
       if (existingRecharge.exists) {
         final data = existingRecharge.data() ?? const {};

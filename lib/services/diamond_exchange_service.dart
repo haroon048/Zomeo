@@ -27,7 +27,7 @@ class DiamondExchangeException implements Exception {
 /// Withdraw Diamonds packages (client design, Dec 26, 2026):
 /// 80,000 = $4 (First Package) up to 2,000,000 = $100, minimum
 /// 80,000 diamonds. Rate decided from the final policy:
-/// 20,000 Diamonds = $1 and 1 Dollar = 40,000 Coins, so the
+/// 20,000 Diamonds = $1 and 1 Dollar = 60,000 Coins, so the
 /// Coin Seller receives Coins = Diamonds x 2 in the Coin Seller
 /// portal wallet (80,000 diamonds = 160,000 coins = $4). The
 /// Diamond Exchange screen keeps its own design rate
@@ -82,9 +82,10 @@ class DiamondExchangeService {
 
   static const int withdrawMinimum = 80000;
 
-  /// Gross coin value: Diamonds x 2
-  /// (20,000 Diamonds = $1, 1 Dollar = 40,000 Coins).
-  static int coinsForWithdraw(int diamonds) => diamonds * 2;
+  /// Gross coin value at default rate: Diamonds x 3
+  /// (20,000 Diamonds = $1, 1 Dollar = 60,000 Coins).
+  /// Live withdraw uses settings.coinsPerDiamond.
+  static int coinsForWithdraw(int diamonds) => diamonds * 3;
 
   static int feeDiamonds(
     int diamonds, [
@@ -100,13 +101,13 @@ class DiamondExchangeService {
   static int sellerCoinsForWithdraw(
     int diamonds, [
     int feePercent = CommissionPlan.defaultWithdrawFeePercent,
-  ]) => netDiamonds(diamonds, feePercent) * 2;
+  ]) => netDiamonds(diamonds, feePercent) * 3;
 
   /// Owner fee in commission coins (fee diamonds x 2).
   static int ownerFeeCoins(
     int diamonds, [
     int feePercent = CommissionPlan.defaultWithdrawFeePercent,
-  ]) => feeDiamonds(diamonds, feePercent) * 2;
+  ]) => feeDiamonds(diamonds, feePercent) * 3;
 
   static int usdForWithdraw(int diamonds) => diamonds ~/ 20000;
 
@@ -177,8 +178,11 @@ class DiamondExchangeService {
   }
 
   /// Withdraw a package: gross diamonds leave the user's wallet,
-  /// the Owner fee (5% default) lands in the Owner commission
-  /// wallet with history, and net Diamonds x 2 coins land in the
+  /// the withdraw fee (5% default) lands in the upper level's
+  /// commission wallet with history (Agency withdraw -> BD,
+  /// BD -> Super Admin, Super Admin -> Manager, Manager ->
+  /// Global Manager, Host -> Agency; Owner pool when no upper
+  /// level is linked), and net Diamonds x 2 coins land in the
   /// Coin Seller portal wallet, all in one transaction with a
   /// completed withdrawal record and ledger entries.
   /// Returns the net coins credited to the Coin Seller.
@@ -248,9 +252,52 @@ class DiamondExchangeService {
       final feePercent = settings.withdrawFeePercent;
       final fee = feeDiamonds(diamonds, feePercent);
       final net = diamonds - fee;
-      coins = net * 2;
-      final ownerFee = fee * 2;
-      final ownerUid = settings.effectiveOwnerUid;
+      coins = net * settings.coinsPerDiamond;
+      final ownerFee = fee * settings.coinsPerDiamond;
+      // Upper-level commission (item 18): the fee goes to the
+      // withdrawer's hierarchy parent, exactly like the gift
+      // chain reads parents (hierarchyParentUid, then
+      // hostAgencyId). No parent / unclassified parent falls
+      // back to the Owner wallet/pool, never disappears, and
+      // the same fee is credited once (idempotent request id).
+      String storedText(Map<String, dynamic>? data, String key) =>
+          data?[key] is String ? data![key] as String : '';
+      bool uidLike(String v) => v.length >= 20 && v.length <= 128;
+      var parentUid = storedText(ownProfile.data(), 'hierarchyParentUid');
+      if (!uidLike(parentUid)) {
+        parentUid = storedText(ownProfile.data(), 'hostAgencyId');
+      }
+      var feeUid = settings.effectiveOwnerUid;
+      var feeRole = 'owner';
+      if (uidLike(parentUid) && parentUid != profile.uid) {
+        final parentSnap = await transaction.get(
+          firestore.collection('users').doc(parentUid),
+        );
+        final tags = parentSnap.data()?['tags'];
+        final tagList = tags is List
+            ? tags.whereType<String>().toList()
+            : const <String>[];
+        String classify() {
+          if (tagList.contains('Owner')) return 'owner';
+          if (tagList.contains('Global Manager') &&
+              !tagList.contains('Manager')) {
+            return 'globalmanager';
+          }
+          if (tagList.contains('Manager')) return 'manager';
+          if (tagList.contains('Super Admin')) return 'superadmin';
+          if (tagList.contains('Admin')) return 'admin';
+          if (tagList.contains('BD')) return 'bd';
+          if (tagList.contains('Agency')) return 'agency';
+          return '';
+        }
+
+        final parentRole = parentSnap.exists ? classify() : '';
+        if (parentRole.isNotEmpty) {
+          feeUid = parentUid;
+          feeRole = parentRole;
+        }
+      }
+      final ownerUid = feeUid;
       final ownerWalletRef = firestore
           .collection('commissionWallets')
           .doc(ownerUid);
@@ -362,7 +409,7 @@ class DiamondExchangeService {
               .doc('${requestRef.id}_withdraw_fee'),
           {
             'uid': ownerUid,
-            'role': 'owner',
+            'role': feeRole,
             'type': 'withdraw_fee',
             'amountCoins': ownerFee,
             'percent': feePercent,
@@ -371,14 +418,18 @@ class DiamondExchangeService {
             'senderUid': profile.uid,
             'hostUid': '',
             'sourceRoleUid': coinSeller.uid,
-            'fallbackReason': ownerUid == CommissionPlan.ownerPoolUid
-                ? 'Owner account not set in commission settings; '
-                      'fee kept in Owner pool.'
+            'fallbackReason': feeRole == 'owner' &&
+                    ownerUid == CommissionPlan.ownerPoolUid
+                ? 'No upper level linked and Owner account not set '
+                      'in commission settings; fee kept in Owner pool.'
+                : feeRole == 'owner'
+                ? 'No upper level linked; fee kept with Owner.'
                 : '',
             'monthKey': DollarMath.monthKeyPkt(DateTime.now().toUtc()),
             'label':
-                'Withdraw fee $feePercent% from $diamonds diamonds '
-                '($fee diamonds)',
+                'Withdraw commission $feePercent% '
+                '(${CommissionPlan.labelForRole(feeRole)}) from '
+                '$diamonds diamonds ($fee diamonds)',
             'createdAt': FieldValue.serverTimestamp(),
           },
         );
@@ -388,8 +439,8 @@ class DiamondExchangeService {
           : ownDisplay;
       var body =
           '$actorName withdrew $diamonds diamonds through your '
-          'Coin Seller account. After the $feePercent% Owner fee, '
-          '$coins coins were added to your Coin Seller wallet.';
+          'Coin Seller account. After the $feePercent% commission '
+          'fee, $coins coins were added to your Coin Seller wallet.';
       if (body.length > 180) body = body.substring(0, 180);
       transaction.set(notificationRef, {
         'recipientUid': coinSeller.uid,

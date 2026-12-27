@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../models/commission_plan.dart';
 import '../models/salary_plan.dart';
+import '../services/commission_service.dart';
 import '../theme/app_theme.dart';
 import 'pro_widgets.dart';
 
@@ -10,7 +12,7 @@ import 'pro_widgets.dart';
 /// [progressDiamonds] is this month's real host diamonds
 /// (host: own; agency: whole team). [salaryDiamonds] is the
 /// viewer's own salary diamonds this month (host: same as
-/// progress; agency: 12% share). Dollars are salary value at
+/// progress; agency: its commission share). Dollars are salary value at
 /// 20,000 diamonds = $1; payout itself is not live yet.
 class SalaryTargetsCard extends StatelessWidget {
   final String scope;
@@ -30,9 +32,23 @@ class SalaryTargetsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Live Owner Commission Settings percentages, never a
+    // hardcoded split: a settings change shows here at once.
+    return StreamBuilder<CommissionSettings>(
+      stream: CommissionService().settingsStream(),
+      builder: (context, snap) =>
+          _build(context, snap.data ?? const CommissionSettings()),
+    );
+  }
+
+  Widget _build(BuildContext context, CommissionSettings settings) {
     final achieved = SalaryTargets.achieved(progressDiamonds);
     final next = SalaryTargets.next(progressDiamonds);
-    final example = DollarMath.distribute(40000);
+    final example = DollarMath.distribute(
+      settings.coinsPerDollar,
+      settings.percents,
+      settings.diamondPoolPercent,
+    );
     return ProCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -54,7 +70,8 @@ class SalaryTargetsCard extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             'Salary in Dollar • Sending in Diamond\n'
-            '1 Dollar = 40,000 Coins • 2 Coins = 1 Diamond\n'
+            '1 Dollar = ${formatNumber(settings.coinsPerDollar)} Coins • '
+            'Diamond pool ${settings.diamondPoolPercent}% of sending\n'
             '${_isAgency ? 'Agency salary' : 'Your salary'} this month: '
             '${formatNumber(salaryDiamonds)} diamonds '
             '(${DollarMath.usdFromDiamonds(salaryDiamonds)}).',
@@ -63,28 +80,29 @@ class SalaryTargetsCard extends StatelessWidget {
           const SizedBox(height: 12),
           Text('Coin distribution (100%)', style: AppTheme.display(15)),
           const SizedBox(height: 6),
-          _row('Host', GiftDistribution.hostPercent, example.hostDiamonds),
-          _row('Owner', GiftDistribution.ownerPercent, example.ownerCoins),
-          _row('Agency', GiftDistribution.agencyPercent, example.agencyCoins),
-          _row('Admin', GiftDistribution.adminPercent, example.adminCoins),
+          _row('Host', settings.percentFor('host'), example.hostDiamonds),
+          _row('Owner', settings.percentFor('owner'), example.ownerCoins),
+          _row('Agency', settings.percentFor('agency'), example.agencyCoins),
+          _row('Admin', settings.percentFor('admin'), example.adminCoins),
           _row(
             'Super Admin',
-            GiftDistribution.superAdminPercent,
+            settings.percentFor('superadmin'),
             example.superAdminCoins,
           ),
           _row(
             'Manager',
-            GiftDistribution.managerPercent,
+            settings.percentFor('manager'),
             example.managerCoins,
           ),
           _row(
             'Global Manager',
-            GiftDistribution.globalManagerPercent,
+            settings.percentFor('globalmanager'),
             example.globalManagerCoins,
           ),
-          _row('BD', GiftDistribution.bdPercent, example.bdCoins),
+          _row('BD', settings.percentFor('bd'), example.bdCoins),
           Text(
-            'Example: 40,000 coins (\$1) sending gives the host '
+            'Example: ${formatNumber(settings.coinsPerDollar)} coins '
+            '(\$1) sending gives the host '
             '${formatNumber(example.hostDiamonds)} diamonds automatically, '
             'the agency ${formatNumber(example.agencyCoins)} salary coins.',
             style: AppTheme.body(12.5, color: AppTheme.muted),

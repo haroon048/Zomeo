@@ -535,9 +535,9 @@ class EconomyService {
       );
       final hostAgencyId = storedString(recipientData, 'hostAgencyId');
 
-      // Hierarchy commission (client spec Dec 26, 2026, superseding
-      // Dec 25): Host 50%, Owner 18%, Agency 12%, Admin 6%,
-      // Super Admin 5%, Manager 4%, Global Manager 3%, BD 2%.
+      // Hierarchy commission: live Owner Commission Settings
+      // percentages (defaults Host 35%, Owner 20%, Agency 20%,
+      // Admin 6%, Super Admin 5%, Manager 4%, Global 5%, BD 5%).
       // The chain mirrors the Firestore rules exactly, because
       // any difference permission-denies the whole gift: parent
       // links are hierarchyParentUid, then hostAgencyId, read
@@ -548,9 +548,10 @@ class EconomyService {
       // the Owner wallet/pool with the reason in history; it
       // never disappears and the split totals the gift coins.
       final commissionSettings = CommissionSettings.fromMap(reads[5].data());
-      final commissionAmounts = CommissionPlan.amountsFor(
+      final commissionAmounts = CommissionPlan.amountsForSending(
         total,
         commissionSettings.percents,
+        poolPercent: commissionSettings.diamondPoolPercent,
       );
       final beans = commissionAmounts['host'] ?? 0;
       bool uidLike(String value) => value.length >= 20 && value.length <= 128;

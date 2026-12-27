@@ -5,6 +5,20 @@ import '../models/commission_plan.dart';
 import '../models/salary_plan.dart';
 import '../models/user_profile.dart';
 
+/// One real gift received by a host (panel record).
+class HostGiftRecord {
+  final String giftName;
+  final int totalCoins;
+  final int beansEarned;
+  final DateTime? createdAt;
+  const HostGiftRecord({
+    required this.giftName,
+    required this.totalCoins,
+    required this.beansEarned,
+    this.createdAt,
+  });
+}
+
 class CommissionException implements Exception {
   final String message;
   const CommissionException(this.message);
@@ -57,6 +71,18 @@ class CommissionService {
     }
     final error = CommissionPlan.validatePercents(settings.percents);
     if (error != null) throw CommissionException(error);
+    if (settings.coinsPerDollar < 1000 ||
+        settings.coinsPerDollar > 1000000) {
+      throw const CommissionException(
+        'Coin rate must be between 1,000 and 1,000,000 coins per dollar.',
+      );
+    }
+    if (settings.diamondPoolPercent < 1 ||
+        settings.diamondPoolPercent > 100) {
+      throw const CommissionException(
+        'Diamond pool must be between 1% and 100%.',
+      );
+    }
     if (settings.withdrawFeePercent < 0 || settings.withdrawFeePercent > 20) {
       throw const CommissionException(
         'Withdraw fee must be between 0% and 20%.',
@@ -133,8 +159,8 @@ class CommissionService {
     final coins = entries
         .where((e) => e.isEarning && e.monthKey == monthKey)
         .fold(0, (sum, e) => sum + e.amountCoins);
-    // Agency commission claims 1:1 to diamonds, so its dollar
-    // value is the diamond rate, not the coin rate.
+    // Commission claims 1:1 to diamonds for every role, so
+    // its dollar value is the diamond rate, not the coin rate.
     return asBeans
         ? DollarMath.usdForBeans(coins)
         : DollarMath.usdForCoins(coins);
@@ -167,10 +193,96 @@ class CommissionService {
     return DollarMath.usdForBeans(beans);
   }
 
-  /// Claim the whole commission wallet balance. Agency claims to
-  /// wallet beans (existing agency exchange/withdraw flow);
-  /// every other role claims to personal wallet coins. The Owner
-  /// pool (`owner`) can be claimed by Owner/Global Manager.
+  /// Host panel record: real gifts received (sending +
+  /// diamonds earned), newest first.
+  Stream<List<HostGiftRecord>> hostGiftStream(String uid, {int limit = 1000}) {
+    if (!isReady || uid.isEmpty) return Stream.value(const []);
+    return firestore
+        .collection('giftTransactions')
+        .where('recipientUid', isEqualTo: uid)
+        .limit(limit)
+        .snapshots()
+        .map((snap) {
+          final gifts = snap.docs.map((doc) {
+            final d = doc.data();
+            final created = d['createdAt'];
+            return HostGiftRecord(
+              giftName: d['giftName'] is String ? d['giftName'] as String : 'Gift',
+              totalCoins: (d['totalCoins'] as num?)?.toInt() ?? 0,
+              beansEarned: (d['beansEarned'] as num?)?.toInt() ?? 0,
+              createdAt: created is Timestamp ? created.toDate() : null,
+            );
+          }).toList();
+          gifts.sort(
+            (a, b) => (b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0))
+                .compareTo(a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0)),
+          );
+          return gifts;
+        });
+  }
+
+  /// Direct hierarchy children (BD ki agencies, Admin ki team).
+  Stream<List<({String uid, String name, String role})>> childrenStream(
+    String uid,
+  ) {
+    if (!isReady || uid.isEmpty) return Stream.value(const []);
+    return firestore
+        .collection('users')
+        .where('hierarchyParentUid', isEqualTo: uid)
+        .limit(100)
+        .snapshots()
+        .map(
+          (snap) => snap.docs.map((doc) {
+            final d = doc.data();
+            return (
+              uid: doc.id,
+              name: d['nickname'] is String ? d['nickname'] as String : '',
+              role: d['hierarchyRole'] is String
+                  ? d['hierarchyRole'] as String
+                  : '',
+            );
+          }).toList(),
+        );
+  }
+
+  /// Host name + agency uid for panel sending breakdowns.
+  Future<Map<String, ({String name, String agencyUid})>> hostAgencyMap(
+    List<String> hostUids,
+  ) async {
+    if (!isReady || hostUids.isEmpty) return const {};
+    final result = <String, ({String name, String agencyUid})>{};
+    for (final uid in hostUids.take(100)) {
+      try {
+        final snap = await firestore.collection('users').doc(uid).get();
+        final d = snap.data() ?? const {};
+        result[uid] = (
+          name: d['nickname'] is String ? d['nickname'] as String : '',
+          agencyUid: d['hostAgencyId'] is String
+              ? d['hostAgencyId'] as String
+              : '',
+        );
+      } catch (_) {
+        // One unreadable host must not blank the whole record.
+      }
+    }
+    return result;
+  }
+
+  Future<String> userName(String uid) async {
+    if (!isReady || uid.isEmpty) return '';
+    try {
+      final snap = await firestore.collection('users').doc(uid).get();
+      final name = snap.data()?['nickname'];
+      return name is String ? name : '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  /// Claim the whole commission wallet balance as diamonds
+  /// (wallet beans) for every role, so every ID can put a
+  /// withdraw on its commission (client spec item 18). The
+  /// Owner pool (`owner`) can be claimed by Owner/Global.
   Future<int> claim({
     required UserProfile actor,
     required String walletUid,

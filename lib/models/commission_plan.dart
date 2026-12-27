@@ -1,11 +1,19 @@
-/// Hierarchy commission policy (client spec, Dec 26, 2026).
-///
-/// This supersedes the Dec 25 distribution. Every gift's coin
-/// sending splits to exactly 100%:
-/// Host 50%, Owner 18%, Agency 12%, Admin 6%, Super Admin 5%,
-/// Manager 4%, Global Manager 3%, BD 2%.
+/// Hierarchy commission policy. Default percentages are the
+/// latest Owner Commission Settings screenshot (Dec 27, 2026):
+/// Host 35%, Owner 20%, Agency 20%, Admin 6%, Super Admin 5%,
+/// Manager 4%, Global Manager 5%, BD 5% (total 100%).
+/// CONFLICT FLAG: Dec 26 spec was Host 50/Owner 18/Agency 12/
+/// Admin 6/Super 5/Manager 4/Global 3/BD 2 and item 19's
+/// example also says Host 50%; Haroon has not confirmed which
+/// is final, so percentages stay editable in Owner Commission
+/// Settings (total must be 100) and these are only defaults.
 /// Hierarchy: Owner > Global Manager > Manager > Super Admin >
-/// Admin > BD > Agency > Host. 1 Dollar = 40,000 Coins.
+/// Admin > BD > Agency > Host.
+/// Rate (Dec 28 update): 1 USD = 60,000 Coins default,
+/// editable in Owner settings (pehle 40,000 tha — conflict
+/// flag). Total Diamond pool = Coins x 35% (100,000 sending
+/// = 35,000 diamonds); split percentages diamond pool par
+/// lagte hain, poori sending par nahi.
 class CommissionPlan {
   static const List<String> roles = [
     'host',
@@ -40,14 +48,14 @@ class CommissionPlan {
   };
 
   static const Map<String, int> defaultPercents = {
-    'host': 50,
-    'owner': 18,
-    'agency': 12,
+    'host': 35,
+    'owner': 20,
+    'agency': 20,
     'admin': 6,
     'superadmin': 5,
     'manager': 4,
-    'globalmanager': 3,
-    'bd': 2,
+    'globalmanager': 5,
+    'bd': 5,
   };
 
   /// Monthly earning targets in USD from the client spec. The
@@ -63,6 +71,20 @@ class CommissionPlan {
   };
 
   static const int defaultWithdrawFeePercent = 5;
+  static const int defaultCoinsPerDollar = 60000;
+  static const int defaultDiamondPoolPercent = 35;
+
+  /// Total diamond pool from coin sending.
+  static int diamondPoolFor(int giftCoins, int poolPercent) =>
+      (giftCoins * poolPercent) ~/ 100;
+
+  /// Split of the diamond pool (owner takes rounding
+  /// remainder so shares total exactly the pool).
+  static Map<String, int> amountsForSending(
+    int giftCoins,
+    Map<String, int> percents, {
+    int poolPercent = defaultDiamondPoolPercent,
+  }) => amountsFor(diamondPoolFor(giftCoins, poolPercent), percents);
   static const String ownerPoolUid = 'owner';
 
   static String normalizeRole(String? role) =>
@@ -136,18 +158,32 @@ class CommissionSettings {
   final int withdrawFeePercent;
   final String updatedBy;
 
+  /// 1 USD = this many coins (editable, default 60,000).
+  final int coinsPerDollar;
+
+  /// Diamond pool percent of sending (default 35).
+  final int diamondPoolPercent;
+
   const CommissionSettings({
     this.percents = CommissionPlan.defaultPercents,
     this.bonusUsd = const {},
     this.ownerUid = '',
     this.withdrawFeePercent = CommissionPlan.defaultWithdrawFeePercent,
     this.updatedBy = '',
+    this.coinsPerDollar = CommissionPlan.defaultCoinsPerDollar,
+    this.diamondPoolPercent = CommissionPlan.defaultDiamondPoolPercent,
   });
+
+  /// Coins per diamond at 20,000 diamonds = $1 (60,000 -> 3).
+  int get coinsPerDiamond => (coinsPerDollar ~/ 20000).clamp(1, 1000);
 
   factory CommissionSettings.fromMap(Map<String, dynamic>? data) {
     if (data == null) return const CommissionSettings();
     final fee = data['withdrawFeePercent'];
     final feeValue = fee is num ? fee.toInt() : int.tryParse('${fee ?? ''}');
+    // Rules only accept integer stored values; mirror that.
+    final rate = data['coinsPerDollar'];
+    final pool = data['diamondPoolPercent'];
     return CommissionSettings(
       percents: CommissionPlan.cleanPercents(data['percents']),
       bonusUsd: CommissionPlan.cleanBonusUsd(data['bonusUsd']),
@@ -156,6 +192,12 @@ class CommissionSettings {
           ? feeValue
           : CommissionPlan.defaultWithdrawFeePercent,
       updatedBy: data['updatedBy'] is String ? data['updatedBy'] as String : '',
+      coinsPerDollar: rate is int && rate >= 1000 && rate <= 1000000
+          ? rate
+          : CommissionPlan.defaultCoinsPerDollar,
+      diamondPoolPercent: pool is int && pool >= 1 && pool <= 100
+          ? pool
+          : CommissionPlan.defaultDiamondPoolPercent,
     );
   }
 
@@ -168,6 +210,8 @@ class CommissionSettings {
     'ownerUid': ownerUid,
     'withdrawFeePercent': withdrawFeePercent,
     'updatedBy': updatedBy,
+    'coinsPerDollar': coinsPerDollar,
+    'diamondPoolPercent': diamondPoolPercent,
   };
 
   int percentFor(String role) =>
