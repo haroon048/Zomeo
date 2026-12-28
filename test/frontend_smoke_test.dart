@@ -355,7 +355,7 @@ void main() {
     expect(
       rules,
       contains(
-        'existsAfter(/databases/\$(v)/documents/rooms/\$(w)/members/\$(au()))',
+        'qq(pm(w,au())',
       ),
     );
     expect(EconomyCatalog.dailyRewardCoins, 50);

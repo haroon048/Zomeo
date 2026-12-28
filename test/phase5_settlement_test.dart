@@ -93,8 +93,8 @@ void main() {
     expect(rules, contains("'pendingCoins'"));
     expect(rules, contains('match /settlements/{st}{'));
     expect(rules, contains("'targetsUsd'"));
-    expect(rules, contains("ga(z122(lt())).type=='settlement'"));
-    expect(rules, contains("ga(z70(lt())).type=='settlement'"));
+    expect(rules, contains("qc().type=='settlement'"));
+    expect(rules, contains("qg().type=='settlement'"));
     // Raw rules wording UI mein kabhi nahi.
     for (final path in [
       'lib/widgets/settlement_card.dart',

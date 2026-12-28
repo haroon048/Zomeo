@@ -91,10 +91,10 @@ void main() {
     expect(
       rules,
       contains(
-        'nd().unitPrice==z101(nd().giftId)',
+        'nd().unitPrice==z101(rd())',
       ),
     );
-    expect(rules, contains('z102(nd().giftId)'));
+    expect(rules, contains('z102(rd())'));
     expect(rules, contains('function z104()'));
     expect(rules, contains('z89(w)||z104()'));
     expect(rules, contains('allow read:if z23();'));
@@ -164,7 +164,7 @@ void main() {
     final rules = File('firestore.rules').readAsStringSync();
     expect(rules, contains("'vipTier','svipTier','equippedFrameId'"));
     expect(rules, contains(
-        "hasOnly(['tags','agencyId','bdId','hierarchyRole',"
+        "qs(ak(),['tags','agencyId','bdId','hierarchyRole',"
         "'hierarchyParentUid','hierarchyParentRole','updatedAt'])",
       ));
     expect(

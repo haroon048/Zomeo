@@ -44,16 +44,16 @@ void main() {
   });
 
   test('rules enforce global-only exact-rate recharge', () {
-    expect(rules, contains("nd().type=='manager_recharge'"));
-    expect(rules, contains('nd().amountCoins%z141()==0'));
+    expect(rules, contains("qw()=='manager_recharge'"));
+    expect(rules, contains('qu()%z141()==0'));
     expect(rules, contains("'coin_seller_recharge'"));
     // Minified rules: the manager_recharge ledger branch itself
     // requires the Global Manager check (z26) and exact rate.
     expect(
       rules,
       contains(
-        "(nd().type=='manager_recharge'&&z26()&&"
-        'x==nd().relatedId&&nd().amountCoins%z141()==0',
+        "(qw()=='manager_recharge'&&z26()&&"
+        'x==qt()&&qu()%z141()==0',
       ),
     );
   });

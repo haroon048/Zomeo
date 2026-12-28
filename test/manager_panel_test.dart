@@ -155,15 +155,15 @@ void main() {
     // Minified rules: manager_grant ledger, wallet credit and
     // reward notification are Global (z26) only; Manager (z28)
     // keeps VIP 1-6 inventory only.
-    expect(rules, contains("nd().type=='manager_grant'&&z26()"));
+    expect(rules, contains("qw()=='manager_grant'&&z26()"));
     expect(
       rules,
-      isNot(contains("nd().type=='manager_grant'&&(z26()||z28())")),
+      isNot(contains("qw()=='manager_grant'&&(z26()||z28())")),
     );
     expect(
       rules,
       contains(
-        "allow update:if z26()&&ak().hasOnly(['coins','lastTransactionId','updatedAt'])",
+        "allow update:if z26()&&ql()",
       ),
     );
     expect(rules, contains("'reward_package'"));
@@ -173,7 +173,7 @@ void main() {
     );
     // Fresh ID reward: wallet create only as welcome + exact
     // manager_grant amount, Global only.
-    expect(rules, contains('nd().coins==100000+ga(z122(lt())).amountCoins'));
+    expect(rules, contains('qx()==100000+qc().amountCoins'));
     expect(send, contains("'coins': 100000 + package.coins"));
   });
   test('Recharge opens Coin Seller portal, Global only, exact rate', () {
@@ -231,10 +231,10 @@ void main() {
     // Rules: seller wallet load/recharge + notification Global
     // only, recharge amount must be whole dollars x rate.
     final rules = File('firestore.rules').readAsStringSync();
-    expect(rules, contains("ga(z78(lt())).type=='manager_recharge'"));
-    expect(rules, contains('nd().coins%z141()==0'));
-    expect(rules, contains("nd().type!='coin_seller_recharge'||(z26()"));
-    expect(rules, contains("ga(z78(lt())).type=='manager_load'"));
+    expect(rules, contains("qd().type=='manager_recharge'"));
+    expect(rules, contains('qx()%z141()==0'));
+    expect(rules, contains("qw()!='coin_seller_recharge'||(z26()"));
+    expect(rules, contains("qd().type=='manager_load'"));
     // Coin Seller panel shows only the separate seller wallet.
     final seller = File(
       'lib/views/coin_seller/coin_seller_panel_screen.dart',

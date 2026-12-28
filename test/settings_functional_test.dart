@@ -56,7 +56,7 @@ void main() {
       rules,
       contains(
         "allow update:if z3(w)&&au()!=u&&"
-        "ak().hasOnly(['role','updatedAt'])&&"
+        "qs(ak(),['role','updatedAt'])&&"
         "ng('role','member')in['admin','member']&&"
         "og('role','member')in['admin','member'];",
       ),

@@ -119,8 +119,8 @@ void main() {
     expect(
       rules,
       contains(
-        'nd().amountCoins=='
-        '-z99(nd().relatedId)',
+        'qu()=='
+        '-z99(qt())',
       ),
     );
     expect(rules, contains("'vipEntryEnabled','svipEntryEnabled'"));

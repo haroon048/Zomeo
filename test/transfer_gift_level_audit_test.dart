@@ -37,12 +37,12 @@ void main() {
     // Chat gift line level is the Sending level after the gift.
     expect(economy, contains('safeSenderLevel = giftConfig.levelForCoins'));
     final rules = File('firestore.rules').readAsStringSync();
-    expect(rules, contains("z20(z113(au()),'nickname')"));
+    expect(rules, contains("z20(ta(),'nickname')"));
     expect(
       rules,
       contains("z20(z113(nd().recipientUid),'nickname')"),
     );
-    expect(rules, isNot(contains('z113(au()).nickname')));
+    expect(rules, isNot(contains('ta().nickname')));
   });
 
   test('seat host member and profile levels share live wallet level', () {

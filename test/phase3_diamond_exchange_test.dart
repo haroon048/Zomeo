@@ -55,7 +55,7 @@ void main() {
     expect(screen, contains("e.type == 'diamond_exchange'"));
     expect(screen, contains('2 Diamond = '));
     expect(screen, contains('_exchangeKey'));
-    expect(rules, contains("ga(z122(lt())).type=='diamond_exchange'"));
+    expect(rules, contains("qc().type=='diamond_exchange'"));
     expect(rules, contains('amountBeans in[-1000,-2000,-5000'));
   });
 }

@@ -160,7 +160,7 @@ void main() {
     expect(rules, contains('math.floor(a*z142() / 100)'));
     expect(rules, contains('a.baseCoins==a.depositUsd*z141()'));
     expect(rules, contains('match /familyNames/{ug}'));
-    expect(rules, contains("ga(z122(lt())).type=='family_create'"));
+    expect(rules, contains("qc().type=='family_create'"));
     expect(rules, contains('amountCoins==-200000'));
     // Rate hardcode 40000 recharge mein nahi bacha.
     expect(rules, isNot(contains('%40000')));

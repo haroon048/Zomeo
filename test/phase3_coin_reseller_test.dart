@@ -50,17 +50,17 @@ void main() {
     expect(
       rules,
       contains(
-        "(z26()||(('Coin Reseller' in og('tags',[]))==('Coin Reseller' in ng('tags',[]))))",
+        "(z26()||(('Coin Reseller' in qk())==('Coin Reseller' in qj())))",
       ),
     );
     expect(
       rules,
       contains(
-        "(z26()||(('Coin Seller' in og('tags',[]))==('Coin Seller' in ng('tags',[]))))",
+        "(z26()||(('Coin Seller' in qk())==('Coin Seller' in qj())))",
       ),
     );
     // Agency host flow can only add Host, not a money tag.
-    expect(rules, contains("removeAll(og('tags',[])).hasOnly(['Host'])"));
+    expect(rules, contains("removeAll(qk()).hasOnly(['Host'])"));
   });
 
   test('panel in Me only with tag, wallet transfer recent sales', () {

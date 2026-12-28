@@ -131,7 +131,7 @@ void main() {
     expect(rules, contains("'coinSellerUid','coinSellerName'"));
     expect(
       rules,
-      contains("'Coin Seller' in z113(nd().coinSellerUid).get('tags',[])"),
+      contains("'Coin Seller' in z113(rh()).get('tags',[])"),
     );
     expect(rules, contains("'withdrawal_request'"));
   });
@@ -185,12 +185,12 @@ void main() {
     expect(
       rules,
       contains(
-        "ga(z122(lt())).type=='diamond_exchange'&&"
-        "ga(z122(lt())).amountBeans in[-1000,",
+        "qc().type=='diamond_exchange'&&"
+        "qc().amountBeans in[-1000,",
       ),
     );
-    expect(rules, contains("nd().coins==z22(od(),'coins',0)+ga(z122(lt()))"));
-    expect(rules, contains("nd().beans==z22(od(),'beans',0)+ga(z122(lt()))"));
+    expect(rules, contains("qx()==z22(od(),'coins',0)+qc()"));
+    expect(rules, contains("rk()==z22(od(),'beans',0)+qc()"));
   });
   test('withdraw gross fee net adds back for every package', () {
     for (final diamonds in DiamondExchangeService.withdrawPackages) {
@@ -222,7 +222,7 @@ void main() {
       'coin seller vip',
       'COIN SELLER VIP',
     ]) {
-      expect(rules, contains("'$tag' in z113(nd().coinSellerUid)"));
+      expect(rules, contains("'$tag' in z113(rh())"));
     }
     final service = File(
       'lib/services/diamond_exchange_service.dart',

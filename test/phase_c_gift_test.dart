@@ -30,7 +30,7 @@ void main() {
   });
 
   test('rules tolerate legacy nickname/hostAgencyId/room total types', () {
-    expect(rules, contains("nd().senderName==z20(z113(au()),'nickname')"));
+    expect(rules, contains("rr()==z20(ta(),'nickname')"));
     expect(
       rules,
       contains("nd().recipientName==z20(z113(nd().recipientUid),'nickname')"),

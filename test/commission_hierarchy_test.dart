@@ -133,8 +133,7 @@ void main() {
     expect(
       rules,
       contains(
-        "exists(/databases/\$(v)/documents/users/"
-        "\$(z113(c).get('hostAgencyId','')))",
+        "qr(pb(z113(c).get('hostAgencyId','')))",
       ),
     );
     // Split totals the gift for every size, host beans included.

@@ -120,7 +120,7 @@ void main() {
     expect(rules, isNot(contains("'vip-5',\n              'vip-6'")));
     expect(
       rules,
-      contains("nd().role in['superadmin','admin','agency','bd']"),
+      contains("rb() in['superadmin','admin','agency','bd']"),
     );
     expect(rules, contains("function z34(){return['admin-frame','agency-frame','bd-frame',"));
     expect(rules, isNot(contains(".hasOnly(['Admin','Agency','BD','Host'])")));
@@ -250,9 +250,9 @@ void main() {
       rules,
       contains(
         "allow create,update:if z1(u)&&'Global Manager' in "
-        'gd(/databases/\$(v)/documents/users/\$(u))'
+        'gd(pb(u))'
         ".get('tags',[])&&!('Manager' in "
-        'gd(/databases/\$(v)/documents/users/\$(u))'
+        'gd(pb(u))'
         ".get('tags',[]))",
       ),
     );

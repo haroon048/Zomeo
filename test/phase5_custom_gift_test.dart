@@ -99,7 +99,7 @@ void main() {
     expect(rules, contains('match /customGifts/{cg}{'));
     expect(rules, contains('allow create:if z26()'));
     expect(rules, contains('allow delete:if z38();}'));
-    expect(rules, contains("z144(nd().giftId).get('enabled',false)==true"));
+    expect(rules, contains("z144(rd()).get('enabled',false)==true"));
     expect(rules, contains('nd().price>=10'));
     final panel = File(
       'lib/views/admin/panel_content_cards.dart',

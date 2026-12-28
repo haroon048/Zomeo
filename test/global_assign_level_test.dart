@@ -54,11 +54,11 @@ void main() {
     expect(
       rules,
       contains(
-        "allow update:if z26()&&ak().hasOnly(['totalGiftSent',"
+        "allow update:if z26()&&qs(ak(),['totalGiftSent',"
         "'totalGiftReceived','lastTransactionId','updatedAt'])",
       ),
     );
-    expect(rules, contains("nd().type=='manager_level'&&z26()"));
+    expect(rules, contains("qw()=='manager_level'&&z26()"));
     final service = File(
       'lib/services/manager_service.dart',
     ).readAsStringSync();

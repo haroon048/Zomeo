@@ -97,7 +97,7 @@ void main() {
   test('rules distribute hierarchy commission, agency 20%', () {
     final rules = File('firestore.rules').readAsStringSync();
     expect(
-      rules.contains("nd().beansEarned==z66(nd().totalCoins,'host')"),
+      rules.contains("nd().beansEarned==z66(rv(),'host')"),
       isTrue,
     );
     expect(rules.contains('z67(nd())'), isTrue);

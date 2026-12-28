@@ -73,9 +73,9 @@ void main() {
     // present and Global Manager tag absent on the profile after
     // the batch, and the reverse for Global Manager. Lower
     // centers still cannot create manager/globalmanager roles.
-    expect(rules, contains("nd().role!='manager'"));
-    expect(rules, contains("nd().role!='globalmanager'"));
-    expect(rules, contains("nd().role in['superadmin','admin','agency','bd']"));
+    expect(rules, contains("rb()!='manager'"));
+    expect(rules, contains("rb()!='globalmanager'"));
+    expect(rules, contains("rb() in['superadmin','admin','agency','bd']"));
     // Global is role doc OR Global Manager tag without Manager;
     // Manager/Super Admin rules power is role doc only.
     expect(rules, contains("z19('Global Manager')&&!z19('Manager')"));

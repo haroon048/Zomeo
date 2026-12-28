@@ -54,7 +54,7 @@ void main() {
     expect(load, contains("'coin_seller_load'"));
     expect(load, isNot(contains("collection('wallets')")));
     expect(rules, contains("'coin_seller_load'"));
-    expect(rules, contains("ga(z78(nd().relatedId)).type=='manager_load'"));
+    expect(rules, contains("ga(z78(qt())).type=='manager_load'"));
     // Global can read a wallet ledger entry for the reward retry check.
     expect(rules, contains('match /walletLedger/{x}{\nallow get:if z26()'));
   });

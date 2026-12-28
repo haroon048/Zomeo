@@ -48,7 +48,7 @@ void main() {
     // The withdrawal_hold ledger rule used to demand gross coins
     // (80,000 x 2) while the transaction writes net coins after
     // the Owner fee (76,000 x 2). That mismatch denied withdraw.
-    expect(rules, isNot(contains('== -nd().amountBeans * 2')));
+    expect(rules, isNot(contains('== -qv() * 2')));
     expect(rules, contains("get('netDiamonds',0)*math.floor(z141() / 20000)"));
     // A normal user cannot read the Coin Seller / Owner wallets,
     // so withdraw must credit them with increments, not reads.
