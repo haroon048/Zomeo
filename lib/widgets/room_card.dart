@@ -20,7 +20,7 @@ class TopPinnedRoomRow extends StatelessWidget {
 
   const TopPinnedRoomRow({super.key, required this.rooms});
 
-  static const double gap = 10;
+  static const double gap = 8;
   static const double frameAspectRatio = 400 / 714;
 
   @override
@@ -238,9 +238,12 @@ class RoomCard extends StatelessWidget {
     );
   }
 
-  Widget _pinnedBadge() {
+  Widget _pinnedBadge({bool compact = false}) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 6 : 7,
+        vertical: compact ? 2.5 : 2,
+      ),
       decoration: BoxDecoration(
         gradient: AppTheme.goldGradient,
         borderRadius: BorderRadius.circular(999),
@@ -248,12 +251,16 @@ class RoomCard extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.push_pin, size: 10, color: AppTheme.darkText),
+          Icon(
+            Icons.push_pin,
+            size: compact ? 9 : 10,
+            color: AppTheme.darkText,
+          ),
           const SizedBox(width: 2),
           Text(
             'Pinned',
             style: AppTheme.body(
-              10,
+              compact ? 9.5 : 10,
               weight: FontWeight.w800,
               color: AppTheme.darkText,
             ),
@@ -344,108 +351,121 @@ class RoomCard extends StatelessWidget {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Expanded(
+                        SizedBox(
+                          height: height * 0.605,
                           child: Stack(
                             fit: StackFit.expand,
                             children: [
                               _cover(host, height: double.infinity),
                               Positioned(
                                 left: side,
-                                top: height * 0.265,
-                                child: _pinnedBadge(),
+                                top: height * 0.205,
+                                child: _pinnedBadge(compact: true),
                               ),
                               Positioned(
-                                right: side,
-                                top: height * 0.255,
+                                right: side * 0.72,
+                                top: height * 0.195,
                                 child: _pinButton(
                                   context,
                                   state.isGlobalManager
                                       ? state.isRoomGloballyPinned(room.id)
                                       : state.isRoomPinnedByMe(room.id),
-                                  size: 30 * scale,
+                                  size: 27 * scale,
                                   globalPin: state.isGlobalManager,
                                 ),
                               ),
                               Positioned(
                                 left: side,
-                                bottom: 8 * scale,
+                                bottom: height * 0.045,
                                 child: _livePill(),
                               ),
                               Positioned(
-                                right: side,
-                                bottom: 7 * scale,
+                                right: side * 0.72,
+                                bottom: height * 0.045,
                                 child: _modePill(),
                               ),
                             ],
                           ),
                         ),
-                        Container(
-                          padding: EdgeInsets.fromLTRB(
-                            16 * scale,
-                            9 * scale,
-                            16 * scale,
-                            19 * scale,
-                          ),
-                          decoration: const BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [Color(0xFF3A0D14), Color(0xFF1D0509)],
+                        Expanded(
+                          child: Container(
+                            padding: EdgeInsets.fromLTRB(
+                              16 * scale,
+                              height * 0.032,
+                              14 * scale,
+                              19 * scale,
                             ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                room.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTheme.display(
-                                  15.5 * scale,
-                                  color: Colors.white,
-                                ),
+                            decoration: const BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [Color(0xFF3A0D14), Color(0xFF1D0509)],
                               ),
-                              SizedBox(height: 6 * scale),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      alignment: Alignment.centerLeft,
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            Icons.card_giftcard,
-                                            size: 13 * scale,
-                                            color: AppTheme.gold2,
-                                          ),
-                                          const SizedBox(width: 3),
-                                          Text(
-                                            state.formatNumber(room.coins),
-                                            maxLines: 1,
-                                            style: AppTheme.body(
-                                              11.5 * scale,
-                                              weight: FontWeight.w700,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  room.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTheme.display(
+                                    14.5 * scale,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                SizedBox(height: height * 0.032),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        alignment: Alignment.centerLeft,
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              Icons.card_giftcard,
+                                              size: 13 * scale,
+                                              color: AppTheme.gold2,
+                                            ),
+                                            const SizedBox(width: 3),
+                                            Text(
+                                              state.formatNumber(room.coins),
+                                              maxLines: 1,
+                                              style: AppTheme.body(
+                                                11.5 * scale,
+                                                weight: FontWeight.w700,
+                                                color: AppTheme.champagne,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 5),
+                                            Icon(
+                                              Icons.people,
+                                              size: 13 * scale,
                                               color: AppTheme.champagne,
                                             ),
-                                          ),
-                                          const SizedBox(width: 5),
-                                          Icon(
-                                            Icons.people,
-                                            size: 13 * scale,
-                                            color: AppTheme.champagne,
-                                          ),
-                                        ],
+                                            const SizedBox(width: 3),
+                                            Text(
+                                              state.formatNumber(room.online),
+                                              maxLines: 1,
+                                              style: AppTheme.body(
+                                                11.5 * scale,
+                                                weight: FontWeight.w700,
+                                                color: AppTheme.champagne,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  _joinButton(context, state, compact: true),
-                                ],
-                              ),
-                            ],
+                                    const SizedBox(width: 4),
+                                    _joinButton(context, state, compact: true),
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ],

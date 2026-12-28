@@ -806,7 +806,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   if (topPinned.isNotEmpty)
                     SliverToBoxAdapter(
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+                        padding: const EdgeInsets.fromLTRB(6, 6, 6, 12),
                         child: TopPinnedRoomRow(rooms: topPinned),
                       ),
                     ),

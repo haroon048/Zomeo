@@ -290,6 +290,15 @@ void main() {
       first.height,
       closeTo(first.width / TopPinnedRoomRow.frameAspectRatio, 0.01),
     );
+    // Proportions measured from the sample picture: Pinned badge
+    // near 21% of card height, LIVE near 55%, room name near 65%,
+    // both cards identical.
+    final badge = tester.getRect(find.text('Pinned').first);
+    expect((badge.top - first.top) / first.height, closeTo(0.21, 0.03));
+    final live = tester.getRect(find.text('LIVE').first);
+    expect((live.center.dy - first.top) / first.height, closeTo(0.55, 0.04));
+    final name = tester.getRect(find.text("JOKER's Room"));
+    expect((name.top - first.top) / first.height, closeTo(0.64, 0.04));
     expect(find.text('Third room'), findsNothing);
     expect(find.text('Pinned'), findsNWidgets(2));
     expect(find.text('LIVE'), findsNWidgets(2));
@@ -347,8 +356,8 @@ void main() {
       expect(first.width, closeTo(second.width, 0.01), reason: '$size');
       expect(first.height, closeTo(second.height, 0.01), reason: '$size');
       expect(first.top, closeTo(second.top, 0.01), reason: '$size');
-      expect(first.left, closeTo(12, 0.01), reason: '$size');
-      expect(second.right, closeTo(size.width - 12, 0.01), reason: '$size');
+      expect(first.left, closeTo(6, 0.01), reason: '$size');
+      expect(second.right, closeTo(size.width - 6, 0.01), reason: '$size');
       // Whole frame, crown to Join, inside the viewport once the
       // rooms list is scrolled into view.
       expect(first.top, greaterThanOrEqualTo(0), reason: '$size');
