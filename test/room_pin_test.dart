@@ -179,6 +179,75 @@ void main() {
     expect(find.byTooltip('Unpin room for everyone'), findsNothing);
   });
 
+  testWidgets('TOP 1 and TOP 2 frames follow the global pin order', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final state = AppState()
+      ..globalPinnedRoomIds.addAll(['a', 'b', 'c'])
+      ..globalPinnedRoomOrder.addAll(['b', 'a', 'c']);
+    state.liveRooms = [
+      room('a', 'Room A'),
+      room('b', 'Room B'),
+      room('c', 'Room C'),
+    ];
+    // Latest global pin first: b is TOP 1, a is TOP 2, c stays normal.
+    final ordered = state.homeRoomList();
+    expect(ordered.map((r) => r.id), ['b', 'a', 'c']);
+    Widget cards() => ChangeNotifierProvider<AppState>.value(
+      value: state,
+      child: MaterialApp(
+        home: Scaffold(
+          body: Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 300,
+                  child: RoomCard(room: ordered[0], grid: true, topRank: 1),
+                ),
+              ),
+              Expanded(
+                child: SizedBox(
+                  height: 300,
+                  child: RoomCard(room: ordered[1], grid: true, topRank: 2),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(cards());
+    await tester.pump();
+    expect(find.text('Room B'), findsOneWidget);
+    expect(find.text('Room A'), findsOneWidget);
+    expect(find.text('Pinned'), findsNWidgets(2));
+    expect(find.text('LIVE'), findsNWidgets(2));
+    expect(find.text('Chat'), findsNWidgets(2));
+    expect(find.text('Join'), findsNWidgets(2));
+    final images = tester
+        .widgetList<Image>(find.byType(Image))
+        .map((image) => (image.image as AssetImage).assetName)
+        .toList();
+    expect(images, contains(RoomCard.topFrameAsset(1)));
+    expect(images, contains(RoomCard.topFrameAsset(2)));
+    expect(tester.takeException(), isNull);
+    // The moving frame assets are really in the bundle.
+    for (final rank in [1, 2]) {
+      final file = File(RoomCard.topFrameAsset(rank));
+      expect(file.existsSync(), isTrue, reason: RoomCard.topFrameAsset(rank));
+      expect(file.lengthSync(), greaterThan(10000));
+    }
+    // Home gives the frames only to the first two globally pinned
+    // rooms; a third pinned room and personal pins stay normal.
+    final home = File('lib/views/home/home_screen.dart').readAsStringSync();
+    expect(home, contains('state.isRoomGloballyPinned(room.id)'));
+    expect(home, contains('.take(2)'));
+    expect(home, contains('topRank: i + 1'));
+  });
+
   test('global pin wiring and rules are in place', () {
     final state = File('lib/providers/app_state.dart').readAsStringSync();
     final service = File('lib/services/social_service.dart').readAsStringSync();

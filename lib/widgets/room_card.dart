@@ -15,22 +15,41 @@ class RoomCard extends StatelessWidget {
   final RoomModel room;
   final bool grid;
 
-  const RoomCard({super.key, required this.room, this.grid = false});
+  /// 1 or 2 for the first two globally pinned rooms on Home, which
+  /// wear the TOP 1 / TOP 2 moving frame. 0 is a normal card. The
+  /// rank follows the live pin order, never a fixed room.
+  final int topRank;
+
+  const RoomCard({
+    super.key,
+    required this.room,
+    this.grid = false,
+    this.topRank = 0,
+  });
+
+  static String topFrameAsset(int rank) =>
+      'assets/cards/top$rank-pinned-frame-moving.webp';
 
   Future<void> _togglePin(BuildContext context) async {
     final state = context.read<AppState>();
     final globalPin = state.isGlobalManager;
     try {
       final pinned = await state.togglePinRoom(room.id);
-      AppPopup.show(context, globalPin
-                ? (pinned
-                      ? 'Room pinned for everyone. It will stay on top of every home list.'
-                      : 'Room unpinned for everyone.')
-                : (pinned
-                      ? 'Room pinned. It will stay on top of your home list.'
-                      : 'Room unpinned.'));
+      AppPopup.show(
+        context,
+        globalPin
+            ? (pinned
+                  ? 'Room pinned for everyone. It will stay on top of every home list.'
+                  : 'Room unpinned for everyone.')
+            : (pinned
+                  ? 'Room pinned. It will stay on top of your home list.'
+                  : 'Room unpinned.'),
+      );
     } catch (_) {
-      AppPopup.show(context, 'Could not save the pin. Check your internet connection and try again.');
+      AppPopup.show(
+        context,
+        'Could not save the pin. Check your internet connection and try again.',
+      );
     }
   }
 
@@ -202,7 +221,11 @@ class RoomCard extends StatelessWidget {
     );
   }
 
-  Widget _joinButton(BuildContext context, AppState state) {
+  Widget _joinButton(
+    BuildContext context,
+    AppState state, {
+    bool compact = false,
+  }) {
     return Material(
       color: Colors.transparent,
       borderRadius: BorderRadius.circular(999),
@@ -210,7 +233,10 @@ class RoomCard extends StatelessWidget {
         onTap: () => _join(context, state),
         borderRadius: BorderRadius.circular(999),
         child: Ink(
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 10 : 13,
+            vertical: compact ? 5 : 6,
+          ),
           decoration: BoxDecoration(
             gradient: AppTheme.festiveGradient,
             borderRadius: BorderRadius.circular(999),
@@ -219,7 +245,7 @@ class RoomCard extends StatelessWidget {
           child: Text(
             'Join',
             style: AppTheme.body(
-              13,
+              compact ? 12 : 13,
               weight: FontWeight.w800,
               color: Colors.white,
             ),
@@ -234,8 +260,150 @@ class RoomCard extends StatelessWidget {
     final state = context.watch<AppState>();
     final pinned = state.isRoomPinned(room.id);
     final host = _host(state);
+    if (topRank == 1 || topRank == 2) {
+      return _topCard(context, state, host);
+    }
     if (grid) return _gridCard(context, state, host, pinned);
     return _listCard(context, state, host, pinned);
+  }
+
+  /// Tall card for the first two globally pinned rooms, wearing the
+  /// supplied TOP 1 / TOP 2 moving frame exactly as sent. The frame
+  /// centre is transparent, so the real room cover, name, coins and
+  /// members show through; nothing from the sample design is fixed.
+  Widget _topCard(BuildContext context, AppState state, AppUser host) {
+    final radius = BorderRadius.circular(20);
+    return Material(
+      color: Colors.transparent,
+      borderRadius: radius,
+      child: InkWell(
+        onTap: () => _join(context, state),
+        onLongPress: () => _togglePin(context),
+        borderRadius: radius,
+        child: Ink(
+          decoration: BoxDecoration(
+            color: AppTheme.card.withValues(alpha: 0.94),
+            borderRadius: radius,
+            boxShadow: AppTheme.cardShadow,
+          ),
+          child: ClipRRect(
+            borderRadius: radius,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          _cover(host, height: double.infinity),
+                          Positioned(left: 26, top: 98, child: _pinnedBadge()),
+                          Positioned(
+                            right: 26,
+                            top: 92,
+                            child: _pinButton(
+                              context,
+                              state.isGlobalManager
+                                  ? state.isRoomGloballyPinned(room.id)
+                                  : state.isRoomPinnedByMe(room.id),
+                              size: 32,
+                              globalPin: state.isGlobalManager,
+                            ),
+                          ),
+                          Positioned(left: 26, bottom: 10, child: _livePill()),
+                          Positioned(right: 26, bottom: 8, child: _modePill()),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(20, 10, 20, 22),
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0xFF3A0D14), Color(0xFF1D0509)],
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            room.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTheme.display(16, color: Colors.white),
+                          ),
+                          const SizedBox(height: 7),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.card_giftcard,
+                                      size: 13,
+                                      color: AppTheme.gold2,
+                                    ),
+                                    const SizedBox(width: 3),
+                                    Flexible(
+                                      child: Text(
+                                        state.formatNumber(room.coins),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTheme.body(
+                                          12,
+                                          weight: FontWeight.w700,
+                                          color: AppTheme.champagne,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    const Icon(
+                                      Icons.people,
+                                      size: 13,
+                                      color: AppTheme.champagne,
+                                    ),
+                                    const SizedBox(width: 3),
+                                    Text(
+                                      state.formatNumber(room.online),
+                                      maxLines: 1,
+                                      style: AppTheme.body(
+                                        12,
+                                        weight: FontWeight.w700,
+                                        color: AppTheme.champagne,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              _joinButton(context, state, compact: true),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: Image.asset(
+                      topFrameAsset(topRank),
+                      fit: BoxFit.fill,
+                      gaplessPlayback: true,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _gridCard(

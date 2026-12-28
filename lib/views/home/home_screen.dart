@@ -710,6 +710,16 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final rooms = _roomsForTab(state);
+    // The first two rooms the Global Manager pinned wear the TOP 1 /
+    // TOP 2 moving frame. Rank follows the live pin order, so an
+    // unpin or a new pin moves the frames to the right rooms; a
+    // third pinned room and personal pins stay normal cards.
+    final topPinned = rooms
+        .where((room) => state.isRoomGloballyPinned(room.id))
+        .take(2)
+        .toList();
+    final topIds = topPinned.map((room) => room.id).toSet();
+    final restRooms = rooms.where((room) => !topIds.contains(room.id)).toList();
     final loading = state.homeLoading || state.roomsLoading;
     return Scaffold(
       backgroundColor: AppTheme.bg,
@@ -775,7 +785,42 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                   )
-                else
+                else ...[
+                  if (topPinned.isNotEmpty)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 2, 16, 12),
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            final cardWidth = (constraints.maxWidth - 12) / 2;
+                            final cardHeight = (cardWidth * 1.82).clamp(
+                              270.0,
+                              340.0,
+                            );
+                            return Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                for (var i = 0; i < 2; i++) ...[
+                                  if (i > 0) const SizedBox(width: 12),
+                                  Expanded(
+                                    child: i < topPinned.length
+                                        ? SizedBox(
+                                            height: cardHeight,
+                                            child: RoomCard(
+                                              room: topPinned[i],
+                                              grid: true,
+                                              topRank: i + 1,
+                                            ),
+                                          )
+                                        : const SizedBox.shrink(),
+                                  ),
+                                ],
+                              ],
+                            );
+                          },
+                        ),
+                      ),
+                    ),
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                     sliver: SliverGrid(
@@ -788,11 +833,12 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                       delegate: SliverChildBuilderDelegate(
                         (context, index) =>
-                            RoomCard(room: rooms[index], grid: true),
-                        childCount: rooms.length,
+                            RoomCard(room: restRooms[index], grid: true),
+                        childCount: restRooms.length,
                       ),
                     ),
                   ),
+                ],
                 const SliverToBoxAdapter(child: SizedBox(height: 92)),
               ],
             ),
