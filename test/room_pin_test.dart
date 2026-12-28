@@ -402,4 +402,50 @@ void main() {
     );
     expect(rules, contains('allow delete:if z26();}'));
   });
+
+  testWidgets('normal grid cards do not overflow on small screens', (
+    tester,
+  ) async {
+    for (final size in [Size(320, 700), Size(360, 800), Size(412, 915)]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final state = AppState()..pinnedRoomIds.add('x');
+      RoomModel big(String id) => RoomModel(
+        id: id,
+        title: 'A very long room title that must stay on one line only',
+        hostId: 1,
+        hostUid: 'host-$id',
+        hostName: 'Host',
+        category: 'Birthday',
+        online: 987654321,
+        coins: 260316658,
+      );
+      await tester.pumpWidget(
+        ChangeNotifierProvider<AppState>.value(
+          value: state,
+          child: MaterialApp(
+            home: Scaffold(
+              body: GridView.count(
+                crossAxisCount: 2,
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 12,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                childAspectRatio: ((size.width - 44) / 2) / 200,
+                children: [
+                  RoomCard(room: big('x'), grid: true),
+                  RoomCard(room: big('y'), grid: true),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('Join'), findsNWidgets(2), reason: '$size');
+      expect(tester.takeException(), isNull, reason: '$size');
+      await tester.pumpWidget(const SizedBox.shrink());
+      state.dispose();
+    }
+  });
 }

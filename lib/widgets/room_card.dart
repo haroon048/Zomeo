@@ -521,7 +521,7 @@ class RoomCard extends StatelessWidget {
               children: [
                 Stack(
                   children: [
-                    _cover(host, height: 70),
+                    _cover(host, height: 64),
                     Positioned(left: 8, bottom: 8, child: _livePill()),
                     Positioned(right: 8, bottom: 8, child: _modePill()),
                     if (pinned)
@@ -541,7 +541,7 @@ class RoomCard extends StatelessWidget {
                   ],
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+                  padding: const EdgeInsets.fromLTRB(9, 7, 9, 8),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -549,17 +549,33 @@ class RoomCard extends StatelessWidget {
                         room.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: AppTheme.display(15, color: Colors.white),
+                        style: AppTheme.display(14.5, color: Colors.white),
                       ),
                       const SizedBox(height: 3),
                       // Host identity, same LV + heart as profile.
-                      if (room.hostUid.isNotEmpty)
-                        LiveProfileTags(
-                          uid: room.hostUid,
-                          compact: true,
-                          alignment: WrapAlignment.start,
-                        ),
-                      const SizedBox(height: 5),
+                      // Fixed one-row height: milestone/role tags
+                      // used to wrap into extra rows inside the
+                      // fixed-height grid card and overflow it.
+                      // FittedBox keeps every tag on one row and
+                      // scales the row down instead of wrapping.
+                      SizedBox(
+                        height: 24,
+                        child: room.hostUid.isEmpty
+                            ? null
+                            : Align(
+                                alignment: Alignment.centerLeft,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: LiveProfileTags(
+                                    uid: room.hostUid,
+                                    compact: true,
+                                    alignment: WrapAlignment.start,
+                                  ),
+                                ),
+                              ),
+                      ),
+                      const SizedBox(height: 4),
                       Row(
                         children: [
                           const Icon(
