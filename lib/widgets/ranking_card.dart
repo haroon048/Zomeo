@@ -95,7 +95,7 @@ class RankingCard extends StatelessWidget {
                         left: width * 0.07,
                         right: width * 0.07,
                         top: height * 0.575,
-                        bottom: height * 0.055,
+                        bottom: height * 0.035,
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                           children: [

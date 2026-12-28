@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:zomeo/models/room_model.dart';
 import 'package:zomeo/providers/app_state.dart';
+import 'package:zomeo/views/home/home_screen.dart';
 import 'package:zomeo/widgets/room_card.dart';
 
 RoomModel room(String id, String title, {String country = 'PK'}) => RoomModel(
@@ -262,7 +263,7 @@ void main() {
       child: MaterialApp(
         home: Scaffold(
           body: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
             child: TopPinnedRoomRow(rooms: rooms),
           ),
         ),
@@ -284,7 +285,7 @@ void main() {
     expect(first.height, closeTo(second.height, 0.01));
     expect(first.top, second.top);
     expect(first.left, lessThan(second.left));
-    expect(first.width, (320 - 32 - TopPinnedRoomRow.gap) / 2);
+    expect(first.width, (320 - 24 - TopPinnedRoomRow.gap) / 2);
     expect(
       first.height,
       closeTo(first.width / TopPinnedRoomRow.frameAspectRatio, 0.01),
@@ -304,6 +305,72 @@ void main() {
     expect(single.height, closeTo(first.height, 0.01));
     expect(single.center.dx, closeTo(160, 0.01));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('TOP frames fully visible together when Home opens', (
+    tester,
+  ) async {
+    addTearDown(tester.view.reset);
+    for (final size in const [Size(320, 700), Size(360, 800), Size(412, 915)]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      final state = AppState()
+        ..globalPinnedRoomIds.addAll(['a', 'b'])
+        ..globalPinnedRoomOrder.addAll(['a', 'b']);
+      state.liveRooms = [
+        room('a', "JOKER's Room"),
+        room('b', "Haroon's Room"),
+        room('c', 'Third room'),
+      ];
+      await tester.pumpWidget(
+        ChangeNotifierProvider<AppState>.value(
+          value: state,
+          child: const MaterialApp(home: HomeScreen()),
+        ),
+      );
+      await tester.pump();
+      final cards = find.byType(RoomCard);
+      expect(cards, findsAtLeastNWidgets(2), reason: '$size');
+      final first = tester.getRect(cards.at(0));
+      final second = tester.getRect(cards.at(1));
+      // ignore: avoid_print
+      print('TOP measure $size first=$first second=$second');
+      expect(first.width, closeTo(second.width, 0.01), reason: '$size');
+      expect(first.height, closeTo(second.height, 0.01), reason: '$size');
+      expect(first.top, closeTo(second.top, 0.01), reason: '$size');
+      expect(first.left, closeTo(12, 0.01), reason: '$size');
+      expect(second.right, closeTo(size.width - 12, 0.01), reason: '$size');
+      // Whole frame, crown to Join, above the bottom navigation
+      // reserve, with no scrolling.
+      expect(
+        first.bottom,
+        lessThanOrEqualTo(size.height - 84),
+        reason: '$size',
+      );
+      expect(
+        second.bottom,
+        lessThanOrEqualTo(size.height - 84),
+        reason: '$size',
+      );
+      expect(find.text('Pinned'), findsNWidgets(2), reason: '$size');
+      expect(find.text('Join'), findsNWidgets(2), reason: '$size');
+      expect(tester.takeException(), isNull, reason: '$size');
+      await tester.pumpWidget(const SizedBox.shrink());
+      state.dispose();
+    }
+    final home = File('lib/views/home/home_screen.dart').readAsStringSync();
+    expect(
+      home.indexOf('TopPinnedRoomRow(rooms: topPinned)'),
+      lessThan(home.indexOf('_rankingCards(state)')),
+    );
+    expect(
+      home.indexOf('TopPinnedRoomRow(rooms: topPinned)'),
+      lessThan(home.indexOf('_globalRoomHeader(state)')),
+    );
+    expect(
+      home.indexOf('TopPinnedRoomRow(rooms: topPinned)'),
+      lessThan(home.indexOf('_flags(state)')),
+    );
   });
 
   test('global pin wiring and rules are in place', () {

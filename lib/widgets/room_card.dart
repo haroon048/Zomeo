@@ -20,7 +20,7 @@ class TopPinnedRoomRow extends StatelessWidget {
 
   const TopPinnedRoomRow({super.key, required this.rooms});
 
-  static const double gap = 12;
+  static const double gap = 10;
   static const double frameAspectRatio = 400 / 714;
 
   @override

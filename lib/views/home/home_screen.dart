@@ -349,47 +349,58 @@ class _HomeScreenState extends State<HomeScreen> {
           width: MediaQuery.sizeOf(context).width - 32,
           child: Row(
             children: [
-              for (final tab in ['My', 'Popular', 'New'])
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: Material(
-                    color: Colors.transparent,
-                    borderRadius: BorderRadius.circular(999),
-                    child: InkWell(
-                      onTap: () => state.setHomeTab(tab),
-                      borderRadius: BorderRadius.circular(999),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 13,
-                          vertical: 7,
-                        ),
-                        decoration: BoxDecoration(
-                          gradient: state.homeTab == tab
-                              ? AppTheme.festiveGradient
-                              : null,
-                          color: state.homeTab == tab
-                              ? null
-                              : Colors.black.withValues(alpha: 0.4),
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(
-                            color: AppTheme.gold.withValues(
-                              alpha: state.homeTab == tab ? 0.95 : 0.45,
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final tab in ['My', 'Popular', 'New'])
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: Material(
+                            color: Colors.transparent,
+                            borderRadius: BorderRadius.circular(999),
+                            child: InkWell(
+                              onTap: () => state.setHomeTab(tab),
+                              borderRadius: BorderRadius.circular(999),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 200),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 13,
+                                  vertical: 7,
+                                ),
+                                decoration: BoxDecoration(
+                                  gradient: state.homeTab == tab
+                                      ? AppTheme.festiveGradient
+                                      : null,
+                                  color: state.homeTab == tab
+                                      ? null
+                                      : Colors.black.withValues(alpha: 0.4),
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(
+                                    color: AppTheme.gold.withValues(
+                                      alpha: state.homeTab == tab ? 0.95 : 0.45,
+                                    ),
+                                  ),
+                                ),
+                                child: Text(
+                                  tab.tr,
+                                  style: AppTheme.body(
+                                    13.5,
+                                    weight: FontWeight.w800,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                        child: Text(
-                          tab.tr,
-                          style: AppTheme.body(
-                            13.5,
-                            weight: FontWeight.w800,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
+                    ],
                   ),
                 ),
+              ),
               const Spacer(),
               Material(
                 color: Colors.black.withValues(alpha: 0.4),
@@ -744,6 +755,20 @@ class _HomeScreenState extends State<HomeScreen> {
                 SliverToBoxAdapter(child: _searchBar()),
                 const SliverToBoxAdapter(child: HomeBannerCarousel()),
                 SliverToBoxAdapter(child: _tabs(state)),
+                // TOP 1 / TOP 2 sit directly under the tabs, before
+                // ranking cards, Global Room header and flags, so
+                // both full frames are visible together as soon as
+                // Home opens, without scrolling.
+                if (!loading &&
+                    state.roomsError == null &&
+                    rooms.isNotEmpty &&
+                    topPinned.isNotEmpty)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+                      child: TopPinnedRoomRow(rooms: topPinned),
+                    ),
+                  ),
                 if (state.appConfig.hasBanner)
                   SliverToBoxAdapter(child: _panelNotice(state)),
                 SliverToBoxAdapter(child: _rankingCards(state)),
@@ -786,13 +811,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   )
                 else ...[
-                  if (topPinned.isNotEmpty)
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 2, 16, 12),
-                        child: TopPinnedRoomRow(rooms: topPinned),
-                      ),
-                    ),
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                     sliver: SliverGrid(
