@@ -307,7 +307,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('TOP frames fully visible together when Home opens', (
+  testWidgets('TOP frames are first rooms row under the country flags', (
     tester,
   ) async {
     addTearDown(tester.view.reset);
@@ -329,6 +329,15 @@ void main() {
         ),
       );
       await tester.pump();
+      // Home order stays search, banner, tabs, ranking cards,
+      // Global Room header, country flags, then rooms. Scroll the
+      // rooms list into view and measure the TOP row there.
+      await tester.scrollUntilVisible(
+        find.byType(TopPinnedRoomRow),
+        240,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pump();
       final cards = find.byType(RoomCard);
       expect(cards, findsAtLeastNWidgets(2), reason: '$size');
       final first = tester.getRect(cards.at(0));
@@ -340,37 +349,29 @@ void main() {
       expect(first.top, closeTo(second.top, 0.01), reason: '$size');
       expect(first.left, closeTo(12, 0.01), reason: '$size');
       expect(second.right, closeTo(size.width - 12, 0.01), reason: '$size');
-      // Whole frame, crown to Join, above the bottom navigation
-      // reserve, with no scrolling.
-      expect(
-        first.bottom,
-        lessThanOrEqualTo(size.height - 84),
-        reason: '$size',
-      );
-      expect(
-        second.bottom,
-        lessThanOrEqualTo(size.height - 84),
-        reason: '$size',
-      );
+      // Whole frame, crown to Join, inside the viewport once the
+      // rooms list is scrolled into view.
+      expect(first.top, greaterThanOrEqualTo(0), reason: '$size');
+      expect(first.bottom, lessThanOrEqualTo(size.height), reason: '$size');
+      expect(second.bottom, lessThanOrEqualTo(size.height), reason: '$size');
       expect(find.text('Pinned'), findsNWidgets(2), reason: '$size');
-      expect(find.text('Join'), findsNWidgets(2), reason: '$size');
+      // The third, normal room below may also be built after
+      // scrolling, so Join appears at least on the two TOP cards.
+      expect(find.text('Join'), findsAtLeastNWidgets(2), reason: '$size');
       expect(tester.takeException(), isNull, reason: '$size');
       await tester.pumpWidget(const SizedBox.shrink());
       state.dispose();
     }
     final home = File('lib/views/home/home_screen.dart').readAsStringSync();
-    expect(
-      home.indexOf('TopPinnedRoomRow(rooms: topPinned)'),
-      lessThan(home.indexOf('_rankingCards(state)')),
-    );
-    expect(
-      home.indexOf('TopPinnedRoomRow(rooms: topPinned)'),
-      lessThan(home.indexOf('_globalRoomHeader(state)')),
-    );
-    expect(
-      home.indexOf('TopPinnedRoomRow(rooms: topPinned)'),
-      lessThan(home.indexOf('_flags(state)')),
-    );
+    // Placement: after search, ranking cards, Global Room header
+    // and country flags, as the first row of the rooms list,
+    // before the normal rooms grid.
+    final topRow = home.indexOf('TopPinnedRoomRow(rooms: topPinned)');
+    expect(topRow, greaterThan(home.indexOf('_searchBar()')));
+    expect(topRow, greaterThan(home.indexOf('_rankingCards(state)')));
+    expect(topRow, greaterThan(home.indexOf('_globalRoomHeader(state)')));
+    expect(topRow, greaterThan(home.indexOf('_flags(state)')));
+    expect(topRow, lessThan(home.indexOf('SliverGrid(')));
   });
 
   test('global pin wiring and rules are in place', () {

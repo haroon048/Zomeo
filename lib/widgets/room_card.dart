@@ -501,7 +501,7 @@ class RoomCard extends StatelessWidget {
               children: [
                 Stack(
                   children: [
-                    _cover(host, height: 74),
+                    _cover(host, height: 70),
                     Positioned(left: 8, bottom: 8, child: _livePill()),
                     Positioned(right: 8, bottom: 8, child: _modePill()),
                     if (pinned)
@@ -544,22 +544,26 @@ class RoomCard extends StatelessWidget {
                         children: [
                           const Icon(
                             Icons.card_giftcard,
-                            size: 14,
+                            size: 13,
                             color: AppTheme.gold2,
                           ),
                           const SizedBox(width: 3),
-                          Text(
-                            state.formatNumber(room.coins),
-                            style: AppTheme.body(
-                              12,
-                              weight: FontWeight.w700,
-                              color: AppTheme.champagne,
+                          Flexible(
+                            child: Text(
+                              state.formatNumber(room.coins),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTheme.body(
+                                12,
+                                weight: FontWeight.w700,
+                                color: AppTheme.champagne,
+                              ),
                             ),
                           ),
-                          const SizedBox(width: 6),
+                          const SizedBox(width: 4),
                           const Icon(
                             Icons.people,
-                            size: 14,
+                            size: 13,
                             color: AppTheme.champagne,
                           ),
                           const SizedBox(width: 3),
@@ -575,7 +579,7 @@ class RoomCard extends StatelessWidget {
                               ),
                             ),
                           ),
-                          _joinButton(context, state),
+                          _joinButton(context, state, compact: true),
                         ],
                       ),
                     ],

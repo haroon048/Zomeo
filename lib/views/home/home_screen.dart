@@ -755,20 +755,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 SliverToBoxAdapter(child: _searchBar()),
                 const SliverToBoxAdapter(child: HomeBannerCarousel()),
                 SliverToBoxAdapter(child: _tabs(state)),
-                // TOP 1 / TOP 2 sit directly under the tabs, before
-                // ranking cards, Global Room header and flags, so
-                // both full frames are visible together as soon as
-                // Home opens, without scrolling.
-                if (!loading &&
-                    state.roomsError == null &&
-                    rooms.isNotEmpty &&
-                    topPinned.isNotEmpty)
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
-                      child: TopPinnedRoomRow(rooms: topPinned),
-                    ),
-                  ),
                 if (state.appConfig.hasBanner)
                   SliverToBoxAdapter(child: _panelNotice(state)),
                 SliverToBoxAdapter(child: _rankingCards(state)),
@@ -811,6 +797,19 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   )
                 else ...[
+                  // TOP 1 / TOP 2 are the first row of the rooms
+                  // list itself, under the country flags, not under
+                  // the search bar or above the ranking cards. The
+                  // first two globally pinned rooms wear the moving
+                  // frames side by side, equal size; every other
+                  // room follows in the normal grid below.
+                  if (topPinned.isNotEmpty)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+                        child: TopPinnedRoomRow(rooms: topPinned),
+                      ),
+                    ),
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                     sliver: SliverGrid(
