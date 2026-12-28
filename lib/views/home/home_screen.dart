@@ -721,16 +721,6 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final rooms = _roomsForTab(state);
-    // The first two rooms the Global Manager pinned wear the TOP 1 /
-    // TOP 2 moving frame. Rank follows the live pin order, so an
-    // unpin or a new pin moves the frames to the right rooms; a
-    // third pinned room and personal pins stay normal cards.
-    final topPinned = rooms
-        .where((room) => state.isRoomGloballyPinned(room.id))
-        .take(2)
-        .toList();
-    final topIds = topPinned.map((room) => room.id).toSet();
-    final restRooms = rooms.where((room) => !topIds.contains(room.id)).toList();
     final loading = state.homeLoading || state.roomsLoading;
     return Scaffold(
       backgroundColor: AppTheme.bg,
@@ -797,19 +787,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   )
                 else ...[
-                  // TOP 1 / TOP 2 are the first row of the rooms
-                  // list itself, under the country flags, not under
-                  // the search bar or above the ranking cards. The
-                  // first two globally pinned rooms wear the moving
-                  // frames side by side, equal size; every other
-                  // room follows in the normal grid below.
-                  if (topPinned.isNotEmpty)
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(6, 6, 6, 12),
-                        child: TopPinnedRoomRow(rooms: topPinned),
-                      ),
-                    ),
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                     sliver: SliverGrid(
@@ -822,8 +799,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                       delegate: SliverChildBuilderDelegate(
                         (context, index) =>
-                            RoomCard(room: restRooms[index], grid: true),
-                        childCount: restRooms.length,
+                            RoomCard(room: rooms[index], grid: true),
+                        childCount: rooms.length,
                       ),
                     ),
                   ),
