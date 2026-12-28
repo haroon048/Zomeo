@@ -790,35 +790,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     SliverToBoxAdapter(
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(16, 2, 16, 12),
-                        child: LayoutBuilder(
-                          builder: (context, constraints) {
-                            final cardWidth = (constraints.maxWidth - 12) / 2;
-                            final cardHeight = (cardWidth * 1.82).clamp(
-                              270.0,
-                              340.0,
-                            );
-                            return Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                for (var i = 0; i < 2; i++) ...[
-                                  if (i > 0) const SizedBox(width: 12),
-                                  Expanded(
-                                    child: i < topPinned.length
-                                        ? SizedBox(
-                                            height: cardHeight,
-                                            child: RoomCard(
-                                              room: topPinned[i],
-                                              grid: true,
-                                              topRank: i + 1,
-                                            ),
-                                          )
-                                        : const SizedBox.shrink(),
-                                  ),
-                                ],
-                              ],
-                            );
-                          },
-                        ),
+                        child: TopPinnedRoomRow(rooms: topPinned),
                       ),
                     ),
                   SliverPadding(

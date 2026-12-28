@@ -245,7 +245,65 @@ void main() {
     final home = File('lib/views/home/home_screen.dart').readAsStringSync();
     expect(home, contains('state.isRoomGloballyPinned(room.id)'));
     expect(home, contains('.take(2)'));
-    expect(home, contains('topRank: i + 1'));
+    expect(home, contains('TopPinnedRoomRow(rooms: topPinned)'));
+    final card = File('lib/widgets/room_card.dart').readAsStringSync();
+    expect(card, contains('topRank: index + 1'));
+  });
+
+  testWidgets('TOP 1 and TOP 2 cards are equal side by side', (tester) async {
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final state = AppState()
+      ..globalPinnedRoomIds.addAll(['a', 'b', 'c'])
+      ..globalPinnedRoomOrder.addAll(['a', 'b', 'c']);
+    Widget row(List<RoomModel> rooms) => ChangeNotifierProvider<AppState>.value(
+      value: state,
+      child: MaterialApp(
+        home: Scaffold(
+          body: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: TopPinnedRoomRow(rooms: rooms),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(
+      row([
+        room('a', "JOKER's Room"),
+        room('b', "Haroon's Room"),
+        room('c', 'Third room'),
+      ]),
+    );
+    await tester.pump();
+    final cards = find.byType(RoomCard);
+    expect(cards, findsNWidgets(2));
+    final first = tester.getRect(cards.at(0));
+    final second = tester.getRect(cards.at(1));
+    expect(first.width, closeTo(second.width, 0.01));
+    expect(first.height, closeTo(second.height, 0.01));
+    expect(first.top, second.top);
+    expect(first.left, lessThan(second.left));
+    expect(first.width, (320 - 32 - TopPinnedRoomRow.gap) / 2);
+    expect(
+      first.height,
+      closeTo(first.width / TopPinnedRoomRow.frameAspectRatio, 0.01),
+    );
+    expect(find.text('Third room'), findsNothing);
+    expect(find.text('Pinned'), findsNWidgets(2));
+    expect(find.text('LIVE'), findsNWidgets(2));
+    expect(find.text('Chat'), findsNWidgets(2));
+    expect(find.text('Join'), findsNWidgets(2));
+    expect(tester.takeException(), isNull);
+
+    // One pinned room: same half-width card, centred, not stretched.
+    await tester.pumpWidget(row([room('a', "JOKER's Room")]));
+    await tester.pump();
+    final single = tester.getRect(find.byType(RoomCard));
+    expect(single.width, closeTo(first.width, 0.01));
+    expect(single.height, closeTo(first.height, 0.01));
+    expect(single.center.dx, closeTo(160, 0.01));
+    expect(tester.takeException(), isNull);
   });
 
   test('global pin wiring and rules are in place', () {
