@@ -21,7 +21,10 @@ class TopPinnedRoomRow extends StatelessWidget {
   const TopPinnedRoomRow({super.key, required this.rooms});
 
   static const double gap = 8;
-  static const double frameAspectRatio = 400 / 714;
+  // Compact sample proportions on a real phone: at 360 wide each
+  // card is about 170 x 238, so both TOP cards sit side by side
+  // and finish together instead of one long tall card.
+  static const double frameAspectRatio = 400 / 560;
 
   @override
   Widget build(BuildContext context) {
@@ -352,19 +355,19 @@ class RoomCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         SizedBox(
-                          height: height * 0.605,
+                          height: height * 0.54,
                           child: Stack(
                             fit: StackFit.expand,
                             children: [
                               _cover(host, height: double.infinity),
                               Positioned(
                                 left: side,
-                                top: height * 0.205,
+                                top: height * 0.17,
                                 child: _pinnedBadge(compact: true),
                               ),
                               Positioned(
                                 right: side * 0.72,
-                                top: height * 0.195,
+                                top: height * 0.16,
                                 child: _pinButton(
                                   context,
                                   state.isGlobalManager
@@ -393,7 +396,7 @@ class RoomCard extends StatelessWidget {
                               16 * scale,
                               height * 0.032,
                               14 * scale,
-                              19 * scale,
+                              12 * scale,
                             ),
                             decoration: const BoxDecoration(
                               gradient: LinearGradient(

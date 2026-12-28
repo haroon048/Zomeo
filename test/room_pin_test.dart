@@ -294,11 +294,11 @@ void main() {
     // near 21% of card height, LIVE near 55%, room name near 65%,
     // both cards identical.
     final badge = tester.getRect(find.text('Pinned').first);
-    expect((badge.top - first.top) / first.height, closeTo(0.21, 0.03));
+    expect((badge.top - first.top) / first.height, closeTo(0.18, 0.03));
     final live = tester.getRect(find.text('LIVE').first);
-    expect((live.center.dy - first.top) / first.height, closeTo(0.55, 0.04));
+    expect((live.center.dy - first.top) / first.height, closeTo(0.48, 0.04));
     final name = tester.getRect(find.text("JOKER's Room"));
-    expect((name.top - first.top) / first.height, closeTo(0.64, 0.04));
+    expect((name.top - first.top) / first.height, closeTo(0.58, 0.04));
     expect(find.text('Third room'), findsNothing);
     expect(find.text('Pinned'), findsNWidgets(2));
     expect(find.text('LIVE'), findsNWidgets(2));
