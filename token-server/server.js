@@ -425,6 +425,7 @@ function createTokenServer(options = {}) {
         ok: configured,
         configured,
         service: 'mini-voice-party-livekit-token',
+        serviceVersion: '2026-12-29-voice-audit',
         livekitConfigured: Boolean(config.livekitUrl),
         firebaseProjectConfigured: Boolean(config.firebaseProjectId),
       });

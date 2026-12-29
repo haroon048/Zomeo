@@ -70,12 +70,17 @@ void main() {
         remoteSubscribed: remoteSubscribed,
       );
       expect(stage(joined: false), 'not joined');
+      expect(stage(seated: false, muted: true), 'not seated');
       expect(stage(hostMuted: true), 'host muted');
+      expect(stage(muted: true), 'mic muted');
       expect(stage(permission: false), 'mic permission missing');
       expect(stage(publishing: false), 'mic not publishing');
+      expect(
+        stage(remotePublished: 0, remoteSubscribed: 0),
+        'waiting for other mic',
+      );
       expect(stage(remoteSubscribed: 0), 'remote mic not subscribed');
       expect(stage(), 'voice path ready');
-      expect(stage(seated: false, muted: true), 'voice path ready');
     });
 
     test('speaking glow needs actual audible level', () {

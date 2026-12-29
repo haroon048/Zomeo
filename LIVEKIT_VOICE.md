@@ -1,8 +1,11 @@
 # Mini Voice Party - LiveKit voice
 
 Voice engine: **LiveKit Cloud only**, official
-`livekit/client-sdk-flutter` SDK (Apache-2.0) and its example
-flow. The old hybrid router, WebRTC mesh fallback, seat-change
+`livekit/client-sdk-flutter` SDK 2.16 (Apache-2.0) and its example
+flow. Checked 29 Dec 2026 against the official docs/pub.dev
+README and YouTube LiveKit Flutter tutorials (mostly AI voice
+agents, same connect + setMicrophoneEnabled flow; no paid or
+seat-room tutorial method was taken from them). The old hybrid router, WebRTC mesh fallback, seat-change
 reconnect, and manual audio-session switching were removed on
 29 Dec 2026; there is one engine and one flow.
 
@@ -12,8 +15,9 @@ reconnect, and manual audio-session switching were removed on
 - Firebase owns rooms, mic seats, roles and mute state. LiveKit
   owns audio only.
 - Everyone in a room joins the LiveKit room `mvp_<roomId>` with
-  `autoSubscribe: true`; remote microphone tracks play
-  automatically when subscribed.
+  `prepareConnection(url, token)` first (DNS/TLS/edge pre-warm),
+  then `connect(..., autoSubscribe: true)`; remote microphone
+  tracks play automatically when subscribed.
 - Participant identity = Firebase UID.
 - The token server grants `canPublish` (microphone source only)
   to every live room member, so taking or leaving a seat never
@@ -48,5 +52,7 @@ Same latest build both phones, different accounts, same room,
 both take a mic seat and unmute, speak both ways. Then
 mute/unmute, host mute, leave seat (voice stops, still hears),
 re-sit, leave/rejoin. Settings > Voice test shows the stage on
-each phone; it should read `voice path ready`. First join after
+each phone; seated + unmuted on both it should read
+`voice path ready` (not seated / mic muted / waiting for other
+mic are earlier stages, not ready). First join after
 idle can take about a minute while Render wakes.

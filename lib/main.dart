@@ -16,7 +16,7 @@ import 'widgets/ban_popup.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
-    // SDK 2.15: initialize before any WebRTC API so Android creates
+    // Official flow: initialize before any WebRTC API so Android creates
     // its audio device module with communication attributes and
     // LiveKit owns the audio session/focus/speaker routing.
     await lk.LiveKitClient.initialize(
