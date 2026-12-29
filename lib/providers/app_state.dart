@@ -31,8 +31,7 @@ import '../services/room_service.dart';
 import '../services/profile_stats_service.dart';
 import '../services/social_service.dart';
 import '../services/phase2_service.dart';
-import '../services/hybrid_voice_service.dart';
-import '../services/voice_service.dart';
+import '../services/livekit_voice_service.dart';
 import '../services/room_music_service.dart';
 import '../services/economy_service.dart';
 import '../services/panel_content_service.dart';
@@ -312,8 +311,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   final RoomService roomService = RoomService();
   final SocialService socialService = SocialService();
   final Phase2Service phase2Service = Phase2Service();
-  // LiveKit Cloud when configured, WebRTC fallback otherwise.
-  final HybridVoiceService voiceService = HybridVoiceService();
+  // LiveKit Cloud only, official SDK flow, no fallback engine.
+  final LiveKitVoiceService voiceService = LiveKitVoiceService();
   final RoomMusicService roomMusicService = RoomMusicService();
   final EconomyService economyService = EconomyService();
   final Phase5Service phase5Service = Phase5Service();
@@ -3424,9 +3423,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       // can take longer than any sane timeout, and the old 8s
       // time-box let join continue while login was still in flight,
       // racing seat/unmute updates against a half-started engine.
-      // HybridVoiceService stores seat/member state and replays it
-      // to the engine once it is actually up, so fire-and-forget is
-      // safe and members/chat subscriptions are never blocked.
+      // The voice service stores seat/member state and applies it
+      // to the mic once connected, so fire-and-forget is safe and
+      // members/chat subscriptions are never blocked.
       unawaited(
         voiceService.start(room.id, authUid!).catchError((Object _) {}),
       );
@@ -4252,10 +4251,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     required bool localMuted,
     bool requestPermission = false,
   }) {
-    // Host mute is enforced in the voice grant itself (subscribe-
-    // only token), not just the mic toggle: every voice update
-    // carries it so a seated host-muted user never asks the token
-    // server for a publisher grant it must refuse.
+    // Host mute closes the mic in the voice service at once; the
+    // connection itself stays up, so unmute needs no reconnect.
     localMuted = localMuted || mutedByHost;
     if (mutedByHost) requestPermission = false;
     final uid = authUid;

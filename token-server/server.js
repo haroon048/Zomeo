@@ -18,9 +18,10 @@
  *   read their own moderation document.
  * - A token is issued only for the server-derived LiveKit room +
  *   identity (the Firebase UID), only to a live member of that
- *   exact room, and the canPublish grant (microphone source only)
- *   only while that member holds a mic seat. Audience tokens are
- *   subscribe-only.
+ *   exact room. The canPublish grant (microphone source only) is
+ *   issued to every live member so taking or leaving a seat never
+ *   needs a reconnect; the app opens the mic only while seated,
+ *   unmuted, and not host-muted (official LiveKit flow).
  *
  * Contract (same as functions/index.js, so the app does not care
  * which backend serves it):
@@ -399,33 +400,6 @@ function createTokenServer(options = {}) {
         error: 'Join the room before joining voice',
       });
     }
-    if (role === 'publisher') {
-      const seatIndex = Number(member.fields.seatIndex);
-      const roomFields = room.fields || {};
-      const seatCount =
-        roomFields.roomMode === 'birthday'
-          ? roomFields.bossSeat === true
-            ? 16
-            : 15
-          : [5, 9, 15, 20].includes(Number(roomFields.micSeatCount))
-            ? Number(roomFields.micSeatCount)
-            : 15;
-      if (
-        !Number.isInteger(seatIndex) ||
-        seatIndex < 0 ||
-        seatIndex >= seatCount
-      ) {
-        return sendJson(res, 403, {
-          error: 'Take a mic seat before publishing voice',
-        });
-      }
-      if (member.fields.mutedByHost === true) {
-        return sendJson(res, 403, {
-          error: 'The host muted your mic',
-        });
-      }
-    }
-
     const token = buildToken(roomName, identity, role);
     if (!token) {
       return sendJson(res, 500, {error: 'Voice token could not be created'});

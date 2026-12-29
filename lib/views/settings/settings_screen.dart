@@ -16,6 +16,7 @@ import '../auth/login_screen.dart';
 import 'blocked_screen.dart';
 import 'help_screen.dart';
 import 'safety_screen.dart';
+import 'voice_test_screen.dart';
 import '../../widgets/app_popup.dart';
 
 const _teal = AppTheme.selection;
@@ -184,6 +185,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 'About us',
                 divider: false,
                 onTap: () => _about(context),
+              ),
+            ]),
+            _plainGroup([
+              _plainRow(
+                'Voice test',
+                divider: false,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const VoiceTestScreen(),
+                  ),
+                ),
               ),
             ]),
             _voiceDiagnosticCard(context, state),

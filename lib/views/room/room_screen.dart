@@ -20,7 +20,7 @@ import '../../providers/app_state.dart';
 import '../../services/cloudinary_service.dart';
 import '../../services/error_text.dart';
 import '../../services/relationship_service.dart';
-import '../../services/voice_service.dart';
+import '../../services/livekit_voice_service.dart';
 import '../../theme/app_theme.dart';
 import 'room_information_screen.dart';
 import '../../widgets/avatar_widget.dart';
@@ -1044,7 +1044,7 @@ class _RoomScreenState extends State<RoomScreen> {
                             ),
                             const SizedBox(width: 4),
                             Tooltip(
-                              message: VoiceService.statusLabel(
+                              message: LiveKitVoiceService.statusLabel(
                                 state.voiceStatus,
                               ),
                               child: Row(

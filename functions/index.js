@@ -51,7 +51,9 @@ function memberIsLive(data, nowMs) {
  * - the account is not suspended,
  * - the user is a live member of that exact Firestore room,
  * - roomName/identity match the server-derived values, and
- * - publisher privilege is requested only from a mic seat.
+ * - the mic grant goes to every live member; the app opens the
+ *   mic only while seated, unmuted, and not host-muted, so seat
+ *   changes never reconnect (official LiveKit flow).
  */
 exports.livekitToken = onRequest(
   {
@@ -115,22 +117,6 @@ exports.livekitToken = onRequest(
     if (!memberSnap.exists || !memberIsLive(member, nowMs)) {
       return sendError(res, 403, 'Join the room before joining voice');
     }
-    if (role === 'publisher') {
-      const seatIndex = Number(member.seatIndex);
-      const roomData = roomSnap.data() || {};
-      const seatCount = roomData.roomMode === 'birthday'
-        ? (roomData.bossSeat === true ? 16 : 15)
-        : ([5, 9, 15, 20].includes(Number(roomData.micSeatCount))
-          ? Number(roomData.micSeatCount) : 15);
-      if (!Number.isInteger(seatIndex) || seatIndex < 0 ||
-          seatIndex >= seatCount) {
-        return sendError(res, 403, 'Take a mic seat before publishing voice');
-      }
-      if (member.mutedByHost === true) {
-        return sendError(res, 403, 'The host muted your mic');
-      }
-    }
-
     const token = buildLiveKitToken(
       {livekitApiKey: apiKey, livekitApiSecret: apiSecret},
       roomName,

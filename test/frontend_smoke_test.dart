@@ -12,8 +12,7 @@ import 'package:zomeo/models/room_member.dart';
 import 'package:zomeo/services/phase2_service.dart';
 import 'package:zomeo/services/room_service.dart';
 import 'package:zomeo/services/error_text.dart';
-import 'package:zomeo/services/voice_service.dart';
-import 'package:flutter_webrtc/flutter_webrtc.dart' show StatsReport;
+import 'package:zomeo/services/livekit_voice_service.dart';
 import 'package:zomeo/data/app_catalog.dart';
 import 'package:zomeo/data/economy_catalog.dart';
 import 'package:zomeo/data/emoji_reactions.dart';
@@ -226,70 +225,46 @@ void main() {
     );
   });
 
-  test('phase 3 voice signaling ids offerer and publisher cap are stable', () {
-    expect(VoiceService.pairIdFor('b-user', 'a-user'), 'a-user_b-user');
-    expect(VoiceService.pairIdFor('a-user', 'b-user'), 'a-user_b-user');
-    expect(VoiceService.isOfferer('a-user', 'b-user'), isTrue);
-    expect(VoiceService.isOfferer('b-user', 'a-user'), isFalse);
-    final members = List.generate(
-      10,
-      (index) => RoomMember(
-        uid: 'user${index.toString().padLeft(2, '0')}',
-        nickname: 'User $index',
-        country: 'PK',
-        level: 1,
-        role: 'member',
-        seatIndex: index,
+  test('voice mic opens only seated unmuted not host-muted', () {
+    expect(
+      LiveKitVoiceService.shouldOpenMic(
+        seated: true,
         muted: false,
-        online: true,
+        hostMuted: false,
+        permissionGranted: true,
       ),
-    );
-    final allowed = VoiceService.allowedPublishers(members);
-    expect(allowed.length, VoiceService.maxPublishers);
-    expect(allowed.contains('user07'), isTrue);
-    expect(allowed.contains('user08'), isFalse);
-    expect(
-      VoiceService.statusLabel(VoiceStatus.permissionDenied),
-      'Microphone permission denied',
-    );
-    final mutedSeated = RoomMember(
-      uid: 'muted-user',
-      nickname: 'Muted',
-      country: 'PK',
-      level: 1,
-      role: 'member',
-      seatIndex: 0,
-      muted: true,
-      online: true,
-    );
-    expect(VoiceService.allowedPublishers([mutedSeated]), isEmpty);
-    expect(
-      VoiceService.isPublishingMember(mutedSeated, {'muted-user'}),
-      isFalse,
-    );
-    expect(
-      VoiceService.wantsPeer(localPublishing: false, remotePublishing: true),
       isTrue,
     );
     expect(
-      VoiceService.wantsPeer(localPublishing: false, remotePublishing: false),
+      LiveKitVoiceService.shouldOpenMic(
+        seated: false,
+        muted: false,
+        hostMuted: false,
+        permissionGranted: true,
+      ),
       isFalse,
     );
-    // Peer identity is stable across seat/mute changes: only
-    // holding a mic track matters, so peers are not torn down and
-    // renegotiated (which raced offer/answer and killed voice).
     expect(
-      VoiceService.signatureFor(localPublishing: true, remotePublishing: false),
-      VoiceService.signatureFor(localPublishing: true, remotePublishing: true),
+      LiveKitVoiceService.shouldOpenMic(
+        seated: true,
+        muted: true,
+        hostMuted: false,
+        permissionGranted: true,
+      ),
+      isFalse,
     );
     expect(
-      VoiceService.signatureFor(localPublishing: false, remotePublishing: true),
-      isNot(
-        VoiceService.signatureFor(
-          localPublishing: true,
-          remotePublishing: true,
-        ),
+      LiveKitVoiceService.shouldOpenMic(
+        seated: true,
+        muted: false,
+        hostMuted: true,
+        permissionGranted: true,
       ),
+      isFalse,
+    );
+    expect(
+      LiveKitVoiceService.statusLabel(VoiceStatus.permissionDenied),
+      'Microphone access off',
     );
   });
 
@@ -1237,10 +1212,10 @@ void main() {
       CloudinaryService.isValidAvatarUrl('https://example.com/a.jpg'),
       isFalse,
     );
-    expect(VoiceService.statusLabel(VoiceStatus.connected), 'Voice connected');
+    expect(LiveKitVoiceService.statusLabel(VoiceStatus.connected), 'Voice connected');
     expect(
-      VoiceService.statusLabel(VoiceStatus.muted),
-      'Voice connected, muted',
+      LiveKitVoiceService.statusLabel(VoiceStatus.muted),
+      'Voice muted',
     );
   });
 
@@ -1751,29 +1726,11 @@ void main() {
   });
 
   test('speaking glow needs actual audible level and Diamond is default', () {
-    expect(VoiceService.isAudibleLevel(0), isFalse);
-    expect(VoiceService.isAudibleLevel(0.005), isFalse);
-    expect(VoiceService.isAudibleLevel(0.01), isTrue);
-    expect(VoiceService.isAudibleLevel(0.02), isTrue);
-    expect(VoiceService.isAudibleLevel(0.2), isTrue);
-    // Local loopback meter reports: self level is read from
-    // media-source/inbound stats, silence stays zero.
-    final silent = [
-      StatsReport('a', 'media-source', 0, {'kind': 'audio', 'audioLevel': 0}),
-    ];
-    final speaking = [
-      StatsReport('a', 'media-source', 0, {
-        'kind': 'audio',
-        'audioLevel': 0.35,
-      }),
-      StatsReport('b', 'inbound-rtp', 0, {'kind': 'video', 'audioLevel': 0.9}),
-    ];
-    expect(VoiceService.audioLevelFromReports(silent, {'media-source'}), 0);
-    expect(
-      VoiceService.audioLevelFromReports(speaking, {'media-source'}),
-      0.35,
-    );
-    expect(VoiceService.audioLevelFromReports(speaking, {'inbound-rtp'}), 0);
+    expect(LiveKitVoiceService.isAudibleLevel(0), isFalse);
+    expect(LiveKitVoiceService.isAudibleLevel(0.005), isFalse);
+    expect(LiveKitVoiceService.isAudibleLevel(0.01), isTrue);
+    expect(LiveKitVoiceService.isAudibleLevel(0.02), isTrue);
+    expect(LiveKitVoiceService.isAudibleLevel(0.2), isTrue);
     expect(AppCatalog.defaultRoomThemeIndex, 6);
     expect(AppCatalog.roomThemes[6].name, 'Mini Voice Party');
     expect(AppCatalog.roomThemes[4].name, isNot('Golden Palace'));

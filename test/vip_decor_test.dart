@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:zomeo/data/economy_catalog.dart';
 import 'package:zomeo/models/global_gift_banner.dart';
 import 'package:zomeo/services/cloudinary_service.dart';
-import 'package:zomeo/services/voice_service.dart';
 import 'package:zomeo/widgets/decoration_frame.dart';
 import 'package:zomeo/widgets/vip_decor.dart';
 import 'package:zomeo/models/app_user.dart';
@@ -574,20 +573,6 @@ void main() {
       final dp = tester.getSize(find.byType(FittedBox).first);
       expect(dp.width, greaterThanOrEqualTo(circle * 0.85));
     }
-  });
-
-  test('opus SDP tuned for clear voice', () {
-    const sdp =
-        'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n'
-        'a=rtpmap:111 opus/48000/2\r\n'
-        'a=fmtp:111 minptime=10;useinbandfec=1\r\n';
-    final out = VoiceService.enhanceOpusSdp(sdp);
-    expect(out, contains('maxaveragebitrate=64000'));
-    expect(out, contains('useinbandfec=1'));
-    expect(out, contains('usedtx=0'));
-    expect(out, contains('minptime=10'));
-    expect('useinbandfec'.allMatches(out).length, 1);
-    expect(VoiceService.enhanceOpusSdp('v=0'), 'v=0');
   });
 
   test('global gift banner big-gift threshold and freshness', () {

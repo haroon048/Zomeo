@@ -136,18 +136,14 @@ void main() {
     expect(home, contains('SliverChildBuilderDelegate'));
   });
 
-  test('voice: AEC constraints, communication mode, no double track', () {
-    final voice = File('lib/services/voice_service.dart').readAsStringSync();
-    expect(voice, contains("'googEchoCancellation': 'true'"));
-    expect(voice, contains("'googNoiseSuppression': 'true'"));
-    expect(voice, contains("'googAutoGainControl': 'true'"));
-    expect(voice, contains('AndroidAudioConfiguration.communication'));
-    expect(voice, contains('_remoteTrackIds'));
-    // Loopback meter track must never be enabled for playback.
-    expect(
-      voice,
-      isNot(contains('event.track.enabled = true;\n            }')),
-    );
+  test('voice: AEC capture options, official LiveKit flow', () {
+    final voice =
+        File('lib/services/livekit_voice_service.dart').readAsStringSync();
+    expect(voice, contains('echoCancellation: true'));
+    expect(voice, contains('noiseSuppression: true'));
+    expect(voice, contains('autoGainControl: true'));
+    expect(voice, contains('autoSubscribe: true'));
+    expect(voice, contains('setMicrophoneEnabled(open)'));
   });
   test('panel grant end-to-end wiring and rules branches', () {
     final service = File(
@@ -201,8 +197,9 @@ void main() {
     expect(room, contains('speaking: speaking,\n        muted: user.muted,'));
     expect(room, contains('size: hasFrame ? circleD * 1.52 : seatBoxW,'));
     expect(room, contains('isSpeakingBroadcastAt'));
-    final voice = File('lib/services/voice_service.dart').readAsStringSync();
-    expect(voice, contains("'speakingLevel': quantized"));
+    final voice =
+        File('lib/services/livekit_voice_service.dart').readAsStringSync();
+    expect(voice, contains('ActiveSpeakersChangedEvent'));
     final rules = File('firestore.rules').readAsStringSync();
     expect(rules, contains("'speakingLevel','speakingAt'"));
   });

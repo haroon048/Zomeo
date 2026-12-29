@@ -55,7 +55,10 @@ void main() {
   test('live-time flush and speaking broadcast stay quota-light', () {
     final state = File('lib/providers/app_state.dart').readAsStringSync();
     expect(state, contains('const Duration(seconds: 240)'));
-    final voice = File('lib/services/voice_service.dart').readAsStringSync();
-    expect(voice, contains('const Duration(milliseconds: 1500)'));
+    // Speaking levels come from LiveKit locally; no Firestore
+    // speaking broadcast writes at all.
+    final voice =
+        File('lib/services/livekit_voice_service.dart').readAsStringSync();
+    expect(voice, isNot(contains("'speakingLevel'")));
   });
 }

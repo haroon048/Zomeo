@@ -11,8 +11,9 @@
 /// live only on that server and must never be added to this app,
 /// Firestore, or the release script.
 ///
-/// When no endpoint is configured the app keeps using the free
-/// WebRTC voice engine, so an unconfigured build still has voice.
+/// LiveKit is the only voice engine. A build without the endpoint
+/// shows a clear voice error instead of silently using another
+/// engine on one phone only.
 class LiveKitConfig {
   const LiveKitConfig._();
 
@@ -20,8 +21,8 @@ class LiveKitConfig {
     'LIVEKIT_TOKEN_ENDPOINT',
   );
 
-  /// Set --dart-define=LIVEKIT_VOICE_ENABLED=false to force the
-  /// WebRTC engine even when LiveKit is configured.
+  /// Set --dart-define=LIVEKIT_VOICE_ENABLED=false to disable
+  /// voice entirely in a build.
   static const bool voiceEnabled = bool.fromEnvironment(
     'LIVEKIT_VOICE_ENABLED',
     defaultValue: true,
@@ -52,7 +53,7 @@ class LiveKitConfig {
       ? 'LiveKit configured (secure token server '
             '${tokenEndpointUri!.host})'
       : 'LiveKit NOT configured in this build '
-            '(no token endpoint) - WebRTC fallback';
+            '(no token endpoint)';
 
   /// Deterministic LiveKit room name for a Firestore room id. The
   /// token server uses the same algorithm and rejects any request

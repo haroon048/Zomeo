@@ -207,11 +207,11 @@ test('subscriber token cannot publish', async () => {
   );
 });
 
-test('rejects publisher without a seat, non-member, suspended, bad identity', async () => {
+test('live member gets mic grant without a seat; rejects non-member, suspended, bad identity', async () => {
   await withServer(
     {verifyIdToken: verifyOk, fetchFirestoreDoc: docs({seatIndex: -1})},
     async (base) => {
-      assert.equal((await postToken(base, {role: 'publisher'})).status, 403);
+      assert.equal((await postToken(base, {role: 'publisher'})).status, 200);
       assert.equal((await postToken(base)).status, 200);
       assert.equal((await postToken(base, {identity: 'someone-else'})).status, 403);
       assert.equal(
